@@ -1,6 +1,10 @@
 /**
- * Sources page: connect, import, options, your data. Safe actions and
- * destructive ones are kept apart; destructive ones ask inside the page.
+ * Sources page: connect, import, options, your data.
+ * Form rules (GOV.UK, NN/g): visible labels above fields, hints on their own
+ * line under the label, no placeholders, buttons never disabled just
+ * because a field is empty; errors are checked on submit and shown on the
+ * field (label, hint, error, input), and focus moves to that field.
+ * Destructive actions sit apart from safe ones and ask in place.
  */
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useSetting } from "../../app/hooks/useSetting";
@@ -8,6 +12,7 @@ import { useApp } from "../../app/state";
 import { enrichArtists } from "../../shared/enrichment/artists";
 import { buildCsvExport, buildJsonExport, saveFile } from "../../shared/io/export";
 import { importFile } from "../../shared/io/import";
+import { HttpError } from "../../shared/net/http";
 import { connectLastFm, connectStatsFm, disconnect } from "../../shared/providers/connections";
 import { readLastFmConfig } from "../../shared/providers/lastfm/client";
 import { isConnected } from "../../shared/providers/registry";
@@ -15,27 +20,15 @@ import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import type { ProviderId } from "../../shared/settings/registry";
 import { clearPlayEvents, countPlayEvents } from "../../shared/storage/play-events";
 import { wipeEverything } from "../../shared/storage/wipe";
-import { num } from "./components";
+import { Choice, num, SrOnly } from "./components";
 import { errorText, refreshAll } from "./data";
-
-type Msg = { ok: boolean; text: string } | null;
-
-/** Feedback sits right under the control that caused it. */
-function Note({ msg }: { msg: Msg }) {
-	if (!msg) return null;
-	return (
-		<p className={`note ${msg.ok ? "is-ok" : "is-error"}`} role={msg.ok ? "status" : "alert"}>
-			{msg.text}
-		</p>
-	);
-}
 
 /** Same height whether it's the button or the badge, so the card head never jumps. */
 function UseButton({ id }: { id: ProviderId }) {
 	const { providerId, setProvider } = useApp();
 	if (providerId === id) return <span className="badge">Active</span>;
 	return (
-		<button type="button" className="btn-outline is-small" disabled={!isConnected(id)} onClick={() => setProvider(id)}>
+		<button type="button" className="btn-outline is-small" onClick={() => setProvider(id)}>
 			Use this source
 		</button>
 	);
@@ -50,8 +43,9 @@ function useAdopt() {
 }
 
 /**
- * Two-step destructive action: the button turns into "Sure? [Confirm] [Cancel]"
- * in place, so the question appears where the user is looking.
+ * Two-step destructive action: the button turns into "Question? [Action]
+ * [Cancel]" in place. Focus goes to Cancel (the safe choice), Escape
+ * cancels, and focus returns to the button that started it.
  */
 function ConfirmButton({
 	label,
@@ -65,9 +59,24 @@ function ConfirmButton({
 	disabled?: boolean;
 }) {
 	const [asking, setAsking] = useState(false);
+	const start = useRef<HTMLButtonElement>(null);
+	const cancel = useRef<HTMLButtonElement>(null);
+	const returnFocus = useRef(false);
+	useEffect(() => {
+		if (asking) cancel.current?.focus();
+		else if (returnFocus.current) {
+			returnFocus.current = false;
+			start.current?.focus();
+		}
+	}, [asking]);
+	const stop = () => {
+		returnFocus.current = true;
+		setAsking(false);
+	};
 	if (!asking)
 		return (
 			<button
+				ref={start}
 				type="button"
 				className="btn-outline is-small is-danger"
 				disabled={disabled}
@@ -77,7 +86,15 @@ function ConfirmButton({
 			</button>
 		);
 	return (
-		<fieldset className="confirm">
+		<fieldset
+			className="confirm"
+			onKeyDown={(e) => {
+				if (e.key === "Escape") {
+					e.preventDefault();
+					stop();
+				}
+			}}
+		>
 			<legend className="confirm-q">{confirm}</legend>
 			<button
 				type="button"
@@ -89,7 +106,7 @@ function ConfirmButton({
 			>
 				{label}
 			</button>
-			<button type="button" className="btn-outline is-small" onClick={() => setAsking(false)}>
+			<button ref={cancel} type="button" className="btn-outline is-small" onClick={stop}>
 				Cancel
 			</button>
 		</fieldset>
@@ -97,21 +114,24 @@ function ConfirmButton({
 }
 
 function Card({
-	id,
 	title,
 	description,
 	head,
 	children,
 	focus,
+	className,
+	dropProps,
 }: {
-	id?: string;
 	title: string;
 	description?: ReactNode;
 	head?: ReactNode;
 	children: ReactNode;
 	focus?: boolean;
+	className?: string;
+	dropProps?: React.HTMLAttributes<HTMLElement>;
 }) {
 	const ref = useRef<HTMLElement>(null);
+	const id = useId();
 	// Arriving from a welcome card: bring that card into view and put the cursor in its first field.
 	useEffect(() => {
 		if (!focus || !ref.current) return;
@@ -119,10 +139,10 @@ function Card({
 		ref.current.querySelector<HTMLElement>("input:not([type=file]), button")?.focus({ preventScroll: true });
 	}, [focus]);
 	return (
-		<section className="source-card" id={id} ref={ref}>
+		<section className={`source-card${className ? ` ${className}` : ""}`} ref={ref} aria-labelledby={id} {...dropProps}>
 			<div className="source-head">
 				<div>
-					<h3>{title}</h3>
+					<h2 id={id}>{title}</h2>
 					{description && <p className="muted">{description}</p>}
 				</div>
 				{head}
@@ -132,15 +152,44 @@ function Card({
 	);
 }
 
-function Field({ label, children, hint }: { label: string; children: (id: string) => ReactNode; hint?: string }) {
+/** Label, then hint, then error, then the input (GOV.UK order), wired with aria-describedby. */
+function Field({
+	label,
+	hint,
+	error,
+	inputRef,
+	...input
+}: {
+	label: string;
+	hint?: string;
+	error?: string;
+	inputRef?: React.Ref<HTMLInputElement>;
+} & React.InputHTMLAttributes<HTMLInputElement>) {
 	const id = useId();
+	const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-err` : null].filter(Boolean).join(" ") || undefined;
 	return (
-		<div className="field">
-			<label htmlFor={id}>
-				{label}
-				{hint && <span className="field-hint"> · {hint}</span>}
-			</label>
-			{children(id)}
+		<div className={`field${error ? " has-error" : ""}`}>
+			<label htmlFor={id}>{label}</label>
+			{hint && (
+				<span id={`${id}-hint`} className="field-hint">
+					{hint}
+				</span>
+			)}
+			{error && (
+				<span id={`${id}-err`} className="field-error">
+					<SrOnly>Error: </SrOnly>
+					{error}
+				</span>
+			)}
+			<input
+				ref={inputRef}
+				id={id}
+				aria-invalid={error ? true : undefined}
+				aria-describedby={describedBy}
+				spellCheck={false}
+				autoCapitalize="off"
+				{...input}
+			/>
 		</div>
 	);
 }
@@ -149,18 +198,29 @@ function StatsFmCard({ focus }: { focus?: boolean }) {
 	const cfg = readStatsFmConfig();
 	const [name, setName] = useState("");
 	const [busy, setBusy] = useState(false);
-	const [msg, setMsg] = useState<Msg>(null);
+	const [error, setError] = useState<string>();
+	const field = useRef<HTMLInputElement>(null);
 	const adopt = useAdopt();
+	const fail = (text: string) => {
+		setError(text);
+		field.current?.focus();
+	};
 	const connect = async (e: React.FormEvent) => {
 		e.preventDefault();
+		if (!name.trim()) return fail("Enter your stats.fm username.");
 		setBusy(true);
-		setMsg(null);
+		setError(undefined);
 		try {
 			await connectStatsFm(name);
 			adopt("statsfm");
 			setName("");
 		} catch (err) {
-			setMsg({ ok: false, text: errorText(err) });
+			// Say what went wrong in this form's words, not the server's.
+			fail(
+				err instanceof HttpError && err.kind === "not-found"
+					? "There's no public stats.fm profile with that name. Check the spelling."
+					: errorText(err),
+			);
 		} finally {
 			setBusy(false);
 		}
@@ -181,24 +241,21 @@ function StatsFmCard({ focus }: { focus?: boolean }) {
 					<ConfirmButton label="Disconnect" confirm="Disconnect stats.fm?" onConfirm={() => disconnect("statsfm")} />
 				</div>
 			) : (
-				<form className="source-form" onSubmit={connect}>
-					<Field label="stats.fm username">
-						{(id) => (
-							<input
-								id={id}
-								placeholder="e.g. xndr or stats.fm/xndr"
-								autoComplete="username"
-								value={name}
-								onChange={(e) => setName(e.target.value)}
-							/>
-						)}
-					</Field>
-					<button type="submit" className="btn" disabled={busy || !name.trim()}>
+				<form className="source-form" onSubmit={connect} noValidate>
+					<Field
+						label="stats.fm username"
+						hint="For example xndr, or a link like stats.fm/xndr"
+						error={error}
+						inputRef={field}
+						autoComplete="username"
+						value={name}
+						onChange={(e) => setName(e.target.value)}
+					/>
+					<button type="submit" className="btn" disabled={busy}>
 						{busy ? "Checking…" : "Connect"}
 					</button>
 				</form>
 			)}
-			<Note msg={msg} />
 		</Card>
 	);
 }
@@ -208,19 +265,34 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 	const [name, setName] = useState("");
 	const [key, setKey] = useState("");
 	const [busy, setBusy] = useState(false);
-	const [msg, setMsg] = useState<Msg>(null);
+	const [errors, setErrors] = useState<{ name?: string; key?: string }>({});
+	const nameRef = useRef<HTMLInputElement>(null);
+	const keyRef = useRef<HTMLInputElement>(null);
 	const adopt = useAdopt();
 	const connect = async (e: React.FormEvent) => {
 		e.preventDefault();
+		const next: { name?: string; key?: string } = {};
+		if (!name.trim()) next.name = "Enter your Last.fm username.";
+		if (!key.trim()) next.key = "Enter your Last.fm API key.";
+		setErrors(next);
+		if (next.name) return nameRef.current?.focus();
+		if (next.key) return keyRef.current?.focus();
 		setBusy(true);
-		setMsg(null);
 		try {
 			await connectLastFm(name, key);
 			adopt("lastfm");
 			setName("");
 			setKey("");
 		} catch (err) {
-			setMsg({ ok: false, text: errorText(err) });
+			const text = errorText(err);
+			// Put the message on the field it's about.
+			if (/key/i.test(text)) {
+				setErrors({ key: text });
+				keyRef.current?.focus();
+			} else {
+				setErrors({ name: text });
+				nameRef.current?.focus();
+			}
 		} finally {
 			setBusy(false);
 		}
@@ -233,7 +305,8 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 				<>
 					Needs your username and your own API key from{" "}
 					<a href="https://www.last.fm/api/account/create" target="_blank" rel="noreferrer noopener">
-						last.fm/api ↗
+						last.fm/api
+						<SrOnly> (opens in a new tab)</SrOnly>
 					</a>
 					. Last.fm doesn't record listening time, so lists rank by plays.
 				</>
@@ -248,29 +321,41 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 					<ConfirmButton label="Disconnect" confirm="Disconnect Last.fm?" onConfirm={() => disconnect("lastfm")} />
 				</div>
 			) : (
-				<form className="source-form" onSubmit={connect}>
-					<Field label="Last.fm username">
-						{(id) => <input id={id} autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} />}
-					</Field>
-					<Field label="API key" hint="32 characters">
-						{(id) => (
-							<input id={id} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
-						)}
-					</Field>
-					<button type="submit" className="btn" disabled={busy || !name.trim() || !key.trim()}>
+				<form className="source-form" onSubmit={connect} noValidate>
+					<Field
+						label="Last.fm username"
+						hint="As in last.fm/user/your-name"
+						error={errors.name}
+						inputRef={nameRef}
+						autoComplete="username"
+						value={name}
+						onChange={(e) => setName(e.target.value)}
+					/>
+					<Field
+						label="API key"
+						hint="32 letters and numbers"
+						error={errors.key}
+						inputRef={keyRef}
+						type="password"
+						autoComplete="off"
+						value={key}
+						onChange={(e) => setKey(e.target.value)}
+					/>
+					<button type="submit" className="btn" disabled={busy}>
 						{busy ? "Checking…" : "Connect"}
 					</button>
 				</form>
 			)}
-			<Note msg={msg} />
 		</Card>
 	);
 }
 
+/** Import: a button plus a visible drop zone (GOV.UK file upload); the label names every accepted type. */
 function ImportCard({ count, onChange, focus }: { count: number | null; onChange: () => void; focus?: boolean }) {
 	const input = useRef<HTMLInputElement>(null);
 	const [busy, setBusy] = useState(false);
-	const [msg, setMsg] = useState<Msg>(null);
+	const [over, setOver] = useState(false);
+	const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 	const { setProvider, providerId } = useApp();
 	const [genres] = useSetting("genresViaStatsFm");
 	const pick = async (file: File | undefined) => {
@@ -279,6 +364,10 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 		setMsg(null);
 		try {
 			const r = await importFile(file);
+			if (r.imported === 0 && r.duplicates === 0) {
+				setMsg({ ok: false, text: `No plays found in ${file.name}. Pick the zip from Spotify or a backup file.` });
+				return;
+			}
 			const parts = [`Added ${num(r.imported)} plays`];
 			if (r.duplicates) parts.push(`${num(r.duplicates)} were already there`);
 			if (r.errors) parts.push(`${num(r.errors)} couldn't be read`);
@@ -295,61 +384,99 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 		}
 	};
 	return (
-		<Card title="Spotify export" focus={focus} head={(count ?? 0) > 0 && <UseButton id="local" />}>
+		<Card
+			title="Spotify export"
+			focus={focus}
+			className={over ? "is-drop" : undefined}
+			head={(count ?? 0) > 0 && <UseButton id="local" />}
+			dropProps={{
+				onDragOver: (e) => {
+					e.preventDefault();
+					setOver(true);
+				},
+				onDragLeave: () => setOver(false),
+				onDrop: (e) => {
+					e.preventDefault();
+					setOver(false);
+					void pick(e.dataTransfer.files[0]);
+				},
+			}}
+		>
 			<ol className="steps">
 				<li>
 					Request your <strong>Extended streaming history</strong> on{" "}
 					<a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noreferrer noopener">
-						Spotify's privacy page ↗
+						Spotify's privacy page
+						<SrOnly> (opens in a new tab)</SrOnly>
 					</a>
 					.
 				</li>
 				<li>Wait for Spotify's email. It can take a few days.</li>
 				<li>Import the zip here. A backup from the Listening Stats desktop app works too.</li>
 			</ol>
-			<div className="source-row">
-				<span className="muted">
-					{count === null ? "Counting…" : count ? `${num(count)} plays in this browser` : "Nothing imported yet"}
-				</span>
+			<div className="drop-zone">
 				<input
 					ref={input}
 					type="file"
 					accept=".json,.csv,.zip"
-					hidden
+					className="sr-only"
+					tabIndex={-1}
+					aria-hidden="true"
 					onChange={(e) => void pick(e.target.files?.[0])}
 				/>
 				<button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
-					{busy ? "Importing…" : "Import zip or JSON"}
+					{busy ? "Importing…" : "Choose a zip, JSON or CSV file"}
 				</button>
+				<span className="muted">or drop it here</span>
 			</div>
-			<Note msg={msg} />
+			<p className="muted small">
+				{count === null ? "Counting…" : count ? `${num(count)} plays in this browser.` : "Nothing imported yet."}
+			</p>
+			<p className={msg ? `note ${msg.ok ? "is-ok" : "is-error"}` : "sr-only"} role="status">
+				{msg?.text}
+			</p>
 		</Card>
 	);
 }
 
-function Toggle({
+/**
+ * On/off settings that apply immediately are switches (NN/g, Material 3).
+ * The whole row is the label, so clicking the text toggles it too; the
+ * explanation is linked as its description.
+ */
+function SwitchRow({
+	label,
+	hint,
 	checked,
 	onChange,
-	label,
 	disabled,
 }: {
+	label: string;
+	hint: string;
 	checked: boolean;
 	onChange: (v: boolean) => void;
-	label: string;
 	disabled?: boolean;
 }) {
+	const id = useId();
 	return (
-		<button
-			type="button"
-			role="switch"
-			aria-checked={checked}
-			aria-label={label}
-			className="switch"
-			disabled={disabled}
-			onClick={() => onChange(!checked)}
-		>
-			<span />
-		</button>
+		<label className={`option${disabled ? " is-off" : ""}`}>
+			<span>
+				{label}
+				<span id={`${id}-hint`} className="muted small block">
+					{hint}
+				</span>
+			</span>
+			<input
+				type="checkbox"
+				role="switch"
+				aria-checked={checked}
+				className="switch"
+				checked={checked}
+				disabled={disabled}
+				aria-describedby={`${id}-hint`}
+				onChange={(e) => onChange(e.target.checked)}
+			/>
+		</label>
 	);
 }
 
@@ -360,58 +487,45 @@ function Options() {
 	const forced = isConnected("statsfm");
 	return (
 		<Card title="Options">
+			<SwitchRow
+				label="Look up genres for your Spotify export"
+				hint={
+					forced
+						? "On, because stats.fm is connected."
+						: "Sends artist names, never your account, to stats.fm's public search."
+				}
+				checked={genres || forced}
+				disabled={forced}
+				onChange={(v) => {
+					setGenres(v);
+					if (v) void enrichArtists().then(refreshAll, () => {});
+				}}
+			/>
+			<SwitchRow
+				label="24-hour clock"
+				hint={h24 ? "Hours read 18:00." : "Hours read 6 pm."}
+				checked={h24}
+				onChange={setH24}
+			/>
 			<div className="option">
-				<span>
-					Look up genres for your Spotify export
-					<span className="muted small block">
-						{forced
-							? "On, because stats.fm is connected."
-							: "Sends artist names, never your account, to stats.fm's public search."}
-					</span>
-				</span>
-				<Toggle
-					label="Look up genres for your Spotify export"
-					checked={genres || forced}
-					disabled={forced}
-					onChange={(v) => {
-						setGenres(v);
-						if (v) void enrichArtists().then(refreshAll, () => {});
-					}}
+				<Choice
+					variant="segmented"
+					legend="Week starts on"
+					className="is-row"
+					value={weekStart}
+					onChange={setWeekStart}
+					options={[
+						{ value: "monday", label: "Monday" },
+						{ value: "sunday", label: "Sunday" },
+					]}
 				/>
-			</div>
-			<div className="option">
-				<span>
-					24-hour clock
-					<span className="muted small block">{h24 ? "Hours read 18:00." : "Hours read 6 pm."}</span>
-				</span>
-				<Toggle label="24-hour clock" checked={h24} onChange={setH24} />
-			</div>
-			<div className="option">
-				<span>
-					Week starts on
-					<span className="muted small block">For "This week".</span>
-				</span>
-				<fieldset className="segmented">
-					<legend className="segmented-label">Week starts on</legend>
-					{(["monday", "sunday"] as const).map((d) => (
-						<button
-							key={d}
-							type="button"
-							aria-pressed={weekStart === d}
-							className={weekStart === d ? "is-on" : ""}
-							onClick={() => setWeekStart(d)}
-						>
-							{d === "monday" ? "Monday" : "Sunday"}
-						</button>
-					))}
-				</fieldset>
 			</div>
 		</Card>
 	);
 }
 
 function DataCard({ count, onChange }: { count: number | null; onChange: () => void }) {
-	const [msg, setMsg] = useState<Msg>(null);
+	const [msg, setMsg] = useState<string>();
 	const date = new Date().toISOString().slice(0, 10);
 	return (
 		<Card title="Your data" description="Everything is stored in this browser only.">
@@ -446,13 +560,13 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 					</span>
 					<ConfirmButton
 						label="Delete"
-						confirm="Delete all imported plays?"
+						confirm="Delete all imported plays from this browser?"
 						disabled={!count}
 						onConfirm={async () => {
 							await clearPlayEvents();
 							refreshAll();
 							onChange();
-							setMsg({ ok: true, text: "Imported plays deleted." });
+							setMsg("Imported plays deleted.");
 						}}
 					/>
 				</div>
@@ -463,7 +577,7 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 					</span>
 					<ConfirmButton
 						label="Reset"
-						confirm="Remove everything?"
+						confirm="Delete all plays, accounts and settings in this browser?"
 						onConfirm={async () => {
 							await wipeEverything();
 							location.hash = "";
@@ -472,7 +586,9 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 					/>
 				</div>
 			</div>
-			<Note msg={msg} />
+			<p className={msg ? "note is-ok" : "sr-only"} role="status">
+				{msg}
+			</p>
 		</Card>
 	);
 }
@@ -493,10 +609,13 @@ export function SourcesView({ focus }: { focus?: string }) {
 	return (
 		<>
 			<header className="page-head">
-				<div>
-					<span className="kicker">Where your stats come from</span>
-					<h1 className="page-title">Sources</h1>
-				</div>
+				<h1 className="page-title">
+					<span className="kicker">
+						Where your stats come from
+						<SrOnly>: </SrOnly>
+					</span>
+					Sources
+				</h1>
 			</header>
 			<div className="content sources">
 				<StatsFmCard focus={focus === "statsfm"} />

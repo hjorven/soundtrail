@@ -1,8 +1,9 @@
 /**
- * Building blocks. Every visual decision here follows the brand book; the
- * comments say why where the reason isn't obvious.
+ * Building blocks. Visual rules come from the brand book; interaction rules
+ * follow established patterns (WAI-ARIA APG, GOV.UK, Material 3, Apple HIG).
+ * Comments say which, where it isn't obvious.
  */
-import { Component, type ReactNode, useState } from "react";
+import { Component, type ReactNode, useId, useState } from "react";
 import { formatDelta, formatHour } from "../../app/format";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
@@ -42,6 +43,14 @@ export function ago(t: number): string {
 
 export { formatDelta, formatHour };
 
+/** Text only screen readers hear (link purpose, units, "opens in a new tab"). */
+export function SrOnly({ children }: { children: ReactNode }) {
+	return <span className="sr-only">{children}</span>;
+}
+
+/** Every link to Spotify opens a new tab; WCAG G201 asks to say so in advance. */
+export const NEW_TAB = " (opens Spotify in a new tab)";
+
 /**
  * The mark: an S-shaped trail. Dotted = history, solid = now, ring = you are
  * here. Under 24 px the ring becomes a solid dot (brand book, Logo).
@@ -76,35 +85,60 @@ export function Lockup({ size = 32 }: { size?: number }) {
 	);
 }
 
+/**
+ * One icon set: 24 px grid, drawn inside 3–21, 2 px stroke, round caps and
+ * joins. Outline by default; the current page uses the filled variant of the
+ * same shape plus an indicator behind it (Material 3 navigation, Apple tab
+ * bars), so state never rests on colour alone.
+ */
 const ICONS = {
-	home: "M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z",
-	tracks: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
-	artists: "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm-8 9a8 8 0 0 1 16 0",
-	albums: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-6.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
-	genres: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
-	rhythm: "M4 20V10M9 20V4M14 20v-7M19 20V8",
-	history: "M12 7v5l3 2M3.5 12A8.5 8.5 0 1 0 6 6L3 9M3 4v5h5",
-	// Sources: a plug. The old three-line icon read as a menu.
-	sources: "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4",
+	home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z",
+	tracks: "M9 18V5l12-2v13M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+	artists: "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0Z",
+	albums: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+	genres:
+		"M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1ZM15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z",
+	rhythm: "M4 21V12M9.3 21V4M14.7 21v-7M20 21V8",
+	history: "M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5M12 7v5l3 2",
+	// Sources: a plug. A three-line icon would read as a menu.
+	sources: "M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0ZM12 17v5",
+	// Three dots drawn as rings of the same stroke, so they weigh what the other icons weigh.
+	more: "M5 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0ZM11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0ZM17 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0Z",
 	// Opens on open.spotify.com in a new tab: the arrow points up and out of the page.
-	external: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
+	external: "M14 3h7v7M21 3l-9 9M19 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h6",
 	plus: "M12 5v14M5 12h14",
 	close: "M6 6l12 12M18 6 6 18",
-	// "Show all" moves deeper into the page: a chevron pointing right, the reading direction.
+	// Forward and back: chevrons point the way the link goes (reading direction = forward).
 	chevron: "M9 5l7 7-7 7",
 	back: "M15 5l-7 7 7 7",
+	check: "M5 12.5l4.5 4.5L19 7.5",
+	table: "M3 5h18v14H3ZM3 10h18M3 15h18M9 5v14",
 } as const;
 
 export type IconName = keyof typeof ICONS;
 
-export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
-	const filled = name === "home";
+/** Icons whose filled variant would hide their own detail (clock hands, lines) stay outline. */
+const NO_FILL = new Set<IconName>([
+	"history",
+	"rhythm",
+	"external",
+	"plus",
+	"close",
+	"chevron",
+	"back",
+	"check",
+	"table",
+]);
+
+export function Icon({ name, size = 22, filled }: { name: IconName; size?: number; filled?: boolean }) {
+	const fill = filled && !NO_FILL.has(name);
 	return (
-		<svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+		<svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="icon">
 			<path
 				d={ICONS[name]}
-				fill={filled ? "currentColor" : "none"}
-				stroke={filled ? "none" : "currentColor"}
+				fill={fill ? "currentColor" : "none"}
+				fillRule="evenodd"
+				stroke="currentColor"
 				strokeWidth="2"
 				strokeLinecap="round"
 				strokeLinejoin="round"
@@ -138,7 +172,7 @@ export function Art({ src, name, round, tone }: { src?: string; name: string; ro
 
 /**
  * Section with a title. "Show all" only appears when there is more to see
- * (the list filled its limit); a link to the same content would be a dead end.
+ * (the list filled its limit); its accessible name says what "all" is.
  */
 export function Shelf({
 	title,
@@ -152,7 +186,7 @@ export function Shelf({
 	children: ReactNode;
 }) {
 	return (
-		<section className="shelf">
+		<section className="shelf" aria-label={title}>
 			<div className="shelf-head">
 				<h2>{title}</h2>
 				<div className="shelf-aside">
@@ -160,6 +194,7 @@ export function Shelf({
 					{more && (
 						<a className="shelf-more" href={more}>
 							Show all
+							<SrOnly> {title.toLowerCase()}</SrOnly>
 							<Icon name="chevron" size={16} />
 						</a>
 					)}
@@ -182,14 +217,15 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 
 /**
  * Loading, error and empty states shared by every block.
- * - First load: a solid placeholder the size of the content.
- * - Refreshing: the old data stays, a small "Updating" note appears.
- * - Error with older data: the data stays and the note says so, with Retry.
+ * - First load: a static placeholder the size of the content (no shimmer).
+ * - Refreshing: the old data stays; "Updating" is real text beside it.
+ * - Errors go into a status region that exists before the message does
+ *   (WCAG ARIA22), so screen readers announce them.
  */
 export function Loaded<T>({
 	q,
 	empty,
-	emptyText = "Nothing here for this period yet. Pick a longer period above.",
+	emptyText = "Nothing here for this period yet.",
 	skeleton,
 	children,
 }: {
@@ -200,39 +236,45 @@ export function Loaded<T>({
 	children: (d: T) => ReactNode;
 }) {
 	if (!q.supported) return null;
-	if (q.data === undefined) {
-		if (q.status === "error")
-			return (
-				<p className="note is-error">
-					{errorText(q.error)}{" "}
-					<button type="button" className="link" onClick={q.retry}>
-						Retry
-					</button>
-				</p>
-			);
-		return <>{skeleton ?? <div className="skeleton" />}</>;
-	}
-	if (empty?.(q.data)) return <p className="note">{emptyText}</p>;
+	const err =
+		q.status === "error" || q.error !== undefined ? (
+			<>
+				{q.data !== undefined && "Showing older data. "}
+				{errorText(q.error)}{" "}
+				<button type="button" className="link" onClick={q.retry}>
+					Retry
+				</button>
+			</>
+		) : null;
+	let body: ReactNode;
+	if (q.data === undefined) body = q.status === "error" ? null : (skeleton ?? <div className="skeleton" />);
+	else if (empty?.(q.data)) body = <p className="note">{emptyText}</p>;
+	else
+		body = (
+			<Boundary>
+				<div className="loaded" aria-busy={q.refreshing}>
+					{q.refreshing && (
+						<span className="updating" aria-hidden="true">
+							Updating
+						</span>
+					)}
+					{children(q.data)}
+				</div>
+			</Boundary>
+		);
 	return (
-		<Boundary>
-			<div className={`loaded${q.refreshing ? " is-updating" : ""}`} aria-busy={q.refreshing}>
-				{children(q.data)}
+		<>
+			{body}
+			<div className={err ? "note is-error" : "sr-only"} role="status">
+				{err}
 			</div>
-			{q.error !== undefined && q.status === "success" && (
-				<p className="note is-error">
-					Showing older data. {errorText(q.error)}{" "}
-					<button type="button" className="link" onClick={q.retry}>
-						Retry
-					</button>
-				</p>
-			)}
-		</Boundary>
+		</>
 	);
 }
 
 const plays = (n: number) => `${num(n)} play${n === 1 ? "" : "s"}`;
 
-/** Corner badge on cards: says "opens Spotify" instead of a play button the app can't honour. */
+/** Corner marker on cards: "opens elsewhere", instead of a play button the app can't honour. */
 function OpenBadge() {
 	return (
 		<span className="open-badge" aria-hidden="true">
@@ -241,53 +283,61 @@ function OpenBadge() {
 	);
 }
 
+/**
+ * Cards: the title is the link and stretches over the card (Inclusive
+ * Components "cards"), so a screen reader hears the name, not every word on
+ * the card as one long link, and the rest of the card is read as text.
+ */
 export function ArtistCard({ a }: { a: TopArtist }) {
 	const sub = [a.count !== undefined ? plays(a.count) : null, a.genres?.slice(0, 2).join(", ")]
 		.filter(Boolean)
 		.join(" · ");
 	return (
-		<a
-			className="card"
-			href={spotifyHref(a.uri, a.name)}
-			target="_blank"
-			rel="noreferrer noopener"
-			aria-label={`${a.name}, number ${a.rank}. Opens in Spotify`}
-		>
+		<li className="card">
 			<span className="card-art">
 				<Art src={a.image} name={a.name} round />
 				<OpenBadge />
 			</span>
 			<span className="card-title">
-				<span className="card-rank">{a.rank}</span>
-				{a.name}
+				<span className="card-rank" aria-hidden="true">
+					{a.rank}
+				</span>
+				<a className="card-link" href={spotifyHref(a.uri, a.name)} target="_blank" rel="noreferrer noopener">
+					{a.name}
+					<SrOnly>{NEW_TAB}</SrOnly>
+				</a>
 			</span>
 			{sub && <span className="card-sub">{sub}</span>}
-		</a>
+		</li>
 	);
 }
 
 export function AlbumCard({ a }: { a: TopAlbum }) {
 	return (
-		<a
-			className="card"
-			href={spotifyHref(a.uri, `${a.name} ${a.artistName}`)}
-			target="_blank"
-			rel="noreferrer noopener"
-			aria-label={`${a.name} by ${a.artistName}, number ${a.rank}. Opens in Spotify`}
-		>
+		<li className="card">
 			<span className="card-art">
 				<Art src={a.image} name={a.name} />
 				<OpenBadge />
 			</span>
 			<span className="card-title">
-				<span className="card-rank">{a.rank}</span>
-				{a.name}
+				<span className="card-rank" aria-hidden="true">
+					{a.rank}
+				</span>
+				<a
+					className="card-link"
+					href={spotifyHref(a.uri, `${a.name} ${a.artistName}`)}
+					target="_blank"
+					rel="noreferrer noopener"
+				>
+					{a.name}
+					<SrOnly>{NEW_TAB}</SrOnly>
+				</a>
 			</span>
 			<span className="card-sub">
 				{a.artistName}
 				{a.count !== undefined && ` · ${plays(a.count)}`}
 			</span>
-		</a>
+		</li>
 	);
 }
 
@@ -311,32 +361,59 @@ function gridFor(c: Columns): string {
 }
 
 /**
- * Rank list row. The bar under the title shows the distance to #1 in the
- * measure the list is ranked by, so "how far ahead is the top" is visible.
+ * Rank list row inside an ordered list. The bar under the title shows the
+ * distance to #1 in the measure the list is ranked by. Each number carries
+ * its unit for screen readers, since the column header is visual only.
  */
 export function TrackRow({ t, cols, share }: { t: TopTrack; cols: Columns; share: number }) {
 	return (
-		<a
-			className="row"
-			style={{ gridTemplateColumns: gridFor(cols) }}
-			href={spotifyHref(t.uri, `${t.name} ${t.artistName}`)}
-			target="_blank"
-			rel="noreferrer noopener"
-			aria-label={`${t.name} by ${t.artistName}, number ${t.rank}. Opens in Spotify`}
-		>
-			<span className="row-rank">{t.rank}</span>
+		<li className="row" style={{ gridTemplateColumns: gridFor(cols) }}>
+			<span className="row-rank" aria-hidden="true">
+				{t.rank}
+			</span>
 			<Art src={t.image} name={t.name} />
 			<span className="row-main">
-				<span className="row-title">{t.name}</span>
+				<a
+					className="row-title row-link"
+					href={spotifyHref(t.uri, `${t.name} ${t.artistName}`)}
+					target="_blank"
+					rel="noreferrer noopener"
+				>
+					{t.name}
+					<SrOnly>{NEW_TAB}</SrOnly>
+				</a>
 				<span className="row-sub">{t.artistName}</span>
 				<span className="row-bar" aria-hidden="true">
 					<span style={{ width: `${Math.max(2, share * 100)}%` }} />
 				</span>
 			</span>
-			{cols.album && <span className="row-cell is-text">{t.albumName ?? ""}</span>}
-			{cols.plays && <span className="row-cell">{t.count !== undefined ? num(t.count) : ""}</span>}
-			{cols.time && <span className="row-cell">{t.durationMs ? shortDuration(t.durationMs) : ""}</span>}
-		</a>
+			{cols.album && (
+				<span className="row-cell is-text">
+					<SrOnly>Album: </SrOnly>
+					{t.albumName ?? ""}
+				</span>
+			)}
+			{cols.plays && (
+				<span className="row-cell">
+					{t.count !== undefined && (
+						<>
+							{num(t.count)}
+							<SrOnly> plays</SrOnly>
+						</>
+					)}
+				</span>
+			)}
+			{cols.time && (
+				<span className="row-cell">
+					{t.durationMs ? (
+						<>
+							<SrOnly>listened </SrOnly>
+							{shortDuration(t.durationMs)}
+						</>
+					) : null}
+				</span>
+			)}
+		</li>
 	);
 }
 
@@ -348,7 +425,7 @@ export function RowHeader({ cols }: { cols: Columns }) {
 			<span>Title</span>
 			{cols.album && <span>Album</span>}
 			{cols.plays && <span className="row-cell">Plays</span>}
-			{cols.time && <span className="row-cell">Time</span>}
+			{cols.time && <span className="row-cell">Listened</span>}
 		</div>
 	);
 }
@@ -356,54 +433,88 @@ export function RowHeader({ cols }: { cols: Columns }) {
 /** Genre tile: a link that lists the artists tagged with this genre. */
 export function GenreTile({ g, tone }: { g: TopGenre; tone: Tone }) {
 	return (
-		<a
-			className="genre-tile"
-			href={`#/artists?genre=${encodeURIComponent(g.name)}`}
-			style={{ background: tone.bg, color: tone.ink }}
-			aria-label={`${g.name}, ${Math.round(g.share * 100)} percent of plays. Show its artists`}
-		>
-			<span className="genre-name">{g.name}</span>
-			<span className="genre-share">{Math.round(g.share * 100)}%</span>
-		</a>
+		<li>
+			<a
+				className="genre-tile"
+				href={`#/artists?genre=${encodeURIComponent(g.name)}`}
+				style={{ background: tone.bg, color: tone.ink }}
+			>
+				<span className="genre-name">{g.name}</span>
+				<span className="genre-share">
+					{Math.round(g.share * 100)}%<SrOnly> of plays. Show its artists</SrOnly>
+				</span>
+			</a>
+		</li>
 	);
 }
 
 /**
- * Two-way switch for what lists are ranked by. Disabled with a reason when
- * the source can't rank by time, instead of silently doing nothing.
+ * Single choice from a few options: native radio buttons, styled as chips or
+ * segments. One tab stop, arrow keys move and choose (APG radio group), the
+ * chosen option shows a check mark so its state isn't carried by colour
+ * alone (Material 3 filter chips and segmented buttons).
+ * When a choice isn't available, the reason is visible text tied to the
+ * group, not a tooltip only a mouse can reach.
  */
-export function Segmented<T extends string>({
-	label,
+export function Choice<T extends string>({
+	legend,
+	hideLegend,
 	value,
 	options,
 	onChange,
-	disabledReason,
+	variant,
+	unavailable,
+	className,
 }: {
-	label: string;
+	legend: string;
+	hideLegend?: boolean;
 	value: T;
-	options: { value: T; label: string }[];
+	options: { value: T; label: string; title?: string }[];
 	onChange: (v: T) => void;
-	disabledReason?: string;
+	variant: "chips" | "segmented";
+	/** Options that can't be chosen right now, with the reason shown under the group. */
+	unavailable?: { values: T[]; reason: string };
+	className?: string;
 }) {
+	const name = useId();
+	const whyId = `${name}-why`;
 	return (
-		<fieldset className="segmented" disabled={!!disabledReason} title={disabledReason}>
-			<legend className="segmented-label">{label}</legend>
-			{options.map((o) => (
-				<button
-					key={o.value}
-					type="button"
-					aria-pressed={o.value === value}
-					className={o.value === value ? "is-on" : ""}
-					onClick={() => onChange(o.value)}
-				>
-					{o.label}
-				</button>
-			))}
+		<fieldset
+			className={`choice is-${variant}${className ? ` ${className}` : ""}`}
+			aria-describedby={unavailable ? whyId : undefined}
+		>
+			<legend className={hideLegend ? "sr-only" : "choice-legend"}>{legend}</legend>
+			<span className="choice-options">
+				{options.map((o) => {
+					const off = unavailable?.values.includes(o.value) ?? false;
+					return (
+						<label key={o.value} className={`choice-opt${off ? " is-off" : ""}`}>
+							<input
+								type="radio"
+								name={name}
+								value={o.value}
+								checked={o.value === value}
+								disabled={off}
+								onChange={() => onChange(o.value)}
+							/>
+							<span className="choice-face">
+								{o.value === value && <Icon name="check" size={16} />}
+								{o.label}
+							</span>
+						</label>
+					);
+				})}
+			</span>
+			{unavailable && (
+				<span id={whyId} className="choice-why">
+					{unavailable.reason}
+				</span>
+			)}
 		</fieldset>
 	);
 }
 
-/** Vertical bars on one scale; the peak is Mint, everything else one neutral. */
+/** Vertical bars on one scale; the peak is Mint, everything else one neutral. Read through the data table. */
 export function Bars({
 	values,
 	labels,
@@ -411,7 +522,7 @@ export function Bars({
 	tip,
 }: {
 	values: number[];
-	/** Accessible name per bar. */
+	/** Name per bar (used in the tooltip). */
 	labels: string[];
 	/** Axis text per bar; empty string = no tick. */
 	ticks: string[];
@@ -420,9 +531,13 @@ export function Bars({
 	const max = Math.max(1, ...values);
 	const peak = values.indexOf(Math.max(...values));
 	return (
-		<div className="bars" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, var(--mark)))` }}>
+		<div
+			className="bars"
+			aria-hidden="true"
+			style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, var(--mark)))` }}
+		>
 			{values.map((v, i) => (
-				<div key={labels[i]} className="bar-col" title={tip(i)} role="img" aria-label={tip(i)}>
+				<div key={labels[i]} className="bar-col" title={tip(i)}>
 					<div className="bar-track">
 						<div className={`bar${i === peak && v > 0 ? " is-peak" : ""}`} style={{ height: `${(v / max) * 100}%` }} />
 					</div>
@@ -452,9 +567,9 @@ export function HBars({
 	const max = Math.max(1, ...values);
 	const peak = values.indexOf(Math.max(...values));
 	return (
-		<div className="hbars">
+		<div className="hbars" aria-hidden="true">
 			{values.map((v, i) => (
-				<div key={labels[i]} className="hbar-row" title={tip(i)} role="img" aria-label={tip(i)}>
+				<div key={labels[i]} className="hbar-row" title={tip(i)}>
 					<span className="hbar-label">{labels[i]}</span>
 					<span className="hbar-track">
 						<span className={`hbar${i === peak && v > 0 ? " is-peak" : ""}`} style={{ width: `${(v / max) * 100}%` }} />
@@ -463,5 +578,70 @@ export function HBars({
 				</div>
 			))}
 		</div>
+	);
+}
+
+/**
+ * Chart wrapper: a figure with its heading and one-line summary, plus a
+ * "Show as table" toggle with the exact numbers (W3C complex images: give
+ * the data in text, visible to everyone).
+ */
+export function ChartFigure({
+	title,
+	summary,
+	rows,
+	head,
+	children,
+}: {
+	title: string;
+	summary?: ReactNode;
+	/** [label, value] pairs for the table. */
+	rows?: [string, string][];
+	head?: [string, string];
+	children: ReactNode;
+}) {
+	const [table, setTable] = useState(false);
+	const id = useId();
+	return (
+		<figure className="panel chart" aria-labelledby={`${id}-t`}>
+			<div className="panel-head">
+				<h3 id={`${id}-t`}>{title}</h3>
+				{summary && <span className="panel-aside">{summary}</span>}
+			</div>
+			{children}
+			{rows && rows.length > 0 && (
+				<>
+					<button
+						type="button"
+						className="text-link chart-toggle"
+						aria-expanded={table}
+						aria-controls={`${id}-d`}
+						onClick={() => setTable(!table)}
+					>
+						<Icon name="table" size={16} />
+						{table ? "Hide table" : "Show as table"}
+					</button>
+					<div id={`${id}-d`} hidden={!table}>
+						<table className="data-table">
+							<caption className="sr-only">{title}</caption>
+							<thead>
+								<tr>
+									<th scope="col">{head?.[0] ?? "Item"}</th>
+									<th scope="col">{head?.[1] ?? "Value"}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{rows.map(([k, v]) => (
+									<tr key={k}>
+										<th scope="row">{k}</th>
+										<td>{v}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				</>
+			)}
+		</figure>
 	);
 }

@@ -23,6 +23,8 @@ import {
 	ArtistCard,
 	ago,
 	Bars,
+	ChartFigure,
+	Choice,
 	type Columns,
 	duration,
 	formatDelta,
@@ -31,10 +33,11 @@ import {
 	HBars,
 	Icon,
 	Loaded,
+	NEW_TAB,
 	num,
 	RowHeader,
-	Segmented,
 	Shelf,
+	SrOnly,
 	TrackRow,
 } from "./components";
 import {
@@ -74,20 +77,25 @@ function EmptyPeriod() {
 
 /* ---------------- Rank switch ---------------- */
 
-/** Plays vs. listening time, placed next to every ranked list it affects. */
+/**
+ * Plays vs. listening time, next to every ranked list it affects. When the
+ * source can't rank by time, "Time" stays visible but unavailable and the
+ * reason is written under it.
+ */
 export function RankSwitch() {
 	const { rank, setRank, provider, providerId } = useApp();
 	const reason = provider.rankByMinutes()
 		? undefined
 		: providerId === "statsfm"
-			? "Ranking by time needs stats.fm Plus"
-			: `${provider.name} doesn't record listening time`;
+			? "Time needs stats.fm Plus"
+			: `${provider.name} doesn't record time`;
 	return (
-		<Segmented
-			label="Rank by"
+		<Choice
+			variant="segmented"
+			legend="Rank by"
 			value={rank}
 			onChange={setRank}
-			disabledReason={reason}
+			unavailable={reason ? { values: ["minutes"], reason } : undefined}
 			options={[
 				{ value: "streams", label: "Plays" },
 				{ value: "minutes", label: "Time" },
@@ -110,21 +118,24 @@ function Hero() {
 	return (
 		<header className="hero">
 			{top ? (
-				<a
-					className="hero-art"
-					href={spotifyHref(top.uri, top.name)}
-					target="_blank"
-					rel="noreferrer noopener"
-					aria-label={`Open ${top.name} in Spotify`}
-				>
+				<a className="hero-art" href={spotifyHref(top.uri, top.name)} target="_blank" rel="noreferrer noopener">
 					<Art src={top.image} name={top.name} round />
+					<SrOnly>
+						{top.name}
+						{NEW_TAB}
+					</SrOnly>
 				</a>
 			) : (
 				<span className="hero-art skeleton is-round" />
 			)}
 			<div className="hero-text">
-				<span className="kicker">Top artist · {PERIOD_LABELS[periodId]}</span>
-				<h1 className="hero-title">{top?.name ?? " "}</h1>
+				<h1 className="hero-title">
+					<span className="kicker">
+						Top artist · {PERIOD_LABELS[periodId]}
+						<SrOnly>: </SrOnly>
+					</span>
+					{top?.name ?? " "}
+				</h1>
 				{top && (
 					<p className="hero-meta">
 						{top.count !== undefined ? `${num(top.count)} plays` : "#1 of your artists"}
@@ -244,11 +255,11 @@ function ArtistGrid({ limit, genre }: { limit: number; genre?: string }) {
 			{(d) => {
 				const list = genre ? d.filter((a) => a.genres?.includes(genre)).map((a, i) => ({ ...a, rank: i + 1 })) : d;
 				return (
-					<div className="grid">
+					<ol className="grid">
 						{list.map((a) => (
 							<ArtistCard key={a.uri + a.rank} a={a} />
 						))}
-					</div>
+					</ol>
 				);
 			}}
 		</Loaded>
@@ -260,11 +271,11 @@ function AlbumGrid({ limit }: { limit: number }) {
 	return (
 		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<div className="grid skeleton-row" />}>
 			{(d) => (
-				<div className="grid">
+				<ol className="grid">
 					{d.map((a) => (
 						<AlbumCard key={a.uri + a.rank} a={a} />
 					))}
-				</div>
+				</ol>
 			)}
 		</Loaded>
 	);
@@ -286,17 +297,19 @@ function TrackList({ limit, compact }: { limit: number; compact?: boolean }) {
 				const top = Math.max(1, ...d.map(measure));
 				const hasMeasure = d.some((t) => measure(t) > 0);
 				return (
-					<div className="rows">
+					<div className="rank-list">
 						<RowHeader cols={cols} />
-						{d.map((t, i) => (
-							<TrackRow
-								key={t.uri + t.rank}
-								t={t}
-								cols={cols}
-								// Without counts (stats.fm Free) the rank is all we know: bars step down by position.
-								share={hasMeasure ? measure(t) / top : 1 - i / Math.max(d.length, 1)}
-							/>
-						))}
+						<ol className="rows">
+							{d.map((t, i) => (
+								<TrackRow
+									key={t.uri + t.rank}
+									t={t}
+									cols={cols}
+									// Without counts (stats.fm Free) the rank is all we know: bars step down by position.
+									share={hasMeasure ? measure(t) / top : 1 - i / Math.max(d.length, 1)}
+								/>
+							))}
+						</ol>
 					</div>
 				);
 			}}
@@ -347,11 +360,11 @@ function GenreGrid({ limit }: { limit: number }) {
 			{(d) => {
 				const tones = tonesFor(d.map((g) => g.name));
 				return (
-					<div className="genres">
+					<ol className="genres">
 						{d.map((g, i) => (
 							<GenreTile key={g.name} g={g} tone={tones[i]} />
 						))}
-					</div>
+					</ol>
 				);
 			}}
 		</Loaded>
@@ -384,60 +397,62 @@ function HourChart() {
 	const [h24] = useSetting("use24HourTime");
 	const r = useRhythm();
 	const q = useStat<Buckets>("hourly", { window: r.win });
-	const c = q.data?.counts;
-	const peak = c?.some((v) => v > 0) ? c.indexOf(Math.max(...c)) : -1;
+	const b = q.data;
+	const peak = b?.counts.some((v) => v > 0) ? b.counts.indexOf(Math.max(...b.counts)) : -1;
+	const cell = (h: number) =>
+		b ? `${playsText(b.counts[h])}${b.durationMs[h] ? `, ${duration(b.durationMs[h])}` : ""}` : "";
 	return (
-		<div className="panel">
-			<div className="panel-head">
-				<h3>Time of day</h3>
-				{peak >= 0 && <span className="panel-aside">Busiest at {formatHour(peak, h24)}</span>}
-			</div>
-			<Loaded q={q} empty={(b) => b.counts.every((v) => v === 0)} skeleton={<div className="skeleton chart" />}>
-				{(b) => (
+		<ChartFigure
+			title="Time of day"
+			summary={peak >= 0 && `Busiest at ${formatHour(peak, h24)}`}
+			head={["Hour", "Plays"]}
+			rows={b?.counts.map((_, h) => [formatHour(h, h24), cell(h)])}
+		>
+			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<div className="skeleton chart" />}>
+				{(d) => (
 					<>
 						<Bars
-							values={b.counts}
-							labels={b.counts.map((_, h) => formatHour(h, h24))}
-							ticks={b.counts.map((_, h) => (h % 6 === 0 ? formatHour(h, h24) : ""))}
-							tip={(h) =>
-								`${formatHour(h, h24)}: ${playsText(b.counts[h])}${b.durationMs[h] ? `, ${duration(b.durationMs[h])}` : ""}`
-							}
+							values={d.counts}
+							labels={d.counts.map((_, h) => formatHour(h, h24))}
+							ticks={d.counts.map((_, h) => (h % 6 === 0 ? formatHour(h, h24) : ""))}
+							tip={(h) => `${formatHour(h, h24)}: ${cell(h)}`}
 						/>
-						{b.partial && <p className="note">Based on your most recent scrobbles only.</p>}
+						{d.partial && <p className="note">Based on your most recent scrobbles only.</p>}
 					</>
 				)}
 			</Loaded>
-		</div>
+		</ChartFigure>
 	);
 }
 
 function WeekdayChart() {
 	const r = useRhythm();
 	const q = useStat<Buckets>("weekday", { window: r.win });
-	const c = q.data?.counts;
-	const peak = c?.some((v) => v > 0) ? c.indexOf(Math.max(...c)) : -1;
+	const b = q.data;
+	const peak = b?.counts.some((v) => v > 0) ? b.counts.indexOf(Math.max(...b.counts)) : -1;
+	const cell = (i: number) =>
+		b ? `${playsText(b.counts[i])}${b.durationMs[i] ? `, ${duration(b.durationMs[i])}` : ""}` : "";
 	return (
-		<div className="panel">
-			<div className="panel-head">
-				<h3>Day of the week</h3>
-				{peak >= 0 && <span className="panel-aside">Busiest on {WEEKDAYS[peak]}</span>}
-			</div>
-			<Loaded q={q} empty={(b) => b.counts.every((v) => v === 0)} skeleton={<div className="skeleton chart" />}>
-				{(b) => (
+		<ChartFigure
+			title="Day of the week"
+			summary={peak >= 0 && `Busiest on ${WEEKDAYS[peak]}`}
+			head={["Day", "Plays"]}
+			rows={b?.counts.map((_, i) => [WEEKDAYS[i], cell(i)])}
+		>
+			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<div className="skeleton chart" />}>
+				{(d) => (
 					<>
 						<HBars
-							values={b.counts}
-							labels={WEEKDAYS.map((d) => d.slice(0, 3))}
-							value={(i) => num(b.counts[i])}
-							tip={(i) =>
-								`${WEEKDAYS[i]}: ${playsText(b.counts[i])}${b.durationMs[i] ? `, ${duration(b.durationMs[i])}` : ""}`
-							}
+							values={d.counts}
+							labels={WEEKDAYS.map((w) => w.slice(0, 3))}
+							value={(i) => num(d.counts[i])}
+							tip={(i) => `${WEEKDAYS[i]}: ${cell(i)}`}
 						/>
-						{b.partial && <p className="note">Based on your most recent scrobbles only.</p>}
+						{d.partial && <p className="note">Based on your most recent scrobbles only.</p>}
 					</>
 				)}
 			</Loaded>
-		</div>
+		</ChartFigure>
 	);
 }
 
@@ -458,7 +473,7 @@ function CalScroll({ children }: { children: ReactNode }) {
 		if (el) el.scrollLeft = el.scrollWidth;
 	}, []);
 	return (
-		<div className="cal-block" ref={ref}>
+		<div className="cal-block" ref={ref} aria-hidden="true">
 			{children}
 		</div>
 	);
@@ -586,25 +601,29 @@ function RecentList({ limit }: { limit: number }) {
 	return (
 		<Loaded q={q} empty={isEmpty} emptyText="Nothing played yet." skeleton={<div className="skeleton tall" />}>
 			{(d) => (
-				<div className="rows">
+				<ol className="rows">
 					{d.map((p) => (
-						<a
-							key={`${p.uri}${p.playedAt}`}
-							className="row is-recent"
-							href={spotifyHref(p.uri, `${p.name} ${p.artistName}`)}
-							target="_blank"
-							rel="noreferrer noopener"
-							aria-label={`${p.name} by ${p.artistName}, ${ago(p.playedAt)}. Opens in Spotify`}
-						>
+						<li key={`${p.uri}${p.playedAt}`} className="row is-recent">
 							<Art src={p.image} name={p.name} />
 							<span className="row-main">
-								<span className="row-title">{p.name}</span>
+								<a
+									className="row-title row-link"
+									href={spotifyHref(p.uri, `${p.name} ${p.artistName}`)}
+									target="_blank"
+									rel="noreferrer noopener"
+								>
+									{p.name}
+									<SrOnly>{NEW_TAB}</SrOnly>
+								</a>
 								<span className="row-sub">{p.artistName}</span>
 							</span>
-							<span className="row-cell">{ago(p.playedAt)}</span>
-						</a>
+							<span className="row-cell">
+								<SrOnly>played </SrOnly>
+								{ago(p.playedAt)}
+							</span>
+						</li>
 					))}
-				</div>
+				</ol>
 			)}
 		</Loaded>
 	);
@@ -636,9 +655,9 @@ function MonthNotice() {
 		setDismissed(key);
 	};
 	return (
-		<div className="notice" role="status">
+		<section className="notice" aria-labelledby="recap-title">
 			<span>
-				<strong>{month} is done.</strong> See what you played most.
+				<strong id="recap-title">{month} is done.</strong> See what you played most.
 			</span>
 			<span className="notice-actions">
 				<button
@@ -655,7 +674,7 @@ function MonthNotice() {
 					<Icon name="close" size={18} />
 				</button>
 			</span>
-		</div>
+		</section>
 	);
 }
 
@@ -700,9 +719,11 @@ export function HomeView() {
 	const hasRhythm = useSupports("hourly");
 	return (
 		<>
+			<div className="notice-slot">
+				<MonthNotice />
+			</div>
 			<Hero />
 			<div className="content">
-				<MonthNotice />
 				<StatTiles />
 				<HomeArtists />
 				<HomeTracks />
@@ -745,8 +766,13 @@ function Page({
 		<>
 			<header className="page-head">
 				<div>
-					<span className="kicker">{kicker ?? PERIOD_LABELS[periodId]}</span>
-					<h1 className={`page-title${titleIsName ? " is-genre" : ""}`}>{title}</h1>
+					<h1 className="page-title">
+						<span className="kicker">
+							{kicker ?? PERIOD_LABELS[periodId]}
+							<SrOnly>: </SrOnly>
+						</span>
+						<span className={titleIsName ? "is-genre" : undefined}>{title}</span>
+					</h1>
 				</div>
 				{aside}
 			</header>
@@ -779,29 +805,68 @@ export function ArtistsView({ genre }: { genre?: string }) {
 	);
 }
 
-export const AlbumsView = () => (
-	<Page title="Albums" aside={<RankSwitch />}>
-		<AlbumGrid limit={50} />
-	</Page>
-);
-
-export const GenresView = () => (
-	<Page title="Genres">
-		<p className="note">Pick a genre to see its artists.</p>
-		<GenreGrid limit={50} />
-	</Page>
-);
-
-export const TimesView = () => (
-	<Page title="Listening times">
-		<RhythmNote />
-		<div className="two-col">
-			<HourChart />
-			<WeekdayChart />
+/**
+ * Pages stay in the navigation for every source; when the source can't fill
+ * one, the page says so and offers the way out instead of disappearing.
+ */
+function Unavailable({ what }: { what: string }) {
+	const { provider } = useApp();
+	return (
+		<div className="empty-page">
+			<p>
+				{provider.name} doesn't share {what}.
+			</p>
+			<a className="btn-outline is-small" href="#/sources">
+				Choose another source
+			</a>
 		</div>
-		<Calendar />
-	</Page>
-);
+	);
+}
+
+export function AlbumsView() {
+	const ok = useSupports("topAlbums");
+	return (
+		<Page title="Albums" aside={ok && <RankSwitch />}>
+			{ok ? <AlbumGrid limit={50} /> : <Unavailable what="albums" />}
+		</Page>
+	);
+}
+
+export function GenresView() {
+	const ok = useSupports("topGenres");
+	return (
+		<Page title="Genres">
+			{ok ? (
+				<>
+					<p className="note">Pick a genre to see its artists.</p>
+					<GenreGrid limit={50} />
+				</>
+			) : (
+				<Unavailable what="genres" />
+			)}
+		</Page>
+	);
+}
+
+export function TimesView() {
+	const ok = useSupports("hourly");
+	return (
+		<Page title="Listening times">
+			{ok ? (
+				<>
+					<RhythmNote />
+					<div className="two-col">
+						<HourChart />
+						<WeekdayChart />
+					</div>
+					<Calendar />
+				</>
+			) : (
+				<Unavailable what="listening times" />
+			)}
+		</Page>
+	);
+}
 
 export const HistoryView = () => (
 	<Page title="History" kicker="Latest first">

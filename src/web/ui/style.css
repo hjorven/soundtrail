@@ -307,30 +307,6 @@ fieldset {
 	border-bottom: 1px solid var(--line);
 	background: var(--panel);
 }
-.chips {
-	display: flex;
-	gap: 6px;
-	overflow-x: auto;
-	scrollbar-width: none;
-}
-.chip {
-	flex: none;
-	min-height: 32px;
-	padding: 0 14px;
-	border: 0;
-	border-radius: 999px;
-	background: var(--elev);
-	font-size: 0.875rem;
-	cursor: pointer;
-}
-.chip:hover {
-	background: var(--hover);
-}
-.chip[aria-pressed="true"] {
-	background: var(--accent);
-	color: var(--bg);
-	font-weight: 700;
-}
 
 .switch-wrap {
 	position: relative;
@@ -598,9 +574,6 @@ fieldset {
 	padding: 12px;
 	border-radius: var(--radius);
 }
-.card:hover {
-	background: var(--elev);
-}
 .card-art {
 	position: relative;
 	display: block;
@@ -649,10 +622,6 @@ fieldset {
 	background: var(--bg);
 	color: var(--text);
 	visibility: hidden;
-}
-.card:hover .open-badge,
-.card:focus-visible .open-badge {
-	visibility: visible;
 }
 
 .art {
@@ -762,51 +731,6 @@ fieldset {
 
 /* ---------- segmented ---------- */
 
-.segmented {
-	display: inline-flex;
-	align-items: center;
-	gap: 2px;
-	padding: 2px;
-	border-radius: 999px;
-	background: var(--elev);
-}
-.segmented-label {
-	float: left;
-	padding: 0 8px 0 10px;
-	color: var(--sub);
-	font-size: 0.8125rem;
-	font-weight: 700;
-}
-.segmented button {
-	min-height: 28px;
-	padding: 0 12px;
-	border: 0;
-	border-radius: 999px;
-	background: none;
-	color: var(--sub);
-	font-size: 0.8125rem;
-	font-weight: 700;
-	cursor: pointer;
-}
-.segmented button:hover {
-	color: var(--text);
-}
-.segmented button.is-on {
-	background: var(--accent);
-	color: var(--bg);
-}
-.segmented:disabled,
-.segmented:disabled button {
-	cursor: not-allowed;
-}
-.segmented:disabled button {
-	color: var(--bar);
-}
-.segmented:disabled button.is-on {
-	background: var(--hover);
-	color: var(--sub);
-}
-
 /* ---------- genres ---------- */
 
 .genres {
@@ -823,10 +747,6 @@ fieldset {
 	border-radius: var(--radius-tile);
 }
 /* A tile is a link: hover shows an outline in the text colour, not a lift or a shadow. */
-.genre-tile:hover {
-	outline: 2px solid var(--text);
-	outline-offset: 2px;
-}
 .genre-name {
 	font-size: 1.125rem;
 	font-weight: 800;
@@ -1157,11 +1077,6 @@ fieldset {
 .field input:hover {
 	border-color: var(--text);
 }
-.field input:focus-visible {
-	border-color: var(--accent);
-	outline: 1px solid var(--accent);
-	outline-offset: 0;
-}
 .steps {
 	display: grid;
 	gap: 6px;
@@ -1283,38 +1198,6 @@ fieldset {
 	color: var(--sub);
 	cursor: progress;
 }
-.switch {
-	position: relative;
-	flex: none;
-	width: 44px;
-	height: 24px;
-	border: 0;
-	border-radius: 999px;
-	background: var(--sub);
-	cursor: pointer;
-}
-.switch span {
-	position: absolute;
-	top: 3px;
-	left: 3px;
-	width: 18px;
-	height: 18px;
-	border-radius: 50%;
-	background: var(--bg);
-}
-.switch[aria-checked="true"] {
-	background: var(--accent);
-}
-.switch[aria-checked="true"] span {
-	transform: translateX(20px);
-}
-.switch:disabled {
-	background: var(--hover);
-	cursor: not-allowed;
-}
-.switch:disabled span {
-	background: var(--sub);
-}
 
 /* ---------- welcome ---------- */
 
@@ -1357,23 +1240,12 @@ fieldset {
 	background: var(--elev);
 	text-align: left;
 }
-.welcome-card:hover {
-	border-color: var(--text);
-}
 .welcome-card strong {
 	font-size: 1.375rem;
 	font-weight: 900;
 }
 .welcome-card span {
 	color: var(--sub);
-}
-.welcome-card .welcome-go {
-	display: inline-flex;
-	align-items: center;
-	gap: 2px;
-	margin-top: auto;
-	color: var(--accent);
-	font-weight: 700;
 }
 .credit {
 	color: var(--text);
@@ -1402,18 +1274,6 @@ fieldset {
 	border-radius: 50%;
 }
 /* Data being refreshed stays readable; a quiet label says it's updating. */
-.loaded {
-	position: relative;
-}
-.loaded.is-updating::after {
-	content: "Updating";
-	position: absolute;
-	top: -30px;
-	right: 0;
-	color: var(--sub);
-	font-size: 0.75rem;
-	font-weight: 700;
-}
 
 /* ---------- footer ---------- */
 
@@ -1432,16 +1292,15 @@ fieldset {
 	text-decoration: underline;
 }
 
-.bottom-nav,
-.sheet-backdrop {
+.bottom-nav {
 	display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.switch span {
+	.switch::after {
 		transition: transform 0.15s;
 	}
-	.chip,
+	.choice-face,
 	.btn,
 	.btn-outline,
 	.card,
@@ -1487,6 +1346,8 @@ fieldset {
 	/* The chip row runs to the screen edge so it reads as scrollable. */
 	.chips {
 		flex: 1;
+	}
+	.chips .choice-options {
 		padding-right: 8px;
 	}
 	.switch-wrap {
@@ -1590,42 +1451,15 @@ fieldset {
 		font-weight: 700;
 		cursor: pointer;
 	}
-	.bottom-nav [aria-current="page"] {
-		color: var(--text);
-	}
-	.bottom-nav [aria-current="page"] svg {
-		color: var(--accent);
-	}
-	/* Invisible catcher: tapping outside the sheet closes it. No dimming layer. */
-	.sheet-backdrop {
-		display: block;
-		position: fixed;
-		inset: 0;
-		z-index: 19;
-	}
-	.sheet {
-		position: fixed;
-		right: 0;
-		bottom: calc(65px + env(safe-area-inset-bottom));
-		left: 0;
+	/* Active tab: the same outline icon on a Mint pill, label in Paper. */
+	.nav-pill {
 		display: grid;
-		padding: 8px;
-		border-top: 1px solid var(--line);
-		border-radius: 12px 12px 0 0;
-		background: var(--elev);
+		place-items: center;
+		width: 56px;
+		height: 30px;
+		border-radius: 999px;
 	}
-	.sheet-item {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		min-height: 52px;
-		padding: 0 12px;
-		border-radius: 8px;
-		color: var(--sub);
-		font-weight: 700;
-	}
-	.sheet-item[aria-current="page"] {
-		background: var(--hover);
+	.bottom-nav [aria-current="page"] {
 		color: var(--text);
 	}
 }
@@ -1641,4 +1475,627 @@ fieldset {
 	z-index: 1;
 	padding-right: 4px;
 	background: var(--elev);
+}
+
+/* =====================================================================
+ * Interaction patterns (researched against Material 3, Apple HIG, GOV.UK,
+ * W3C WAI-ARIA APG and WCAG 2.2; the brand book lists the sources).
+ * ===================================================================== */
+
+/* Text for screen readers only. */
+.sr-only {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* Hidden until reached by keyboard, then the first thing on screen. */
+.skip-link {
+	position: fixed;
+	top: 8px;
+	left: 8px;
+	z-index: 100;
+	padding: 10px 16px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--text);
+	color: var(--bg);
+	font-weight: 700;
+	transform: translateY(-200%);
+}
+.skip-link:focus-visible {
+	transform: none;
+}
+.main:focus {
+	outline: none;
+}
+
+/* Focus on Mint surfaces: a Paper ring, because a Mint ring would vanish. */
+.btn:focus-visible,
+.badge:focus-visible,
+.choice-opt input:checked:focus-visible + .choice-face {
+	outline-color: var(--text);
+}
+
+/* Kicker inside a heading (GOV.UK caption): small and quiet above the title. */
+h1 .kicker {
+	display: block;
+	margin-bottom: 4px;
+	letter-spacing: 0;
+	line-height: 1.3;
+}
+.page-title .is-genre {
+	text-transform: capitalize;
+}
+
+/* ---------- single choice: radio buttons as chips or segments ---------- */
+
+.choice {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	min-width: 0;
+}
+.choice-legend {
+	float: left;
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+.choice-options {
+	display: flex;
+	gap: 6px;
+	min-width: 0;
+}
+.choice-opt {
+	position: relative;
+	flex: none;
+	cursor: pointer;
+}
+/* The real radio sits under the face: it keeps focus, arrow keys and form semantics. */
+.choice-opt input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: inherit;
+}
+.choice-face {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 32px;
+	padding: 0 14px;
+	border-radius: 999px;
+	background: var(--elev);
+	font-size: 0.875rem;
+	white-space: nowrap;
+}
+.choice-opt:hover .choice-face {
+	background: var(--hover);
+}
+.choice-opt input:checked + .choice-face {
+	padding-left: 10px;
+	background: var(--accent);
+	color: var(--bg);
+	font-weight: 700;
+}
+.choice-opt input:focus-visible + .choice-face {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.choice-opt.is-off {
+	cursor: not-allowed;
+}
+.choice-opt.is-off .choice-face {
+	background: none;
+	color: var(--bar);
+	text-decoration: line-through;
+}
+.choice-why {
+	color: var(--sub);
+	font-size: 0.75rem;
+}
+
+/* Segmented: the options share one track. */
+.choice.is-segmented .choice-options {
+	gap: 2px;
+	padding: 2px;
+	border-radius: 999px;
+	background: var(--elev);
+}
+.choice.is-segmented .choice-face {
+	min-height: 28px;
+	padding: 0 12px;
+	background: none;
+	font-size: 0.8125rem;
+	font-weight: 700;
+	color: var(--sub);
+}
+.choice.is-segmented .choice-opt:hover .choice-face {
+	color: var(--text);
+}
+.choice.is-segmented .choice-opt input:checked + .choice-face {
+	padding-left: 8px;
+	background: var(--accent);
+	color: var(--bg);
+}
+.choice.is-row {
+	justify-content: space-between;
+	width: 100%;
+}
+.choice.is-row .choice-legend {
+	color: var(--text);
+	font-size: 1rem;
+	font-weight: 400;
+}
+
+/* Period row: one line that scrolls sideways when it doesn't fit. */
+.chips {
+	flex: 1;
+	overflow: hidden;
+}
+.chips .choice-options {
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+/* ---------- radio list (active source) ---------- */
+
+.library-head h2 {
+	font-size: 1rem;
+	font-weight: 700;
+	color: var(--sub);
+}
+.radio-list {
+	display: grid;
+	gap: 2px;
+}
+.radio-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 12px;
+	border-radius: 6px;
+	cursor: pointer;
+}
+.radio-row:hover {
+	background: var(--elev);
+}
+/* A real radio: a ring, and a Mint dot inside when chosen. */
+.radio-row input {
+	appearance: none;
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	margin: 0;
+	border: 2px solid var(--sub);
+	border-radius: 50%;
+	cursor: inherit;
+}
+.radio-row input::after {
+	content: "";
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--accent);
+	transform: scale(0);
+}
+.radio-row input:checked {
+	border-color: var(--accent);
+}
+.radio-row input:checked::after {
+	transform: scale(1);
+}
+.radio-text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.radio-name {
+	font-weight: 700;
+}
+.radio-sub {
+	color: var(--sub);
+	font-size: 0.8125rem;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* ---------- menu (source switcher) ---------- */
+
+.menu-item {
+	display: grid;
+	grid-template-columns: 16px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	color: inherit;
+}
+.menu-item:focus-visible {
+	outline: none;
+	background: var(--hover);
+	box-shadow: inset 0 0 0 2px var(--accent);
+}
+.menu-check {
+	display: grid;
+	place-items: center;
+	width: 16px;
+	color: var(--accent);
+}
+.menu-text {
+	min-width: 0;
+}
+.menu-sep {
+	height: 1px;
+	margin: 4px 6px;
+	border: 0;
+	background: var(--line);
+}
+.menu-item.is-link {
+	margin-top: 0;
+	border-top: 0;
+	border-radius: 6px;
+}
+
+/* ---------- cards and rows: the title link covers the whole item ---------- */
+
+ol.grid,
+ol.rows,
+ol.genres,
+ul.welcome-cards {
+	margin-block: 0;
+	padding: 0;
+	list-style: none;
+}
+.card {
+	position: relative;
+}
+.card-link::after,
+.row-link::after,
+.welcome-go::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+}
+.card-link:focus-visible,
+.row-link:focus-visible,
+.welcome-go:focus-visible {
+	outline: none;
+}
+.card:hover,
+.card:has(.card-link:focus-visible),
+.row:has(.row-link:focus-visible) {
+	background: var(--elev);
+}
+.card:has(.card-link:focus-visible),
+.row:has(.row-link:focus-visible),
+.welcome-card:has(.welcome-go:focus-visible) {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.card:hover .open-badge,
+.card:has(.card-link:focus-visible) .open-badge {
+	visibility: visible;
+}
+.card-link {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.row {
+	position: relative;
+}
+.row-link {
+	display: block;
+}
+.rank-list {
+	margin-inline: -12px;
+}
+.rank-list .rows {
+	margin-inline: 0;
+}
+
+/* ---------- genre tiles: hover underlines the name (outline is for focus) ---------- */
+
+.genre-tile:hover .genre-name {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+/* ---------- welcome cards ---------- */
+
+.welcome-card {
+	position: relative;
+}
+.welcome-card:hover {
+	border-color: var(--text);
+}
+.welcome-card .welcome-go {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	margin-top: auto;
+	color: var(--accent);
+	font-weight: 700;
+}
+
+/* ---------- charts: figure + data table ---------- */
+
+figure.chart {
+	margin: 0;
+}
+.chart-toggle {
+	gap: 6px;
+	margin-top: 10px;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+.data-table {
+	width: 100%;
+	margin-top: 8px;
+	border-collapse: collapse;
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+.data-table th,
+.data-table td {
+	padding: 6px 4px;
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+}
+.data-table td {
+	text-align: right;
+	color: var(--sub);
+}
+.data-table thead th {
+	color: var(--sub);
+	font-weight: 700;
+}
+.data-table thead th:last-child {
+	text-align: right;
+}
+
+/* ---------- loading ---------- */
+
+.loaded {
+	position: relative;
+}
+.updating {
+	position: absolute;
+	top: -30px;
+	right: 0;
+	color: var(--sub);
+	font-size: 0.75rem;
+	font-weight: 700;
+}
+
+/* ---------- notice + unavailable pages ---------- */
+
+.notice-slot {
+	padding: 16px var(--gutter) 0;
+}
+.notice-slot:empty {
+	display: none;
+}
+.notice-slot .notice {
+	margin: 0;
+}
+.empty-page {
+	display: grid;
+	justify-items: start;
+	gap: 14px;
+	padding: 24px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+}
+
+/* ---------- forms ---------- */
+
+.source-card h2 {
+	margin-bottom: 4px;
+	font-size: 1.25rem;
+	font-weight: 800;
+}
+.field-hint {
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 500;
+}
+.field-error {
+	color: var(--danger);
+	font-size: 0.875rem;
+	font-weight: 700;
+}
+/* Error: a bar at the left edge plus the message, so it's not colour alone. */
+.field.has-error {
+	padding-left: 12px;
+	border-left: 3px solid var(--danger);
+}
+.field.has-error input {
+	border-color: var(--danger);
+}
+.field input:focus-visible {
+	border-color: var(--accent);
+	outline: 2px solid var(--accent);
+	outline-offset: 0;
+}
+.drop-zone {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px;
+	padding: 16px;
+	border: 2px dashed var(--line);
+	border-radius: var(--radius-tile);
+}
+.source-card.is-drop .drop-zone {
+	border-color: var(--accent);
+}
+.confirm-q {
+	float: left;
+	margin-right: 4px;
+	padding: 0;
+}
+
+/* ---------- switch: a real checkbox with role="switch" ---------- */
+
+.option {
+	cursor: pointer;
+}
+.option.is-off {
+	cursor: not-allowed;
+}
+.switch {
+	appearance: none;
+	position: relative;
+	flex: none;
+	width: 44px;
+	height: 24px;
+	margin: 0;
+	border-radius: 999px;
+	background: var(--sub);
+	cursor: inherit;
+}
+.switch::after {
+	content: "";
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: var(--bg);
+}
+.switch:checked {
+	background: var(--accent);
+}
+.switch:checked::after {
+	transform: translateX(20px);
+}
+.switch:checked:focus-visible {
+	outline-color: var(--text);
+}
+.switch:disabled {
+	background: var(--hover);
+}
+.switch:disabled::after {
+	background: var(--sub);
+}
+
+/* ---------- footer ---------- */
+
+.footer-code {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	white-space: nowrap;
+}
+
+/* ---------- sheet (phones): a modal dialog from the bottom edge ---------- */
+
+dialog.sheet {
+	inset: auto 0 0;
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	padding: 8px 8px calc(12px + env(safe-area-inset-bottom));
+	border: 0;
+	border-top: 1px solid var(--line);
+	border-radius: 12px 12px 0 0;
+	background: var(--elev);
+	color: var(--text);
+}
+/* The one translucent colour in Soundtrail: a modal's scrim has to show
+   that the page is still there but locked (NN/g bottom sheets). */
+dialog.sheet::backdrop {
+	background: rgb(11 13 12 / 0.6);
+}
+.sheet-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 4px 4px 8px 12px;
+}
+.sheet-head h2 {
+	font-size: 1rem;
+	font-weight: 800;
+}
+.sheet nav {
+	display: grid;
+}
+.sheet-item {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-height: 52px;
+	padding: 0 12px;
+	border-radius: 8px;
+	color: var(--sub);
+	font-weight: 700;
+}
+.sheet-item[aria-current="page"] {
+	background: var(--hover);
+	color: var(--text);
+}
+
+/* Active tab: filled icon on a Mint pill, label in Paper. */
+.bottom-nav [aria-current="page"] .nav-pill,
+.bottom-nav [data-active] .nav-pill {
+	background: var(--accent);
+	color: var(--bg);
+}
+.bottom-nav [data-active] {
+	color: var(--text);
+}
+
+/* ---------- touch: 44 px targets where fingers are the pointer (Apple 44 pt, WCAG 2.5.5) ---------- */
+
+@media (pointer: coarse) {
+	.choice-face,
+	.source-btn,
+	.btn.is-small,
+	.btn-outline.is-small,
+	.btn-danger.is-small,
+	.badge {
+		min-height: 44px;
+	}
+	.choice.is-segmented .choice-face {
+		min-height: 40px;
+	}
+	.icon-btn {
+		width: 44px;
+		height: 44px;
+	}
+	.text-link,
+	.shelf-more,
+	.chart-toggle {
+		min-height: 44px;
+	}
+}
+
+/* Focused items never hide under the sticky bars (WCAG 2.4.11). */
+.main {
+	scroll-padding-top: 72px;
+}
+@media (max-width: 760px) {
+	html {
+		scroll-padding-top: 72px;
+		scroll-padding-bottom: 88px;
+	}
 }

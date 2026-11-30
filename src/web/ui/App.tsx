@@ -1,23 +1,24 @@
 /**
  * App shell: sidebar, top bar with period and source, page, footer, and the
- * phone tab bar. Placement decisions are commented where they're made.
+ * phone tab bar. Interaction patterns follow WAI-ARIA APG (radio group, menu
+ * button, modal dialog) and Material 3 / Apple HIG navigation; the reasons
+ * are commented where the decision is made.
  */
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { AppStateProvider, useApp } from "../../app/state";
 import { EVENTS, listen } from "../../shared/constants/events";
 import { readLastFmConfig } from "../../shared/providers/lastfm/client";
 import { PERIOD_LABELS, type PeriodId } from "../../shared/providers/periods";
 import { isConnected, PROVIDERS } from "../../shared/providers/registry";
 import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
-import { supports } from "../../shared/providers/types";
 import type { ProviderId } from "../../shared/settings/registry";
 import { BRAND } from "../brand";
-import { Icon, type IconName, Lockup, Logo } from "./components";
+import { Choice, Icon, type IconName, Lockup, Logo, SrOnly } from "./components";
 import { DATA_CHANGED, useLiveRefresh } from "./data";
 import { SourcesView, usePlayCount } from "./sources";
 import { AlbumsView, ArtistsView, GenresView, HistoryView, HomeView, TimesView, TracksView } from "./views";
 
-/** One name per page, the same in the sidebar, the tab bar and the title. */
+/** One name per page, the same in the sidebar, the tab bar and the browser tab. */
 const PAGES = {
 	"": { label: "Home", icon: "home" },
 	tracks: { label: "Tracks", icon: "tracks" },
@@ -50,7 +51,7 @@ function useRoute(): Route {
 	return route;
 }
 
-/** Short chip labels; the full name is in the tooltip and the page kicker. */
+/** Short chip labels; the page heading carries the full name ("Last 4 weeks"). */
 const CHIP: Record<PeriodId, string> = {
 	today: "Today",
 	"this-week": "This week",
@@ -80,43 +81,40 @@ function available(id: ProviderId, count: number | null): boolean {
 
 /* ---------------- Sidebar ---------------- */
 
+/**
+ * Choosing the active source is a single choice among options, not
+ * navigation: radio buttons with a dot (Apple HIG lists: options get a
+ * selection mark, navigation gets a highlight).
+ */
 function SourceList({ count }: { count: number | null }) {
 	const { providerId, setProvider } = useApp();
 	const ids = SOURCE_IDS.filter((id) => available(id, count));
 	return (
 		<div className="library">
 			<div className="library-head">
-				<span>Sources</span>
+				<h2 id="sources-title">Sources</h2>
 				{/* Leads to the Sources page, so it's a "go to" chevron, not a "create here" plus. */}
 				<a className="text-link" href="#/sources">
 					Manage
+					<SrOnly> sources</SrOnly>
 					<Icon name="chevron" size={16} />
 				</a>
 			</div>
 			{ids.length === 0 ? (
 				<p className="note">No source yet.</p>
 			) : (
-				<ul>
+				<fieldset className="radio-list">
+					<legend className="sr-only">Show stats from</legend>
 					{ids.map((id) => (
-						<li key={id}>
-							<button
-								type="button"
-								className="library-item"
-								aria-pressed={providerId === id}
-								onClick={() => setProvider(id)}
-							>
-								{/* Sources aren't data: a neutral glyph, not a data colour. */}
-								<span className="library-glyph" aria-hidden="true">
-									{sourceName(id).charAt(0)}
-								</span>
-								<span className="library-text">
-									<span className="library-name">{sourceName(id)}</span>
-									<span className="library-sub">{sourceDetail(id, count)}</span>
-								</span>
-							</button>
-						</li>
+						<label key={id} className="radio-row">
+							<input type="radio" name="active-source" checked={providerId === id} onChange={() => setProvider(id)} />
+							<span className="radio-text">
+								<span className="radio-name">{sourceName(id)}</span>
+								<span className="radio-sub">{sourceDetail(id, count)}</span>
+							</span>
+						</label>
 					))}
-				</ul>
+				</fieldset>
 			)}
 		</div>
 	);
@@ -124,31 +122,27 @@ function SourceList({ count }: { count: number | null }) {
 
 const NAV: Page[] = ["", "tracks", "artists", "albums", "genres", "times", "history"];
 
-function useNavPages(): Page[] {
-	const { provider } = useApp();
-	// A page the source can't fill isn't offered (Last.fm has no genres).
-	return NAV.filter(
-		(p) =>
-			(p !== "genres" || supports(provider, "topGenres")) &&
-			(p !== "albums" || supports(provider, "topAlbums")) &&
-			(p !== "times" || supports(provider, "hourly")),
-	);
-}
-
+/**
+ * All pages stay in the navigation for every source (Apple: don't hide tabs
+ * when content is unavailable); a page the source can't fill explains why.
+ */
 function Sidebar({ route, count }: { route: Route; count: number | null }) {
-	const pages = useNavPages();
 	return (
 		<aside className="sidebar">
 			<nav className="panel nav" aria-label="Pages">
-				<a className="brand" href="#/" aria-label={`${BRAND.name} home`}>
+				<a className="brand" href="#/">
 					<Lockup />
+					<SrOnly>{BRAND.name} home</SrOnly>
 				</a>
-				{pages.map((p) => (
-					<a key={p} className="nav-item" aria-current={route.page === p ? "page" : undefined} href={`#/${p}`}>
-						<Icon name={PAGES[p].icon} />
-						<span>{PAGES[p].label}</span>
-					</a>
-				))}
+				{NAV.map((p) => {
+					const current = route.page === p;
+					return (
+						<a key={p} className="nav-item" aria-current={current ? "page" : undefined} href={`#/${p}`}>
+							<Icon name={PAGES[p].icon} filled={current} />
+							<span>{PAGES[p].label}</span>
+						</a>
+					);
+				})}
 			</nav>
 			<div className="panel grow">
 				<SourceList count={count} />
@@ -160,75 +154,115 @@ function Sidebar({ route, count }: { route: Route; count: number | null }) {
 /* ---------------- Top bar ---------------- */
 
 /**
- * Source switcher at the right end of the top bar. Its menu drops down and
- * aligns to the trigger's right edge, so it opens into the page instead of
- * past the window. On phones the same list comes up as a sheet from the
- * bottom, where the thumb is.
+ * Source switcher: a menu button (APG). The chevron points down because the
+ * menu opens below; the menu aligns to the button's right edge so it opens
+ * into the page. Keyboard: Enter/Space/↓ open and focus the checked item,
+ * ↑↓ Home End move, Enter/Space choose, Escape and Tab close and return focus.
+ * On phones the same menu sits at the bottom edge, where the thumb is.
  */
 function SourceSwitch({ count }: { count: number | null }) {
 	const { providerId, setProvider } = useApp();
 	const [open, setOpen] = useState(false);
-	const ref = useRef<HTMLDivElement>(null);
+	const wrap = useRef<HTMLDivElement>(null);
+	const button = useRef<HTMLButtonElement>(null);
+	const menu = useRef<HTMLDivElement>(null);
+	const ids = SOURCE_IDS.filter((id) => available(id, count));
+
+	const items = () => [...(menu.current?.querySelectorAll<HTMLElement>("[role^='menuitem']") ?? [])];
+	const close = (refocus: boolean) => {
+		setOpen(false);
+		if (refocus) button.current?.focus();
+	};
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: items() reads the menu that just rendered
 	useEffect(() => {
 		if (!open) return;
-		const close = (e: Event) => {
-			if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+		const all = items();
+		(all.find((el) => el.getAttribute("aria-checked") === "true") ?? all[0])?.focus();
+		const outside = (e: Event) => {
+			if (!wrap.current?.contains(e.target as Node)) setOpen(false);
 		};
-		document.addEventListener("pointerdown", close);
-		document.addEventListener("keydown", close);
-		return () => {
-			document.removeEventListener("pointerdown", close);
-			document.removeEventListener("keydown", close);
-		};
+		document.addEventListener("pointerdown", outside);
+		return () => document.removeEventListener("pointerdown", outside);
 	}, [open]);
-	const ids = SOURCE_IDS.filter((id) => available(id, count));
+
+	const onMenuKey = (e: KeyboardEvent) => {
+		const all = items();
+		const i = all.indexOf(document.activeElement as HTMLElement);
+		const go = (n: number) => {
+			e.preventDefault();
+			all[(n + all.length) % all.length]?.focus();
+		};
+		if (e.key === "ArrowDown") go(i + 1);
+		else if (e.key === "ArrowUp") go(i - 1);
+		else if (e.key === "Home") go(0);
+		else if (e.key === "End") go(all.length - 1);
+		else if (e.key === "Escape") {
+			e.preventDefault();
+			close(true);
+		} else if (e.key === "Tab") setOpen(false);
+	};
+
 	return (
-		<div className="switch-wrap" ref={ref}>
+		<div className="switch-wrap" ref={wrap}>
 			<button
+				ref={button}
 				type="button"
 				className="source-btn"
 				aria-haspopup="menu"
 				aria-expanded={open}
 				onClick={() => setOpen(!open)}
+				onKeyDown={(e) => {
+					if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+						e.preventDefault();
+						setOpen(true);
+					}
+				}}
 			>
 				<span className="source-btn-label">Source</span>
 				{sourceName(providerId)}
-				{/* Points down: the menu opens below the button. */}
 				<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
 					<path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
 				</svg>
 			</button>
 			{open && (
-				<div className="menu" role="menu">
+				<div className="menu" role="menu" aria-label="Show stats from" ref={menu} onKeyDown={onMenuKey}>
 					{ids.map((id) => (
 						<button
 							key={id}
 							type="button"
 							role="menuitemradio"
 							aria-checked={providerId === id}
+							tabIndex={-1}
 							className="menu-item"
 							onClick={() => {
 								setProvider(id);
-								setOpen(false);
+								close(true);
 							}}
 						>
-							<span>
+							{/* Leading check, as in Apple and web menus; empty slot keeps names aligned. */}
+							<span className="menu-check" aria-hidden="true">
+								{providerId === id && <Icon name="check" size={16} />}
+							</span>
+							<span className="menu-text">
 								<span className="menu-name">{sourceName(id)}</span>
 								<span className="menu-sub">{sourceDetail(id, count)}</span>
 							</span>
-							{providerId === id && <span className="menu-check">✓</span>}
 						</button>
 					))}
+					<hr className="menu-sep" />
 					<button
 						type="button"
 						role="menuitem"
+						tabIndex={-1}
 						className="menu-item is-link"
 						onClick={() => {
-							setOpen(false);
+							close(false);
 							location.hash = "#/sources";
 						}}
 					>
-						Manage sources
+						<span className="menu-check" aria-hidden="true" />
+						<span className="menu-text">Manage sources</span>
 						<Icon name="chevron" size={16} />
 					</button>
 				</div>
@@ -237,32 +271,33 @@ function SourceSwitch({ count }: { count: number | null }) {
 	);
 }
 
+/**
+ * Period: one choice out of eight, filtering the same page. Material 3 calls
+ * this a single-select filter chip row (segmented buttons stop at five
+ * options); underneath it is a radio group: one tab stop, arrow keys choose.
+ */
 function TopBar({ count }: { count: number | null }) {
 	const { provider, periodId, setPeriod } = useApp();
-	const chips = useRef<HTMLFieldSetElement>(null);
+	const bar = useRef<HTMLDivElement>(null);
 	// On a phone the row scrolls; keep the chosen period in view.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: re-run when the period changes
 	useLayoutEffect(() => {
-		chips.current
-			?.querySelector<HTMLElement>("[aria-pressed='true']")
+		bar.current
+			?.querySelector<HTMLElement>("input:checked")
+			?.closest("label")
 			?.scrollIntoView({ inline: "center", block: "nearest" });
 	}, [periodId]);
 	return (
-		<div className="topbar">
-			<fieldset className="chips" aria-label="Period" ref={chips}>
-				{provider.periods.map((p) => (
-					<button
-						key={p}
-						type="button"
-						aria-pressed={p === periodId}
-						className="chip"
-						title={PERIOD_LABELS[p]}
-						onClick={() => setPeriod(p)}
-					>
-						{CHIP[p]}
-					</button>
-				))}
-			</fieldset>
+		<div className="topbar" ref={bar}>
+			<Choice
+				variant="chips"
+				legend="Period"
+				hideLegend
+				className="chips"
+				value={periodId}
+				onChange={setPeriod}
+				options={provider.periods.map((p) => ({ value: p, label: CHIP[p] }))}
+			/>
 			<SourceSwitch count={count} />
 		</div>
 	);
@@ -272,35 +307,54 @@ function TopBar({ count }: { count: number | null }) {
 
 function Welcome() {
 	// Each card opens its own form, so the three choices really are three.
-	const cards: { add: string; title: string; text: string }[] = [
-		{ add: "statsfm", title: "stats.fm", text: "Connect with your username. Full history, listening time and covers." },
-		{ add: "lastfm", title: "Last.fm", text: "Your username and a Last.fm API key. Counts plays, not time." },
-		{ add: "import", title: "Spotify export", text: "Import the history Spotify sends you. No account needed." },
+	const cards: { add: string; title: string; text: string; go: string }[] = [
+		{
+			add: "statsfm",
+			title: "stats.fm",
+			text: "Connect with your username. Full history, listening time and covers.",
+			go: "Connect stats.fm",
+		},
+		{
+			add: "lastfm",
+			title: "Last.fm",
+			text: "Your username and a Last.fm API key. Counts plays, not time.",
+			go: "Connect Last.fm",
+		},
+		{
+			add: "import",
+			title: "Spotify export",
+			text: "Import the history Spotify sends you. No account needed.",
+			go: "Import your export",
+		},
 	];
 	return (
 		<div className="welcome">
 			<Logo size={72} />
-			<h1 className="wordmark">{BRAND.wordmark}</h1>
+			<h1 className="wordmark" tabIndex={-1}>
+				{BRAND.wordmark}
+			</h1>
 			<p className="welcome-tag">{BRAND.tagline}</p>
 			<p className="lead">
 				See what you've really been listening to. Pick a source below. Everything stays in your browser.
 			</p>
-			<div className="welcome-cards">
+			<ul className="welcome-cards">
 				{cards.map((c) => (
-					<a key={c.add} className="welcome-card" href={`#/sources?add=${c.add}`}>
+					<li key={c.add} className="welcome-card">
 						<strong>{c.title}</strong>
 						<span>{c.text}</span>
-						<span className="welcome-go">
-							{c.add === "import" ? "Import" : "Connect"}
+						{/* The action is the link; it covers the card so the whole card is clickable. */}
+						<a className="welcome-go" href={`#/sources?add=${c.add}`}>
+							{c.go}
 							<Icon name="chevron" size={16} />
-						</span>
-					</a>
+						</a>
+					</li>
 				))}
-			</div>
+			</ul>
 			<p className="note">
 				Built on{" "}
 				<a className="credit" href="https://github.com/Xndr2/listening-stats" target="_blank" rel="noreferrer noopener">
 					Listening Stats by Xndr
+					<SrOnly> (opens in a new tab)</SrOnly>
 				</a>
 				.
 			</p>
@@ -335,35 +389,53 @@ function hasAnySource(count: number | null): boolean {
 	return SOURCE_IDS.some((id) => available(id, count));
 }
 
+function NewTabLink({ href, children }: { href: string; children: React.ReactNode }) {
+	return (
+		<a href={href} target="_blank" rel="noreferrer noopener">
+			{children}
+			<SrOnly> (opens in a new tab)</SrOnly>
+		</a>
+	);
+}
+
 function Main({ route, count }: { route: Route; count: number | null }) {
 	const ref = useRef<HTMLElement>(null);
+	const first = useRef(true);
 	const key = `${route.page}?${route.params}`;
-	// biome-ignore lint/correctness/useExhaustiveDependencies: scroll to top on navigation
+	// After navigating, start at the top and put focus on the new page's
+	// heading, so keyboard and screen-reader users land where the page starts.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: run on navigation
 	useEffect(() => {
 		ref.current?.scrollTo({ top: 0 });
 		window.scrollTo({ top: 0 });
+		if (first.current) {
+			first.current = false;
+			return;
+		}
+		const h1 = ref.current?.querySelector<HTMLElement>("h1");
+		if (h1) {
+			h1.tabIndex = -1;
+			h1.focus({ preventScroll: true });
+		}
 	}, [key]);
 	const welcome = route.page === "" && count !== null && !hasAnySource(count);
 	// Pages that don't depend on the period (Sources, History) hide the period bar.
 	const showBar = !welcome && route.page !== "sources" && route.page !== "history";
 	return (
-		<main ref={ref} className="panel main">
+		<main ref={ref} id="main" className="panel main" tabIndex={-1}>
 			{showBar && <TopBar count={count} />}
 			{welcome ? <Welcome /> : <PageView route={route} />}
 			<footer className="footer">
 				<span>
 					{BRAND.name} is built on{" "}
-					<a href="https://github.com/Xndr2/listening-stats" target="_blank" rel="noreferrer noopener">
-						Listening Stats
-					</a>{" "}
-					by{" "}
-					<a href="https://github.com/Xndr2" target="_blank" rel="noreferrer noopener">
-						Xndr
-					</a>{" "}
-					(MIT). Thanks for the groundwork. Not affiliated with Spotify.
+					<NewTabLink href="https://github.com/Xndr2/listening-stats">Listening Stats</NewTabLink> by{" "}
+					<NewTabLink href="https://github.com/Xndr2">Xndr</NewTabLink> (MIT). Thanks for the groundwork. Not affiliated
+					with Spotify.
 				</span>
-				<a href={`https://github.com/${BRAND.repo}`} target="_blank" rel="noreferrer noopener">
-					Code on GitHub ↗
+				<a className="footer-code" href={`https://github.com/${BRAND.repo}`} target="_blank" rel="noreferrer noopener">
+					Code on GitHub
+					<Icon name="external" size={14} />
+					<SrOnly> (opens in a new tab)</SrOnly>
 				</a>
 			</footer>
 		</main>
@@ -373,50 +445,69 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 /* ---------------- Phone tab bar ---------------- */
 
 /**
- * Four destinations fit a thumb-width tab bar; the rest sit behind "More",
- * which opens as a sheet from the bottom edge it's attached to.
+ * Four destinations in a thumb-width bar (Material 3: three to five); the
+ * rest sit behind "More". "More" opens a modal sheet from the bottom edge it
+ * belongs to: a native <dialog>, so Escape closes it, focus stays inside
+ * and returns to "More" afterwards. The label stays "More"; the filled icon
+ * on a Mint pill says one of its pages is open.
  */
 function BottomNav({ route }: { route: Route }) {
-	const pages = useNavPages();
-	const [more, setMore] = useState(false);
+	const dialog = useRef<HTMLDialogElement>(null);
 	const main: Page[] = ["", "tracks", "artists"];
-	const rest = [...pages.filter((p) => !main.includes(p)), "sources" as Page];
+	const rest: Page[] = ["albums", "genres", "times", "history", "sources"];
 	const inRest = rest.includes(route.page);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: close the sheet after navigating
-	useEffect(() => setMore(false), [route.page]);
+	useEffect(() => dialog.current?.close(), [route.page]);
 	return (
 		<>
-			{more && (
-				<div className="sheet-backdrop" onClick={() => setMore(false)} aria-hidden="true">
-					<nav className="sheet" aria-label="More pages" onClick={(e) => e.stopPropagation()}>
-						{rest.map((p) => (
-							<a key={p} className="sheet-item" aria-current={route.page === p ? "page" : undefined} href={`#/${p}`}>
-								<Icon name={PAGES[p].icon} />
+			<dialog
+				ref={dialog}
+				className="sheet"
+				aria-labelledby="more-title"
+				// A click on the backdrop lands on the dialog element itself.
+				onClick={(e) => e.target === dialog.current && dialog.current?.close()}
+			>
+				<div className="sheet-head">
+					<h2 id="more-title">More pages</h2>
+					<button type="button" className="icon-btn" aria-label="Close" onClick={() => dialog.current?.close()}>
+						<Icon name="close" size={20} />
+					</button>
+				</div>
+				<nav aria-label="More pages">
+					{rest.map((p) => {
+						const current = route.page === p;
+						return (
+							<a key={p} className="sheet-item" aria-current={current ? "page" : undefined} href={`#/${p}`}>
+								<Icon name={PAGES[p].icon} filled={current} />
 								{PAGES[p].label}
 							</a>
-						))}
-					</nav>
-				</div>
-			)}
+						);
+					})}
+				</nav>
+			</dialog>
 			<nav className="bottom-nav" aria-label="Pages">
-				{main.map((p) => (
-					<a key={p} aria-current={route.page === p ? "page" : undefined} href={`#/${p}`}>
-						<Icon name={PAGES[p].icon} />
-						<span>{PAGES[p].label}</span>
-					</a>
-				))}
+				{main.map((p) => {
+					const current = route.page === p;
+					return (
+						<a key={p} aria-current={current ? "page" : undefined} href={`#/${p}`}>
+							<span className="nav-pill">
+								<Icon name={PAGES[p].icon} filled={current} />
+							</span>
+							<span>{PAGES[p].label}</span>
+						</a>
+					);
+				})}
 				<button
 					type="button"
-					aria-expanded={more}
-					aria-current={inRest ? "page" : undefined}
-					onClick={() => setMore(!more)}
+					aria-haspopup="dialog"
+					data-active={inRest || undefined}
+					onClick={() => dialog.current?.showModal()}
 				>
-					<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-						<circle cx="5" cy="12" r="2" fill="currentColor" />
-						<circle cx="12" cy="12" r="2" fill="currentColor" />
-						<circle cx="19" cy="12" r="2" fill="currentColor" />
-					</svg>
+					<span className="nav-pill">
+						<Icon name="more" filled={inRest} />
+					</span>
 					<span>More</span>
+					{inRest && <SrOnly>, {PAGES[route.page].label} is open</SrOnly>}
 				</button>
 			</nav>
 		</>
@@ -425,6 +516,7 @@ function BottomNav({ route }: { route: Route }) {
 
 function Shell() {
 	const route = useRoute();
+	const { periodId } = useApp();
 	const [count, recount] = usePlayCount();
 	useLiveRefresh();
 	// Connections are stored outside React; re-render when they change.
@@ -441,11 +533,19 @@ function Shell() {
 		window.addEventListener(DATA_CHANGED, recount);
 		return () => window.removeEventListener(DATA_CHANGED, recount);
 	}, [recount]);
+	// Browser tab: the specific part first, the site last (WCAG G88).
 	useEffect(() => {
-		document.title = route.page === "" ? BRAND.name : `${PAGES[route.page].label} · ${BRAND.name}`;
-	}, [route.page]);
+		const page = PAGES[route.page].label;
+		const genre = route.params.get("genre");
+		const period = route.page === "sources" || route.page === "history" ? "" : ` – ${PERIOD_LABELS[periodId]}`;
+		document.title = genre ? `${genre} artists${period} · ${BRAND.name}` : `${page}${period} · ${BRAND.name}`;
+	}, [route, periodId]);
 	return (
 		<div className="shell">
+			{/* A button, not a "#main" link: the hash is the router here. */}
+			<button type="button" className="skip-link" onClick={() => document.getElementById("main")?.focus()}>
+				Skip to content
+			</button>
 			<Sidebar route={route} count={count} />
 			<Main route={route} count={count} />
 			<BottomNav route={route} />
