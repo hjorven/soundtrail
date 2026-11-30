@@ -305,6 +305,7 @@ a { color: var(--mint); }
 .compare { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
 .decisions td:first-child { font-weight: 700; white-space: nowrap; }
 .decisions td:nth-child(3) { color: var(--mist); }
+.decisions td a { color: var(--mint); }
 .compare th, .compare td { text-align: left; padding: 12px 14px; border-top: 1px solid var(--line); vertical-align: top; }
 .compare th { color: var(--mist); font-weight: 600; font-size: 0.8125rem; }
 .table-wrap { overflow-x: auto; background: var(--panel); border-radius: 12px; }
@@ -362,7 +363,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 	<div class="wrap cover-grid">
 		<svg class="cover-mark" style="--m-bg:var(--mint);--m-fg:var(--night)" role="img" aria-label="Soundtrail mark"><use href="#mark"/></svg>
 		<div>
-			<span class="eyebrow">Brand book · v2 · November 2026</span>
+			<span class="eyebrow">Brand book · v3 · November 2026</span>
 			<h1>soundtrail</h1>
 			<p class="cover-lead">Your listening, traced. A browser app that shows where your music has taken you: top artists, tracks, genres and the hours you spend with them.</p>
 			<div class="cover-meta">
@@ -653,7 +654,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 						<tr><td>Page names</td><td>Home, Tracks, Artists, Albums, Genres, Listening times, History, Sources. The same word in the sidebar, the phone tab bar and the tab title.</td><td>One thing, one name. The period already says "top", so "Top tracks" repeats it.</td></tr>
 						<tr><td>Source switch</td><td>Top right, "Source stats.fm ⌄". The chevron points down; the menu drops down and aligns to the button's right edge. On phones it rises as a sheet from the bottom.</td><td>It's a choice, so it looks like one. A trigger at the right edge opens into the page, not past the window. Phones are used with the thumb.</td></tr>
 						<tr><td>"Manage ›" in Sources</td><td>A chevron pointing right, not a plus.</td><td>It goes to another page. A plus would promise "add here".</td></tr>
-						<tr><td>Period chips</td><td>Active chip is Mint. On phones the row runs to the screen edge and keeps the active chip in view.</td><td>Mint means "this one". A row cut at the edge reads as scrollable.</td></tr>
+						<tr><td>Period chips</td><td>A radio group shaped as chips. The chosen one is Mint with a ✓. On phones the row runs to the screen edge and keeps the chosen chip in view.</td><td>Mint means "this one". A row cut at the edge reads as scrollable.</td></tr>
 						<tr><td>Cards and rows</td><td>The whole card or row is the link. On hover a ↗ appears top right. No play triangle.</td><td>Soundtrail doesn't play music; it opens Spotify in a new tab. The arrow pointing up and out is the sign for "leaves this page".</td></tr>
 						<tr><td>Change vs. before</td><td>"↑ 20% more than the 4 weeks before". Up is Mint, down is Mist.</td><td>Triangles look like sort or expand controls. The sentence names what it's compared with. Listening less isn't an error, so it isn't red.</td></tr>
 						<tr><td>"Show all ›"</td><td>Only when the shelf filled its limit.</td><td>A link must lead to more. A link to the same items is a dead end.</td></tr>
@@ -669,9 +670,49 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 						<tr><td>Forms</td><td>Visible labels above fields; an example in the placeholder; the hint beside the label.</td><td>Placeholders vanish while typing. Hints beside the label keep fields on one line.</td></tr>
 						<tr><td>Focus</td><td>Every control shows a 2 px Mint ring when reached by keyboard.</td><td>If you can't see where you are, you can't use the page without a mouse.</td></tr>
 						<tr><td>Numbers</td><td>English formatting: 1,660 and 3 hr 12 min.</td><td>The UI is English; a German 1.660 inside English text reads as one point six six.</td></tr>
-						<tr><td>Phone tab bar</td><td>Home, Tracks, Artists, More. "More" opens a sheet with the other pages.</td><td>Four targets fit a thumb's reach; every page stays reachable.</td></tr>
+						<tr><td>Phone tab bar</td><td>Home, Tracks, Artists, More. "More" opens a modal sheet with the other pages; its label never changes.</td><td>Four targets fit a thumb's reach; every page stays reachable; a label that changes is hard to find again.</td></tr>
 					</tbody>
 				</table>
+			</div>
+		</div>
+	</section>
+
+	<section class="chapter">
+		<div class="wrap">
+			<div class="chapter-head">
+				<span class="num">09</span>
+				<h2>Interaction basics</h2>
+				<p>The grammar every control follows, checked against Material 3, Apple's Human Interface Guidelines, GOV.UK, the W3C ARIA patterns and WCAG 2.2. People already know these shapes; Soundtrail uses them the way they expect.</p>
+			</div>
+			<div class="table-wrap">
+				<table class="compare decisions">
+					<thead><tr><th scope="col">When</th><th scope="col">Use</th><th scope="col">In Soundtrail</th><th scope="col">Source</th></tr></thead>
+					<tbody>
+						<tr><td>One choice, all options visible</td><td>Radio buttons: a ring with a dot</td><td>Active source in the sidebar</td><td><a href="https://design-system.service.gov.uk/components/radios/">GOV.UK radios</a>, <a href="https://www.w3.org/WAI/ARIA/apg/patterns/radio/">APG radio group</a></td></tr>
+						<tr><td>Several choices</td><td>Checkboxes: a square with a check</td><td>None yet; never for single choices</td><td><a href="https://design-system.service.gov.uk/components/checkboxes/">GOV.UK checkboxes</a>, <a href="https://www.nngroup.com/articles/checkboxes-vs-radio-buttons/">NN/g</a></td></tr>
+						<tr><td>One choice of 2–5, compact</td><td>Segmented control, the chosen segment shows ✓</td><td>Rank by Plays / Time, week start</td><td><a href="https://developer.android.com/develop/ui/compose/components/segmented-button">Material 3</a>, <a href="https://developer.apple.com/design/human-interface-guidelines/segmented-controls">Apple</a></td></tr>
+						<tr><td>Filtering the same page, more than 5 options</td><td>Single-select filter chips with ✓, one scrolling row on phones</td><td>Period</td><td><a href="https://developer.android.com/develop/ui/compose/components/chip">Material 3 chips</a></td></tr>
+						<tr><td>On/off that applies immediately</td><td>Switch; the whole row is its label</td><td>Options</td><td><a href="https://www.nngroup.com/articles/toggle-switch-guidelines/">NN/g</a>, <a href="https://www.w3.org/WAI/ARIA/apg/patterns/switch/">APG switch</a></td></tr>
+						<tr><td>Choice inside a menu</td><td>Leading ✓ on the current item; arrow keys, Esc returns focus</td><td>Source switcher</td><td><a href="https://developer.apple.com/design/human-interface-guidelines/menus">Apple menus</a>, <a href="https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/">APG menu button</a></td></tr>
+						<tr><td>Where am I</td><td>Navigation: filled icon plus indicator on the current page, outline elsewhere</td><td>Sidebar, phone tab bar</td><td><a href="https://developer.android.com/develop/ui/compose/components/navigation-bar">Material 3 navigation bar</a>, <a href="https://developer.apple.com/design/human-interface-guidelines/tab-bars">Apple tab bars</a></td></tr>
+						<tr><td>More pages than fit</td><td>A "More" tab opening a modal sheet: close button, Esc, focus kept inside</td><td>Phone tab bar</td><td><a href="https://www.nngroup.com/articles/bottom-sheet/">NN/g bottom sheets</a>, <a href="https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/">APG dialog</a></td></tr>
+						<tr><td>Text input</td><td>Label above, hint under it, error between hint and field, no placeholder</td><td>Connect forms</td><td><a href="https://design-system.service.gov.uk/components/text-input/">GOV.UK text input</a>, <a href="https://design-system.service.gov.uk/components/error-message/">error message</a></td></tr>
+						<tr><td>A button can't work yet</td><td>Keep it enabled; say what's missing on submit</td><td>Connect</td><td><a href="https://design-system.service.gov.uk/components/button/">GOV.UK button</a></td></tr>
+						<tr><td>An option isn't available</td><td>Visible but unavailable, with the reason written next to it</td><td>Rank by Time on stats.fm Free</td><td><a href="https://www.nngroup.com/articles/button-states-communicate-interaction/">NN/g button states</a></td></tr>
+						<tr><td>Destructive action</td><td>Named button, asks in place, focus on Cancel, Esc cancels</td><td>Disconnect, Delete, Reset</td><td><a href="https://www.nngroup.com/articles/confirmation-dialog/">NN/g confirmations</a>, <a href="https://design-system.service.gov.uk/components/button/">GOV.UK warning button</a></td></tr>
+						<tr><td>Link to another site</td><td>Opens a new tab and says so to screen readers; ↗ after the text</td><td>Spotify links, GitHub</td><td><a href="https://www.w3.org/WAI/WCAG22/Techniques/general/G201">WCAG G201</a></td></tr>
+						<tr><td>Cards and rows</td><td>The title is the link and covers the item; the rest is read as text</td><td>Artists, albums, tracks</td><td><a href="https://inclusive-components.design/cards/">Inclusive Components</a></td></tr>
+						<tr><td>Charts</td><td>A one-line summary plus "Show as table" with the exact numbers</td><td>Listening times</td><td><a href="https://www.w3.org/WAI/tutorials/images/complex/">W3C complex images</a></td></tr>
+						<tr><td>Messages</td><td>Announced from a status area that's always there</td><td>Errors, import results</td><td><a href="https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22">WCAG ARIA22</a></td></tr>
+						<tr><td>Touch targets</td><td>At least 44 px where fingers are the pointer</td><td>Chips, buttons, icon buttons</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html">WCAG 2.5.8</a>, Apple 44 pt</td></tr>
+						<tr><td>Focus</td><td>2 px ring; Paper on Mint surfaces so it never disappears; never hidden under sticky bars</td><td>Everywhere</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance.html">WCAG 2.4.13</a>, <a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html">2.4.11</a></td></tr>
+					</tbody>
+				</table>
+			</div>
+			<div class="grid g3" style="margin-top:16px">
+				<div class="tile"><h3>Icons</h3><p class="muted">One set: 24 px grid, drawn inside 3–21, 2 px stroke, round ends. Outline by default; the current page gets the filled version of the same shape on an indicator. No mixing of styles in one bar.</p></div>
+				<div class="tile"><h3>Charts</h3><p class="muted">One mark grid: 14 px marks, 4 px gaps, 4 px rounding on the free end. Hour bars stand, weekday bars lie, calendar cells are 14 px squares. Nothing stretches to fill a panel.</p></div>
+				<div class="tile"><h3>The one translucent colour</h3><p class="muted">The scrim behind a modal sheet is Night at 60%. It's the only exception to "solid colours only": a modal has to show the page is still there, but locked.</p></div>
 			</div>
 		</div>
 	</section>
@@ -679,7 +720,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 
 <footer>
 	<div class="wrap" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap">
-		<span>Soundtrail brand book · v2</span>
+		<span>Soundtrail brand book · v3</span>
 		<span>Built on the data layer of Listening Stats by Xndr (MIT). Not affiliated with Spotify.</span>
 	</div>
 </footer>
