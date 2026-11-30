@@ -1,5 +1,8 @@
 # Listening Stats
 
+> **Web version:** open **https://hjorven.github.io/listening-stats-web/** – no Spotify desktop app or Spicetify needed (see [Web version](#web-version)).
+> Based on [Xndr2/listening-stats](https://github.com/Xndr2/listening-stats) (MIT).
+
 Spicetify custom app: a listening statistics dashboard inside Spotify (stats.fm, Last.fm, or local tracking).
 
 ![GitHub release](https://img.shields.io/github/v/release/Xndr2/listening-stats)
