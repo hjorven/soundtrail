@@ -117,7 +117,7 @@ async function genreCounts(agg: Aggregate, rank: QueryArgs["rank"]): Promise<Top
 export const localProvider: Provider = {
 	id: "local",
 	// In the browser nothing is tracked; this source holds imported history.
-	name: IS_WEB ? "Imported" : "Local",
+	name: IS_WEB ? "Spotify export" : "Local",
 	periods: [...PERIOD_IDS],
 	perItemCounts: () => true,
 	rankByMinutes: () => true,

@@ -53,8 +53,7 @@ a { color: var(--mint); }
 	padding-top: calc(env(safe-area-inset-top, 0px) + 72px);
 	padding-bottom: 72px;
 	background:
-		radial-gradient(900px 420px at 85% -10%, rgb(44 229 160 / 0.28), transparent 60%),
-		linear-gradient(var(--panel), var(--night));
+		var(--panel);
 	border-bottom: 1px solid var(--line);
 }
 .cover-grid {
@@ -63,7 +62,7 @@ a { color: var(--mint); }
 	gap: 40px;
 	align-items: end;
 }
-.cover-mark { width: 196px; height: 196px; filter: drop-shadow(0 24px 48px rgb(0 0 0 / 0.5)); }
+.cover-mark { width: 196px; height: 196px; }
 .eyebrow {
 	font-size: 0.75rem;
 	font-weight: 700;
@@ -82,7 +81,7 @@ a { color: var(--mint); }
 	margin-top: 20px;
 	max-width: 34rem;
 	font-size: 1.25rem;
-	color: rgb(243 245 242 / 0.82);
+	color: var(--mist);
 }
 .cover-meta {
 	display: flex;
@@ -155,7 +154,7 @@ a { color: var(--mint); }
 .sizes { display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; }
 .sizes figure { margin: 0; display: grid; justify-items: center; gap: 8px; }
 .sizes figcaption { font-family: var(--mono); font-size: 0.75rem; color: var(--mist); }
-.space-demo { position: relative; padding: 28px; outline: 1px dashed rgb(44 229 160 / 0.6); border-radius: 4px; }
+.space-demo { position: relative; padding: 28px; outline: 1px dashed var(--mint); border-radius: 4px; }
 .space-demo::after {
 	content: "¼ mark";
 	position: absolute;
@@ -226,7 +225,8 @@ a { color: var(--mint); }
 
 /* ---------- components ---------- */
 .ui {
-	background: linear-gradient(hsl(160 45% 22%), var(--panel) 70%);
+	background: var(--panel);
+	border: 1px solid var(--line);
 	border-radius: 12px;
 	padding: 24px;
 	display: grid;
@@ -234,8 +234,9 @@ a { color: var(--mint); }
 	min-width: 0;
 }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-.chip { padding: 6px 14px; border-radius: 999px; background: rgb(243 245 242 / 0.1); font-size: 0.875rem; }
-.chip.on { background: var(--paper); color: var(--night); font-weight: 600; }
+.chip { padding: 6px 14px; border-radius: 999px; background: var(--raised); font-size: 0.875rem; }
+.chip { background: var(--raised); }
+.chip.on { background: var(--mint); color: var(--night); font-weight: 700; }
 .btns { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .btn { padding: 10px 22px; border-radius: 999px; font-weight: 700; font-size: 0.875rem; border: 0; font-family: inherit; }
 .btn.primary { background: var(--mint); color: var(--night); }
@@ -254,20 +255,18 @@ a { color: var(--mint); }
 	color: rgb(255 255 255 / 0.85);
 	position: relative;
 	margin-bottom: 10px;
-	box-shadow: 0 8px 20px rgb(0 0 0 / 0.4);
 }
 .art.round { border-radius: 50%; }
 .play {
 	position: absolute;
 	right: 6px;
-	bottom: 6px;
-	width: 40px;
-	height: 40px;
+	top: 6px;
+	width: 32px;
+	height: 32px;
 	border-radius: 50%;
-	background: var(--mint);
+	background: var(--night);
 	display: grid;
 	place-items: center;
-	box-shadow: 0 6px 14px rgb(0 0 0 / 0.4);
 }
 .card b { display: block; font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card span { font-size: 0.8125rem; color: var(--mist); }
@@ -283,15 +282,15 @@ a { color: var(--mint); }
 	color: var(--mist);
 	font-variant-numeric: tabular-nums;
 }
-.row:nth-child(2) { background: rgb(243 245 242 / 0.08); }
+.row:nth-child(2) { background: var(--raised); }
 .row .sq { width: 40px; height: 40px; border-radius: 4px; }
 .row b { display: block; color: var(--paper); font-weight: 500; font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .r { text-align: right; }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.stat { background: rgb(243 245 242 / 0.06); border-radius: 8px; padding: 14px; display: grid; gap: 2px; }
+.stat { background: var(--raised); border-radius: 12px; padding: 14px; display: grid; gap: 2px; }
 .stat .up { color: var(--mint); font-size: 0.8125rem; }
 .bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 120px; }
-.bars div { background: rgb(243 245 242 / 0.28); border-radius: 3px 3px 0 0; }
+.bars div { background: #4f5551; border-radius: 2px 2px 0 0; }
 .bars .top { background: var(--mint); }
 .bar-labels { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-size: 0.6875rem; color: var(--mist); margin-top: 6px; }
 
@@ -304,6 +303,8 @@ a { color: var(--mint); }
 .say .no small { color: var(--ember); }
 
 .compare { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.decisions td:first-child { font-weight: 700; white-space: nowrap; }
+.decisions td:nth-child(3) { color: var(--mist); }
 .compare th, .compare td { text-align: left; padding: 12px 14px; border-top: 1px solid var(--line); vertical-align: top; }
 .compare th { color: var(--mist); font-weight: 600; font-size: 0.8125rem; }
 .table-wrap { overflow-x: auto; background: var(--panel); border-radius: 12px; }
@@ -361,7 +362,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 	<div class="wrap cover-grid">
 		<svg class="cover-mark" style="--m-bg:var(--mint);--m-fg:var(--night)" role="img" aria-label="Soundtrail mark"><use href="#mark"/></svg>
 		<div>
-			<span class="eyebrow">Brand book · v1 · November 2026</span>
+			<span class="eyebrow">Brand book · v2 · November 2026</span>
 			<h1>soundtrail</h1>
 			<p class="cover-lead">Your listening, traced. A browser app that shows where your music has taken you: top artists, tracks, genres and the hours you spend with them.</p>
 			<div class="cover-meta">
@@ -476,7 +477,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 			<div class="chapter-head">
 				<span class="num">03</span>
 				<h2>Colour</h2>
-				<p>Night and Panel carry the interface. Mint is the only brand colour: the active period, the top bar of a chart, the play button, the logo. Neutrals lean slightly green so they belong to Mint.</p>
+				<p>Night and Panel carry the interface. Mint is the only brand colour and means "this one": the active period, the chart's peak, the primary button, the active source, the logo. Every colour is solid: no gradients, no transparency, no shadows. Neutrals lean slightly green so they belong to Mint.</p>
 			</div>
 			<div class="grid g3">
 				<div class="swatch"><div class="chip-color" style="background:var(--mint);color:var(--night)">Mint</div><div class="swatch-body"><strong>Mint</strong><code>#2CE5A0</code><span>Brand, active states, highlights</span></div></div>
@@ -496,14 +497,14 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 			</div>
 
 			<h3 style="margin:40px 0 6px;font-size:1.25rem;font-weight:800">Data colours</h3>
-			<p class="muted" style="margin-bottom:16px;max-width:40rem">For genre tiles and the header gradient. Each genre or artist gets one of the eight by its name, so the same genre is always the same colour. White text sits on all of them.</p>
+			<p class="muted" style="margin-bottom:16px;max-width:40rem">Solid fills for genre tiles and missing artwork, nowhere else. Each name gets one of the eight, so a genre keeps its colour; neighbours in a list never share one. Text uses the ink shown: Night on the first six (5:1 or more), Paper on Slate and Plum.</p>
 			<div class="data-row">
-				<div style="background:var(--ember)">Ember<span class="mono">#E8613C</span></div>
-				<div style="background:var(--lilac)">Lilac<span class="mono">#8E6CF0</span></div>
-				<div style="background:var(--sky)">Sky<span class="mono">#3C9BE8</span></div>
-				<div style="background:#c99a1e">Sun<span class="mono">#C99A1E</span></div>
-				<div style="background:var(--rose)">Rose<span class="mono">#E8507A</span></div>
-				<div style="background:var(--moss)">Moss<span class="mono">#5FA35A</span></div>
+				<div style="background:var(--ember);color:var(--night)">Ember<span class="mono">#E8613C</span></div>
+				<div style="background:var(--lilac);color:var(--night)">Lilac<span class="mono">#8E6CF0</span></div>
+				<div style="background:var(--sky);color:var(--night)">Sky<span class="mono">#3C9BE8</span></div>
+				<div style="background:#c99a1e;color:var(--night)">Sun<span class="mono">#C99A1E</span></div>
+				<div style="background:var(--rose);color:var(--night)">Rose<span class="mono">#E8507A</span></div>
+				<div style="background:var(--moss);color:var(--night)">Moss<span class="mono">#5FA35A</span></div>
 				<div style="background:var(--slate)">Slate<span class="mono">#5B6F86</span></div>
 				<div style="background:var(--plum)">Plum<span class="mono">#A2459C</span></div>
 			</div>
@@ -519,8 +520,8 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 			</div>
 			<div class="tile">
 				<div class="specimen"><span class="mono">Hero · 900<br>−4.5% · 72/72</span><span class="t-hero">Christian Gates</span></div>
-				<div class="specimen"><span class="mono">Page · 900<br>−4% · 36</span><span class="t-page">When you listen</span></div>
-				<div class="specimen"><span class="mono">Shelf · 800<br>−2% · 24</span><span class="t-shelf">Top artists</span></div>
+				<div class="specimen"><span class="mono">Page · 900<br>−4% · 36</span><span class="t-page">Listening times</span></div>
+				<div class="specimen"><span class="mono">Shelf · 800<br>−2% · 24</span><span class="t-shelf">Artists</span></div>
 				<div class="specimen"><span class="mono">Stat · 800<br>tabular · 28</span><span class="t-stat">3 days 10 hr · 1,660 plays</span></div>
 				<div class="specimen"><span class="mono">Body · 500<br>16 / 1.55</span><span class="t-body">Import the streaming history Spotify sends you. It stays in this browser.</span></div>
 				<div class="specimen"><span class="mono">Meta · 400<br>14</span><span class="t-meta">#2 · 237 plays · 4 min</span></div>
@@ -534,39 +535,39 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 			<div class="chapter-head">
 				<span class="num">05</span>
 				<h2>Interface</h2>
-				<p>The building blocks of the app. Rounded panels on a black frame, pills for choices, round portraits for artists and square covers for albums. The header takes the colour of your top artist.</p>
+				<p>The building blocks of the app. Rounded panels on a black frame, pills for choices, round portraits for artists and square covers for albums. Every surface is one solid colour; the page never tints itself after the music.</p>
 			</div>
 			<div class="grid g2">
 				<div class="ui">
 					<div>
-						<span class="t-label" style="color:rgb(243 245 242 / .7)">Period chips</span>
+						<span class="t-label" style="color:var(--mist)">Period chips</span>
 						<div class="chips" style="margin-top:10px"><span class="chip">Today</span><span class="chip">This week</span><span class="chip on">4 weeks</span><span class="chip">6 months</span><span class="chip">All time</span></div>
 					</div>
 					<div>
-						<span class="t-label" style="color:rgb(243 245 242 / .7)">Buttons</span>
-						<div class="btns" style="margin-top:10px"><button class="btn primary" type="button">Import file</button><button class="btn outline" type="button">Export backup</button><span class="badge">In use</span></div>
+						<span class="t-label" style="color:var(--mist)">Buttons</span>
+						<div class="btns" style="margin-top:10px"><button class="btn primary" type="button">Import zip or JSON</button><button class="btn outline" type="button">Backup (JSON)</button><span class="badge">Active</span></div>
 					</div>
 					<div>
-						<span class="t-label" style="color:rgb(243 245 242 / .7)">Stat tiles</span>
+						<span class="t-label" style="color:var(--mist)">Stat tiles</span>
 						<div class="stats" style="margin-top:10px">
-							<div class="stat"><span class="t-meta">Listening time</span><span class="t-stat" style="font-size:1.25rem">7 hr 20 min</span><span class="up">▲ 58% vs. previous</span></div>
+							<div class="stat"><span class="t-meta">Listening time</span><span class="t-stat" style="font-size:1.25rem">7 hr 20 min</span><span class="up">↑ 58% more than this point last week</span></div>
 							<div class="stat"><span class="t-meta">Plays</span><span class="t-stat" style="font-size:1.25rem">130</span></div>
 							<div class="stat"><span class="t-meta">Top genre</span><span class="t-stat" style="font-size:1.25rem">Electronic</span><span class="t-meta">42% of plays</span></div>
 						</div>
 					</div>
 				</div>
-				<div class="ui" style="background:linear-gradient(hsl(258 45% 26%), var(--panel) 70%)">
+				<div class="ui">
 					<div>
-						<span class="t-label" style="color:rgb(243 245 242 / .7)">Cards</span>
+						<span class="t-label" style="color:var(--mist)">Cards</span>
 						<div class="cards" style="margin-top:10px">
-							<div class="card"><div class="art round" style="background:var(--sky)">C<span class="play"><svg width="20" height="20"><use href="#play"/></svg></span></div><b>Christian Gates</b><span>#1 · 390 plays</span></div>
-							<div class="card"><div class="art round" style="background:var(--ember)">M</div><b>mgk</b><span>#2 · 237 plays</span></div>
-							<div class="card"><div class="art" style="background:var(--lilac)">O</div><b>OutRun</b><span>Kavinsky</span></div>
-							<div class="card"><div class="art" style="background:var(--moss)">C</div><b>Cross</b><span>Justice</span></div>
+							<div class="card"><div class="art round" style="background:var(--sky);color:var(--night)">C<span class="play" aria-label="Opens in Spotify"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="#f3f5f2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><b>1 Christian Gates</b><span>390 plays · pop</span></div>
+							<div class="card"><div class="art round" style="background:var(--ember);color:var(--night)">M</div><b>2 mgk</b><span>237 plays · hip-hop</span></div>
+							<div class="card"><div class="art" style="background:var(--lilac);color:var(--night)">O</div><b>OutRun</b><span>Kavinsky</span></div>
+							<div class="card"><div class="art" style="background:var(--moss);color:var(--night)">C</div><b>Cross</b><span>Justice</span></div>
 						</div>
 					</div>
 					<div>
-						<span class="t-label" style="color:rgb(243 245 242 / .7)">Track rows</span>
+						<span class="t-label" style="color:var(--mist)">Track rows</span>
 						<div class="rows" style="margin-top:10px">
 							<div class="row"><span class="r">1</span><span class="sq" style="background:var(--rose)"></span><span><b>Nightcall</b>Kavinsky</span><span class="r">22</span><span class="r time">1 hr 13 min</span></div>
 							<div class="row"><span class="r">2</span><span class="sq" style="background:var(--slate)"></span><span><b>Midnight City</b>M83</span><span class="r">21</span><span class="r time">1 hr 12 min</span></div>
@@ -574,7 +575,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 						</div>
 					</div>
 					<div>
-						<span class="t-label" style="color:rgb(243 245 242 / .7)">Charts: the peak is Mint, the rest Paper at 28%</span>
+						<span class="t-label" style="color:var(--mist)">Charts: the peak is Mint, every other bar one solid neutral</span>
 						<div class="bars" style="margin-top:10px" aria-hidden="true"><div style="height:62%"></div><div style="height:60%"></div><div style="height:32%"></div><div style="height:38%"></div><div class="top" style="height:100%"></div><div style="height:50%"></div><div style="height:30%"></div></div>
 						<div class="bar-labels"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
 					</div>
@@ -583,7 +584,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 			<div class="grid g3" style="margin-top:16px">
 				<div class="tile"><h3>Radius</h3><p class="muted">Frame panels 8 px, tiles 12 px, logo 13/48, covers 4–6 px, artists round, controls fully round.</p></div>
 				<div class="tile"><h3>Spacing</h3><p class="muted">4 px grid. 8 between panels, 16 inside lists, 24 page gutter (16 on phones), 32 between shelves.</p></div>
-				<div class="tile"><h3>Motion</h3><p class="muted">Short and functional: 150 ms for hover, cards lift the play button in, the header colour fades over 600 ms. Nothing moves on its own.</p></div>
+				<div class="tile"><h3>Motion</h3><p class="muted">Colour changes only, 120 ms, for hover and focus. No lifting, zooming or fading. Nothing moves on its own; with reduced motion, nothing moves at all.</p></div>
 			</div>
 		</div>
 	</section>
@@ -627,7 +628,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 				<table class="compare">
 					<thead><tr><th scope="col">Topic</th><th scope="col">We do</th><th scope="col">We don't</th></tr></thead>
 					<tbody>
-						<tr><td>Look</td><td>Dark frame, bold type, pills, big artwork, a header gradient</td><td>Copy Spotify's logo, icons, Circular font or exact layouts</td></tr>
+						<tr><td>Look</td><td>Dark frame, bold type, pills, big artwork</td><td>Copy Spotify's logo, icons, Circular font or exact layouts</td></tr>
 						<tr><td>Colour</td><td><span class="dot" style="background:var(--mint)"></span>Mint <code>#2CE5A0</code></td><td><span class="dot" style="background:#1ed760"></span>Spotify green <code>#1ED760</code></td></tr>
 						<tr><td>Name</td><td>"Soundtrail", "open in Spotify"</td><td>"Spotify Stats", "Spotify Wrapped", Spotify in our name</td></tr>
 						<tr><td>Links</td><td>Tracks and artists open on open.spotify.com</td><td>Pretend to play music in the app</td></tr>
@@ -637,11 +638,48 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 			</div>
 		</div>
 	</section>
+
+	<section class="chapter">
+		<div class="wrap">
+			<div class="chapter-head">
+				<span class="num">08</span>
+				<h2>Decisions in detail</h2>
+				<p>Every element has a reason for where it sits, which way it points and what it says. If a change can't name its reason, it doesn't go in.</p>
+			</div>
+			<div class="table-wrap">
+				<table class="compare decisions">
+					<thead><tr><th scope="col">Element</th><th scope="col">Decision</th><th scope="col">Why</th></tr></thead>
+					<tbody>
+						<tr><td>Page names</td><td>Home, Tracks, Artists, Albums, Genres, Listening times, History, Sources. The same word in the sidebar, the phone tab bar and the tab title.</td><td>One thing, one name. The period already says "top", so "Top tracks" repeats it.</td></tr>
+						<tr><td>Source switch</td><td>Top right, "Source stats.fm ⌄". The chevron points down; the menu drops down and aligns to the button's right edge. On phones it rises as a sheet from the bottom.</td><td>It's a choice, so it looks like one. A trigger at the right edge opens into the page, not past the window. Phones are used with the thumb.</td></tr>
+						<tr><td>"Manage ›" in Sources</td><td>A chevron pointing right, not a plus.</td><td>It goes to another page. A plus would promise "add here".</td></tr>
+						<tr><td>Period chips</td><td>Active chip is Mint. On phones the row runs to the screen edge and keeps the active chip in view.</td><td>Mint means "this one". A row cut at the edge reads as scrollable.</td></tr>
+						<tr><td>Cards and rows</td><td>The whole card or row is the link. On hover a ↗ appears top right. No play triangle.</td><td>Soundtrail doesn't play music; it opens Spotify in a new tab. The arrow pointing up and out is the sign for "leaves this page".</td></tr>
+						<tr><td>Change vs. before</td><td>"↑ 20% more than the 4 weeks before". Up is Mint, down is Mist.</td><td>Triangles look like sort or expand controls. The sentence names what it's compared with. Listening less isn't an error, so it isn't red.</td></tr>
+						<tr><td>"Show all ›"</td><td>Only when the shelf filled its limit.</td><td>A link must lead to more. A link to the same items is a dead end.</td></tr>
+						<tr><td>Columns and tiles</td><td>A column or tile only exists when the source has the value.</td><td>A made-up zero is wrong, not empty. stats.fm Free has no per-track counts; Last.fm has no time.</td></tr>
+						<tr><td>Rank by Plays / Time</td><td>Next to every list it changes. Disabled with the reason when the source can't do it.</td><td>A switch buried in settings, or one that silently does nothing, hides cause and effect.</td></tr>
+						<tr><td>List bars</td><td>A thin bar under each title shows the distance to #1; #1's bar is Mint.</td><td>Ranks alone don't say whether #1 is far ahead or barely ahead.</td></tr>
+						<tr><td>Short periods in charts</td><td>Under two weeks, hour and weekday charts show the last 4 weeks and say so once, above both charts.</td><td>One day gives one bar, which reads as broken. Saying it once is enough.</td></tr>
+						<tr><td>Calendar</td><td>Five solid steps, Mon/Wed/Fri and month labels, a Less–More legend.</td><td>A heatmap without a scale can't be read. Steps instead of opacity keep colours clean.</td></tr>
+						<tr><td>Genre tiles</td><td>Links to the artists tagged with that genre. Hover shows an outline.</td><td>Tiles look clickable, so they do something useful. An outline marks focus without a fake lift.</td></tr>
+						<tr><td>Changing period</td><td>The old numbers stay until the new ones arrive, with a quiet "Updating".</td><td>Flashing empty boxes on every click makes the page feel broken.</td></tr>
+						<tr><td>Destructive actions</td><td>"Disconnect", "Delete", "Reset" are outlined in Ember, below a line, and ask "Sure?" in place with Confirm and Cancel.</td><td>They look like actions, sit apart from safe ones, and the question appears where you're looking.</td></tr>
+						<tr><td>Empty states</td><td>"No plays in this period. Show all time"</td><td>Every dead end offers the next step.</td></tr>
+						<tr><td>Forms</td><td>Visible labels above fields; an example in the placeholder; the hint beside the label.</td><td>Placeholders vanish while typing. Hints beside the label keep fields on one line.</td></tr>
+						<tr><td>Focus</td><td>Every control shows a 2 px Mint ring when reached by keyboard.</td><td>If you can't see where you are, you can't use the page without a mouse.</td></tr>
+						<tr><td>Numbers</td><td>English formatting: 1,660 and 3 hr 12 min.</td><td>The UI is English; a German 1.660 inside English text reads as one point six six.</td></tr>
+						<tr><td>Phone tab bar</td><td>Home, Tracks, Artists, More. "More" opens a sheet with the other pages.</td><td>Four targets fit a thumb's reach; every page stays reachable.</td></tr>
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</section>
 </main>
 
 <footer>
 	<div class="wrap" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap">
-		<span>Soundtrail brand book · v1</span>
+		<span>Soundtrail brand book · v2</span>
 		<span>Built on the data layer of Listening Stats by Xndr (MIT). Not affiliated with Spotify.</span>
 	</div>
 </footer>

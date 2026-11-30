@@ -10,14 +10,23 @@ export const BRAND = {
 	repo: "hjorven/listening-stats-web",
 };
 
-/** Data colours: genre tiles, missing artwork, header gradient. White text works on all. */
+const NIGHT = "#0b0d0c";
+const PAPER = "#f3f5f2";
+
+/**
+ * Data colours as solid fill + text ink. Night text reaches at least 5:1 on
+ * the first six; Slate and Plum are dark enough that Paper does (4.7, 4.9).
+ * Used for genre tiles and placeholders only, never as page backgrounds.
+ */
 export const TONES = [
-	"#e8613c", // Ember
-	"#8e6cf0", // Lilac
-	"#3c9be8", // Sky
-	"#c99a1e", // Sun
-	"#e8507a", // Rose
-	"#5fa35a", // Moss
-	"#5b6f86", // Slate
-	"#a2459c", // Plum
+	{ name: "Ember", bg: "#e8613c", ink: NIGHT },
+	{ name: "Lilac", bg: "#8e6cf0", ink: NIGHT },
+	{ name: "Sky", bg: "#3c9be8", ink: NIGHT },
+	{ name: "Sun", bg: "#c99a1e", ink: NIGHT },
+	{ name: "Rose", bg: "#e8507a", ink: NIGHT },
+	{ name: "Moss", bg: "#5fa35a", ink: NIGHT },
+	{ name: "Slate", bg: "#5b6f86", ink: PAPER },
+	{ name: "Plum", bg: "#a2459c", ink: PAPER },
 ] as const;
+
+export type Tone = (typeof TONES)[number];
