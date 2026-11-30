@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { IS_WEB } from "../../shared/constants/env";
 import { connectLastFm, connectStatsFm, disconnect } from "../../shared/providers/connections";
 import { readLastFmConfig } from "../../shared/providers/lastfm/client";
 import { isConnected, PROVIDERS } from "../../shared/providers/registry";
@@ -7,6 +8,17 @@ import type { ProviderId } from "../../shared/settings/registry";
 import { describeError } from "../components/Widget/Widget";
 import { useApp } from "../state";
 import { Row, Section, TextField } from "./controls";
+
+/**
+ * In the browser the imported source is usually empty, so a fresh connection
+ * becomes the one in use, unless the user already picked another account.
+ */
+function useAdoptOnWeb() {
+	const { providerId, setProvider } = useApp();
+	return (id: ProviderId) => {
+		if (IS_WEB && providerId === "local") setProvider(id);
+	};
+}
 
 function UseButton({ id }: { id: ProviderId }) {
 	const { providerId, setProvider } = useApp();
@@ -24,11 +36,13 @@ function StatsFm() {
 	const [busy, setBusy] = useState(false);
 	const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 	const id = useId();
+	const adopt = useAdoptOnWeb();
 	const connect = async () => {
 		setBusy(true);
 		setMsg(null);
 		try {
 			const who = await connectStatsFm(name);
+			adopt("statsfm");
 			setMsg({ ok: true, text: `Connected as ${who}.` });
 			setName("");
 		} catch (e) {
@@ -93,11 +107,13 @@ function LastFm() {
 	const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 	const userId = useId();
 	const keyId = useId();
+	const adopt = useAdoptOnWeb();
 	const connect = async () => {
 		setBusy(true);
 		setMsg(null);
 		try {
 			const who = await connectLastFm(name, key);
+			adopt("lastfm");
 			setMsg({ ok: true, text: `Connected as ${who}.` });
 			setName("");
 			setKey("");
@@ -164,12 +180,25 @@ function LastFm() {
 export function SourcesTab() {
 	return (
 		<>
-			<Section
-				title="On this device"
-				description="Listening Stats records what you play on this computer. Nothing leaves your device. It works offline and needs no account."
-			>
-				<Row label={PROVIDERS.local.name} hint="Always available" control={<UseButton id="local" />} />
-			</Section>
+			{IS_WEB ? (
+				<Section
+					title="Imported history"
+					description="The web version can't see what you play. Import Spotify's extended streaming history (Settings, Import and export) or a Listening Stats backup from the desktop app. It stays in this browser."
+				>
+					<Row
+						label={PROVIDERS.local.name}
+						hint="Empty until you import something"
+						control={<UseButton id="local" />}
+					/>
+				</Section>
+			) : (
+				<Section
+					title="On this device"
+					description="Listening Stats records what you play on this computer. Nothing leaves your device. It works offline and needs no account."
+				>
+					<Row label={PROVIDERS.local.name} hint="Always available" control={<UseButton id="local" />} />
+				</Section>
+			)}
 			<StatsFm />
 			<LastFm />
 		</>

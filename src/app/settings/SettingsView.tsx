@@ -4,6 +4,7 @@
  * scrolls on its own. Narrow panes stack them.
  */
 import { useEffect, useReducer, useRef, useState } from "react";
+import { IS_WEB } from "../../shared/constants/env";
 import { EVENTS, listen } from "../../shared/constants/events";
 import { onBackdrop } from "../components/dialog";
 import { Icon } from "../components/Icon";
@@ -16,16 +17,19 @@ import { SourcesTab } from "./SourcesTab";
 import { TrackingTab } from "./TrackingTab";
 import "./Settings.css";
 
-const TABS = [
+const ALL_TABS = [
 	{ id: "sources", label: "Data sources", render: () => <SourcesTab /> },
-	{ id: "tracking", label: "Tracking", render: () => <TrackingTab /> },
+	{ id: "tracking", label: IS_WEB ? "Genres" : "Tracking", render: () => <TrackingTab /> },
 	{ id: "display", label: "Display", render: () => <DisplayTab /> },
 	{ id: "playlists", label: "Playlists", render: () => <PlaylistsTab /> },
 	{ id: "data", label: "Import and export", render: () => <DataTab /> },
 	{ id: "about", label: "About and help", render: () => <AboutTab /> },
 ] as const;
 
-export type SettingsTabId = (typeof TABS)[number]["id"];
+export type SettingsTabId = (typeof ALL_TABS)[number]["id"];
+
+/** Auto playlists need Spotify's internal playlist API, which the browser build doesn't have. */
+const TABS = IS_WEB ? ALL_TABS.filter((t) => t.id !== "playlists") : ALL_TABS;
 
 export function SettingsView() {
 	const { settingsOpen, setSettingsOpen } = useApp();

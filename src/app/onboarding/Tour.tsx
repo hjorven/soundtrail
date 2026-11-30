@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { APP_VERSION } from "../../shared/constants/app";
+import { IS_WEB } from "../../shared/constants/env";
 import { V2_KEYS } from "../../shared/constants/storage-keys";
 import { setLocal } from "../../shared/storage/local";
 import "./Onboarding.css";
@@ -14,7 +15,9 @@ const STEPS = [
 	{
 		sel: ".ls-source",
 		title: "Where your stats come from",
-		text: "Switch between this device, stats.fm and Last.fm here.",
+		text: IS_WEB
+			? "Switch between imported history, stats.fm and Last.fm here."
+			: "Switch between this device, stats.fm and Last.fm here.",
 	},
 	{
 		sel: ".ls-period-wide, .ls-period-narrow",

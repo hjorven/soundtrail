@@ -55,6 +55,17 @@ This does **not** install the Spicetify Marketplace. You can add it later from [
 spicetify config custom_apps listening-stats && spicetify apply
 ```
 
+## Web version
+
+The same dashboard also runs in any browser, without Spotify or Spicetify, from GitHub Pages. It can't see what you play, so it works with:
+
+- **stats.fm** (public profile) or **Last.fm** (username + API key),
+- **imported history**: Spotify's "Extended streaming history" zip, or a backup exported from the desktop app.
+
+Everything is stored in your browser (localStorage and IndexedDB). Tracking, auto playlists, Liked Songs hearts, Spotify's right-click menu and the play count pill need the desktop client and are left out; clicking a track opens it on open.spotify.com.
+
+Build it locally with `pnpm build:web` (output in `dist-web/`, serve that folder with any static server). The workflow `.github/workflows/pages.yml` publishes it; turn it on once under Settings, Pages, Source: "GitHub Actions".
+
 ## Contributing
 
 Feedback and bug reports are welcome. There is an active Discord: **[invite](https://discord.gg/XtqbFAHk6a)**.

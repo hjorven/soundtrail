@@ -8,6 +8,7 @@
 import "./styles/base.css";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { mountPlayCountPill } from "../extension/playbar-pill/mount";
+import { IS_WEB } from "../shared/constants/env";
 import { installGlobalCapture } from "../shared/errors/capture";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary/ErrorBoundary";
@@ -16,8 +17,8 @@ import { Tooltip } from "./components/Tooltip/Tooltip";
 installGlobalCapture("app");
 // The extension mounts the pill at startup. This covers installs where the
 // extension didn't load (registered without a full `spicetify apply`); the
-// pill's DOM id keeps it to one copy.
-mountPlayCountPill();
+// pill's DOM id keeps it to one copy. The browser build has no player bar.
+if (!IS_WEB) mountPlayCountPill();
 
 /**
  * The nearest ancestor that clips its content: the area Spotify scrolls. Its

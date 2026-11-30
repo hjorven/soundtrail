@@ -9,6 +9,7 @@
  * user connected stats.fm or turned on "genres via stats.fm".
  */
 import { LOG_PREFIX } from "../constants/app";
+import { IS_WEB } from "../constants/env";
 import { getJson } from "../net/http";
 import { isConnected } from "../providers/registry";
 import { getSetting } from "../settings/registry";
@@ -136,7 +137,8 @@ export async function enrichArtists(
 	const uris = [...need.keys()];
 	let saved = 0;
 	let next = 0;
-	if (Date.now() >= pausedUntil) {
+	// The browser build has no Spotify session token; only stats.fm can answer there.
+	if (!IS_WEB && Date.now() >= pausedUntil) {
 		for (; next < uris.length && next / BATCH < maxBatches; next += BATCH) {
 			const ids = uris.slice(next, next + BATCH).map((u) => u.slice("spotify:artist:".length));
 			try {

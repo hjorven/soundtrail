@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { APP_VERSION, BUYMEACOFFEE_URL, DISCORD_URL, GITHUB_REPO } from "../shared/constants/app";
+import { IS_WEB } from "../shared/constants/env";
 import { Header } from "./components/Header/Header";
 import { UpdateDialog } from "./components/UpdateDialog/UpdateDialog";
 import { Dashboard } from "./layout/Dashboard";
@@ -37,10 +38,12 @@ function Views() {
 			{touring && <Tour onDone={() => setTouring(false)} />}
 			<SettingsView />
 			<ShareDialog open={sharing} onClose={() => setSharing(false)} />
-			<UpdateDialog />
+			{/* The web version updates itself on every deploy; nothing to install. */}
+			{!IS_WEB && <UpdateDialog />}
 			<footer className="ls-footer">
 				<span>
 					Listening Stats <strong>v{APP_VERSION}</strong>
+					{IS_WEB && " (web)"}
 				</span>
 				<span>Made with ❤️ by Xndr</span>
 				<span className="ls-footer-links">

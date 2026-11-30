@@ -3,6 +3,7 @@
  * until the user chooses; people coming from v2 already chose and skip it.
  */
 import { useState } from "react";
+import { IS_WEB } from "../../shared/constants/env";
 import { V2_KEYS } from "../../shared/constants/storage-keys";
 import { setLocal } from "../../shared/storage/local";
 import { SourcesTab } from "../settings/SourcesTab";
@@ -28,10 +29,11 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
 		<div className="ls-setup">
 			<h2 className="ls-setup-title">Welcome to Listening Stats</h2>
 			<p className="ls-setup-lead">
-				It shows what you've been listening to, right here in Spotify. It starts tracking on this device straight away,
-				with no account. If you already use stats.fm or Last.fm, you can connect them for your full history.
+				{IS_WEB
+					? "It shows what you've been listening to, right in your browser. Connect stats.fm or Last.fm, or import the listening history Spotify sends you. Everything stays in this browser."
+					: "It shows what you've been listening to, right here in Spotify. It starts tracking on this device straight away, with no account. If you already use stats.fm or Last.fm, you can connect them for your full history."}
 			</p>
-			{more ? (
+			{more || IS_WEB ? (
 				<div className="ls-setup-sources">
 					<SourcesTab />
 				</div>
@@ -47,7 +49,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
 					</button>
 				</div>
 			)}
-			{more && (
+			{(more || IS_WEB) && (
 				<button type="button" className="ls-btn-primary ls-setup-done" onClick={finish}>
 					Continue with {provider.name}
 				</button>

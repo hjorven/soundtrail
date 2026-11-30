@@ -5,6 +5,7 @@
  *  - a window aggregate per period (top lists, hours, weekdays)
  *  - one all-time index (first time each artist was heard, daily totals)
  */
+import { IS_WEB } from "../../constants/env";
 import { allArtistRecords } from "../../storage/artists";
 import { countTrackPlays, forEachPlayEventChunk, lastWriteAt, recentPlayEvents } from "../../storage/play-events";
 import { dateKey, PERIOD_IDS, windowDays } from "../periods";
@@ -106,7 +107,8 @@ async function genreCounts(agg: Aggregate, rank: QueryArgs["rank"]): Promise<Top
 
 export const localProvider: Provider = {
 	id: "local",
-	name: "Local",
+	// In the browser nothing is tracked; this source holds imported history.
+	name: IS_WEB ? "Imported" : "Local",
 	periods: [...PERIOD_IDS],
 	perItemCounts: () => true,
 	rankByMinutes: () => true,

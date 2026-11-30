@@ -1,5 +1,5 @@
 import { execSync, spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { globalExternals } from "@fal-works/esbuild-plugin-global-externals";
@@ -61,6 +61,7 @@ const sharedOptions = {
 	define: {
 		"process.env.NODE_ENV": JSON.stringify(isProduction ? "production" : "development"),
 		__VERSION__: JSON.stringify(pkg.version),
+		__WEB__: "false",
 	},
 	// Names stay readable so crash reports from real users point at real functions.
 	minifyWhitespace: isProduction,
@@ -156,6 +157,33 @@ function copyToCustomApps() {
 		copyFileSync(join("dist", f), join(dest, f));
 	}
 	return dest;
+}
+
+/**
+ * Browser build for GitHub Pages: the same app page without Spotify around it.
+ * React is bundled (there is no Spicetify.React), src/web/shim.ts stands in for
+ * the few Spicetify APIs the page touches, and the extension (tracker,
+ * playlists, playbar pill) is left out because it needs the desktop client.
+ */
+const webConfig = {
+	...sharedOptions,
+	plugins: [],
+	entryPoints: ["src/web/main.tsx"],
+	outfile: "dist-web/app.js",
+	define: { ...sharedOptions.define, __WEB__: "true" },
+	minify: isProduction,
+	target: ["es2020"],
+};
+
+if (process.argv.includes("--web")) {
+	rmSync("dist-web", { recursive: true, force: true });
+	mkdirSync("dist-web", { recursive: true });
+	await esbuild.build(webConfig);
+	copyFileSync("src/web/index.html", "dist-web/index.html");
+	// GitHub Pages runs Jekyll by default; skip it, the files are final.
+	writeFileSync("dist-web/.nojekyll", "");
+	console.log(`Built web v${pkg.version} (${isProduction ? "production" : "development"}) -> dist-web/`);
+	process.exit(0);
 }
 
 if (process.argv.includes("--copy-only")) {

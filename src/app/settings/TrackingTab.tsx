@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { IS_WEB } from "../../shared/constants/env";
 import { type TrackerHealth, V3_KEYS } from "../../shared/constants/storage-keys";
 import { isConnected } from "../../shared/providers/registry";
 import { formatAgo } from "../format";
@@ -126,10 +127,37 @@ function ThresholdPreview({ at }: { at: (durationMs: number) => number }) {
 	);
 }
 
+function GenresSection() {
+	return (
+		<Section
+			title="Genres"
+			description={
+				IS_WEB
+					? "Genres for imported history come from looking up your artists through stats.fm's public search. It only receives artist names, never your account."
+					: "Genres for local stats come from looking up your artists. Spotify answers those lookups slowly, so stats.fm's public search can fill in. It only receives artist names, never your account."
+			}
+		>
+			<ToggleRow
+				name="genresViaStatsFm"
+				label="Look up genres through stats.fm"
+				hint={
+					isConnected("statsfm")
+						? "Already on because stats.fm is connected."
+						: IS_WEB
+							? "Off: imported history shows no genres."
+							: "Off: only Spotify is asked."
+				}
+			/>
+		</Section>
+	);
+}
+
 export function TrackingTab() {
 	const [mode, setMode] = useSetting("thresholdMode");
 	const [ms, setMs] = useSetting("thresholdMs");
 	const [pct, setPct] = useSetting("thresholdPercent");
+	// The browser build records nothing; only the genre lookup for imported history applies.
+	if (IS_WEB) return <GenresSection />;
 	return (
 		<>
 			<Section title="Recording" description="These apply to local tracking on this device.">
@@ -152,16 +180,7 @@ export function TrackingTab() {
 					hint="Playing the same track again right after doesn't add a play."
 				/>
 			</Section>
-			<Section
-				title="Genres"
-				description="Genres for local stats come from looking up your artists. Spotify answers those lookups slowly, so stats.fm's public search can fill in. It only receives artist names, never your account."
-			>
-				<ToggleRow
-					name="genresViaStatsFm"
-					label="Look up genres through stats.fm"
-					hint={isConnected("statsfm") ? "Already on because stats.fm is connected." : "Off: only Spotify is asked."}
-				/>
-			</Section>
+			<GenresSection />
 			<Section
 				title="When a play counts"
 				description="A track also counts once you've heard 90% of it, so short songs aren't missed."
