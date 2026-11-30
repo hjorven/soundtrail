@@ -61,12 +61,16 @@ async function statsFmIdsFor(
 	if (!spotifyId || !t.name.trim()) return [];
 	const qs = new URLSearchParams({ query: t.name.trim(), type: "track", limit: "50" });
 	const body = await getJson<{ items?: { tracks?: SfmTrack[] } }>(`${SFM_BASE}/search/elastic?${qs}`, { signal });
-	const artist = norm(t.artistName.split(",")[0] ?? "");
+	// Several artists are joined with ", ", but some names contain a comma themselves.
+	const full = norm(t.artistName);
+	const first = norm(t.artistName.split(",")[0] ?? "");
 	const ids = (body?.items?.tracks ?? [])
 		.filter(
 			(r) =>
 				r.externalIds?.spotify?.includes(spotifyId) ||
-				(norm(r.name) === norm(t.name) && !!artist && r.artists.some((a) => norm(a.name) === artist)),
+				(norm(r.name) === norm(t.name) &&
+					!!full &&
+					r.artists.some((a) => norm(a.name) === full || norm(a.name) === first)),
 		)
 		.map((r) => r.id)
 		.filter(Number.isInteger);
@@ -131,7 +135,8 @@ export const statsFmProvider: Provider = {
 					).catch(() => undefined)
 				: Promise.resolve(undefined),
 			// Day-of-month buckets only identify days uniquely inside one month.
-			a.window.end - a.window.start <= 31 * 86_400_000
+			// (+1 h: October has a 25-hour day where summer time ends.)
+			a.window.end - a.window.start <= 31 * 86_400_000 + 3_600_000
 				? dateStats(range(a), a.signal).catch(() => undefined)
 				: Promise.resolve(undefined),
 			sfmItems<SfmTopGenre[]>(u, "/top/genres", { ...range(a), limit: 1 }, "array", a.signal).catch(() => []),

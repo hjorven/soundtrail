@@ -4,7 +4,7 @@
  * within 90 seconds of it (Spotify's export and the tracker disagree on the
  * exact start by a few seconds).
  */
-import { playThresholdMs } from "../settings/registry";
+import { playThresholdMs, SETTINGS, type SettingName, setSetting } from "../settings/registry";
 import { bulkAddPlayEvents, forEachPlayEventChunk } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
 import { type Parsed, parseImport } from "./formats";
@@ -22,6 +22,8 @@ export interface ImportResult {
 	errors: number;
 	/** First few rejection reasons, for the UI. */
 	errorDetails: string[];
+	/** Settings restored from a v3 backup. */
+	settings: number;
 }
 
 /**
@@ -58,6 +60,7 @@ export async function importRows(parsed: Parsed): Promise<ImportResult> {
 		ignored: parsed.ignored,
 		errors: 0,
 		errorDetails: [],
+		settings: 0,
 	};
 	const clean: PlayEvent[] = [];
 	for (let i = 0; i < parsed.rows.length; i++) {
@@ -91,20 +94,46 @@ export async function importRows(parsed: Parsed): Promise<ImportResult> {
 		for (const r of rows) remember(index, r);
 	});
 
+	// The 90 s window only applies against rows already saved (the same play
+	// tracked live and then imported from Spotify starts a little apart). Inside
+	// one file only exact copies are duplicates: a skip and a replay a few
+	// seconds later, or a short track on repeat, are separate plays.
+	const seen = new Set<string>();
 	const fresh: PlayEvent[] = [];
 	for (let i = 0; i < clean.length; i++) {
 		const e = clean[i];
 		if (i % 5000 === 4999) await breathe();
-		if (isDuplicate(index, e)) {
+		const exact = `${e.trackUri}|${e.startedAt}|${e.type ?? "play"}`;
+		if (seen.has(exact) || isDuplicate(index, e)) {
 			res.duplicates++;
 			continue;
 		}
-		remember(index, e);
+		seen.add(exact);
 		fresh.push(e);
 	}
 	// Insert in slices so one huge import doesn't hold a single giant transaction.
 	for (let i = 0; i < fresh.length; i += 5000) res.imported += await bulkAddPlayEvents(fresh.slice(i, i + 5000));
 	return res;
+}
+
+/**
+ * Puts back the settings a v3 backup carries. Only keys the settings registry
+ * owns, and only values its codec accepts; anything else in the file is ignored.
+ */
+function restoreSettings(saved: Record<string, unknown> | undefined): number {
+	if (!saved) return 0;
+	let n = 0;
+	for (const name of Object.keys(SETTINGS) as SettingName[]) {
+		// The source needs its account, which a backup never holds.
+		if (name === "activeProvider") continue;
+		const raw = saved[SETTINGS[name].key];
+		if (typeof raw !== "string") continue;
+		const value = (SETTINGS[name].codec as { parse(raw: string): unknown }).parse(raw);
+		if (value === undefined) continue;
+		setSetting(name, value as never);
+		n++;
+	}
+	return n;
 }
 
 export async function importFile(file: {
@@ -116,5 +145,7 @@ export async function importFile(file: {
 		throw new Error("That file is over 300 MB. Split it or import the zip from Spotify instead.");
 	// Spotify exports have no "skip" flag; use the user's own play threshold.
 	const parsed = await parseImport(file.name, await file.arrayBuffer(), playThresholdMs(0) || 30_000);
-	return importRows(parsed);
+	const res = await importRows(parsed);
+	res.settings = restoreSettings(parsed.settings);
+	return res;
 }
