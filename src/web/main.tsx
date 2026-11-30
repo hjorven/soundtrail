@@ -1,11 +1,12 @@
 /**
- * Entry of the browser build (GitHub Pages). The shim goes first so the
- * Spicetify global exists before any module reads it.
+ * Entry of the browser app (GitHub Pages). Own UI in src/web/ui on top of the
+ * shared data layer (providers, storage, import). The shim goes first: shared
+ * modules and the JSX factory read the Spicetify global.
  */
 import "./shim";
-import "./web.css";
+import "./ui/style.css";
 import { createRoot } from "react-dom/client";
-import { render } from "../app/index";
+import { WebApp } from "./ui/App";
 
 const el = document.getElementById("app");
-if (el) createRoot(el).render(render());
+if (el) createRoot(el).render(<WebApp />);

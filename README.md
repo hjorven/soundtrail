@@ -1,7 +1,14 @@
-# Listening Stats
+# Earprint
 
-> **Web version:** open **https://hjorven.github.io/listening-stats-web/** – no Spotify desktop app or Spicetify needed (see [Web version](#web-version)).
-> Based on [Xndr2/listening-stats](https://github.com/Xndr2/listening-stats) (MIT).
+**Your listening stats in the browser: https://hjorven.github.io/listening-stats-web/**
+
+Connect stats.fm or Last.fm, or import the streaming history Spotify sends you, and see your top artists, tracks, albums and genres, when you listen, and what you played last. Nothing to install; everything stays in your browser. Own UI in `src/web/` (see [Web app](#web-version)).
+
+Built on the data layer of [Xndr2/listening-stats](https://github.com/Xndr2/listening-stats) (MIT). Not affiliated with Spotify.
+
+---
+
+The original Listening Stats desktop app (Spicetify) is still in this repo:
 
 Spicetify custom app: a listening statistics dashboard inside Spotify (stats.fm, Last.fm, or local tracking).
 
@@ -60,7 +67,7 @@ spicetify config custom_apps listening-stats && spicetify apply
 
 ## Web version
 
-The same dashboard also runs in any browser, without Spotify or Spicetify, from GitHub Pages. It can't see what you play, so it works with:
+Earprint is a separate browser UI (`src/web/ui/`) on top of the shared providers and storage (`src/shared/`). It runs from GitHub Pages without Spotify or Spicetify. It can't see what you play, so it works with:
 
 - **stats.fm** (public profile) or **Last.fm** (username + API key),
 - **imported history**: Spotify's "Extended streaming history" zip, or a backup exported from the desktop app.
