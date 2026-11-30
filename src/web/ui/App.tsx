@@ -155,6 +155,13 @@ function Welcome() {
 			<p className="lead">
 				See what you've really been listening to. Pick where your stats come from; everything stays in your browser.
 			</p>
+			<p className="muted small">
+				Built on{" "}
+				<a className="credit" href="https://github.com/Xndr2/listening-stats" target="_blank" rel="noreferrer noopener">
+					Listening Stats by Xndr
+				</a>
+				.
+			</p>
 			<div className="welcome-cards">
 				<a className="welcome-card" href="#/sources" style={{ background: TONES[1] }}>
 					<strong>stats.fm</strong>
@@ -201,11 +208,15 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 			)}
 			<footer className="footer">
 				<span>
-					{BRAND.name} · based on{" "}
+					{BRAND.name} is built on{" "}
 					<a href="https://github.com/Xndr2/listening-stats" target="_blank" rel="noreferrer noopener">
 						Listening Stats
 					</a>{" "}
-					(MIT). Not affiliated with Spotify.
+					by{" "}
+					<a href="https://github.com/Xndr2" target="_blank" rel="noreferrer noopener">
+						Xndr
+					</a>{" "}
+					(MIT). Thanks for the groundwork. Not affiliated with Spotify.
 				</span>
 				<a href={`https://github.com/${BRAND.repo}`} target="_blank" rel="noreferrer noopener">
 					Source

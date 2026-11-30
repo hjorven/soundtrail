@@ -4,7 +4,7 @@
 
 Connect stats.fm or Last.fm, or import the streaming history Spotify sends you, and see your top artists, tracks, albums and genres, when you listen, and what you played last. Nothing to install; everything stays in your browser. Own UI in `src/web/` (see [Web app](#web-version)).
 
-Built on the data layer of [Xndr2/listening-stats](https://github.com/Xndr2/listening-stats) (MIT). Not affiliated with Spotify.
+Built on [Listening Stats](https://github.com/Xndr2/listening-stats) by [Xndr](https://github.com/Xndr2) (MIT): its data sources, storage and import come from there. Thanks, Xndr! Not affiliated with Spotify.
 
 ---
 

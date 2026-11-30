@@ -1039,3 +1039,9 @@ p {
 		color: var(--text);
 	}
 }
+.credit {
+	text-decoration: underline;
+}
+.credit:hover {
+	color: var(--text);
+}
