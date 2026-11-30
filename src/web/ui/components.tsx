@@ -420,13 +420,46 @@ export function Bars({
 	const max = Math.max(1, ...values);
 	const peak = values.indexOf(Math.max(...values));
 	return (
-		<div className="bars" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}>
+		<div className="bars" style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, var(--mark)))` }}>
 			{values.map((v, i) => (
 				<div key={labels[i]} className="bar-col" title={tip(i)} role="img" aria-label={tip(i)}>
 					<div className="bar-track">
 						<div className={`bar${i === peak && v > 0 ? " is-peak" : ""}`} style={{ height: `${(v / max) * 100}%` }} />
 					</div>
 					<span className="bar-tick">{ticks[i]}</span>
+				</div>
+			))}
+		</div>
+	);
+}
+
+/**
+ * Lying bars for few categories (weekdays). Same 14 px mark as the hour bars
+ * and calendar cells; standing bars this wide would read as blocks.
+ */
+export function HBars({
+	values,
+	labels,
+	value,
+	tip,
+}: {
+	values: number[];
+	labels: string[];
+	/** Text at the end of each bar. */
+	value: (i: number) => string;
+	tip: (i: number) => string;
+}) {
+	const max = Math.max(1, ...values);
+	const peak = values.indexOf(Math.max(...values));
+	return (
+		<div className="hbars">
+			{values.map((v, i) => (
+				<div key={labels[i]} className="hbar-row" title={tip(i)} role="img" aria-label={tip(i)}>
+					<span className="hbar-label">{labels[i]}</span>
+					<span className="hbar-track">
+						<span className={`hbar${i === peak && v > 0 ? " is-peak" : ""}`} style={{ width: `${(v / max) * 100}%` }} />
+					</span>
+					<span className="hbar-value">{value(i)}</span>
 				</div>
 			))}
 		</div>

@@ -416,7 +416,7 @@ function BottomNav({ route }: { route: Route }) {
 						<circle cx="12" cy="12" r="2" fill="currentColor" />
 						<circle cx="19" cy="12" r="2" fill="currentColor" />
 					</svg>
-					<span>{inRest ? PAGES[route.page].label : "More"}</span>
+					<span>More</span>
 				</button>
 			</nav>
 		</>

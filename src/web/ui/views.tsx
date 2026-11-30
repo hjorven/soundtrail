@@ -2,7 +2,7 @@
  * Pages. Logic follows Listening Stats (what each number means, when it is
  * shown, how sources differ); layout and wording are Soundtrail's own.
  */
-import { useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { enrichArtists, statsFmGenresAllowed } from "../../shared/enrichment/artists";
@@ -28,6 +28,7 @@ import {
 	formatDelta,
 	formatHour,
 	GenreTile,
+	HBars,
 	Icon,
 	Loaded,
 	num,
@@ -424,10 +425,10 @@ function WeekdayChart() {
 			<Loaded q={q} empty={(b) => b.counts.every((v) => v === 0)} skeleton={<div className="skeleton chart" />}>
 				{(b) => (
 					<>
-						<Bars
+						<HBars
 							values={b.counts}
-							labels={WEEKDAYS}
-							ticks={WEEKDAYS.map((d) => d.slice(0, 3))}
+							labels={WEEKDAYS.map((d) => d.slice(0, 3))}
+							value={(i) => num(b.counts[i])}
 							tip={(i) =>
 								`${WEEKDAYS[i]}: ${playsText(b.counts[i])}${b.durationMs[i] ? `, ${duration(b.durationMs[i])}` : ""}`
 							}
@@ -446,7 +447,42 @@ function level(count: number, max: number): number {
 	return Math.min(4, Math.ceil((count / max) * 4));
 }
 
-/** 26 whole weeks, Monday on top, newest week on the right. */
+/**
+ * When the calendar is wider than the screen it scrolls, and it opens at the
+ * newest week (right edge), so "now" is visible and you scroll back in time.
+ */
+function CalScroll({ children }: { children: ReactNode }) {
+	const ref = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		const el = ref.current;
+		if (el) el.scrollLeft = el.scrollWidth;
+	}, []);
+	return (
+		<div className="cal-block" ref={ref}>
+			{children}
+		</div>
+	);
+}
+
+/** Longest run of consecutive days with music. */
+function longestRun(days: DayCount[]): number {
+	let best = 0;
+	let run = 0;
+	for (const d of days) {
+		run = !d.unknown && d.count > 0 ? run + 1 : 0;
+		best = Math.max(best, run);
+	}
+	return best;
+}
+
+const dayLabel = (date: string, opts: Intl.DateTimeFormatOptions) =>
+	new Date(`${date}T00:00`).toLocaleDateString("en", opts);
+
+/**
+ * 26 whole weeks, Monday on top, newest week on the right. Cells use the
+ * shared 14 px mark, so the grid keeps its size and the facts beside it
+ * use the rest of the width.
+ */
 function Calendar() {
 	const q = useDaily<DayCount[]>(calendarDays(26));
 	return (
@@ -459,56 +495,48 @@ function Calendar() {
 					const max = Math.max(1, ...days.map((d) => d.count));
 					const unknown = days.filter((d) => d.unknown).length;
 					const active = days.filter((d) => !d.unknown && d.count > 0).length;
+					const best = days.reduce((a, d) => (d.count > a.count ? d : a), days[0]);
 					// Month label over the first week column that starts in that month.
 					const months: { col: number; label: string }[] = [];
 					for (let i = 0; i < days.length; i += 7) {
 						const date = new Date(`${days[i].date}T00:00`);
 						if (i === 0 || date.getDate() <= 7)
-							months.push({ col: i / 7, label: date.toLocaleDateString("en", { month: "short" }) });
+							months.push({ col: i / 7, label: dayLabel(days[i].date, { month: "short" }) });
 					}
-					const cols = Math.ceil(days.length / 7);
 					return (
-						<>
-							<div className="cal" style={{ "--cols": cols } as React.CSSProperties}>
-								<div className="cal-months" aria-hidden="true">
-									{months.map((m) => (
-										<span key={`${m.col}${m.label}`} style={{ gridColumn: m.col + 1 }}>
-											{m.label}
-										</span>
-									))}
+						<div className="cal-layout">
+							<CalScroll>
+								<div className="cal">
+									<div className="cal-months" aria-hidden="true">
+										{months.map((m) => (
+											<span key={`${m.col}${m.label}`} style={{ gridColumn: m.col + 1 }}>
+												{m.label}
+											</span>
+										))}
+									</div>
+									<div className="cal-days" aria-hidden="true">
+										<span>Mon</span>
+										<span />
+										<span>Wed</span>
+										<span />
+										<span>Fri</span>
+										<span />
+										<span />
+									</div>
+									<div className="cal-grid">
+										{days.map((d) => {
+											const label = dayLabel(d.date, { weekday: "short", day: "numeric", month: "short" });
+											return (
+												<span
+													key={d.date}
+													className={`cal-cell${d.unknown ? " is-unknown" : ""}`}
+													data-level={d.unknown ? undefined : level(d.count, max)}
+													title={d.unknown ? `${label}: not loaded` : `${label}: ${playsText(d.count)}`}
+												/>
+											);
+										})}
+									</div>
 								</div>
-								<div className="cal-days" aria-hidden="true">
-									<span>Mon</span>
-									<span />
-									<span>Wed</span>
-									<span />
-									<span>Fri</span>
-									<span />
-									<span />
-								</div>
-								<div className="cal-grid">
-									{days.map((d) => {
-										const label = new Date(`${d.date}T00:00`).toLocaleDateString("en", {
-											weekday: "short",
-											day: "numeric",
-											month: "short",
-										});
-										return (
-											<span
-												key={d.date}
-												className={`cal-cell${d.unknown ? " is-unknown" : ""}`}
-												data-level={d.unknown ? undefined : level(d.count, max)}
-												title={d.unknown ? `${label}: not loaded` : `${label}: ${playsText(d.count)}`}
-											/>
-										);
-									})}
-								</div>
-							</div>
-							<div className="cal-foot">
-								<span className="note">
-									{num(active)} of {num(days.length - unknown)} days had music.
-									{unknown > 0 && ` The oldest ${num(unknown)} days aren't loaded from Last.fm.`}
-								</span>
 								<span className="cal-legend" aria-hidden="true">
 									Less
 									{[0, 1, 2, 3, 4].map((l) => (
@@ -516,8 +544,34 @@ function Calendar() {
 									))}
 									More
 								</span>
-							</div>
-						</>
+							</CalScroll>
+							<dl className="cal-facts">
+								<div>
+									<dt>Days with music</dt>
+									<dd>
+										{num(active)} <small>of {num(days.length - unknown)}</small>
+									</dd>
+								</div>
+								<div>
+									<dt>Longest run</dt>
+									<dd>
+										{num(longestRun(days))} <small>days</small>
+									</dd>
+								</div>
+								{best && best.count > 0 && (
+									<div>
+										<dt>Biggest day</dt>
+										<dd>
+											{num(best.count)} <small>plays</small>
+										</dd>
+										<dd className="cal-fact-sub">
+											{dayLabel(best.date, { weekday: "long", day: "numeric", month: "long" })}
+										</dd>
+									</div>
+								)}
+								{unknown > 0 && <p className="note">The oldest {num(unknown)} days aren't loaded from Last.fm.</p>}
+							</dl>
+						</div>
 					);
 				}}
 			</Loaded>

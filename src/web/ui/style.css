@@ -30,6 +30,9 @@
 	--l2: #268e67;
 	--l3: #29be87;
 	--gutter: 24px;
+	--mark: 14px; /* chart mark: bar thickness and calendar cell */
+	--mark-gap: 4px;
+	--mark-r: 4px;
 	--radius: 8px;
 	--radius-tile: 12px;
 	--font: "Figtree", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
@@ -839,7 +842,12 @@ fieldset {
 	font-variant-numeric: tabular-nums;
 }
 
-/* ---------- charts ---------- */
+/* ---------- charts ----------
+ * One mark grid for every chart: marks are 14 px thick (bar width, bar
+ * height, calendar cell), 4 px apart, with 4 px rounding on the end that
+ * points away from the axis. Charts keep that size instead of stretching
+ * their marks to the panel width.
+ */
 
 .two-col {
 	display: grid;
@@ -874,9 +882,13 @@ fieldset {
 .panel .note {
 	margin: 12px 0 0;
 }
+
+/* Standing bars (24 hours): slots are one mark wide with the mark gap between,
+   so the chart keeps its width; on narrow screens the bars thin, the gap stays. */
 .bars {
 	display: grid;
-	gap: 3px;
+	gap: var(--mark-gap);
+	justify-content: start;
 	height: 168px;
 }
 .bar-col {
@@ -891,8 +903,8 @@ fieldset {
 }
 .bar {
 	width: 100%;
-	min-height: 2px;
-	border-radius: 2px 2px 0 0;
+	min-height: 4px;
+	border-radius: var(--mark-r) var(--mark-r) 0 0;
 	background: var(--bar);
 }
 .bar-col:hover .bar {
@@ -902,7 +914,6 @@ fieldset {
 .bar-col:hover .bar.is-peak {
 	background: var(--accent);
 }
-/* Hour ticks start at their bar's left edge, so "0:00" lines up like every other tick. */
 .bar-tick {
 	height: 1.2em;
 	margin-top: 6px;
@@ -911,20 +922,69 @@ fieldset {
 	font-size: 0.75rem;
 	white-space: nowrap;
 }
-.bars[style*="repeat(7"] .bar-tick {
-	text-align: center;
+
+/* Lying bars (7 weekdays): same thickness and gap, rounded at the free end. */
+.hbars {
+	display: grid;
+	gap: var(--mark-gap);
+}
+.hbar-row {
+	display: grid;
+	grid-template-columns: 2.5rem minmax(0, 1fr) 3.5rem;
+	align-items: center;
+	gap: 10px;
+	height: var(--mark);
+	color: var(--sub);
+	font-size: 0.75rem;
+	line-height: 1;
+}
+.hbar-track {
+	display: flex;
+	height: var(--mark);
+}
+.hbar {
+	min-width: 4px;
+	height: 100%;
+	border-radius: 0 var(--mark-r) var(--mark-r) 0;
+	background: var(--bar);
+}
+.hbar-row:hover .hbar {
+	background: var(--sub);
+}
+.hbar.is-peak,
+.hbar-row:hover .hbar.is-peak {
+	background: var(--accent);
+}
+.hbar-value {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
 }
 
+/* Calendar: fixed cells on the mark grid, facts beside it. */
+.cal-layout {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 24px 40px;
+}
+.cal-block {
+	display: grid;
+	gap: 12px;
+	max-width: 100%;
+	overflow-x: auto;
+}
 .cal {
 	display: grid;
-	grid-template-columns: auto minmax(0, 1fr);
+	grid-template-columns: auto auto;
 	gap: 6px 8px;
+	width: max-content;
 }
 .cal-months {
 	grid-column: 2;
 	display: grid;
-	grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-	gap: 3px;
+	grid-auto-flow: column;
+	grid-auto-columns: var(--mark);
+	gap: var(--mark-gap);
 	color: var(--sub);
 	font-size: 0.75rem;
 }
@@ -934,9 +994,9 @@ fieldset {
 .cal-days {
 	grid-column: 1;
 	display: grid;
-	grid-template-rows: repeat(7, minmax(0, 1fr));
+	grid-template-rows: repeat(7, var(--mark));
 	align-items: center;
-	gap: 3px;
+	gap: var(--mark-gap);
 	color: var(--sub);
 	font-size: 0.6875rem;
 	line-height: 1;
@@ -944,15 +1004,16 @@ fieldset {
 .cal-grid {
 	grid-column: 2;
 	display: grid;
-	grid-template-rows: repeat(7, auto);
+	grid-template-rows: repeat(7, var(--mark));
 	grid-auto-flow: column;
-	grid-auto-columns: minmax(0, 1fr);
-	gap: 3px;
+	grid-auto-columns: var(--mark);
+	gap: var(--mark-gap);
 }
 .cal-cell {
 	display: block;
-	aspect-ratio: 1;
-	border-radius: 2px;
+	width: var(--mark);
+	height: var(--mark);
+	border-radius: var(--mark-r);
 	background: var(--hover);
 }
 .cal-cell[data-level="1"] {
@@ -971,32 +1032,53 @@ fieldset {
 	border: 1px solid var(--line);
 	background: none;
 }
-.cal-foot {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 12px;
-	margin-top: 12px;
-}
-.cal-foot .note {
-	margin: 0;
-}
 .cal-legend {
 	display: inline-flex;
 	align-items: center;
-	gap: 3px;
+	justify-self: end;
+	gap: var(--mark-gap);
 	color: var(--sub);
 	font-size: 0.75rem;
-}
-.cal-legend .cal-cell {
-	width: 12px;
 }
 .cal-legend .cal-cell:first-of-type {
 	margin-left: 4px;
 }
 .cal-legend .cal-cell:last-of-type {
 	margin-right: 4px;
+}
+.cal-facts {
+	display: grid;
+	gap: 18px;
+	margin: 0;
+	min-width: 180px;
+}
+.cal-facts dt {
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+.cal-facts dd {
+	margin: 2px 0 0;
+	font-size: 1.5rem;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+	font-variant-numeric: tabular-nums;
+}
+.cal-facts dd small {
+	color: var(--sub);
+	font-size: 0.875rem;
+	font-weight: 600;
+	letter-spacing: 0;
+}
+.cal-facts .cal-fact-sub {
+	margin: 0;
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	letter-spacing: 0;
+}
+.cal-facts .note {
+	margin: 0;
 }
 
 /* ---------- sources ---------- */
@@ -1551,4 +1633,12 @@ fieldset {
 	float: left;
 	margin-right: 4px;
 	padding: 0;
+}
+/* Weekday labels stay put while the weeks scroll under them. */
+.cal-days {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	padding-right: 4px;
+	background: var(--elev);
 }
