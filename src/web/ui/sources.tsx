@@ -13,8 +13,9 @@ import { enrichArtists } from "../../shared/enrichment/artists";
 import { buildCsvExport, buildJsonExport, saveFile } from "../../shared/io/export";
 import { importFile } from "../../shared/io/import";
 import { HttpError } from "../../shared/net/http";
-import { connectLastFm, connectStatsFm, disconnect } from "../../shared/providers/connections";
+import { connectLastFm, connectListenBrainz, connectStatsFm, disconnect } from "../../shared/providers/connections";
 import { readLastFmConfig } from "../../shared/providers/lastfm/client";
+import { readListenBrainzConfig } from "../../shared/providers/listenbrainz/client";
 import { isConnected } from "../../shared/providers/registry";
 import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import type { ProviderId } from "../../shared/settings/registry";
@@ -153,7 +154,7 @@ function Card({
 }
 
 /** Label, then hint, then error, then the input (GOV.UK order), wired with aria-describedby. */
-function Field({
+export function Field({
 	label,
 	hint,
 	error,
@@ -191,6 +192,79 @@ function Field({
 				{...input}
 			/>
 		</div>
+	);
+}
+
+function ListenBrainzCard({ focus }: { focus?: boolean }) {
+	const cfg = readListenBrainzConfig();
+	const [name, setName] = useState("");
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string>();
+	const field = useRef<HTMLInputElement>(null);
+	const adopt = useAdopt();
+	const fail = (text: string) => {
+		setError(text);
+		field.current?.focus();
+	};
+	const connect = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!name.trim()) return fail("Enter your ListenBrainz username.");
+		setBusy(true);
+		setError(undefined);
+		try {
+			await connectListenBrainz(name);
+			adopt("listenbrainz");
+			setName("");
+		} catch (err) {
+			fail(errorText(err));
+		} finally {
+			setBusy(false);
+		}
+	};
+	return (
+		<Card
+			title="ListenBrainz"
+			focus={focus}
+			description={
+				<>
+					Free and open. Reads your public ListenBrainz profile; only your username is sent.{" "}
+					<a href="https://listenbrainz.org/settings/music-services/details/" target="_blank" rel="noreferrer noopener">
+						Connect Spotify to ListenBrainz
+						<SrOnly> (opens in a new tab)</SrOnly>
+					</a>{" "}
+					and it records every play from then on.
+				</>
+			}
+			head={cfg && <UseButton id="listenbrainz" />}
+		>
+			{cfg ? (
+				<div className="source-row">
+					<span>
+						Connected as <strong>@{cfg.username}</strong>
+					</span>
+					<ConfirmButton
+						label="Disconnect"
+						confirm="Disconnect ListenBrainz?"
+						onConfirm={() => disconnect("listenbrainz")}
+					/>
+				</div>
+			) : (
+				<form className="source-form" onSubmit={connect} noValidate>
+					<Field
+						label="ListenBrainz username"
+						hint="As in listenbrainz.org/user/your-name"
+						error={error}
+						inputRef={field}
+						autoComplete="username"
+						value={name}
+						onChange={(e) => setName(e.target.value)}
+					/>
+					<button type="submit" className="btn" disabled={busy}>
+						{busy ? "Checking…" : "Connect"}
+					</button>
+				</form>
+			)}
+		</Card>
 	);
 }
 
@@ -350,23 +424,24 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 	);
 }
 
-/** Import: a button plus a visible drop zone (GOV.UK file upload); the label names every accepted type. */
-function ImportCard({ count, onChange, focus }: { count: number | null; onChange: () => void; focus?: boolean }) {
-	const input = useRef<HTMLInputElement>(null);
+/**
+ * Importing a file: shared by the Sources page and the connect screen, so
+ * both say the same thing about the same file.
+ */
+export function useImport(onChange?: () => void) {
 	const [busy, setBusy] = useState(false);
-	const [over, setOver] = useState(false);
 	const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 	const { setProvider, providerId } = useApp();
 	const [genres] = useSetting("genresViaStatsFm");
-	const pick = async (file: File | undefined) => {
-		if (!file) return;
+	const pick = async (file: File | undefined): Promise<boolean> => {
+		if (!file) return false;
 		setBusy(true);
 		setMsg(null);
 		try {
 			const r = await importFile(file);
 			if (r.imported === 0 && r.duplicates === 0) {
 				setMsg({ ok: false, text: `No plays found in ${file.name}. Pick the zip from Spotify or a backup file.` });
-				return;
+				return false;
 			}
 			const parts = [`Added ${num(r.imported)} plays`];
 			if (r.duplicates) parts.push(`${num(r.duplicates)} were already there`);
@@ -374,14 +449,27 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 			setMsg({ ok: true, text: `${parts.join(". ")}.` });
 			if (r.imported > 0 && providerId !== "local" && !readStatsFmConfig() && !readLastFmConfig()) setProvider("local");
 			refreshAll();
-			onChange();
+			onChange?.();
 			if (genres || isConnected("statsfm")) void enrichArtists().then(refreshAll, () => {});
+			return true;
 		} catch (err) {
 			setMsg({ ok: false, text: errorText(err) });
+			return false;
 		} finally {
 			setBusy(false);
-			if (input.current) input.current.value = "";
 		}
+	};
+	return { busy, msg, pick };
+}
+
+/** Import: a button plus a visible drop zone (GOV.UK file upload); the label names every accepted type. */
+function ImportCard({ count, onChange, focus }: { count: number | null; onChange: () => void; focus?: boolean }) {
+	const input = useRef<HTMLInputElement>(null);
+	const [over, setOver] = useState(false);
+	const { busy, msg, pick: pickFile } = useImport(onChange);
+	const pick = async (file: File | undefined) => {
+		await pickFile(file);
+		if (input.current) input.current.value = "";
 	};
 	return (
 		<Card
@@ -618,6 +706,7 @@ export function SourcesView({ focus }: { focus?: string }) {
 				</h1>
 			</header>
 			<div className="content sources">
+				<ListenBrainzCard focus={focus === "listenbrainz"} />
 				<StatsFmCard focus={focus === "statsfm"} />
 				<LastFmCard focus={focus === "lastfm"} />
 				<ImportCard count={count} onChange={recount} focus={focus === "import"} />

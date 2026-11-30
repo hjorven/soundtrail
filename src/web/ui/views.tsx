@@ -208,7 +208,7 @@ function StatTiles() {
 								tone={delta ? (delta.up ? "up" : "down") : undefined}
 							/>
 						)}
-						<Tile label="Plays" value={num(s.plays)} />
+						<Tile label="Plays" value={num(s.plays)} main={s.durationMs === undefined} />
 						{s.uniqueArtists !== undefined && (
 							<Tile
 								label="Artists"

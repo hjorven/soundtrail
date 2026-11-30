@@ -2099,3 +2099,130 @@ dialog.sheet::backdrop {
 		scroll-padding-bottom: 88px;
 	}
 }
+
+/* ---------- connect screen (UX concept 2) ---------- */
+
+.connect {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+	align-items: center;
+	gap: 32px;
+	min-height: calc(100dvh - 140px);
+	padding: 40px var(--gutter);
+}
+.connect-art {
+	display: grid;
+	place-items: center;
+}
+.trail {
+	width: 100%;
+	max-width: 380px;
+	height: auto;
+	overflow: visible;
+}
+/* Unlit dots are small and grey; a lit dot grows to full size in Mint. */
+.trail-dot {
+	fill: var(--hover);
+	transform-box: fill-box;
+	transform-origin: center;
+	transform: scale(0.45);
+}
+.trail-dot.is-lit {
+	fill: var(--accent);
+	transform: none;
+}
+.trail-line {
+	stroke: var(--accent);
+	visibility: hidden;
+}
+.trail-line.is-done {
+	visibility: visible;
+}
+.trail-ring {
+	fill: var(--line);
+}
+.trail-ring.is-done {
+	fill: var(--accent);
+}
+.trail-hole {
+	fill: var(--panel);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.trail-dot {
+		transition:
+			transform 0.22s cubic-bezier(0.3, 1.7, 0.5, 1),
+			fill 0.12s;
+	}
+	.trail-line {
+		transition: stroke-dashoffset 0.95s cubic-bezier(0.6, 0, 0.3, 1);
+	}
+	.trail-ring {
+		transition: fill 0.12s 0.85s;
+	}
+}
+.connect-form {
+	display: grid;
+	gap: 16px;
+	max-width: 520px;
+}
+.connect-form h1 {
+	margin-top: 12px;
+	font-size: clamp(2.25rem, 5vw, 3.25rem);
+	font-weight: 900;
+	letter-spacing: -0.04em;
+	line-height: 1.02;
+}
+.connect-form h1:focus {
+	outline: none;
+}
+.connect-sources .choice-options {
+	flex-wrap: wrap;
+}
+.connect-sources .choice-legend {
+	float: none;
+	width: 100%;
+	margin-bottom: 8px;
+}
+.connect-what {
+	min-height: 3em;
+	color: var(--sub);
+}
+.connect-fields {
+	display: flex;
+	align-items: flex-end;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+.connect-fields .field {
+	flex: 1 1 220px;
+}
+.connect-credit {
+	margin-top: 8px;
+}
+@media (max-width: 760px) {
+	.connect {
+		grid-template-columns: 1fr;
+		gap: 8px;
+		min-height: 0;
+		padding-top: 24px;
+	}
+	.trail {
+		max-width: 160px;
+	}
+}
+
+/* Initials in placeholders scale with the artwork they stand in for. */
+.hero-art .art.is-empty {
+	font-size: 4rem;
+}
+.card-art .art.is-empty {
+	font-size: 2.75rem;
+}
+@media (max-width: 760px) {
+	.hero-art .art.is-empty {
+		font-size: 3rem;
+	}
+	.card-art .art.is-empty {
+		font-size: 1.5rem;
+	}
+}

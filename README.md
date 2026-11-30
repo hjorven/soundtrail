@@ -69,7 +69,7 @@ spicetify config custom_apps listening-stats && spicetify apply
 
 Soundtrail is a separate browser UI (`src/web/ui/`) on top of the shared providers and storage (`src/shared/`). It runs from GitHub Pages without Spotify or Spicetify. It can't see what you play, so it works with:
 
-- **stats.fm** (public profile) or **Last.fm** (username + API key),
+- **ListenBrainz** (free and open: public profile, no key; connect Spotify to ListenBrainz and it records every play), **stats.fm** (public profile) or **Last.fm** (username + API key, which now needs Last.fm Pro),
 - **imported history**: Spotify's "Extended streaming history" zip, or a backup exported from the desktop app.
 
 Everything is stored in your browser (localStorage and IndexedDB). Tracking, auto playlists, Liked Songs hearts, Spotify's right-click menu and the play count pill need the desktop client and are left out; clicking a track opens it on open.spotify.com.

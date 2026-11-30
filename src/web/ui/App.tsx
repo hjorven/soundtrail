@@ -8,12 +8,14 @@ import { type KeyboardEvent, useEffect, useLayoutEffect, useReducer, useRef, use
 import { AppStateProvider, useApp } from "../../app/state";
 import { EVENTS, listen } from "../../shared/constants/events";
 import { readLastFmConfig } from "../../shared/providers/lastfm/client";
+import { readListenBrainzConfig } from "../../shared/providers/listenbrainz/client";
 import { PERIOD_LABELS, type PeriodId } from "../../shared/providers/periods";
 import { isConnected, PROVIDERS } from "../../shared/providers/registry";
 import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import type { ProviderId } from "../../shared/settings/registry";
 import { BRAND } from "../brand";
-import { Choice, Icon, type IconName, Lockup, Logo, SrOnly } from "./components";
+import { Choice, Icon, type IconName, Lockup, SrOnly } from "./components";
+import { Connect } from "./connect";
 import { DATA_CHANGED, useLiveRefresh } from "./data";
 import { SourcesView, usePlayCount } from "./sources";
 import { AlbumsView, ArtistsView, GenresView, HistoryView, HomeView, TimesView, TracksView } from "./views";
@@ -63,7 +65,7 @@ const CHIP: Record<PeriodId, string> = {
 	"all-time": "All time",
 };
 
-const SOURCE_IDS: ProviderId[] = ["statsfm", "lastfm", "local"];
+const SOURCE_IDS: ProviderId[] = ["listenbrainz", "statsfm", "lastfm", "local"];
 
 export function sourceName(id: ProviderId): string {
 	return id === "local" ? "Spotify export" : PROVIDERS[id].name;
@@ -72,6 +74,7 @@ export function sourceName(id: ProviderId): string {
 function sourceDetail(id: ProviderId, count: number | null): string {
 	if (id === "statsfm") return `@${readStatsFmConfig()?.username ?? ""}`;
 	if (id === "lastfm") return `@${readLastFmConfig()?.username ?? ""}`;
+	if (id === "listenbrainz") return `@${readListenBrainzConfig()?.username ?? ""}`;
 	return `${(count ?? 0).toLocaleString("en")} plays imported`;
 }
 
@@ -303,65 +306,6 @@ function TopBar({ count }: { count: number | null }) {
 	);
 }
 
-/* ---------------- Welcome ---------------- */
-
-function Welcome() {
-	// Each card opens its own form, so the three choices really are three.
-	const cards: { add: string; title: string; text: string; go: string }[] = [
-		{
-			add: "statsfm",
-			title: "stats.fm",
-			text: "Connect with your username. Full history, listening time and covers.",
-			go: "Connect stats.fm",
-		},
-		{
-			add: "lastfm",
-			title: "Last.fm",
-			text: "Your username and a Last.fm API key. Counts plays, not time.",
-			go: "Connect Last.fm",
-		},
-		{
-			add: "import",
-			title: "Spotify export",
-			text: "Import the history Spotify sends you. No account needed.",
-			go: "Import your export",
-		},
-	];
-	return (
-		<div className="welcome">
-			<Logo size={72} />
-			<h1 className="wordmark" tabIndex={-1}>
-				{BRAND.wordmark}
-			</h1>
-			<p className="welcome-tag">{BRAND.tagline}</p>
-			<p className="lead">
-				See what you've really been listening to. Pick a source below. Everything stays in your browser.
-			</p>
-			<ul className="welcome-cards">
-				{cards.map((c) => (
-					<li key={c.add} className="welcome-card">
-						<strong>{c.title}</strong>
-						<span>{c.text}</span>
-						{/* The action is the link; it covers the card so the whole card is clickable. */}
-						<a className="welcome-go" href={`#/sources?add=${c.add}`}>
-							{c.go}
-							<Icon name="chevron" size={16} />
-						</a>
-					</li>
-				))}
-			</ul>
-			<p className="note">
-				Built on{" "}
-				<a className="credit" href="https://github.com/Xndr2/listening-stats" target="_blank" rel="noreferrer noopener">
-					Listening Stats by Xndr
-					<SrOnly> (opens in a new tab)</SrOnly>
-				</a>
-				.
-			</p>
-		</div>
-	);
-}
-
 /* ---------------- Main ---------------- */
 
 function PageView({ route }: { route: Route }) {
@@ -418,13 +362,16 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 			h1.focus({ preventScroll: true });
 		}
 	}, [key]);
-	const welcome = route.page === "" && count !== null && !hasAnySource(count);
+	// The connect screen stays up after a successful connect until its trail
+	// has run home, so the success is seen before the stats replace it.
+	const [holding, setHolding] = useState(false);
+	const welcome = route.page === "" && count !== null && (!hasAnySource(count) || holding);
 	// Pages that don't depend on the period (Sources, History) hide the period bar.
 	const showBar = !welcome && route.page !== "sources" && route.page !== "history";
 	return (
 		<main ref={ref} id="main" className="panel main" tabIndex={-1}>
 			{showBar && <TopBar count={count} />}
-			{welcome ? <Welcome /> : <PageView route={route} />}
+			{welcome ? <Connect onBusy={setHolding} /> : <PageView route={route} />}
 			<footer className="footer">
 				<span>
 					{BRAND.name} is built on{" "}

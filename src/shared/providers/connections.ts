@@ -7,6 +7,7 @@ import { EVENTS, emit } from "../constants/events";
 import { getSetting, type ProviderId, setSetting } from "../settings/registry";
 import { mirrorCredentials } from "../storage/credential-mirror";
 import { isValidApiKey, isValidLfmUsername, lfmCall, writeLastFmConfig } from "./lastfm/client";
+import { connectListenBrainz as lbConnect, writeListenBrainzConfig } from "./listenbrainz/client";
 import { fetchSfmUser, isValidUsername, writeStatsFmConfig } from "./statsfm/client";
 
 function changed(): void {
@@ -45,8 +46,16 @@ export async function connectLastFm(usernameInput: string, keyInput: string): Pr
 	return res.user?.name ?? username;
 }
 
+/** ListenBrainz: free, public reads, no key. Validates the name against the API first. */
+export async function connectListenBrainz(input: string): Promise<string> {
+	const who = await lbConnect(input);
+	changed();
+	return who;
+}
+
 export function disconnect(id: Exclude<ProviderId, "local">): void {
 	if (id === "statsfm") writeStatsFmConfig(null);
+	else if (id === "listenbrainz") writeListenBrainzConfig(null);
 	else writeLastFmConfig(null);
 	if (getSetting("activeProvider") === id) setSetting("activeProvider", "local");
 	changed();
