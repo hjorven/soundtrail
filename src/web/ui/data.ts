@@ -8,6 +8,7 @@ import { useApp } from "../../app/state";
 import { HttpError } from "../../shared/net/http";
 import { type PeriodWindow, periodWindow } from "../../shared/providers/periods";
 import { isPlayableUri, type Provider, type QueryArgs } from "../../shared/providers/types";
+import { TONES } from "../brand";
 
 type ListQuery = "topTracks" | "topArtists" | "topAlbums" | "topGenres" | "summary" | "hourly" | "weekday";
 
@@ -113,11 +114,11 @@ export function spotifyHref(uri: string | undefined, query: string): string {
 	return `${OPEN}/search/${encodeURIComponent(query)}`;
 }
 
-/** Stable hue per name, for gradients and tiles without reading image pixels. */
-export function hueOf(name: string): number {
+/** Stable brand data colour per name (brand book: Ember … Plum). */
+export function toneOf(name: string): string {
 	let h = 0;
 	for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-	return h % 360;
+	return TONES[h % TONES.length];
 }
 
 export type { Provider };

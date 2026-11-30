@@ -2,20 +2,28 @@
  * Spotify-style shell: black frame, rounded dark panels, bold type, pill
  * chips, green accent. Own logo and name; no Spotify assets.
  */
+@font-face {
+	font-family: "Figtree";
+	src: url("../fonts/figtree-latin.woff2") format("woff2");
+	font-weight: 300 900;
+	font-display: swap;
+}
+
+/* Soundtrail tokens (brand book v1). */
 :root {
 	color-scheme: dark;
-	--bg: #000;
-	--panel: #121212;
-	--elev: #1f1f1f;
-	--hover: #2a2a2a;
-	--line: #2a2a2a;
-	--text: #fff;
-	--sub: #b3b3b3;
-	--accent: #1ed760;
-	--accent-dark: #1db954;
-	--danger: #f15e6c;
+	--bg: #0b0d0c; /* Night */
+	--panel: #151816; /* Panel */
+	--elev: #1f2421; /* Raised */
+	--hover: #2a312c;
+	--line: #2b312d;
+	--text: #f3f5f2; /* Paper */
+	--sub: #a7b0ab; /* Mist */
+	--accent: #2ce5a0; /* Mint */
+	--accent-hi: #5cefb9;
+	--danger: #f0705a;
 	--radius: 8px;
-	--font: "Helvetica Neue", Helvetica, Arial, "Hiragino Kaku Gothic Pro", system-ui, sans-serif;
+	--font: "Figtree", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
 }
 
 * {
@@ -103,12 +111,22 @@ p {
 }
 .brand {
 	display: flex;
+	padding: 8px 12px 16px;
+	font-size: 1.5rem;
+}
+.lockup {
+	display: inline-flex;
 	align-items: center;
 	gap: 10px;
-	padding: 8px 12px 16px;
-	font-size: 1.375rem;
+}
+.wordmark {
 	font-weight: 800;
-	letter-spacing: -0.03em;
+	letter-spacing: -0.045em;
+	line-height: 1;
+}
+.welcome-tag {
+	color: var(--accent);
+	font-weight: 700;
 }
 .nav-item {
 	display: flex;
@@ -214,7 +232,7 @@ p {
 	position: absolute;
 	inset: 0 0 auto;
 	height: 420px;
-	background: linear-gradient(hsl(var(--hue, 140) 55% 32%), var(--panel));
+	background: linear-gradient(color-mix(in srgb, var(--tone, #2ce5a0) 55%, var(--bg)), var(--panel));
 	z-index: -1;
 	transition: background 0.6s;
 }
@@ -228,7 +246,7 @@ p {
 	gap: 12px;
 	justify-content: space-between;
 	padding: 14px 24px;
-	background: hsl(var(--hue, 140) 40% 18% / 0.85);
+	background: color-mix(in srgb, color-mix(in srgb, var(--tone, #2ce5a0) 30%, var(--bg)) 88%, transparent);
 	backdrop-filter: blur(16px);
 }
 .chips {
@@ -256,7 +274,7 @@ p {
 }
 .chip.is-on {
 	background: var(--text);
-	color: #000;
+	color: var(--bg);
 }
 .source-pill {
 	display: inline-flex;
@@ -480,7 +498,7 @@ p {
 	height: 48px;
 	border-radius: 50%;
 	background: var(--accent);
-	color: #000;
+	color: var(--bg);
 	box-shadow: 0 8px 16px rgb(0 0 0 / 0.4);
 	opacity: 0;
 	transform: translateY(8px);
@@ -496,7 +514,7 @@ p {
 }
 .play-btn:hover {
 	transform: scale(1.05);
-	background: #3be477;
+	background: var(--accent-hi);
 }
 
 /* ---------- tracks ---------- */
@@ -767,11 +785,11 @@ p {
 .btn {
 	border: 0;
 	background: var(--accent);
-	color: #000;
+	color: var(--bg);
 }
 .btn:hover:not(:disabled) {
 	transform: scale(1.04);
-	background: #3be477;
+	background: var(--accent-hi);
 }
 .btn-outline {
 	border: 1px solid #727272;
@@ -794,7 +812,7 @@ p {
 	padding: 4px 10px;
 	border-radius: 999px;
 	background: var(--accent);
-	color: #000;
+	color: var(--bg);
 	font-size: 0.75rem;
 	font-weight: 800;
 }
@@ -827,7 +845,7 @@ p {
 	width: 16px;
 	height: 16px;
 	border-radius: 50%;
-	background: #000;
+	background: var(--bg);
 	transition: transform 0.15s;
 }
 .switch[aria-checked="true"] {
@@ -1007,7 +1025,7 @@ p {
 		display: grid;
 		grid-template-columns: repeat(5, 1fr);
 		padding: 18px 4px calc(8px + env(safe-area-inset-bottom));
-		background: linear-gradient(transparent, rgb(0 0 0 / 0.9) 30%, #000);
+		background: linear-gradient(transparent, rgb(11 13 12 / 0.92) 30%, var(--bg));
 	}
 	.bottom-nav a {
 		display: flex;

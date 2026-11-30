@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
-import { errorText, hueOf, type Query, spotifyHref } from "./data";
+import { errorText, type Query, spotifyHref, toneOf } from "./data";
 
 const nf = new Intl.NumberFormat();
 export const num = (n: number) => nf.format(Math.round(n));
@@ -30,18 +30,33 @@ export function ago(t: number): string {
 	return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function Logo({ size = 28 }: { size?: number }) {
-	// Concentric arcs: a fingerprint made of sound waves.
+/**
+ * The Soundtrail mark: an S-shaped trail. Dotted = history, solid = now,
+ * ring = you are here. Under 24 px the ring becomes a solid dot (brand book, Logo).
+ */
+export function Logo({ size = 32 }: { size?: number }) {
+	const small = size < 24;
+	const w = small ? 4.8 : 4.4;
 	return (
-		<svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-			<circle cx="16" cy="16" r="16" fill="var(--accent)" />
-			<g fill="none" stroke="#000" strokeWidth="2.4" strokeLinecap="round">
-				<path d="M9 19.5a7 7 0 0 1 14 0" />
-				<path d="M12.2 19.5a3.8 3.8 0 0 1 7.6 0" />
-				<path d="M6 15a10.5 10.5 0 0 1 20 0" />
-				<path d="M16 19.5v3" />
+		<svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
+			<rect width="48" height="48" rx="13" fill="var(--accent)" />
+			<g transform="translate(2 0)" fill="none" stroke="var(--bg)" strokeWidth={w} strokeLinecap="round">
+				<path d="M34 12.5H21.5a6 6 0 0 0 0 12" strokeDasharray={small ? "0.01 7" : "0.01 6.6"} />
+				<path d="M21.5 24.5h5a6 6 0 0 1 0 12H17" />
 			</g>
+			<circle cx="17" cy="36.5" r="5" fill="var(--bg)" />
+			{!small && <circle cx="17" cy="36.5" r="1.8" fill="var(--accent)" />}
 		</svg>
+	);
+}
+
+/** Logo plus the lowercase wordmark. */
+export function Lockup({ size = 32 }: { size?: number }) {
+	return (
+		<span className="lockup">
+			<Logo size={size} />
+			<span className="wordmark">soundtrail</span>
+		</span>
 	);
 }
 
@@ -94,7 +109,7 @@ export function Art({ src, name, round }: { src?: string; name: string; round?: 
 	const cls = `art${round ? " is-round" : ""}`;
 	if (src) return <img className={cls} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />;
 	return (
-		<div className={`${cls} is-empty`} style={{ background: `hsl(${hueOf(name)} 45% 28%)` }} aria-hidden="true">
+		<div className={`${cls} is-empty`} style={{ background: toneOf(name) }} aria-hidden="true">
 			{name.trim().charAt(0).toUpperCase()}
 		</div>
 	);
@@ -226,9 +241,8 @@ export function TrackHeader({ showAlbum = true }: { showAlbum?: boolean }) {
 }
 
 export function GenreTile({ g }: { g: TopGenre }) {
-	const hue = hueOf(g.name);
 	return (
-		<div className="genre-tile" style={{ background: `hsl(${hue} 62% 38%)` }}>
+		<div className="genre-tile" style={{ background: toneOf(g.name) }}>
 			<span className="genre-name">{g.name}</span>
 			<span className="genre-share">{Math.round(g.share * 100)}%</span>
 		</div>

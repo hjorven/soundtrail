@@ -1,6 +1,6 @@
-# Earprint
+# Soundtrail
 
-**Your listening stats in the browser: https://hjorven.github.io/listening-stats-web/**
+**Your listening, traced. In the browser: https://hjorven.github.io/listening-stats-web/**
 
 Connect stats.fm or Last.fm, or import the streaming history Spotify sends you, and see your top artists, tracks, albums and genres, when you listen, and what you played last. Nothing to install; everything stays in your browser. Own UI in `src/web/` (see [Web app](#web-version)).
 
@@ -67,7 +67,7 @@ spicetify config custom_apps listening-stats && spicetify apply
 
 ## Web version
 
-Earprint is a separate browser UI (`src/web/ui/`) on top of the shared providers and storage (`src/shared/`). It runs from GitHub Pages without Spotify or Spicetify. It can't see what you play, so it works with:
+Soundtrail is a separate browser UI (`src/web/ui/`) on top of the shared providers and storage (`src/shared/`). It runs from GitHub Pages without Spotify or Spicetify. It can't see what you play, so it works with:
 
 - **stats.fm** (public profile) or **Last.fm** (username + API key),
 - **imported history**: Spotify's "Extended streaming history" zip, or a backup exported from the desktop app.

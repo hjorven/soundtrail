@@ -7,9 +7,9 @@ import { isConnected, PROVIDERS } from "../../shared/providers/registry";
 import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import type { TopArtist } from "../../shared/providers/types";
 import type { ProviderId } from "../../shared/settings/registry";
-import { BRAND } from "../brand";
-import { Icon, Logo } from "./components";
-import { DATA_CHANGED, hueOf, useStat } from "./data";
+import { BRAND, TONES } from "../brand";
+import { Icon, Lockup, Logo } from "./components";
+import { DATA_CHANGED, toneOf, useStat } from "./data";
 import { hasAnySource, SourcesView, usePlayCount } from "./sources";
 import { AlbumsView, ArtistsView, GenresView, HistoryView, HomeView, RhythmView, TracksView } from "./views";
 
@@ -79,7 +79,7 @@ function SourceList({ count }: { count: number | null }) {
 								className={`library-item${providerId === id ? " is-active" : ""}`}
 								onClick={() => setProvider(id)}
 							>
-								<span className="library-art" style={{ background: `hsl(${hueOf(id)} 50% 35%)` }}>
+								<span className="library-art" style={{ background: toneOf(id) }}>
 									{PROVIDERS[id].name.charAt(0)}
 								</span>
 								<span className="library-text">
@@ -100,9 +100,8 @@ function Sidebar({ route, count }: { route: Route; count: number | null }) {
 	return (
 		<aside className="sidebar">
 			<nav className="panel nav">
-				<a className="brand" href="#/">
-					<Logo />
-					<span>{BRAND.name}</span>
+				<a className="brand" href="#/" aria-label={BRAND.name}>
+					<Lockup />
 				</a>
 				{(Object.keys(ROUTES) as Route[])
 					.filter((r) => r !== "sources")
@@ -150,21 +149,22 @@ function TopBar({ route }: { route: Route }) {
 function Welcome() {
 	return (
 		<div className="welcome">
-			<Logo size={64} />
-			<h1>{BRAND.name}</h1>
+			<Logo size={72} />
+			<h1 className="wordmark">{BRAND.wordmark}</h1>
+			<p className="welcome-tag">{BRAND.tagline}</p>
 			<p className="lead">
 				See what you've really been listening to. Pick where your stats come from; everything stays in your browser.
 			</p>
 			<div className="welcome-cards">
-				<a className="welcome-card" href="#/sources" style={{ background: "hsl(258 55% 40%)" }}>
+				<a className="welcome-card" href="#/sources" style={{ background: TONES[1] }}>
 					<strong>stats.fm</strong>
 					<span>Just your username. Full history, minutes and covers.</span>
 				</a>
-				<a className="welcome-card" href="#/sources" style={{ background: "hsl(355 60% 42%)" }}>
+				<a className="welcome-card" href="#/sources" style={{ background: TONES[4] }}>
 					<strong>Last.fm</strong>
 					<span>Username and your API key.</span>
 				</a>
-				<a className="welcome-card" href="#/sources" style={{ background: "hsl(150 55% 30%)" }}>
+				<a className="welcome-card" href="#/sources" style={{ background: TONES[5] }}>
 					<strong>Spotify data</strong>
 					<span>Import the streaming history Spotify sends you. No account needed.</span>
 				</a>
@@ -174,9 +174,9 @@ function Welcome() {
 }
 
 /** Header gradient follows the top artist, like Spotify's artist pages. */
-function useAccent(): number {
+function useAccent(): string {
 	const artists = useStat<TopArtist[]>("topArtists", { limit: 6 });
-	return hueOf(artists.data?.[0]?.name ?? BRAND.name);
+	return artists.data?.[0]?.name ? toneOf(artists.data[0].name) : "#2ce5a0";
 }
 
 function Main({ route, count }: { route: Route; count: number | null }) {
@@ -189,7 +189,7 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 	const View = ROUTES[route].view;
 	const welcome = route === "" && !hasAnySource(count);
 	return (
-		<main ref={ref} className="panel main" style={{ "--hue": hue } as React.CSSProperties}>
+		<main ref={ref} className="panel main" style={{ "--tone": hue } as React.CSSProperties}>
 			<div className="main-bg" />
 			{welcome ? (
 				<Welcome />
@@ -205,7 +205,7 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 					<a href="https://github.com/Xndr2/listening-stats" target="_blank" rel="noreferrer noopener">
 						Listening Stats
 					</a>{" "}
-					(MIT)
+					(MIT). Not affiliated with Spotify.
 				</span>
 				<a href={`https://github.com/${BRAND.repo}`} target="_blank" rel="noreferrer noopener">
 					Source
