@@ -113,6 +113,8 @@ const ICONS = {
 	chevron: "M9 5l7 7-7 7",
 	back: "M15 5l-7 7 7 7",
 	check: "M5 12.5l4.5 4.5L19 7.5",
+	// Share: an arrow leaving a tray, the common "send this somewhere" sign.
+	share: "M12 15V3M8 7l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7",
 	table: "M3 5h18v14H3ZM3 10h18M3 15h18M9 5v14",
 } as const;
 
@@ -129,6 +131,7 @@ const NO_FILL = new Set<IconName>([
 	"back",
 	"check",
 	"table",
+	"share",
 ]);
 
 export function Icon({ name, size = 22, filled }: { name: IconName; size?: number; filled?: boolean }) {

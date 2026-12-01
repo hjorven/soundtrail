@@ -18,6 +18,7 @@ import { Choice, Icon, type IconName, Lockup, SrOnly } from "./components";
 import { Connect } from "./connect";
 import { DATA_CHANGED, useLiveRefresh } from "./data";
 import { useMotion } from "./fx";
+import { ShareView } from "./share";
 import { SourcesView, usePlayCount } from "./sources";
 import { AlbumsView, ArtistsView, GenresView, HistoryView, HomeView, TimesView, TracksView } from "./views";
 
@@ -30,6 +31,7 @@ const PAGES = {
 	genres: { label: "Genres", icon: "genres" },
 	times: { label: "Listening times", icon: "rhythm" },
 	history: { label: "History", icon: "history" },
+	share: { label: "Share", icon: "share" },
 	sources: { label: "Sources", icon: "sources" },
 } satisfies Record<string, { label: string; icon: IconName }>;
 type Page = keyof typeof PAGES;
@@ -302,6 +304,11 @@ function TopBar({ count }: { count: number | null }) {
 				onChange={setPeriod}
 				options={provider.periods.map((p) => ({ value: p, label: CHIP[p] }))}
 			/>
+			{/* Share sits with the period it will show, left of the source. */}
+			<a className="btn-outline is-small topbar-share" href="#/share">
+				<Icon name="share" size={16} />
+				Share
+			</a>
 			<SourceSwitch count={count} />
 		</div>
 	);
@@ -323,6 +330,8 @@ function PageView({ route }: { route: Route }) {
 			return <TimesView />;
 		case "history":
 			return <HistoryView />;
+		case "share":
+			return <ShareView />;
 		case "sources":
 			return <SourcesView focus={route.params.get("add") ?? undefined} />;
 		default:
@@ -402,7 +411,7 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 function BottomNav({ route }: { route: Route }) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const main: Page[] = ["", "tracks", "artists"];
-	const rest: Page[] = ["albums", "genres", "times", "history", "sources"];
+	const rest: Page[] = ["albums", "genres", "times", "history", "share", "sources"];
 	const inRest = rest.includes(route.page);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: close the sheet after navigating
 	useEffect(() => dialog.current?.close(), [route.page]);

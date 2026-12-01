@@ -2452,3 +2452,120 @@ dialog.sheet::backdrop {
 		height: 320px;
 	}
 }
+
+/* ---------- share ---------- */
+
+.topbar-share {
+	gap: 6px;
+}
+.share {
+	display: grid;
+	grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+	align-items: start;
+	gap: 32px;
+}
+.share-controls {
+	display: grid;
+	gap: 20px;
+}
+.share-choice {
+	align-items: flex-start;
+}
+.share-choice .choice-legend,
+.check-list .choice-legend,
+.share-caption .choice-legend {
+	float: none;
+	display: block;
+	width: 100%;
+	margin-bottom: 8px;
+	padding: 0;
+}
+.share-choice .choice-options {
+	flex-wrap: wrap;
+}
+/* Checkboxes: squares with a check, for options that don't exclude each other. */
+.check-list {
+	display: grid;
+	gap: 4px;
+}
+.check-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 32px;
+	cursor: pointer;
+}
+.check-row input {
+	appearance: none;
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 20px;
+	height: 20px;
+	margin: 0;
+	border: 2px solid var(--sub);
+	border-radius: 4px;
+	cursor: inherit;
+}
+.check-row input:checked {
+	border-color: var(--accent);
+	background: var(--accent);
+}
+.check-row input:checked::after {
+	content: "";
+	width: 10px;
+	height: 5px;
+	margin-top: -2px;
+	border: solid var(--bg);
+	border-width: 0 0 2.5px 2.5px;
+	transform: rotate(-45deg);
+}
+.share-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.share-caption {
+	display: grid;
+	justify-items: start;
+	gap: 8px;
+	padding: 14px 16px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+}
+.share-caption p {
+	color: var(--sub);
+	font-size: 0.875rem;
+}
+.share-preview {
+	display: grid;
+	justify-items: center;
+	padding: 24px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+}
+.share-canvas {
+	display: block;
+	width: auto;
+	max-width: 100%;
+	height: auto;
+	max-height: 70vh;
+	border-radius: 12px;
+}
+@media (max-width: 900px) {
+	.share {
+		grid-template-columns: 1fr;
+	}
+	.share-preview {
+		order: -1;
+		padding: 12px;
+	}
+	.share-canvas {
+		max-height: 56vh;
+	}
+}
+@media (max-width: 760px) {
+	.topbar-share {
+		display: none;
+	}
+}

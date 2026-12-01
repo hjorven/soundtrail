@@ -24,6 +24,11 @@ export async function connectStatsFm(input: string): Promise<string> {
 	if (!isValidUsername(username))
 		throw new Error("Use the username from your stats.fm profile link, like stats.fm/your-name.");
 	const user = await fetchSfmUser(username);
+	const privacy = (user as { privacySettings?: Record<string, boolean> }).privacySettings;
+	if (privacy && (privacy.streamStats === false || privacy.topArtists === false || privacy.topTracks === false))
+		throw new Error(
+			"This stats.fm profile keeps its stats private. In the stats.fm app, open Settings, Privacy and make your stats public, then try again.",
+		);
 	writeStatsFmConfig({
 		username: user.customId || username,
 		isPlus: user.isPlus === true,
