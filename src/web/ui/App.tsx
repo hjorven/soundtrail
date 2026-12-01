@@ -404,7 +404,7 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 			{welcome ? <Connect onBusy={setHolding} /> : <PageView route={route} />}
 			<footer className="footer">
 				<span>
-					{BRAND.name} is built on{" "}
+					{BRAND.name} {BRAND.version} is built on{" "}
 					<NewTabLink href="https://github.com/Xndr2/listening-stats">Listening Stats</NewTabLink> by{" "}
 					<NewTabLink href="https://github.com/Xndr2">Xndr</NewTabLink> (MIT). Thanks for the groundwork. Not affiliated
 					with Spotify.

@@ -1,5 +1,7 @@
 name: Release
 
+# Publishing a release builds the Soundtrail web app and attaches it as a zip
+# with its checksum, so a release can be hosted anywhere as static files.
 on:
   release:
     types: [published]
@@ -10,10 +12,6 @@ permissions:
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
-    env:
-      # Everything Spicetify loads from CustomApps/listening-stats/. v3's CSS is
-      # its own file (v2 bundled it into index.js); cp fails the job if one is missing.
-      APP_FILES: dist/extension.js dist/index.js dist/style.css dist/manifest.json
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
@@ -29,41 +27,20 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build production
-        run: NODE_ENV=production pnpm build
+        run: pnpm build:web
 
       - name: Create release zip
         run: |
-          mkdir -p release/listening-stats
-          cp docs/screenshots/listening-stats-share.png release/preview.png
-          cp $APP_FILES release/listening-stats/
-          (cd release && zip -r listening-stats.zip listening-stats/)
-          SHA256=$(sha256sum release/listening-stats.zip | cut -d' ' -f1)
-          printf '%s  listening-stats.zip\n' "$SHA256" > release/listening-stats.zip.sha256
-          RELEASE_SHA256="$SHA256" node -e "const fs=require('fs'); const pre=String(process.env.RELEASE_PRE).toLowerCase()==='true'; fs.writeFileSync('release/latest-release.json', JSON.stringify({ tag: process.env.RELEASE_TAG, prerelease: pre, sha256: process.env.RELEASE_SHA256 }))"
-        env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-          RELEASE_PRE: ${{ github.event.release.prerelease }}
+          test -f dist-web/index.html
+          test -f dist-web/app.js
+          test -f dist-web/app.css
+          mkdir -p release
+          cp -r dist-web release/soundtrail
+          (cd release && zip -r soundtrail-web.zip soundtrail/)
+          SHA256=$(sha256sum release/soundtrail-web.zip | cut -d' ' -f1)
+          printf '%s  soundtrail-web.zip\n' "$SHA256" > release/soundtrail-web.zip.sha256
 
       - name: Upload release assets
-        run: gh release upload "${{ github.event.release.tag_name }}" release/listening-stats.zip release/listening-stats.zip.sha256 --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" release/soundtrail-web.zip release/soundtrail-web.zip.sha256 --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Update dist branch
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git checkout --orphan dist-temp
-          git rm -rf .
-          # Loose build artifacts at branch root (no unzip needed for raw.githubusercontent.com)
-          cp $APP_FILES .
-          # Same paths as inside listening-stats.zip (CustomApps/listening-stats/)
-          mkdir -p listening-stats
-          cp $APP_FILES listening-stats/
-          cp release/latest-release.json .
-          cp release/listening-stats.zip .
-          cp release/listening-stats.zip.sha256 .
-          cp release/preview.png .
-          git add extension.js index.js style.css manifest.json listening-stats latest-release.json listening-stats.zip listening-stats.zip.sha256 preview.png
-          git commit -m "Release ${{ github.event.release.tag_name }}"
-          git push origin dist-temp:dist --force

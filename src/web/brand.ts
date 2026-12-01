@@ -4,6 +4,8 @@
  */
 export const BRAND = {
 	name: "Soundtrail",
+	/** Shown in the footer and used as the release tag (v + this). */
+	version: "0.1.0-beta.1",
 	/** The wordmark is always lowercase. */
 	wordmark: "soundtrail",
 	tagline: "Your listening, traced.",
