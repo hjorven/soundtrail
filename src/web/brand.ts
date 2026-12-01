@@ -9,7 +9,7 @@ export const BRAND = {
 	/** The wordmark is always lowercase. */
 	wordmark: "soundtrail",
 	tagline: "Your listening, traced.",
-	repo: "hjorven/listening-stats-web",
+	repo: "hjorven/soundtrail",
 };
 
 const NIGHT = "#0b0d0c";

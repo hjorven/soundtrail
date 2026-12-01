@@ -276,7 +276,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 								source === "listenbrainz"
 									? "As in listenbrainz.org/user/your-name"
 									: source === "statsfm"
-										? "For example xndr, or a link like stats.fm/xndr"
+										? "For example your-name, or a link like stats.fm/your-name"
 										: "As in last.fm/user/your-name"
 							}
 							error={errors.name}

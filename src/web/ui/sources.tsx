@@ -319,7 +319,7 @@ function StatsFmCard({ focus }: { focus?: boolean }) {
 				<form className="source-form" onSubmit={connect} noValidate>
 					<Field
 						label="stats.fm username"
-						hint="For example xndr, or a link like stats.fm/xndr"
+						hint="For example your-name, or a link like stats.fm/your-name"
 						error={error}
 						inputRef={field}
 						autoComplete="username"
