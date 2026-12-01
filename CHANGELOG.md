@@ -1,6 +1,3 @@
-<<<<<<< HEAD
-# Changelog
-=======
 # Soundtrail v0.1.0-beta.1
 First beta. Soundtrail shows your listening stats in the browser, with nothing to install. It is built on [Listening Stats](https://github.com/Xndr2/listening-stats) by Xndr and has its own interface.
 
