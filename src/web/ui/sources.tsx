@@ -23,6 +23,7 @@ import { clearPlayEvents, countPlayEvents } from "../../shared/storage/play-even
 import { wipeEverything } from "../../shared/storage/wipe";
 import { Choice, num, SrOnly } from "./components";
 import { errorText, refreshAll } from "./data";
+import { setMotionPref, useMotionPref } from "./fx";
 
 /** Same height whether it's the button or the badge, so the card head never jumps. */
 function UseButton({ id }: { id: ProviderId }) {
@@ -573,8 +574,20 @@ function Options() {
 	const [h24, setH24] = useSetting("use24HourTime");
 	const [weekStart, setWeekStart] = useSetting("weekStart");
 	const forced = isConnected("statsfm");
+	const [motion, systemReduced] = useMotionPref();
 	return (
 		<Card title="Options">
+			<SwitchRow
+				label="Animations"
+				hint={
+					systemReduced
+						? "Off, because your system asks for reduced motion."
+						: "Charts and numbers move in once. Off shows everything right away."
+				}
+				checked={motion && !systemReduced}
+				disabled={systemReduced}
+				onChange={setMotionPref}
+			/>
 			<SwitchRow
 				label="Look up genres for your Spotify export"
 				hint={

@@ -17,6 +17,7 @@ import { BRAND } from "../brand";
 import { Choice, Icon, type IconName, Lockup, SrOnly } from "./components";
 import { Connect } from "./connect";
 import { DATA_CHANGED, useLiveRefresh } from "./data";
+import { useMotion } from "./fx";
 import { SourcesView, usePlayCount } from "./sources";
 import { AlbumsView, ArtistsView, GenresView, HistoryView, HomeView, TimesView, TracksView } from "./views";
 
@@ -466,6 +467,11 @@ function Shell() {
 	const { periodId } = useApp();
 	const [count, recount] = usePlayCount();
 	useLiveRefresh();
+	// CSS-only motion (the "Updating" dots) follows the same switch.
+	const motion = useMotion();
+	useEffect(() => {
+		document.documentElement.dataset.motion = motion ? "on" : "off";
+	}, [motion]);
 	// Connections are stored outside React; re-render when they change.
 	const [, bump] = useReducer((n: number) => n + 1, 0);
 	useEffect(

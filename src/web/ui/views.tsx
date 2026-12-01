@@ -17,6 +17,7 @@ import type {
 	TopGenre,
 	TopTrack,
 } from "../../shared/providers/types";
+import { TONES, type Tone } from "../brand";
 import {
 	AlbumCard,
 	Art,
@@ -51,6 +52,7 @@ import {
 	useStat,
 	useSupports,
 } from "./data";
+import { ArtistOrbit, Enter, InkGenres, Roll } from "./fx";
 
 const isEmpty = (d: unknown[]) => d.length === 0;
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -164,7 +166,10 @@ function Tile({
 	return (
 		<div className={`stat${main ? " is-main" : ""}`}>
 			<span className="stat-label">{label}</span>
-			<span className="stat-value">{value}</span>
+			{/* Numbers roll to their new value when the period changes. */}
+			<span className="stat-value">
+				{typeof value === "string" && /\d/.test(value) ? <Roll text={value} /> : value}
+			</span>
 			{sub && <span className={`stat-sub${tone ? ` is-${tone}` : ""}`}>{sub}</span>}
 		</div>
 	);
@@ -299,7 +304,7 @@ function TrackList({ limit, compact }: { limit: number; compact?: boolean }) {
 				return (
 					<div className="rank-list">
 						<RowHeader cols={cols} />
-						<ol className="rows">
+						<Enter as="ol" className="rows" hold={1100}>
 							{d.map((t, i) => (
 								<TrackRow
 									key={t.uri + t.rank}
@@ -309,7 +314,7 @@ function TrackList({ limit, compact }: { limit: number; compact?: boolean }) {
 									share={hasMeasure ? measure(t) / top : 1 - i / Math.max(d.length, 1)}
 								/>
 							))}
-						</ol>
+						</Enter>
 					</div>
 				);
 			}}
@@ -538,19 +543,23 @@ function Calendar() {
 										<span />
 										<span />
 									</div>
-									<div className="cal-grid">
-										{days.map((d) => {
+									{/* The grid soaks in from your biggest day outward, once. */}
+									<Enter className="cal-grid" hold={1800}>
+										{days.map((d, i) => {
 											const label = dayLabel(d.date, { weekday: "short", day: "numeric", month: "short" });
+											const bi = days.indexOf(best);
+											const dist = Math.hypot(Math.floor(i / 7) - Math.floor(bi / 7), (i % 7) - (bi % 7));
 											return (
 												<span
 													key={d.date}
 													className={`cal-cell${d.unknown ? " is-unknown" : ""}`}
 													data-level={d.unknown ? undefined : level(d.count, max)}
+													style={{ "--d": `${Math.round(dist * 32)}ms` } as React.CSSProperties}
 													title={d.unknown ? `${label}: not loaded` : `${label}: ${playsText(d.count)}`}
 												/>
 											);
 										})}
-									</div>
+									</Enter>
 								</div>
 								<span className="cal-legend" aria-hidden="true">
 									Less
@@ -787,6 +796,32 @@ export const TracksView = () => (
 	</Page>
 );
 
+/** The Artists page's one showpiece: the top ten in orbit. Uses the list the grid already loaded. */
+function OrbitPanel() {
+	const q = useStat<TopArtist[]>("topArtists", { limit: 50 });
+	const list = q.data?.slice(0, 10) ?? [];
+	if (list.length < 3) return null;
+	return (
+		<ArtistOrbit artists={list} tones={tonesFor(list.map((a) => a.name))} href={(a) => spotifyHref(a.uri, a.name)} />
+	);
+}
+
+/** The Genres page's one showpiece: the top six as ink you can pour together. */
+function InkPanel() {
+	const q = useStat<TopGenre[]>("topGenres", { limit: 50 });
+	const list = q.data?.slice(0, 6) ?? [];
+	if (list.length < 2) return null;
+	// Six drops, eight colours: each drop gets its own, so a merged shape always shows two colours.
+	const start = tonesFor((q.data ?? []).map((g) => g.name));
+	const used = new Set<Tone>();
+	const tones = list.map((_, i) => {
+		const t = used.has(start[i]) ? (TONES.find((x) => !used.has(x)) ?? start[i]) : start[i];
+		used.add(t);
+		return t;
+	});
+	return <InkGenres items={list.map((g, i) => ({ name: g.name, share: g.share, tone: tones[i] }))} />;
+}
+
 export function ArtistsView({ genre }: { genre?: string }) {
 	if (genre)
 		return (
@@ -800,6 +835,7 @@ export function ArtistsView({ genre }: { genre?: string }) {
 		);
 	return (
 		<Page title="Artists" aside={<RankSwitch />}>
+			<OrbitPanel />
 			<ArtistGrid limit={50} />
 		</Page>
 	);
@@ -838,6 +874,7 @@ export function GenresView() {
 		<Page title="Genres">
 			{ok ? (
 				<>
+					<InkPanel />
 					<p className="note">Pick a genre to see its artists.</p>
 					<GenreGrid limit={50} />
 				</>

@@ -8,6 +8,7 @@ import { formatDelta, formatHour } from "../../app/format";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { errorText, type Query, spotifyHref, toneOf } from "./data";
+import { Enter } from "./fx";
 
 // Numbers follow the UI language (English), not the browser locale, so "1,660" never mixes with English text.
 const nf = new Intl.NumberFormat("en");
@@ -384,7 +385,7 @@ export function TrackRow({ t, cols, share }: { t: TopTrack; cols: Columns; share
 				</a>
 				<span className="row-sub">{t.artistName}</span>
 				<span className="row-bar" aria-hidden="true">
-					<span style={{ width: `${Math.max(2, share * 100)}%` }} />
+					<span style={{ width: `${Math.max(2, share * 100)}%`, "--i": Math.min(t.rank, 12) } as React.CSSProperties} />
 				</span>
 			</span>
 			{cols.album && (
@@ -531,7 +532,7 @@ export function Bars({
 	const max = Math.max(1, ...values);
 	const peak = values.indexOf(Math.max(...values));
 	return (
-		<div
+		<Enter
 			className="bars"
 			aria-hidden="true"
 			style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, var(--mark)))` }}
@@ -539,12 +540,15 @@ export function Bars({
 			{values.map((v, i) => (
 				<div key={labels[i]} className="bar-col" title={tip(i)}>
 					<div className="bar-track">
-						<div className={`bar${i === peak && v > 0 ? " is-peak" : ""}`} style={{ height: `${(v / max) * 100}%` }} />
+						<div
+							className={`bar${i === peak && v > 0 ? " is-peak" : ""}`}
+							style={{ height: `${(v / max) * 100}%`, "--i": i } as React.CSSProperties}
+						/>
 					</div>
 					<span className="bar-tick">{ticks[i]}</span>
 				</div>
 			))}
-		</div>
+		</Enter>
 	);
 }
 
@@ -567,17 +571,20 @@ export function HBars({
 	const max = Math.max(1, ...values);
 	const peak = values.indexOf(Math.max(...values));
 	return (
-		<div className="hbars" aria-hidden="true">
+		<Enter className="hbars" aria-hidden="true" hold={1100}>
 			{values.map((v, i) => (
 				<div key={labels[i]} className="hbar-row" title={tip(i)}>
 					<span className="hbar-label">{labels[i]}</span>
 					<span className="hbar-track">
-						<span className={`hbar${i === peak && v > 0 ? " is-peak" : ""}`} style={{ width: `${(v / max) * 100}%` }} />
+						<span
+							className={`hbar${i === peak && v > 0 ? " is-peak" : ""}`}
+							style={{ width: `${(v / max) * 100}%`, "--i": i } as React.CSSProperties}
+						/>
 					</span>
 					<span className="hbar-value">{value(i)}</span>
 				</div>
 			))}
-		</div>
+		</Enter>
 	);
 }
 

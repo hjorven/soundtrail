@@ -2226,3 +2226,229 @@ dialog.sheet::backdrop {
 		font-size: 1.5rem;
 	}
 }
+
+/* =====================================================================
+ * Motion and play (see fx.tsx for the rules). Entrances play once; hover
+ * reactions only after an element has settled; all of it is off with the
+ * Animations switch or the system's reduced-motion setting.
+ * ===================================================================== */
+
+/* Rolling numbers */
+.roll {
+	position: relative;
+	display: inline-block;
+	line-height: 1.2;
+}
+.roll-chars {
+	display: inline-flex;
+	align-items: flex-end;
+}
+.roll-char {
+	white-space: pre;
+}
+.roll-slot {
+	display: inline-block;
+	height: 1.2em;
+	overflow: hidden;
+}
+.roll-strip {
+	display: flex;
+	flex-direction: column;
+	transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.08);
+}
+.roll-strip span {
+	height: 1.2em;
+	line-height: 1.2;
+	text-align: center;
+}
+.roll.is-still .roll-strip {
+	transition: none;
+}
+
+/* Showpiece stages */
+.play-stage {
+	margin: 0 0 16px;
+}
+.play-stage .panel-aside {
+	text-align: right;
+}
+.ink-stage,
+.orbit-stage {
+	position: relative;
+	height: 320px;
+	overflow: hidden;
+	border-radius: 8px;
+	user-select: none;
+}
+.ink-stage canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+	touch-action: none;
+	cursor: grab;
+}
+.ink-stage canvas.is-grabbing,
+.orbit-stage svg.is-grabbing {
+	cursor: grabbing;
+}
+.ink-handle {
+	position: absolute;
+	top: 0;
+	left: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	pointer-events: none;
+}
+.ink-handle:focus-visible {
+	outline: 2px solid var(--text);
+	outline-offset: 3px;
+}
+.orbit-stage {
+	height: 380px;
+}
+.orbit-stage svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	touch-action: none;
+	cursor: grab;
+}
+.orbit-node {
+	cursor: pointer;
+}
+.orbit-node:focus {
+	outline: none;
+}
+
+.bar {
+	transform-origin: bottom;
+}
+.hbar,
+.row-bar > span {
+	transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	/* Hour bars rise once, then answer a hover like a plucked string. */
+	.fx-wait .bar {
+		transform: scaleY(0);
+	}
+	.fx-in .bar {
+		animation: fx-rise 0.75s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+		animation-delay: calc(var(--i) * 22ms);
+	}
+	.fx-done .bar-col:hover .bar {
+		animation: fx-pluck 0.5s ease-out;
+	}
+	.fx-wait .hbar,
+	.fx-wait .row-bar > span {
+		transform: scaleX(0);
+	}
+	.fx-in .hbar,
+	.fx-in .row-bar > span {
+		animation: fx-grow 0.6s cubic-bezier(0.3, 1.2, 0.5, 1) both;
+		animation-delay: calc(var(--i) * 45ms);
+	}
+	.fx-done .hbar-row:hover .hbar {
+		animation: fx-pluck-x 0.5s ease-out;
+	}
+	/* Calendar: ink soaking in from the biggest day. */
+	.fx-wait .cal-cell {
+		transform: scale(0.2);
+		background: var(--hover);
+	}
+	.fx-in .cal-cell {
+		animation: fx-bloom 0.55s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+		animation-delay: var(--d);
+	}
+	/* The one loop: three trail dots while something is loading. */
+	:root[data-motion="on"] .updating::before {
+		content: "";
+		display: inline-block;
+		width: 4px;
+		height: 4px;
+		margin-right: 16px;
+		border-radius: 50%;
+		background: var(--accent);
+		vertical-align: middle;
+		box-shadow:
+			7px 0 0 var(--bar),
+			14px 0 0 var(--bar);
+		transform: translateX(-10px);
+		animation: fx-walk 0.9s steps(1) infinite;
+	}
+}
+@keyframes fx-rise {
+	from {
+		transform: scaleY(0);
+	}
+}
+@keyframes fx-grow {
+	from {
+		transform: scaleX(0);
+	}
+}
+@keyframes fx-pluck {
+	30% {
+		transform: scaleY(1.08) translateX(-2px);
+	}
+	55% {
+		transform: scaleY(0.96) translateX(1.5px);
+	}
+	80% {
+		transform: scaleY(1.02) translateX(-0.5px);
+	}
+}
+@keyframes fx-pluck-x {
+	30% {
+		transform: scaleX(1.04);
+	}
+	55% {
+		transform: scaleX(0.98);
+	}
+	80% {
+		transform: scaleX(1.01);
+	}
+}
+@keyframes fx-bloom {
+	from {
+		transform: scale(0.2);
+		background: var(--hover);
+		border-radius: 50%;
+	}
+	55% {
+		transform: scale(1.2);
+		border-radius: 50%;
+	}
+}
+/* Solid colours only, so the dots swap places instead of fading. */
+@keyframes fx-walk {
+	0% {
+		background: var(--accent);
+		box-shadow:
+			7px 0 0 var(--bar),
+			14px 0 0 var(--bar);
+	}
+	33% {
+		background: var(--bar);
+		box-shadow:
+			7px 0 0 var(--accent),
+			14px 0 0 var(--bar);
+	}
+	66% {
+		background: var(--bar);
+		box-shadow:
+			7px 0 0 var(--bar),
+			14px 0 0 var(--accent);
+	}
+}
+@media (max-width: 760px) {
+	.ink-stage {
+		height: 360px;
+	}
+	.orbit-stage {
+		height: 320px;
+	}
+}
