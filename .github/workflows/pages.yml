@@ -32,9 +32,16 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      # Fix for pnpm ENOTDIR error on GitHub Actions runners
+      - name: Clear pnpm module directory
+        run: |
+          rm -rf node_modules
+          echo "Cleared node_modules"
 
-      - run: pnpm build:web
+      - run: pnpm install
+
+      - name: Build web version
+        run: NODE_ENV=production node build.mjs --web
 
       - name: Verify build outputs
         run: |
