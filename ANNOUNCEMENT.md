@@ -1,9 +1,7 @@
 # Soundtrail beta
 
-Soundtrail is now available as a browser app and as a Spicetify custom app.
+Soundtrail is a browser-only listening statistics app.
 
-- Open the web app at https://hjorven.github.io/soundtrail/
-- Install the Spicetify app with the scripts in the repository
-- Explore local listening data, stats.fm, Last.fm, and imported Spotify history
+Open it at https://hjorven.github.io/soundtrail/ — no Spotify desktop app, Spicetify, or installation required.
 
-The project is in beta. Some features are only available in the Spotify desktop integration.
+Soundtrail is based on the MIT-licensed source project [Xndr2/listening-stats](https://github.com/Xndr2/listening-stats). The project is in beta, and some features may change.

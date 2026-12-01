@@ -1,72 +1,42 @@
 # Soundtrail documentation
 
-This directory contains developer documentation and project assets.
+Soundtrail is a browser-only listening statistics app. This documentation covers the web build and its development workflow; it does not describe a Spicetify or Spotify desktop app.
 
-## User overview
+## Links
 
-- [README](../README.md): installation, features, and basic usage
-- [Web app](https://hjorven.github.io/soundtrail/): browser-only dashboard
-- [Releases](https://github.com/hjorven/soundtrail/releases): downloadable Spicetify bundles
+- [Project README](../README.md): overview and development setup
+- [Live web app](https://hjorven.github.io/soundtrail/)
+- [Source project credit](https://github.com/Xndr2/listening-stats): the MIT-licensed project Soundtrail is based on
 
 ## Repository structure
 
 | Path | Purpose |
 |---|---|
-| `src/app` | Main React dashboard and Spotify custom-app UI |
-| `src/extension` | Desktop-only background tracking and Spotify integration |
-| `src/shared` | Providers, storage, settings, playlists, and shared utilities |
-| `src/web` | Browser entry point and web-only Spicetify shim |
+| `src/web` | Browser entry point, HTML shell, and browser compatibility shim |
+| `src/app` | Dashboard interface and app views |
+| `src/shared` | Shared providers, storage, settings, and utilities |
+| `src/extension` | Reference/inherited desktop integration code; not part of the Soundtrail web app build |
 | `docs/screenshots` | Documentation images |
-| `build.mjs` | Desktop, web, watch, and deployment build logic |
-| `install.sh` | macOS/Linux installer |
-| `install.ps1` | Windows PowerShell installer |
+| `build.mjs` | Build logic, including the static web build |
+| `.github/workflows/pages.yml` | GitHub Pages build and deployment workflow |
 
-## Build modes
+## Web build
 
-### Desktop custom app
+Soundtrail is developed and published as a static browser app. `pnpm build:web` bundles the web entry point and writes the deployable site to `dist-web/`.
 
-`npm run build` creates a `dist/` directory containing:
-
-- `manifest.json`
-- `index.js`
-- `style.css`
-- `extension.js`
-
-The app bundle reuses Spotify/Spicetify's React instance. The extension is intentionally built without React imports because it runs during Spotify startup.
-
-### Browser build
-
-`npm run build:web` creates `dist-web/`. The browser build bundles React and replaces the subset of Spotify APIs used by the UI with a web shim.
-
-The desktop-only extension is not included in the web build.
+The GitHub Pages workflow installs dependencies with the pnpm lockfile, runs `pnpm build:web`, checks the generated files, and deploys `dist-web/`.
 
 ## Development workflow
 
-1. Install dependencies with `npm install`.
-2. Run `npm run typecheck` and `npm run lint` for fast checks.
-3. Use `npm run dev:web` for browser-development iteration.
-4. Use `npm run dev` plus Spicetify for desktop integration work.
-5. Finish with `npm run check`.
+1. Install dependencies with `pnpm install`.
+2. Run `pnpm dev:web` to iterate on the web app.
+3. Run `pnpm lint` and `pnpm typecheck` to check changes.
+4. Run `pnpm build:web` to verify the production web build.
 
-## Desktop live development
-
-After Spicetify is configured for development, run:
-
-```bash
-npm run watch:deploy
-```
-
-For a one-time copy and apply cycle:
-
-```bash
-npm run deploy
-```
-
-Do not commit generated `dist/` or `dist-web/` output unless that is an intentional product change.
+Generated `dist/` and `dist-web/` directories are build output, not source documentation.
 
 ## Documentation conventions
 
-- Keep links pointed to `hjorven/soundtrail`.
-- Distinguish clearly between browser-only features and Spotify desktop features.
-- Update installation instructions when release asset names or build output change.
-- Verify commands against `package.json` and `build.mjs` after build-script changes.
+- Describe Soundtrail as a web app; do not present inherited desktop or Spicetify code as a Soundtrail feature.
+- Keep project links pointed to `hjorven/soundtrail` and credit `Xndr2/listening-stats` only as the source project.
+- Verify documented commands against `package.json` and `build.mjs` after build changes.
