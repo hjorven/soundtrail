@@ -1,0 +1,588 @@
+/**
+ * Share cards: a picture of your stats to post or send.
+ *
+ * What you choose is on the left as radio groups (one choice each), the card
+ * itself on the right, drawn on a canvas at full export size and scaled down
+ * to fit. Three ways out: the system share sheet where the browser has one
+ * (phones), copy as an image, or download. The caption is offered as text
+ * too, because most places you post a picture also want a sentence.
+ * Colours are the brand's solid ones; covers come from the source.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSetting } from "../../app/hooks/useSetting";
+import { useApp } from "../../app/state";
+import { readLastFmConfig } from "../../shared/providers/lastfm/client";
+import { readListenBrainzConfig } from "../../shared/providers/listenbrainz/client";
+import { PERIOD_LABELS } from "../../shared/providers/periods";
+import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
+import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
+import type { Tone } from "../brand";
+import { Choice, duration, formatHour, num, SrOnly } from "./components";
+import { toneOf, tonesFor, useStat } from "./data";
+
+type Content = "artists" | "tracks" | "albums" | "genres" | "numbers";
+type Format = "story" | "square" | "wide";
+type Theme = "night" | "mint" | "colour";
+
+const SIZES: Record<Format, [number, number]> = { story: [1080, 1920], square: [1080, 1080], wide: [1600, 900] };
+const NIGHT = "#0b0d0c";
+const PAPER = "#f3f5f2";
+const MINT = "#2ce5a0";
+
+interface Palette {
+	bg: string;
+	fg: string;
+	sub: string;
+	accent: string;
+	onAccent: string;
+}
+
+function palette(theme: Theme, tone: Tone): Palette {
+	if (theme === "mint") return { bg: MINT, fg: NIGHT, sub: NIGHT, accent: NIGHT, onAccent: MINT };
+	if (theme === "colour") return { bg: tone.bg, fg: tone.ink, sub: tone.ink, accent: tone.ink, onAccent: tone.bg };
+	return { bg: NIGHT, fg: PAPER, sub: "#a7b0ab", accent: MINT, onAccent: NIGHT };
+}
+
+interface Row {
+	rank: number;
+	name: string;
+	sub?: string;
+	value?: string;
+	image?: string;
+	round?: boolean;
+}
+
+interface Card {
+	title: string;
+	kicker: string;
+	footer: string;
+	rows?: Row[];
+	genres?: { name: string; share: number }[];
+	numbers?: { big: string; bigLabel: string; facts: [string, string][] };
+}
+
+/* ---------------- drawing ---------------- */
+
+const FONT = "Figtree, Helvetica, Arial, sans-serif";
+const font = (weight: number, px: number) => `${weight} ${Math.round(px)}px ${FONT}`;
+
+const images = new Map<string, Promise<ImageBitmap | null>>();
+/** Covers are fetched as data (the image hosts allow it), so the canvas can still be exported. */
+function loadImage(url: string | undefined): Promise<ImageBitmap | null> {
+	if (!url) return Promise.resolve(null);
+	let p = images.get(url);
+	if (!p) {
+		p = fetch(url, { referrerPolicy: "no-referrer" })
+			.then((r) => (r.ok ? r.blob() : Promise.reject()))
+			.then((b) => createImageBitmap(b))
+			.catch(() => null);
+		images.set(url, p);
+	}
+	return p;
+}
+
+function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
+	if (ctx.measureText(text).width <= max) return text;
+	let t = text;
+	while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
+	return `${t.trimEnd()}…`;
+}
+
+function logo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, p: Palette) {
+	const s = size / 48;
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.scale(s, s);
+	ctx.fillStyle = p.accent;
+	ctx.beginPath();
+	ctx.roundRect(0, 0, 48, 48, 13);
+	ctx.fill();
+	ctx.translate(1, -1.75);
+	ctx.strokeStyle = p.onAccent;
+	ctx.lineWidth = 4.4;
+	ctx.lineCap = "round";
+	ctx.setLineDash([0.01, 6.6]);
+	ctx.stroke(new Path2D("M34 12.5H21.5a6 6 0 0 0 0 12"));
+	ctx.setLineDash([]);
+	ctx.stroke(new Path2D("M21.5 24.5h5a6 6 0 0 1 0 12H17"));
+	ctx.fillStyle = p.onAccent;
+	ctx.beginPath();
+	ctx.arc(15, 36.5, 5, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.fillStyle = p.accent;
+	ctx.beginPath();
+	ctx.arc(15, 36.5, 1.8, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.restore();
+}
+
+async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme: Theme, pictures: boolean) {
+	const [W, H] = SIZES[format];
+	const ctx = canvas.getContext("2d");
+	if (!ctx) return;
+	await document.fonts?.load(font(900, 40)).catch(() => {});
+	const bitmaps = pictures && card.rows ? await Promise.all(card.rows.map((r) => loadImage(r.image))) : [];
+	canvas.width = W;
+	canvas.height = H;
+	const first = card.rows?.[0]?.name ?? card.genres?.[0]?.name ?? card.title;
+	const p = palette(theme, toneOf(first));
+	const u = Math.min(W, H) / 1080;
+	const P = 72 * u;
+	const wide = format === "wide";
+	ctx.fillStyle = p.bg;
+	ctx.fillRect(0, 0, W, H);
+	ctx.textBaseline = "alphabetic";
+
+	// Header: mark and wordmark.
+	logo(ctx, P, P, 64 * u, p);
+	ctx.fillStyle = p.fg;
+	ctx.font = font(800, 40 * u);
+	ctx.fillText("soundtrail", P + 82 * u, P + 46 * u);
+
+	// Title block. In the wide format it sits left of the content, otherwise above it.
+	const colW = wide ? W * 0.38 : W - 2 * P;
+	let y = P + (wide ? 220 : 190) * u;
+	ctx.font = font(700, 34 * u);
+	ctx.fillStyle = p.sub;
+	ctx.fillText(fit(ctx, card.kicker, colW), P, y);
+	y += 84 * u;
+	ctx.fillStyle = p.fg;
+	const titleSize = (format === "story" ? 92 : 78) * u;
+	ctx.font = font(900, titleSize);
+	const words = card.title.split(" ");
+	let line = "";
+	for (const w of words) {
+		const next = line ? `${line} ${w}` : w;
+		if (ctx.measureText(next).width > colW && line) {
+			ctx.fillText(line, P, y);
+			y += titleSize * 1.02;
+			line = w;
+		} else line = next;
+	}
+	ctx.fillText(line, P, y);
+
+	// Footer.
+	ctx.font = font(700, 28 * u);
+	ctx.fillStyle = p.sub;
+	ctx.fillText(fit(ctx, card.footer, wide ? colW : W - 2 * P), P, H - P);
+
+	// Content box.
+	const bx = wide ? P + colW + 64 * u : P;
+	const by = wide ? P : y + 64 * u;
+	const bw = W - bx - P;
+	const bh = (wide ? H - P : H - P - 72 * u) - by;
+	// The tall story format has room: rows and type grow to use it instead of leaving the lower half empty.
+	const k = format === "story" ? 1.55 : 1;
+
+	if (card.rows?.length) {
+		const n = card.rows.length;
+		const rowH = Math.min(bh / n, 168 * u * k);
+		const img = rowH * 0.74;
+		// In the wide format the list is centred beside the title.
+		const oy = wide ? (bh - rowH * n) / 2 : 0;
+		card.rows.forEach((row, i) => {
+			// Story rows are narrow: the play count goes under the name instead of beside it.
+			const stack = format === "story" && !row.sub;
+			const r = stack ? { ...row, sub: row.value, value: undefined } : row;
+			const cy = by + oy + rowH * i + rowH / 2;
+			let x = bx;
+			ctx.textBaseline = "middle";
+			ctx.fillStyle = p.sub;
+			ctx.font = font(800, Math.min(rowH * 0.3, 40 * u * k));
+			ctx.textAlign = "right";
+			ctx.fillText(String(r.rank), x + rowH * 0.34, cy);
+			ctx.textAlign = "left";
+			x += rowH * 0.52;
+			if (pictures) {
+				const tone = toneOf(r.name);
+				ctx.save();
+				ctx.beginPath();
+				if (r.round) ctx.arc(x + img / 2, cy, img / 2, 0, Math.PI * 2);
+				else ctx.roundRect(x, cy - img / 2, img, img, img * 0.1);
+				ctx.clip();
+				const bmp = bitmaps[i];
+				if (bmp) {
+					const s = Math.max(img / bmp.width, img / bmp.height);
+					ctx.drawImage(bmp, x + (img - bmp.width * s) / 2, cy - (bmp.height * s) / 2, bmp.width * s, bmp.height * s);
+				} else {
+					ctx.fillStyle = theme === "colour" ? p.accent : tone.bg;
+					ctx.fillRect(x, cy - img / 2, img, img);
+					ctx.fillStyle = theme === "colour" ? p.onAccent : tone.ink;
+					ctx.font = font(900, img * 0.46);
+					ctx.textAlign = "center";
+					ctx.fillText(r.name.trim().charAt(0).toUpperCase(), x + img / 2, cy + img * 0.03);
+					ctx.textAlign = "left";
+				}
+				ctx.restore();
+				x += img + rowH * 0.2;
+			}
+			let right = bx + bw;
+			if (r.value) {
+				ctx.font = font(700, Math.min(rowH * 0.24, 32 * u * k));
+				ctx.fillStyle = p.sub;
+				ctx.textAlign = "right";
+				ctx.fillText(r.value, right, cy);
+				right -= ctx.measureText(r.value).width + rowH * 0.2;
+				ctx.textAlign = "left";
+			}
+			const nameSize = Math.min(rowH * 0.32, 46 * u * k);
+			ctx.fillStyle = p.fg;
+			ctx.font = font(800, nameSize);
+			ctx.fillText(fit(ctx, r.name, right - x), x, r.sub ? cy - nameSize * 0.42 : cy);
+			if (r.sub) {
+				ctx.fillStyle = p.sub;
+				ctx.font = font(500, nameSize * 0.68);
+				ctx.fillText(fit(ctx, r.sub, right - x), x, cy + nameSize * 0.62);
+			}
+		});
+	} else if (card.genres?.length) {
+		const n = card.genres.length;
+		const rowH = Math.min(bh / n, 150 * u * k);
+		const barH = rowH * 0.74;
+		const oy = wide ? (bh - rowH * n) / 2 : 0;
+		const max = Math.max(...card.genres.map((g) => g.share));
+		const tones = tonesFor(card.genres.map((g) => g.name));
+		card.genres.forEach((g, i) => {
+			const top = by + oy + rowH * i;
+			// Never shorter than 45%, so a small genre's name still fits in its bar.
+			const w = Math.max(bw * 0.45, bw * (g.share / max));
+			ctx.fillStyle = theme === "night" ? tones[i].bg : p.accent;
+			ctx.beginPath();
+			ctx.roundRect(bx, top, w, barH, barH / 2);
+			ctx.fill();
+			ctx.fillStyle = theme === "night" ? tones[i].ink : p.onAccent;
+			ctx.textBaseline = "middle";
+			ctx.font = font(800, Math.min(barH * 0.42, 40 * u * k));
+			const pct = `${Math.round(g.share * 100)}%`;
+			ctx.textAlign = "right";
+			ctx.fillText(pct, bx + w - barH * 0.36, top + barH / 2);
+			ctx.textAlign = "left";
+			ctx.fillText(fit(ctx, g.name, w - barH * 0.8 - ctx.measureText(pct).width), bx + barH * 0.36, top + barH / 2);
+		});
+	} else if (card.numbers) {
+		const nb = card.numbers;
+		ctx.textBaseline = "alphabetic";
+		ctx.fillStyle = p.accent;
+		let size = (format === "story" ? 190 : 150) * u;
+		ctx.font = font(900, size);
+		while (ctx.measureText(nb.big).width > bw && size > 40) {
+			size -= 6;
+			ctx.font = font(900, size);
+		}
+		let ny = by + size * 0.9;
+		ctx.fillText(nb.big, bx, ny);
+		ny += 56 * u;
+		ctx.fillStyle = p.sub;
+		ctx.font = font(700, 36 * u);
+		ctx.fillText(nb.bigLabel, bx, ny);
+		ny += 96 * u;
+		const cols = 2;
+		const cw = bw / cols;
+		const rh = Math.min(150 * u * k, (by + bh - ny) / Math.ceil(nb.facts.length / cols));
+		nb.facts.forEach(([label, value], i) => {
+			const fx = bx + (i % cols) * cw;
+			const fy = ny + Math.floor(i / cols) * rh;
+			ctx.fillStyle = p.sub;
+			ctx.font = font(700, 28 * u * k);
+			ctx.fillText(label, fx, fy);
+			ctx.fillStyle = p.fg;
+			ctx.font = font(800, 50 * u * k);
+			ctx.fillText(fit(ctx, value, cw - 24 * u), fx, fy + 60 * u * k);
+		});
+	}
+	ctx.textBaseline = "alphabetic";
+	ctx.textAlign = "left";
+}
+
+/* ---------------- the page ---------------- */
+
+function accountName(id: string): string | undefined {
+	if (id === "statsfm") return readStatsFmConfig()?.username;
+	if (id === "lastfm") return readLastFmConfig()?.username;
+	if (id === "listenbrainz") return readListenBrainzConfig()?.username;
+	return undefined;
+}
+
+const plays = (n?: number) => (n === undefined ? undefined : `${num(n)} plays`);
+
+export function ShareView() {
+	const { periodId, provider, providerId } = useApp();
+	const [h24] = useSetting("use24HourTime");
+	const [content, setContent] = useState<Content>("artists");
+	const [format, setFormat] = useState<Format>("story");
+	const [theme, setTheme] = useState<Theme>("night");
+	const [count, setCount] = useState<"3" | "5" | "10">("5");
+	const [pictures, setPictures] = useState(true);
+	const [showName, setShowName] = useState(true);
+	const [status, setStatus] = useState("");
+	const canvas = useRef<HTMLCanvasElement>(null);
+
+	const artists = useStat<TopArtist[]>("topArtists", { limit: 10 });
+	const tracks = useStat<TopTrack[]>("topTracks", { limit: 10 });
+	const albums = useStat<TopAlbum[]>("topAlbums", { limit: 10 });
+	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
+	const summary = useStat<Summary>("summary");
+	const hourly = useStat<Buckets>("hourly");
+
+	// Only offer what this source can fill.
+	const contents = (
+		[
+			["artists", "Artists", artists.supported],
+			["tracks", "Tracks", tracks.supported],
+			["albums", "Albums", albums.supported],
+			["genres", "Genres", genres.supported],
+			["numbers", "Numbers", summary.supported],
+		] as const
+	).filter((c) => c[2]);
+	const chosen = contents.some((c) => c[0] === content) ? content : (contents[0]?.[0] ?? "numbers");
+
+	const period = PERIOD_LABELS[periodId];
+	const who = showName ? accountName(providerId) : undefined;
+	const n = format === "wide" ? Math.min(Number(count), 5) : Number(count);
+
+	const card = useMemo<Card | null>(() => {
+		const footer = [who ? `@${who}` : null, `via ${provider.name}`, "made with soundtrail"].filter(Boolean).join(" · ");
+		const base = { kicker: period, footer };
+		if (chosen === "artists" && artists.data)
+			return {
+				...base,
+				title: "My top artists",
+				rows: artists.data
+					.slice(0, n)
+					.map((a) => ({ rank: a.rank, name: a.name, value: plays(a.count), image: a.image, round: true })),
+			};
+		if (chosen === "tracks" && tracks.data)
+			return {
+				...base,
+				title: "My top tracks",
+				rows: tracks.data
+					.slice(0, n)
+					.map((t) => ({ rank: t.rank, name: t.name, sub: t.artistName, value: plays(t.count), image: t.image })),
+			};
+		if (chosen === "albums" && albums.data)
+			return {
+				...base,
+				title: "My top albums",
+				rows: albums.data
+					.slice(0, n)
+					.map((a) => ({ rank: a.rank, name: a.name, sub: a.artistName, value: plays(a.count), image: a.image })),
+			};
+		if (chosen === "genres" && genres.data)
+			return {
+				...base,
+				title: "My genres",
+				genres: genres.data.slice(0, n).map((g) => ({ name: g.name, share: g.share })),
+			};
+		if (chosen === "numbers" && summary.data) {
+			const s = summary.data;
+			const c = hourly.data?.counts;
+			const peak = c?.some((v) => v > 0) ? c.indexOf(Math.max(...c)) : -1;
+			const facts: [string, string][] = [];
+			if (s.durationMs !== undefined) facts.push(["Plays", num(s.plays)]);
+			if (s.uniqueArtists !== undefined) facts.push(["Artists", num(s.uniqueArtists)]);
+			if (s.uniqueTracks !== undefined) facts.push(["Tracks", num(s.uniqueTracks)]);
+			if (artists.data?.[0]) facts.push(["Top artist", artists.data[0].name]);
+			if (s.topGenre) facts.push(["Top genre", s.topGenre.name]);
+			if (peak >= 0) facts.push(["Busiest hour", formatHour(peak, h24)]);
+			return {
+				...base,
+				title: "My listening",
+				numbers: {
+					big: s.durationMs !== undefined ? duration(s.durationMs) : num(s.plays),
+					bigLabel: s.durationMs !== undefined ? "of music" : "plays",
+					facts: facts.slice(0, 6),
+				},
+			};
+		}
+		return null;
+	}, [
+		chosen,
+		n,
+		period,
+		who,
+		provider.name,
+		artists.data,
+		tracks.data,
+		albums.data,
+		genres.data,
+		summary.data,
+		hourly.data,
+		h24,
+	]);
+
+	const empty = card ? (card.rows ? card.rows.length === 0 : card.genres ? card.genres.length === 0 : false) : false;
+
+	useEffect(() => {
+		if (canvas.current && card && !empty) void draw(canvas.current, card, format, theme, pictures);
+	}, [card, empty, format, theme, pictures]);
+
+	/** A sentence to post with the picture. */
+	const caption = useMemo(() => {
+		if (!card) return "";
+		const where = period.toLowerCase();
+		if (card.rows) return `${card.title} (${where}): ${card.rows.map((r) => `${r.rank}. ${r.name}`).join(", ")}`;
+		if (card.genres)
+			return `${card.title} (${where}): ${card.genres.map((g) => `${g.name} ${Math.round(g.share * 100)}%`).join(", ")}`;
+		if (card.numbers) return `${card.title} (${where}): ${card.numbers.big} ${card.numbers.bigLabel}`;
+		return "";
+	}, [card, period]);
+
+	const blob = () =>
+		new Promise<Blob>((resolve, reject) =>
+			canvas.current?.toBlob((b) => (b ? resolve(b) : reject(new Error("no image"))), "image/png"),
+		);
+	const fileName = `soundtrail-${chosen}-${periodId}.png`;
+	const canShare =
+		typeof navigator.canShare === "function" &&
+		navigator.canShare({ files: [new File([], "a.png", { type: "image/png" })] });
+	const act = async (what: "share" | "copy" | "download" | "caption") => {
+		try {
+			if (what === "caption") {
+				await navigator.clipboard.writeText(caption);
+				return setStatus("Caption copied.");
+			}
+			const b = await blob();
+			if (what === "share") {
+				await navigator.share({ files: [new File([b], fileName, { type: "image/png" })], text: caption });
+				return setStatus("");
+			}
+			if (what === "copy") {
+				await navigator.clipboard.write([new ClipboardItem({ "image/png": b })]);
+				return setStatus("Image copied. Paste it where you want it.");
+			}
+			const url = URL.createObjectURL(b);
+			const a = document.createElement("a");
+			a.href = url;
+			a.download = fileName;
+			a.click();
+			setTimeout(() => URL.revokeObjectURL(url), 10_000);
+			setStatus(`Saved as ${fileName}.`);
+		} catch (err) {
+			// Closing the share sheet isn't an error.
+			if ((err as Error)?.name === "AbortError") return;
+			setStatus(
+				what === "copy" ? "This browser can't copy images. Use Download instead." : "That didn't work. Try Download.",
+			);
+		}
+	};
+
+	return (
+		<>
+			<header className="page-head">
+				<h1 className="page-title">
+					<span className="kicker">
+						{period}
+						<SrOnly>: </SrOnly>
+					</span>
+					Share
+				</h1>
+			</header>
+			<div className="content share">
+				<div className="share-controls">
+					<Choice
+						variant="chips"
+						legend="What"
+						value={chosen}
+						onChange={setContent}
+						options={contents.map(([value, label]) => ({ value, label }))}
+						className="share-choice"
+					/>
+					<Choice
+						variant="chips"
+						legend="Shape"
+						value={format}
+						onChange={setFormat}
+						options={[
+							{ value: "story", label: "Story 9:16" },
+							{ value: "square", label: "Square" },
+							{ value: "wide", label: "Wide 16:9" },
+						]}
+						className="share-choice"
+					/>
+					<Choice
+						variant="chips"
+						legend="Colour"
+						value={theme}
+						onChange={setTheme}
+						options={[
+							{ value: "night", label: "Night" },
+							{ value: "mint", label: "Mint" },
+							{ value: "colour", label: "Your colour" },
+						]}
+						className="share-choice"
+					/>
+					{chosen !== "numbers" && (
+						<Choice
+							variant="chips"
+							legend="How many"
+							value={count}
+							onChange={setCount}
+							options={[
+								{ value: "3", label: "3" },
+								{ value: "5", label: "5" },
+								{ value: "10", label: "10" },
+							]}
+							unavailable={format === "wide" ? { values: ["10"], reason: "Wide fits 5 at most." } : undefined}
+							className="share-choice"
+						/>
+					)}
+					{/* Several independent options: checkboxes, squares with a check. */}
+					<fieldset className="check-list">
+						<legend className="choice-legend">Show</legend>
+						{(chosen === "artists" || chosen === "tracks" || chosen === "albums") && (
+							<label className="check-row">
+								<input type="checkbox" checked={pictures} onChange={(e) => setPictures(e.target.checked)} />
+								Pictures
+							</label>
+						)}
+						{accountName(providerId) && (
+							<label className="check-row">
+								<input type="checkbox" checked={showName} onChange={(e) => setShowName(e.target.checked)} />
+								My username
+							</label>
+						)}
+					</fieldset>
+					<div className="share-actions">
+						{canShare && (
+							<button type="button" className="btn" disabled={!card || empty} onClick={() => void act("share")}>
+								Share
+							</button>
+						)}
+						<button
+							type="button"
+							className={canShare ? "btn-outline" : "btn"}
+							disabled={!card || empty}
+							onClick={() => void act("download")}
+						>
+							Download
+						</button>
+						<button type="button" className="btn-outline" disabled={!card || empty} onClick={() => void act("copy")}>
+							Copy image
+						</button>
+					</div>
+					{caption && (
+						<div className="share-caption">
+							<span className="choice-legend">Caption</span>
+							<p>{caption}</p>
+							<button type="button" className="btn-outline is-small" onClick={() => void act("caption")}>
+								Copy caption
+							</button>
+						</div>
+					)}
+					<p className={status ? "note is-ok" : "sr-only"} role="status">
+						{status}
+					</p>
+				</div>
+				<div className="share-preview">
+					{!card ? (
+						<div className="skeleton tall" />
+					) : empty ? (
+						<p className="note">Nothing to share for this period yet. Pick a longer period above.</p>
+					) : (
+						<canvas ref={canvas} className={`share-canvas is-${format}`} role="img" aria-label={caption} />
+					)}
+				</div>
+			</div>
+		</>
+	);
+}

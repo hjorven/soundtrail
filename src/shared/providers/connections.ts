@@ -7,6 +7,7 @@ import { EVENTS, emit } from "../constants/events";
 import { getSetting, type ProviderId, setSetting } from "../settings/registry";
 import { mirrorCredentials } from "../storage/credential-mirror";
 import { isValidApiKey, isValidLfmUsername, lfmCall, writeLastFmConfig } from "./lastfm/client";
+import { connectListenBrainz as lbConnect, writeListenBrainzConfig } from "./listenbrainz/client";
 import { fetchSfmUser, isValidUsername, writeStatsFmConfig } from "./statsfm/client";
 
 function changed(): void {
@@ -23,6 +24,11 @@ export async function connectStatsFm(input: string): Promise<string> {
 	if (!isValidUsername(username))
 		throw new Error("Use the username from your stats.fm profile link, like stats.fm/your-name.");
 	const user = await fetchSfmUser(username);
+	const privacy = (user as { privacySettings?: Record<string, boolean> }).privacySettings;
+	if (privacy && (privacy.streamStats === false || privacy.topArtists === false || privacy.topTracks === false))
+		throw new Error(
+			"This stats.fm profile keeps its stats private. In the stats.fm app, open Settings, Privacy and make your stats public, then try again.",
+		);
 	writeStatsFmConfig({
 		username: user.customId || username,
 		isPlus: user.isPlus === true,
@@ -34,8 +40,12 @@ export async function connectStatsFm(input: string): Promise<string> {
 }
 
 export async function connectLastFm(usernameInput: string, keyInput: string): Promise<string> {
-	const username = usernameInput.trim();
-	const apiKey = keyInput.trim();
+	// People paste the profile link or a key with spaces around it.
+	const username = usernameInput
+		.trim()
+		.replace(/^(https?:\/\/)?(www\.)?last\.fm\/([a-z]{2}\/)?user\//i, "")
+		.replace(/[/?#].*$/, "");
+	const apiKey = keyInput.replace(/\s+/g, "");
 	if (!isValidLfmUsername(username)) throw new Error("That doesn't look like a Last.fm username.");
 	if (!isValidApiKey(apiKey))
 		throw new Error("A Last.fm API key is 32 letters and numbers. You can create one at last.fm/api.");
@@ -45,8 +55,16 @@ export async function connectLastFm(usernameInput: string, keyInput: string): Pr
 	return res.user?.name ?? username;
 }
 
+/** ListenBrainz: free, public reads, no key. Validates the name against the API first. */
+export async function connectListenBrainz(input: string): Promise<string> {
+	const who = await lbConnect(input);
+	changed();
+	return who;
+}
+
 export function disconnect(id: Exclude<ProviderId, "local">): void {
 	if (id === "statsfm") writeStatsFmConfig(null);
+	else if (id === "listenbrainz") writeListenBrainzConfig(null);
 	else writeLastFmConfig(null);
 	if (getSetting("activeProvider") === id) setSetting("activeProvider", "local");
 	changed();

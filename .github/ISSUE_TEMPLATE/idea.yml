@@ -1,0 +1,11 @@
+name: Idea or wish
+description: Suggest something for Soundtrail
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: What should Soundtrail do, and what would you use it for?
+    validations:
+      required: true

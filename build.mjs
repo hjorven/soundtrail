@@ -173,6 +173,9 @@ const webConfig = {
 	define: { ...sharedOptions.define, __WEB__: "true" },
 	minify: isProduction,
 	target: ["es2020"],
+	// Self-hosted font (src/web/fonts): copied next to app.css, nothing loads from Google.
+	loader: { ".woff2": "file" },
+	assetNames: "assets/[name]-[hash]",
 };
 
 if (process.argv.includes("--web")) {
