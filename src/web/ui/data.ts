@@ -6,7 +6,7 @@
  * - stats.fm and Last.fm can't push new plays, so their results refresh
  *   every 5 minutes while the page is open.
  */
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { invalidate } from "../../app/query/cache";
 import { type QueryResult, useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
@@ -93,6 +93,36 @@ export function useDaily<T>(days: number): Query<T> {
 
 export function useSupports(q: Parameters<typeof supports>[1]): boolean {
 	return supports(useApp().provider, q);
+}
+
+/**
+ * A page-wide "something is loading" signal for the load bar: each block
+ * reports while it waits for data, the bar shows while anyone does.
+ */
+let busyCount = 0;
+const busySubs = new Set<() => void>();
+const busyEmit = () => {
+	for (const f of busySubs) f();
+};
+export function useReportBusy(on: boolean): void {
+	useEffect(() => {
+		if (!on) return;
+		busyCount++;
+		busyEmit();
+		return () => {
+			busyCount--;
+			busyEmit();
+		};
+	}, [on]);
+}
+export function useAnyBusy(): boolean {
+	return useSyncExternalStore(
+		(fn) => {
+			busySubs.add(fn);
+			return () => busySubs.delete(fn);
+		},
+		() => busyCount > 0,
+	);
 }
 
 /** Fired when stored history changes (import, delete), so counts and lists reload. */

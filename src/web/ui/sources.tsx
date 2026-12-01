@@ -21,7 +21,7 @@ import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import type { ProviderId } from "../../shared/settings/registry";
 import { clearPlayEvents, countPlayEvents } from "../../shared/storage/play-events";
 import { wipeEverything } from "../../shared/storage/wipe";
-import { Choice, num, SrOnly } from "./components";
+import { Busy, Choice, num, Progress, SrOnly } from "./components";
 import { errorText, refreshAll } from "./data";
 import { setMotionPref, useMotionPref } from "./fx";
 
@@ -261,7 +261,7 @@ function ListenBrainzCard({ focus }: { focus?: boolean }) {
 						onChange={(e) => setName(e.target.value)}
 					/>
 					<button type="submit" className="btn" disabled={busy}>
-						{busy ? "Checking…" : "Connect"}
+						{busy ? <Busy text="Checking" /> : "Connect"}
 					</button>
 				</form>
 			)}
@@ -327,7 +327,7 @@ function StatsFmCard({ focus }: { focus?: boolean }) {
 						onChange={(e) => setName(e.target.value)}
 					/>
 					<button type="submit" className="btn" disabled={busy}>
-						{busy ? "Checking…" : "Connect"}
+						{busy ? <Busy text="Checking" /> : "Connect"}
 					</button>
 				</form>
 			)}
@@ -417,7 +417,7 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 						onChange={(e) => setKey(e.target.value)}
 					/>
 					<button type="submit" className="btn" disabled={busy}>
-						{busy ? "Checking…" : "Connect"}
+						{busy ? <Busy text="Checking" /> : "Connect"}
 					</button>
 				</form>
 			)}
@@ -514,10 +514,11 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 					onChange={(e) => void pick(e.target.files?.[0])}
 				/>
 				<button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
-					{busy ? "Importing…" : "Choose a zip, JSON or CSV file"}
+					{busy ? <Busy text="Importing" /> : "Choose a zip, JSON or CSV file"}
 				</button>
 				<span className="muted">or drop it here</span>
 			</div>
+			{busy && <Progress label="Reading your file. Big exports can take a minute." />}
 			<p className="muted small">
 				{count === null ? "Counting…" : count ? `${num(count)} plays in this browser.` : "Nothing imported yet."}
 			</p>

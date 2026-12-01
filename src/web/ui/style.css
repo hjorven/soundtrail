@@ -2141,6 +2141,11 @@ dialog.sheet::backdrop {
 	stroke-dashoffset: 1;
 	visibility: hidden;
 }
+/* While the name is checked the solid part draws most of the way and waits there. */
+.trail-solid.is-fill.is-busy {
+	stroke-dashoffset: 0.14;
+	visibility: visible;
+}
 .trail-solid.is-fill.is-done {
 	stroke-dashoffset: 0;
 	visibility: visible;
@@ -2162,10 +2167,24 @@ dialog.sheet::backdrop {
 		animation: trail-pop 0.26s cubic-bezier(0.3, 1.7, 0.5, 1);
 	}
 	.trail-solid.is-fill {
-		transition: stroke-dashoffset 0.8s cubic-bezier(0.6, 0, 0.3, 1);
+		transition:
+			stroke-dashoffset 0.35s ease-out,
+			visibility 0s 0.35s;
 	}
+	.trail-solid.is-fill.is-busy {
+		transition: stroke-dashoffset 1.6s cubic-bezier(0.2, 0.7, 0.3, 1);
+	}
+	.trail-solid.is-fill.is-done {
+		transition: stroke-dashoffset 0.25s ease-out;
+	}
+	/* The ring lights when the line has arrived. */
 	.trail-ring {
-		transition: fill 0.12s 0.75s;
+		transition: fill 0.12s 0.25s;
+	}
+	.trail-ring.is-done {
+		animation: trail-pop 0.4s 0.25s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+		transform-box: fill-box;
+		transform-origin: center;
 	}
 }
 @keyframes trail-pop {
@@ -2580,5 +2599,87 @@ dialog.sheet::backdrop {
 @media (max-width: 760px) {
 	.topbar-share {
 		display: none;
+	}
+}
+
+/* ---------- loading indicators ---------- */
+
+/* Page load bar: a Mint segment travelling along the top edge of the page. */
+.load-bar {
+	position: sticky;
+	top: 0;
+	z-index: 30;
+	height: 3px;
+	margin-bottom: -3px;
+	overflow: hidden;
+	background: var(--hover);
+}
+.load-bar span,
+.progress span {
+	display: block;
+	width: 35%;
+	height: 100%;
+	border-radius: 999px;
+	background: var(--accent);
+}
+.progress-wrap {
+	display: grid;
+	gap: 6px;
+	flex: 1 1 100%;
+}
+.progress {
+	height: 6px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--hover);
+}
+.busy {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+.busy-dots {
+	display: inline-flex;
+	gap: 3px;
+}
+.busy-dots i {
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: var(--bar);
+}
+.busy-dots i:first-child {
+	background: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-motion="on"] .load-bar span,
+	:root[data-motion="on"] .progress span {
+		animation: bar-travel 1.1s cubic-bezier(0.4, 0, 0.3, 1) infinite;
+	}
+	:root[data-motion="on"] .busy-dots i {
+		animation: dot-step 0.9s steps(1) infinite;
+	}
+	:root[data-motion="on"] .busy-dots i:nth-child(2) {
+		animation-delay: 0.3s;
+	}
+	:root[data-motion="on"] .busy-dots i:nth-child(3) {
+		animation-delay: 0.6s;
+	}
+}
+@keyframes bar-travel {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(290%);
+	}
+}
+/* Solid colours: the lit dot steps along, nothing fades. */
+@keyframes dot-step {
+	0% {
+		background: currentColor;
+	}
+	33% {
+		background: var(--bar);
 	}
 }

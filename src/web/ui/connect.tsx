@@ -15,7 +15,7 @@ import { HttpError } from "../../shared/net/http";
 import { connectLastFm, connectListenBrainz, connectStatsFm } from "../../shared/providers/connections";
 import type { ProviderId } from "../../shared/settings/registry";
 import { BRAND } from "../brand";
-import { Choice, Icon, Lockup, SrOnly } from "./components";
+import { Busy, Choice, Icon, Lockup, Progress, SrOnly } from "./components";
 import { errorText } from "./data";
 import { Field, useImport } from "./sources";
 
@@ -53,8 +53,12 @@ const SOURCES: { value: SourceKey; label: string; what: string }[] = [
 /**
  * The trail is the logo itself, drawn large with the logo's own geometry
  * (48 px grid, 4.4 stroke): five thick dots, then the solid stroke, then the
- * ring. It starts grey. Each letter you type turns one dot Mint (history),
- * connecting draws the solid part (now) and fills the ring (you are here).
+ * ring. It starts grey and follows what you do, in the logo's own order:
+ *   1. typing fills the dots (the input spread over all five, so the last
+ *      dot lights when the input looks complete);
+ *   2. pressing Connect draws the solid part while the name is checked,
+ *      which makes it the loading indicator, and it runs back on an error;
+ *   3. success lights the ring, and only then the dashboard comes in.
  */
 const DOTS: [number, number][] = [
 	[34, 12.5],
@@ -76,15 +80,21 @@ function useReducedMotion(): boolean {
 	return reduced;
 }
 
-function Trail({ lit, done }: { lit: number; done: boolean }) {
+function Trail({ lit, busy, done }: { lit: number; busy: boolean; done: boolean }) {
 	return (
 		<svg className="trail" viewBox="9 5 34 40" aria-hidden="true">
 			<g transform="translate(2 0)">
 				{DOTS.map(([x, y], i) => (
-					<circle key={`${x}-${y}`} cx={x} cy={y} r={2.2} className={`trail-dot${i < lit || done ? " is-lit" : ""}`} />
+					<circle
+						key={`${x}-${y}`}
+						cx={x}
+						cy={y}
+						r={2.2}
+						className={`trail-dot${i < lit || busy || done ? " is-lit" : ""}`}
+					/>
 				))}
 				<path d={SOLID} className="trail-solid" />
-				<path d={SOLID} pathLength={1} className={`trail-solid is-fill${done ? " is-done" : ""}`} />
+				<path d={SOLID} pathLength={1} className={`trail-solid is-fill${done ? " is-done" : busy ? " is-busy" : ""}`} />
 				<circle cx="15" cy="36.5" r="5" className={`trail-ring${done ? " is-done" : ""}`} />
 				<circle cx="15" cy="36.5" r="1.8" className="trail-hole" />
 			</g>
@@ -110,8 +120,15 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	const info = SOURCES.find((s) => s.value === source) ?? SOURCES[0];
 	const isImport = source === "import";
 
-	// One dot per letter, up to the logo's five; an import lights them when the file is in.
-	const lit = isImport ? 0 : Math.min(DOTS.length, name.trim().length);
+	// Dots follow the input. A username is usually 3 or more letters, so one dot
+	// per letter up to four and the fifth once it could be a whole name; Last.fm
+	// splits them: three for the name, two for the 32-character key.
+	const letters = name.trim().length;
+	const lit = isImport
+		? 0
+		: source === "lastfm"
+			? Math.min(3, letters) + (key.trim().length >= 32 ? 2 : key.trim().length > 0 ? 1 : 0)
+			: Math.min(DOTS.length, letters);
 
 	/** Success: hold the screen long enough for the trail to run home, then show the stats. */
 	const finish = (id: ProviderId, text: string) => {
@@ -119,7 +136,8 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		setDoneText(text);
 		setState("done");
 		onBusy(true);
-		setTimeout(() => onBusy(false), reduced ? 600 : 1500);
+		// Long enough to see the ring light up, short enough not to feel like waiting.
+		setTimeout(() => onBusy(false), reduced ? 500 : 1100);
 	};
 
 	const connect = async (e: React.FormEvent) => {
@@ -170,7 +188,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	return (
 		<div className="connect">
 			<div className="connect-art">
-				<Trail lit={lit} done={state === "done"} />
+				<Trail lit={lit} busy={state === "busy"} done={state === "done"} />
 			</div>
 			<div className="connect-form">
 				<Lockup size={28} />
@@ -211,9 +229,10 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 							onChange={(e) => void importFile(e.target.files?.[0])}
 						/>
 						<button type="button" className="btn" disabled={state !== "idle"} onClick={() => fileRef.current?.click()}>
-							{state === "busy" ? "Importing…" : "Choose a zip, JSON or CSV file"}
+							{state === "busy" ? <Busy text="Importing" /> : "Choose a zip, JSON or CSV file"}
 						</button>
 						<span className="muted">or drop it here</span>
+						{state === "busy" && <Progress label="Reading your file. Big exports can take a minute." />}
 						<a
 							className="text-link"
 							href="https://www.spotify.com/account/privacy/"
@@ -263,7 +282,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 							/>
 						)}
 						<button type="submit" className="btn" disabled={state !== "idle"}>
-							{state === "busy" ? "Connecting…" : `Connect ${info.label}`}
+							{state === "busy" ? <Busy text="Connecting" /> : state === "done" ? "Connected" : `Connect ${info.label}`}
 						</button>
 					</form>
 				)}

@@ -16,7 +16,7 @@ import type { ProviderId } from "../../shared/settings/registry";
 import { BRAND } from "../brand";
 import { Choice, Icon, type IconName, Lockup, SrOnly } from "./components";
 import { Connect } from "./connect";
-import { DATA_CHANGED, useLiveRefresh } from "./data";
+import { DATA_CHANGED, useAnyBusy, useLiveRefresh } from "./data";
 import { useMotion } from "./fx";
 import { ShareView } from "./share";
 import { SourcesView, usePlayCount } from "./sources";
@@ -352,6 +352,25 @@ function NewTabLink({ href, children }: { href: string; children: React.ReactNod
 	);
 }
 
+/**
+ * A thin bar along the top of the page while data is on its way. It waits
+ * 300 ms before showing, so quick loads don't flash it.
+ */
+function LoadBar() {
+	const busy = useAnyBusy();
+	const [show, setShow] = useState(false);
+	useEffect(() => {
+		if (!busy) return setShow(false);
+		const t = setTimeout(() => setShow(true), 300);
+		return () => clearTimeout(t);
+	}, [busy]);
+	return (
+		<div className="load-bar" hidden={!show} role="progressbar" aria-label="Loading your stats">
+			<span />
+		</div>
+	);
+}
+
 function Main({ route, count }: { route: Route; count: number | null }) {
 	const ref = useRef<HTMLElement>(null);
 	const first = useRef(true);
@@ -380,6 +399,7 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 	const showBar = !welcome && route.page !== "sources" && route.page !== "history";
 	return (
 		<main ref={ref} id="main" className="panel main" tabIndex={-1}>
+			<LoadBar />
 			{showBar && <TopBar count={count} />}
 			{welcome ? <Connect onBusy={setHolding} /> : <PageView route={route} />}
 			<footer className="footer">

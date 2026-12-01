@@ -7,7 +7,7 @@ import { Component, type ReactNode, useId, useState } from "react";
 import { formatDelta, formatHour } from "../../app/format";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
-import { errorText, type Query, spotifyHref, toneOf } from "./data";
+import { errorText, type Query, spotifyHref, toneOf, useReportBusy } from "./data";
 import { Enter } from "./fx";
 
 // Numbers follow the UI language (English), not the browser locale, so "1,660" never mixes with English text.
@@ -43,6 +43,39 @@ export function ago(t: number): string {
 }
 
 export { formatDelta, formatHour };
+
+/**
+ * Button label while it works: three dots that step along like the trail,
+ * then the word. Says the action is running, not how far it is.
+ */
+export function Busy({ text }: { text: string }) {
+	return (
+		<span className="busy">
+			<span className="busy-dots" aria-hidden="true">
+				<i />
+				<i />
+				<i />
+			</span>
+			{text}
+		</span>
+	);
+}
+
+/**
+ * Indeterminate progress bar: for waits with no known length (reading a big
+ * export). A Mint segment travels along a grey track; without motion it's a
+ * static striped track plus the label.
+ */
+export function Progress({ label }: { label: string }) {
+	return (
+		<div className="progress-wrap">
+			<div className="progress" role="progressbar" aria-label={label}>
+				<span />
+			</div>
+			<span className="muted small">{label}</span>
+		</div>
+	);
+}
 
 /** Text only screen readers hear (link purpose, units, "opens in a new tab"). */
 export function SrOnly({ children }: { children: ReactNode }) {
@@ -239,6 +272,7 @@ export function Loaded<T>({
 	skeleton?: ReactNode;
 	children: (d: T) => ReactNode;
 }) {
+	useReportBusy(q.supported && ((q.data === undefined && q.status !== "error") || q.refreshing));
 	if (!q.supported) return null;
 	const err =
 		q.status === "error" || q.error !== undefined ? (
