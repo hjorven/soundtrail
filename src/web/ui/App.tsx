@@ -402,6 +402,15 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 			<LoadBar />
 			{showBar && <TopBar count={count} />}
 			{welcome ? <Connect onBusy={setHolding} /> : <PageView route={route} />}
+			{/* Beta notice on every page: what it is, and where problems go. */}
+			<p className="beta-note">
+				<strong>Soundtrail is in beta.</strong> Things can be wrong or break. If something looks off,{" "}
+				<a href={`https://github.com/${BRAND.repo}/issues/new/choose`} target="_blank" rel="noreferrer noopener">
+					report it on GitHub
+					<SrOnly> (opens in a new tab)</SrOnly>
+				</a>
+				. It takes a minute and helps a lot.
+			</p>
 			<footer className="footer">
 				<span>
 					{BRAND.name} {BRAND.version} is built on{" "}

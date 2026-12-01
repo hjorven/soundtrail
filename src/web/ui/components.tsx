@@ -115,6 +115,8 @@ export function Lockup({ size = 32 }: { size?: number }) {
 		<span className="lockup">
 			<Logo size={size} />
 			<span className="wordmark">soundtrail</span>
+			{/* Says up front that this is a beta, wherever the logo appears. */}
+			<span className="beta-tag">Beta</span>
 		</span>
 	);
 }

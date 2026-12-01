@@ -4,7 +4,8 @@ name: Web version (GitHub Pages)
 # One-time setup: Settings > Pages > Source: "GitHub Actions".
 on:
   push:
-    branches: [main, feat/web-version]
+    # The beta is served from the beta branch until it is merged to main.
+    branches: [main, beta]
   workflow_dispatch:
 
 permissions:

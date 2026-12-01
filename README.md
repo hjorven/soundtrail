@@ -2,6 +2,8 @@
 
 **Your listening, traced. In the browser: https://hjorven.github.io/listening-stats-web/**
 
+> **This is a beta (v0.1.0-beta.1).** It works, but things can be wrong or break. If you find a bug or something looks off, please [open an issue](https://github.com/hjorven/listening-stats-web/issues/new/choose): say what you did, which source you used and which browser. Ideas are welcome there too.
+
 Connect stats.fm or Last.fm, or import the streaming history Spotify sends you, and see your top artists, tracks, albums and genres, when you listen, and what you played last. Nothing to install; everything stays in your browser. Own UI in `src/web/` (see [Web app](#web-version)).
 
 Built on [Listening Stats](https://github.com/Xndr2/listening-stats) by [Xndr](https://github.com/Xndr2) (MIT): its data sources, storage and import come from there. Thanks, Xndr! Not affiliated with Spotify.

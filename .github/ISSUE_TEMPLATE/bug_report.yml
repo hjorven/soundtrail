@@ -1,0 +1,46 @@
+name: Something is broken or looks wrong
+description: Report a bug in the Soundtrail beta
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for trying the beta. A few details make this much quicker to fix.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what did you get instead? A screenshot helps.
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Which source were you using?
+      options:
+        - ListenBrainz
+        - stats.fm
+        - Last.fm
+        - Spotify export
+        - Not connected yet
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Page and period
+      description: For example "Artists, Last 4 weeks".
+  - type: input
+    id: device
+    attributes:
+      label: Browser and device
+      description: For example "Firefox on Windows" or "Safari on iPhone".
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown at the bottom of every page, for example 0.1.0-beta.1.
+  - type: markdown
+    attributes:
+      value: Please don't paste API keys. Your username is only needed if the problem depends on your data.
