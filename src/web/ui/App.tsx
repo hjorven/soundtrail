@@ -371,6 +371,43 @@ function LoadBar() {
 	);
 }
 
+/**
+ * On phones the first sections run under the tab bar, so the page looks cut
+ * off. This cue says there is more below; it goes away after the first scroll
+ * and never appears on a page that fits. CSS shows it on small screens only.
+ */
+function ScrollHint({ reset }: { reset: string }) {
+	const [show, setShow] = useState(true);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: re-arm the cue on navigation
+	useEffect(() => {
+		const main = document.getElementById("main");
+		const measure = () => {
+			const top = Math.max(window.scrollY, main?.scrollTop ?? 0);
+			const more =
+				document.documentElement.scrollHeight > window.innerHeight + 80 ||
+				(main !== null && main.scrollHeight > main.clientHeight + 80);
+			setShow(more && top < 24);
+		};
+		setShow(true);
+		measure();
+		const ro = new ResizeObserver(measure);
+		if (main) ro.observe(main);
+		window.addEventListener("scroll", measure, { passive: true });
+		main?.addEventListener("scroll", measure, { passive: true });
+		return () => {
+			ro.disconnect();
+			window.removeEventListener("scroll", measure);
+			main?.removeEventListener("scroll", measure);
+		};
+	}, [reset]);
+	return (
+		<div className="scroll-hint" hidden={!show} aria-hidden="true">
+			Scroll for more
+			<Icon name="chevronDown" size={14} />
+		</div>
+	);
+}
+
 function Main({ route, count }: { route: Route; count: number | null }) {
 	const ref = useRef<HTMLElement>(null);
 	const first = useRef(true);
@@ -402,6 +439,7 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 			<LoadBar />
 			{showBar && <TopBar count={count} />}
 			{welcome ? <Connect onBusy={setHolding} /> : <PageView route={route} />}
+			<ScrollHint reset={key} />
 			{/* Beta notice on every page: what it is, and where problems go. */}
 			<p className="beta-note">
 				<strong>Soundtrail is in beta.</strong> Things can be wrong or break. If something looks off,{" "}

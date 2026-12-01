@@ -3,7 +3,7 @@
  * follow established patterns (WAI-ARIA APG, GOV.UK, Material 3, Apple HIG).
  * Comments say which, where it isn't obvious.
  */
-import { Component, type ReactNode, useId, useState } from "react";
+import { Component, type CSSProperties, type ReactNode, useId, useState } from "react";
 import { formatDelta, formatHour } from "../../app/format";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
@@ -88,32 +88,39 @@ export const NEW_TAB = " (opens Spotify in a new tab)";
 /**
  * The mark: an S-shaped trail. Dotted = history, solid = now, ring = you are
  * here. Under 24 px the ring becomes a solid dot (brand book, Logo).
+ * Brand book 02: Mint mark on dark surfaces; Night mark with a Mint trail on
+ * light surfaces and on Mint. The 13/48 corner radius and Figtree ExtraBold
+ * wordmark (lowercase, −4.5% tracking) are set in the SVG and the stylesheet.
+ * The art is nudged (-1, -1.75) in the 48 grid so its ink is centred in the square.
  */
-export function Logo({ size = 32 }: { size?: number }) {
+type MarkTone = "onDark" | "onLight";
+export function Logo({ size = 32, tone = "onDark" }: { size?: number; tone?: MarkTone }) {
 	const small = size < 24;
+	const colour =
+		tone === "onDark" ? undefined : ({ "--mark-bg": "var(--bg)", "--mark-fg": "var(--accent)" } as CSSProperties);
 	return (
-		<svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-			<rect width="48" height="48" rx="13" fill="var(--accent)" />
+		<svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" style={colour}>
+			<rect width="48" height="48" rx="13" fill="var(--mark-bg, var(--accent))" />
 			<g
-				transform="translate(2 0)"
+				transform="translate(1 -1.75)"
 				fill="none"
-				stroke="var(--bg)"
+				stroke="var(--mark-fg, var(--bg))"
 				strokeWidth={small ? 4.8 : 4.4}
 				strokeLinecap="round"
 			>
 				<path d="M34 12.5H21.5a6 6 0 0 0 0 12" strokeDasharray={small ? "0.01 7" : "0.01 6.6"} />
 				<path d="M21.5 24.5h5a6 6 0 0 1 0 12H17" />
+				<circle cx="15" cy="36.5" r="5" fill="var(--mark-fg, var(--bg))" stroke="none" />
+				{!small && <circle cx="15" cy="36.5" r="1.8" fill="var(--mark-bg, var(--accent))" stroke="none" />}
 			</g>
-			<circle cx="17" cy="36.5" r="5" fill="var(--bg)" />
-			{!small && <circle cx="17" cy="36.5" r="1.8" fill="var(--accent)" />}
 		</svg>
 	);
 }
 
-export function Lockup({ size = 32 }: { size?: number }) {
+export function Lockup({ size = 32, tone = "onDark" }: { size?: number; tone?: MarkTone }) {
 	return (
 		<span className="lockup">
-			<Logo size={size} />
+			<Logo size={size} tone={tone} />
 			<span className="wordmark">soundtrail</span>
 			{/* Says up front that this is a beta, wherever the logo appears. */}
 			<span className="beta-tag">Beta</span>
@@ -146,6 +153,8 @@ const ICONS = {
 	close: "M6 6l12 12M18 6 6 18",
 	// Forward and back: chevrons point the way the link goes (reading direction = forward).
 	chevron: "M9 5l7 7-7 7",
+	// Down: for cues about content below, not another page.
+	chevronDown: "M5 9l7 7 7-7",
 	back: "M15 5l-7 7 7 7",
 	check: "M5 12.5l4.5 4.5L19 7.5",
 	// Share: an arrow leaving a tray, the common "send this somewhere" sign.
@@ -163,6 +172,7 @@ const NO_FILL = new Set<IconName>([
 	"plus",
 	"close",
 	"chevron",
+	"chevronDown",
 	"back",
 	"check",
 	"table",
@@ -444,7 +454,7 @@ export function TrackRow({ t, cols, share }: { t: TopTrack; cols: Columns; share
 				</span>
 			)}
 			{cols.time && (
-				<span className="row-cell">
+				<span className="row-cell is-time">
 					{t.durationMs ? (
 						<>
 							<SrOnly>listened </SrOnly>
@@ -463,9 +473,9 @@ export function RowHeader({ cols }: { cols: Columns }) {
 			<span className="row-rank">#</span>
 			<span />
 			<span>Title</span>
-			{cols.album && <span>Album</span>}
+			{cols.album && <span className="row-cell is-text">Album</span>}
 			{cols.plays && <span className="row-cell">Plays</span>}
-			{cols.time && <span className="row-cell">Listened</span>}
+			{cols.time && <span className="row-cell is-time">Listened</span>}
 		</div>
 	);
 }

@@ -60,7 +60,7 @@ a { color: var(--mint); }
 	display: grid;
 	grid-template-columns: auto 1fr;
 	gap: 40px;
-	align-items: end;
+	align-items: center;
 }
 .cover-mark { width: 196px; height: 196px; }
 .eyebrow {
@@ -151,8 +151,16 @@ a { color: var(--mint); }
 	letter-spacing: -0.045em;
 	line-height: 1;
 }
-.sizes { display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; }
-.sizes figure { margin: 0; display: grid; justify-items: center; gap: 8px; }
+/* Every mark gets the same cell and sits in its middle, so the specimens
+   have equal margins to the tile edge and don't share a bottom baseline. */
+.sizes {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 16px 24px;
+	flex-wrap: wrap;
+}
+.sizes figure { margin: 0; width: 96px; display: grid; justify-items: center; gap: 8px; }
 .sizes figcaption { font-family: var(--mono); font-size: 0.75rem; color: var(--mist); }
 .space-demo { position: relative; padding: 28px; outline: 1px dashed var(--mint); border-radius: 4px; }
 .space-demo::after {
@@ -336,10 +344,11 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 	<defs>
-		<!-- Primary mark: S-shaped trail. Dotted = what you've listened to, solid = now, ring = you are here. -->
+		<!-- Primary mark: S-shaped trail. Dotted = what you've listened to, solid = now, ring = you are here.
+		     The art is nudged (-1, -2) in the 48 grid so its ink is centred inside the rounded square. -->
 		<symbol id="mark" viewBox="0 0 48 48">
 			<rect width="48" height="48" rx="13" fill="var(--m-bg)"/>
-			<g transform="translate(2 0)">
+			<g transform="translate(1 -1.75)">
 				<path d="M34 12.5H21.5a6 6 0 0 0 0 12" fill="none" stroke="var(--m-fg)" stroke-width="4.4" stroke-linecap="round" stroke-dasharray="0.01 6.6"/>
 				<path d="M21.5 24.5h5a6 6 0 0 1 0 12H17" fill="none" stroke="var(--m-fg)" stroke-width="4.4" stroke-linecap="round"/>
 				<circle cx="15" cy="36.5" r="5" fill="var(--m-fg)"/>
@@ -349,7 +358,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 		<!-- Small mark (under 24 px): solid end dot, the ring would close up. -->
 		<symbol id="mark-sm" viewBox="0 0 48 48">
 			<rect width="48" height="48" rx="13" fill="var(--m-bg)"/>
-			<g transform="translate(2 0)">
+			<g transform="translate(1 -1.75)">
 				<path d="M34 12.5H21.5a6 6 0 0 0 0 12" fill="none" stroke="var(--m-fg)" stroke-width="4.8" stroke-linecap="round" stroke-dasharray="0.01 7"/>
 				<path d="M21.5 24.5h5a6 6 0 0 1 0 12H17" fill="none" stroke="var(--m-fg)" stroke-width="4.8" stroke-linecap="round"/>
 				<circle cx="15" cy="36.5" r="5" fill="var(--m-fg)"/>

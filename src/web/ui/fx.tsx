@@ -641,6 +641,8 @@ export function ArtistOrbit({
 				);
 				const g = sv("g", { class: "orbit-node", tabindex: 0, role: "button" }, arts);
 				g.setAttribute("aria-label", `Number ${i + 1}: ${a.name}${a.count !== undefined ? `, ${a.count} plays` : ""}`);
+				// Invisible 44 px touch target; the visible circle stays its true size.
+				sv("circle", { r: Math.max(22, size + 4), fill: "none", "pointer-events": "all" }, g);
 				const ring = sv("circle", { r: size + 4, fill: "none", stroke: "none", "stroke-width": 2 }, g);
 				sv("circle", { r: size, fill: tones[i].bg }, g);
 				const letter = sv(

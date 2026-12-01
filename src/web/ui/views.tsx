@@ -110,7 +110,7 @@ export function RankSwitch() {
 
 function Hero() {
 	const { periodId } = useApp();
-	const artists = useStat<TopArtist[]>("topArtists", { limit: 6 });
+	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
 	const summary = useStat<Summary>("summary");
 	const top = artists.data?.[0];
 	const plays = summary.data?.plays;
@@ -248,7 +248,33 @@ function StatTiles() {
 
 /* ---------------- Lists ---------------- */
 
-function ArtistGrid({ limit, genre }: { limit: number; genre?: string }) {
+/**
+ * How many columns a card grid currently has. Home shelves use it to show
+ * exactly one full row (two on phones, where a row holds three), so a wide
+ * screen isn't half empty and a tablet doesn't leave one card on its own.
+ */
+function useGridColumns(): [number, (el: HTMLOListElement | null) => void] {
+	const [cols, setCols] = useState(6);
+	const ro = useRef<ResizeObserver | null>(null);
+	const ref = (el: HTMLOListElement | null) => {
+		ro.current?.disconnect();
+		if (!el) return;
+		const measure = () => {
+			const n = getComputedStyle(el).gridTemplateColumns.split(" ").filter(Boolean).length;
+			if (n > 0) setCols(n);
+		};
+		ro.current = new ResizeObserver(measure);
+		ro.current.observe(el);
+		measure();
+	};
+	return [cols, ref];
+}
+const shelfCount = (cols: number) => (cols <= 3 ? cols * 2 : cols);
+/** Enough for one row on the widest layout. */
+const SHELF = 8;
+
+function ArtistGrid({ limit, genre, shelf }: { limit: number; genre?: string; shelf?: boolean }) {
+	const [cols, gridRef] = useGridColumns();
 	const q = useStat<TopArtist[]>("topArtists", { limit: genre ? 50 : limit });
 	return (
 		<Loaded
@@ -258,9 +284,10 @@ function ArtistGrid({ limit, genre }: { limit: number; genre?: string }) {
 			skeleton={<div className="grid skeleton-row" />}
 		>
 			{(d) => {
-				const list = genre ? d.filter((a) => a.genres?.includes(genre)).map((a, i) => ({ ...a, rank: i + 1 })) : d;
+				const all = genre ? d.filter((a) => a.genres?.includes(genre)).map((a, i) => ({ ...a, rank: i + 1 })) : d;
+				const list = shelf ? all.slice(0, shelfCount(cols)) : all;
 				return (
-					<ol className="grid">
+					<ol className="grid" ref={shelf ? gridRef : undefined}>
 						{list.map((a) => (
 							<ArtistCard key={a.uri + a.rank} a={a} />
 						))}
@@ -271,13 +298,14 @@ function ArtistGrid({ limit, genre }: { limit: number; genre?: string }) {
 	);
 }
 
-function AlbumGrid({ limit }: { limit: number }) {
+function AlbumGrid({ limit, shelf }: { limit: number; shelf?: boolean }) {
+	const [cols, gridRef] = useGridColumns();
 	const q = useStat<TopAlbum[]>("topAlbums", { limit });
 	return (
 		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<div className="grid skeleton-row" />}>
 			{(d) => (
-				<ol className="grid">
-					{d.map((a) => (
+				<ol className="grid" ref={shelf ? gridRef : undefined}>
+					{(shelf ? d.slice(0, shelfCount(cols)) : d).map((a) => (
 						<AlbumCard key={a.uri + a.rank} a={a} />
 					))}
 				</ol>
@@ -690,10 +718,10 @@ function MonthNotice() {
 /* ---------------- Pages ---------------- */
 
 function HomeArtists() {
-	const q = useStat<TopArtist[]>("topArtists", { limit: 6 });
+	const q = useStat<TopArtist[]>("topArtists", { limit: SHELF });
 	return (
-		<Shelf title="Artists" more={moreIf(q.data, 6, "#/artists")}>
-			<ArtistGrid limit={6} />
+		<Shelf title="Artists" more={moreIf(q.data, 4, "#/artists")}>
+			<ArtistGrid limit={SHELF} shelf />
 		</Shelf>
 	);
 }
@@ -706,11 +734,11 @@ function HomeTracks() {
 	);
 }
 function HomeAlbums() {
-	const q = useStat<TopAlbum[]>("topAlbums", { limit: 6 });
+	const q = useStat<TopAlbum[]>("topAlbums", { limit: SHELF });
 	if (!q.supported) return null;
 	return (
-		<Shelf title="Albums" more={moreIf(q.data, 6, "#/albums")}>
-			<AlbumGrid limit={6} />
+		<Shelf title="Albums" more={moreIf(q.data, 4, "#/albums")}>
+			<AlbumGrid limit={SHELF} shelf />
 		</Shelf>
 	);
 }

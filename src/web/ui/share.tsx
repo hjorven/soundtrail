@@ -97,7 +97,7 @@ function logo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number,
 	ctx.beginPath();
 	ctx.roundRect(0, 0, 48, 48, 13);
 	ctx.fill();
-	ctx.translate(2, 0);
+	ctx.translate(1, -1.75);
 	ctx.strokeStyle = p.onAccent;
 	ctx.lineWidth = 4.4;
 	ctx.lineCap = "round";
