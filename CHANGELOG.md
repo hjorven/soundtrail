@@ -1,11 +1,19 @@
-# Listening Stats v3.2
-Important update!
+# Changelog
 
-### LastFM Will Go Paid
-LastFM API access will go paid on December 1st! Unless you have a Pro account there, Listening Stats will become broken. Switch to local or StatsFM tracking.  
-I am looking into adding more providers like ListenBrainz.
+## Soundtrail beta
 
+Soundtrail is currently distributed as a beta fork of the Listening Stats project.
 
-### Fixed
-- Made some fixes to make sure LS doesn't break after LastFM api changes
-- Possible fix to stop the song pill to render below the playbar. PR #88
+### Improvements
+
+- Rebranded the project and hosted browser app as **Soundtrail**.
+- Supports the browser-hosted dashboard from GitHub Pages.
+- Includes Linux, macOS, and Windows installation scripts for Spicetify.
+- Provides local, stats.fm, and Last.fm listening data sources.
+- Includes listening-history import, JSON/CSV backup, playlists, trends, and share cards.
+
+### Development notes
+
+- Desktop and browser builds use separate entry points.
+- The browser build is configured for static hosting and does not include desktop tracking or Spotify-only integrations.
+- Generated build directories should not be treated as source files.

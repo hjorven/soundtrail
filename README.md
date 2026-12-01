@@ -1,83 +1,147 @@
-# Listening Stats
+# Soundtrail
 
-> **Web version:** open **https://hjorven.github.io/listening-stats-web/** – no Spotify desktop app or Spicetify needed (see [Web version](#web-version)).
-> Based on [Xndr2/listening-stats](https://github.com/Xndr2/listening-stats) (MIT).
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Web app](https://img.shields.io/badge/web-app-blue)](https://hjorven.github.io/soundtrail/)
 
-Spicetify custom app: a listening statistics dashboard inside Spotify (stats.fm, Last.fm, or local tracking).
+**Soundtrail** is a privacy-friendly listening statistics dashboard for **Spotify**, **stats.fm**, **Last.fm**, and local tracking. It runs as a Spicetify custom app or as a browser-only web app.
 
-![GitHub release](https://img.shields.io/github/v/release/Xndr2/listening-stats)
-![Spicetify](https://img.shields.io/badge/spicetify-2.x-1DB954)
-[![downloads](https://img.shields.io/github/downloads/Xndr2/listening-stats/total?style=flat&color=00b894&label=downloads)](https://github.com/Xndr2/listening-stats/releases)
+> **Beta:** Soundtrail is under active development. Features and saved data formats may change.
 
-<img width="2555" height="1439" alt="image" src="https://github.com/user-attachments/assets/cc27372c-32b6-47dc-939f-71c485727374" />
+## Web app
 
+Open the hosted web app:
 
-## Features
+**https://hjorven.github.io/soundtrail/**
 
-- Track plays on this device with no account, or connect stats.fm or Last.fm. Every period works with every source, including last month.
-- Each part of the page appears as soon as its own data arrives, and your last view shows instantly while it refreshes.
-- Top tracks, artists, albums and genres, ranked by plays or by time, with an 8-week trend per track. Click a genre to see its artists; right-click a row for Spotify's own menu.
-- Listening by hour and by weekday, a 26-week heatmap, and your genre mix.
-- Auto playlists of your top tracks, as many as you like, each with its own period, size and schedule. They live in your Spotify library, so Listening Stats finds them again after a reinstall or on another computer.
-- A play count for the current song in the player bar.
-- Share cards of your top tracks or artists, as a story or a wide image.
-- World charts of what people on stats.fm are playing.
-- Import and export as JSON or CSV, plus import of Spotify's own streaming history. Your v2 history and settings carry over.
-- Colours come from your Spicetify theme, light or dark.
-- If one part of the page breaks, the rest keeps working, and you can send a report from Settings.
+The web app requires no Spotify desktop client or Spicetify installation. It can use:
 
-End-user guides and troubleshooting: **[Wiki](https://github.com/Xndr2/listening-stats/wiki)**.
+- A public **stats.fm** profile
+- A **Last.fm** username and API key
+- Spotify Extended Streaming History exports
+- JSON or CSV backups exported from the app
 
-## Requirements
+All data is processed in the browser and remains on the device unless it is sent to an external provider by a user-configured integration.
 
-- Spotify desktop client
-- If Spicetify is **not** installed yet, the one-liner below installs the **Spicetify CLI** for you (then installs Listening Stats).  
-  - **macOS / Linux:** installs to `~/.spicetify` (needs `curl`, `tar`, `grep`; do **not** run the installer with `sudo`).  
-  - **Windows:** installs under `%LOCALAPPDATA%\spicetify` (use a **non-admin** PowerShell window).  
-- If Spicetify is **already** on your `PATH`, the script skips CLI install and only downloads Listening Stats.
+Desktop-only features are not available in the web app, including background local tracking, auto playlists, Spotify liked-song actions, and the Spotify context menu.
+
+## Spicetify app
+
+The desktop version integrates with Spotify through [Spicetify](https://spicetify.app/) and can provide richer, real-time features:
+
+- Track, artist, album, and genre rankings
+- Listening by hour, weekday, and week
+- 26-week listening heatmaps
+- Local listening history without an account
+- stats.fm and Last.fm connections
+- Automatic Spotify playlists
+- Shareable track and artist cards
+- Spotify streaming-history import and JSON/CSV backup
+- Current-track play counts and trend insights
 
 ## Installation
 
-**Linux / macOS**
+### Linux and macOS
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Xndr2/listening-stats/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/hjorven/soundtrail/main/install.sh | bash
 ```
 
-**Windows (PowerShell)**
+Do not run the installer with `sudo`. The script installs Spicetify for the current user when needed.
+
+### Windows (PowerShell)
+
+Run from a normal, non-administrator PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/Xndr2/listening-stats/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/hjorven/soundtrail/main/install.ps1 | iex
 ```
 
-This does **not** install the Spicetify Marketplace. You can add it later from [Spicetify docs](https://spicetify.app/docs/getting-started) if you want.
+The installers download the latest stable release, install it in the user Spicetify `CustomApps` directory, apply Spicetify configuration, and attempt automatic recovery if Spotify's backup data is stale.
 
-**Manual:** grab **`listening-stats.zip`** from [Releases](https://github.com/Xndr2/listening-stats/releases), extract so you have `CustomApps/listening-stats/` containing `manifest.json`, `index.js`, and `extension.js`, then:
+Prerelease builds can be selected explicitly:
 
 ```bash
-spicetify config custom_apps listening-stats && spicetify apply
+LISTENING_STATS_PRERELEASE=1 curl -fsSL https://raw.githubusercontent.com/hjorven/soundtrail/main/install.sh | bash
 ```
 
-## Web version
+A prerelease is only selected if it is newer than the newest stable release.
 
-The same dashboard also runs in any browser, without Spotify or Spicetify, from GitHub Pages. It can't see what you play, so it works with:
+### Manual installation
 
-- **stats.fm** (public profile) or **Last.fm** (username + API key),
-- **imported history**: Spotify's "Extended streaming history" zip, or a backup exported from the desktop app.
+Download `listening-stats.zip` from the [GitHub Releases](https://github.com/hjorven/soundtrail/releases) page and extract it to your Spicetify custom-app directory. The resulting folder must contain `manifest.json`, `index.js`, `style.css`, and `extension.js`, then run:
 
-Everything is stored in your browser (localStorage and IndexedDB). Tracking, auto playlists, Liked Songs hearts, Spotify's right-click menu and the play count pill need the desktop client and are left out; clicking a track opens it on open.spotify.com.
+```bash
+spicetify config custom_apps listening-stats
+spicetify apply
+```
 
-Build it locally with `pnpm build:web` (output in `dist-web/`, serve that folder with any static server). The workflow `.github/workflows/pages.yml` publishes it; turn it on once under Settings, Pages, Source: "GitHub Actions".
+## Development
+
+### Requirements
+
+- Node.js with npm or pnpm
+- Spicetify CLI for desktop testing
+- Spotify desktop client for app deployment
+
+### Setup
+
+```bash
+npm install
+npm run typecheck
+npm run lint
+```
+
+Or, if pnpm is preferred:
+
+```bash
+pnpm install
+pnpm typecheck
+pnpm lint
+```
+
+### Commands
+
+| Command | Purpose |
+|---|---|
+| `npm run build` | Build the Spicetify app into `dist/` |
+| `npm run build:prod` | Build a production Spicetify bundle |
+| `npm run build:web` | Build the browser app into `dist-web/` |
+| `npm run dev` | Watch and rebuild the Spicetify app |
+| `npm run dev:web` | Build and watch the browser app |
+| `npm run deploy` | Build and copy the app to Spicetify |
+| `npm run deploy:files` | Copy an existing build to Spicetify |
+| `npm run lint` | Run Biome checks |
+| `npm run typecheck` | Run the TypeScript compiler |
+| `npm run check` | Run lint, typecheck, and a build |
+
+A local web build can be served with any static file server:
+
+```bash
+npm run build:web
+python3 -m http.server 8080 --directory dist-web
+```
+
+Before submitting changes, run:
+
+```bash
+npm run check
+```
+
+For repository layout and web-development details, see [the documentation](docs/README.md).
 
 ## Contributing
 
-Feedback and bug reports are welcome. There is an active Discord: **[invite](https://discord.gg/XtqbFAHk6a)**.
+Contributions are welcome. For bug reports or feature requests, open an issue on GitHub.
 
-1. Fork the repository  
-2. Branch: `git checkout -b feature/your-feature`  
-3. Run **`pnpm lint`** and a production **`pnpm build`** before opening a PR  
-4. Open a pull request against **`main`**
+1. Fork the repository.
+2. Create a focused feature or fix branch.
+3. Run `npm run check` before opening a pull request.
+4. Describe behavior changes and include screenshots for UI work.
+
+## Credits
+
+Soundtrail is based on **Xndr2/listening-stats** and is distributed under the MIT License.
 
 ## License
 
-MIT
+This project is licensed under the [MIT License](LICENSE).
