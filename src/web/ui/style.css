@@ -2116,30 +2116,37 @@ dialog.sheet::backdrop {
 }
 .trail {
 	width: 100%;
-	max-width: 380px;
+	max-width: 340px;
 	height: auto;
 	overflow: visible;
 }
-/* Unlit dots are small and grey; a lit dot grows to full size in Mint. */
+/* The logo in grey; parts turn Mint as you go. Same weights as the mark: nothing thinner. */
 .trail-dot {
 	fill: var(--hover);
 	transform-box: fill-box;
 	transform-origin: center;
-	transform: scale(0.45);
 }
 .trail-dot.is-lit {
 	fill: var(--accent);
-	transform: none;
 }
-.trail-line {
+.trail-solid {
+	fill: none;
+	stroke: var(--hover);
+	stroke-width: 4.4;
+	stroke-linecap: round;
+}
+.trail-solid.is-fill {
 	stroke: var(--accent);
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
 	visibility: hidden;
 }
-.trail-line.is-done {
+.trail-solid.is-fill.is-done {
+	stroke-dashoffset: 0;
 	visibility: visible;
 }
 .trail-ring {
-	fill: var(--line);
+	fill: var(--hover);
 }
 .trail-ring.is-done {
 	fill: var(--accent);
@@ -2149,15 +2156,21 @@ dialog.sheet::backdrop {
 }
 @media (prefers-reduced-motion: no-preference) {
 	.trail-dot {
-		transition:
-			transform 0.22s cubic-bezier(0.3, 1.7, 0.5, 1),
-			fill 0.12s;
+		transition: fill 0.12s;
 	}
-	.trail-line {
-		transition: stroke-dashoffset 0.95s cubic-bezier(0.6, 0, 0.3, 1);
+	.trail-dot.is-lit {
+		animation: trail-pop 0.26s cubic-bezier(0.3, 1.7, 0.5, 1);
+	}
+	.trail-solid.is-fill {
+		transition: stroke-dashoffset 0.8s cubic-bezier(0.6, 0, 0.3, 1);
 	}
 	.trail-ring {
-		transition: fill 0.12s 0.85s;
+		transition: fill 0.12s 0.75s;
+	}
+}
+@keyframes trail-pop {
+	from {
+		transform: scale(0.6);
 	}
 }
 .connect-form {

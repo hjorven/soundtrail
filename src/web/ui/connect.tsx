@@ -9,7 +9,7 @@
  * Motion only happens in answer to typing or connecting; with reduced motion
  * the trail just shows its end state.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../app/state";
 import { HttpError } from "../../shared/net/http";
 import { connectLastFm, connectListenBrainz, connectStatsFm } from "../../shared/providers/connections";
@@ -50,9 +50,20 @@ const SOURCES: { value: SourceKey; label: string; what: string }[] = [
 
 /* ---------------- the trail ---------------- */
 
-const PATH = "M234 75H129a36 36 0 0 0 0 72h30a36 36 0 0 1 0 72H102";
-const SPACING = 16;
-const BASE_LIT = 5;
+/**
+ * The trail is the logo itself, drawn large with the logo's own geometry
+ * (48 px grid, 4.4 stroke): five thick dots, then the solid stroke, then the
+ * ring. It starts grey. Each letter you type turns one dot Mint (history),
+ * connecting draws the solid part (now) and fills the ring (you are here).
+ */
+const DOTS: [number, number][] = [
+	[34, 12.5],
+	[27.4, 12.5],
+	[20.8, 12.54],
+	[15.87, 16.42],
+	[17.09, 22.56],
+];
+const SOLID = "M21.5 24.5h5a6 6 0 0 1 0 12H17";
 
 function useReducedMotion(): boolean {
 	const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -65,39 +76,18 @@ function useReducedMotion(): boolean {
 	return reduced;
 }
 
-/** Dots along the S; `lit` of them are Mint. `done` draws the solid line and fills the ring. */
 function Trail({ lit, done }: { lit: number; done: boolean }) {
-	const path = useRef<SVGPathElement>(null);
-	const [dots, setDots] = useState<{ x: number; y: number }[]>([]);
-	const [length, setLength] = useState(0);
-	useEffect(() => {
-		const p = path.current;
-		if (!p) return;
-		const L = p.getTotalLength();
-		const out: { x: number; y: number }[] = [];
-		for (let s = 0; s <= L - 22; s += SPACING) {
-			const pt = p.getPointAtLength(s);
-			out.push({ x: pt.x, y: pt.y });
-		}
-		setDots(out);
-		setLength(L);
-	}, []);
 	return (
-		<svg className="trail" viewBox="62 46 196 196" aria-hidden="true">
-			<path ref={path} d={PATH} fill="none" stroke="none" />
-			{dots.map((d, i) => (
-				<circle key={i} cx={d.x} cy={d.y} r={5.5} className={`trail-dot${i < lit || done ? " is-lit" : ""}`} />
-			))}
-			<path
-				d={PATH}
-				fill="none"
-				className={`trail-line${done ? " is-done" : ""}`}
-				strokeWidth={11}
-				strokeLinecap="round"
-				style={{ strokeDasharray: length, strokeDashoffset: done ? 0 : length }}
-			/>
-			<circle cx="102" cy="219" r="15" className={`trail-ring${done ? " is-done" : ""}`} />
-			<circle cx="102" cy="219" r="5.4" className="trail-hole" />
+		<svg className="trail" viewBox="9 5 34 40" aria-hidden="true">
+			<g transform="translate(2 0)">
+				{DOTS.map(([x, y], i) => (
+					<circle key={`${x}-${y}`} cx={x} cy={y} r={2.2} className={`trail-dot${i < lit || done ? " is-lit" : ""}`} />
+				))}
+				<path d={SOLID} className="trail-solid" />
+				<path d={SOLID} pathLength={1} className={`trail-solid is-fill${done ? " is-done" : ""}`} />
+				<circle cx="15" cy="36.5" r="5" className={`trail-ring${done ? " is-done" : ""}`} />
+				<circle cx="15" cy="36.5" r="1.8" className="trail-hole" />
+			</g>
 		</svg>
 	);
 }
@@ -120,11 +110,8 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	const info = SOURCES.find((s) => s.value === source) ?? SOURCES[0];
 	const isImport = source === "import";
 
-	// Each letter adds a step; the import lights the whole trail once a file is read.
-	const lit = useMemo(
-		() => BASE_LIT + (isImport ? 0 : name.trim().length + key.trim().length / 4),
-		[isImport, name, key],
-	);
+	// One dot per letter, up to the logo's five; an import lights them when the file is in.
+	const lit = isImport ? 0 : Math.min(DOTS.length, name.trim().length);
 
 	/** Success: hold the screen long enough for the trail to run home, then show the stats. */
 	const finish = (id: ProviderId, text: string) => {
@@ -183,7 +170,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	return (
 		<div className="connect">
 			<div className="connect-art">
-				<Trail lit={state === "done" ? 999 : lit} done={state === "done"} />
+				<Trail lit={lit} done={state === "done"} />
 			</div>
 			<div className="connect-form">
 				<Lockup size={28} />
