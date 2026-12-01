@@ -40,8 +40,12 @@ export async function connectStatsFm(input: string): Promise<string> {
 }
 
 export async function connectLastFm(usernameInput: string, keyInput: string): Promise<string> {
-	const username = usernameInput.trim();
-	const apiKey = keyInput.trim();
+	// People paste the profile link or a key with spaces around it.
+	const username = usernameInput
+		.trim()
+		.replace(/^(https?:\/\/)?(www\.)?last\.fm\/([a-z]{2}\/)?user\//i, "")
+		.replace(/[/?#].*$/, "");
+	const apiKey = keyInput.replace(/\s+/g, "");
 	if (!isValidLfmUsername(username)) throw new Error("That doesn't look like a Last.fm username.");
 	if (!isValidApiKey(apiKey))
 		throw new Error("A Last.fm API key is 32 letters and numbers. You can create one at last.fm/api.");

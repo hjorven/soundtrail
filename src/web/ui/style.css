@@ -2163,8 +2163,11 @@ dialog.sheet::backdrop {
 	.trail-dot {
 		transition: fill 0.12s;
 	}
+	/* --wait staggers dots that light in the same step (paste, Connect). */
 	.trail-dot.is-lit {
-		animation: trail-pop 0.26s cubic-bezier(0.3, 1.7, 0.5, 1);
+		transition-delay: var(--wait, 0ms);
+		animation: trail-pop 0.26s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+		animation-delay: var(--wait, 0ms);
 	}
 	.trail-solid.is-fill {
 		transition:
@@ -2172,7 +2175,7 @@ dialog.sheet::backdrop {
 			visibility 0s 0.35s;
 	}
 	.trail-solid.is-fill.is-busy {
-		transition: stroke-dashoffset 1.6s cubic-bezier(0.2, 0.7, 0.3, 1);
+		transition: stroke-dashoffset 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) var(--wait, 0ms);
 	}
 	.trail-solid.is-fill.is-done {
 		transition: stroke-dashoffset 0.25s ease-out;

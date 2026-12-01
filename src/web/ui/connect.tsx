@@ -54,8 +54,9 @@ const SOURCES: { value: SourceKey; label: string; what: string }[] = [
  * The trail is the logo itself, drawn large with the logo's own geometry
  * (48 px grid, 4.4 stroke): five thick dots, then the solid stroke, then the
  * ring. It starts grey and follows what you do, in the logo's own order:
- *   1. typing fills the dots (the input spread over all five, so the last
- *      dot lights when the input looks complete);
+ *   1. typing fills up to four dots, one per letter; pasting lights them
+ *      one after another; the fifth dot waits for Connect, because only
+ *      then is the input known to be complete, whatever its length;
  *   2. pressing Connect draws the solid part while the name is checked,
  *      which makes it the loading indicator, and it runs back on an error;
  *   3. success lights the ring, and only then the dashboard comes in.
@@ -68,6 +69,8 @@ const DOTS: [number, number][] = [
 	[17.09, 22.56],
 ];
 const SOLID = "M21.5 24.5h5a6 6 0 0 1 0 12H17";
+/** Gap between dots lighting in one step (paste, or the run to the end on Connect). */
+const STEP_MS = 70;
 
 function useReducedMotion(): boolean {
 	const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -81,6 +84,17 @@ function useReducedMotion(): boolean {
 }
 
 function Trail({ lit, busy, done }: { lit: number; busy: boolean; done: boolean }) {
+	const shown = busy || done ? DOTS.length : lit;
+	// Dots that light in the same step do so one after another, so a pasted
+	// name runs along the trail instead of all dots jumping on at once. A
+	// single typed letter lights its dot right away.
+	const before = useRef(shown);
+	const from = before.current;
+	useEffect(() => {
+		before.current = shown;
+	}, [shown]);
+	// The solid part waits for the dots that are still on their way.
+	const lead = Math.max(0, shown - from) * STEP_MS;
 	return (
 		<svg className="trail" viewBox="9 5 34 40" aria-hidden="true">
 			<g transform="translate(2 0)">
@@ -90,11 +104,17 @@ function Trail({ lit, busy, done }: { lit: number; busy: boolean; done: boolean 
 						cx={x}
 						cy={y}
 						r={2.2}
-						className={`trail-dot${i < lit || busy || done ? " is-lit" : ""}`}
+						className={`trail-dot${i < shown ? " is-lit" : ""}`}
+						style={{ "--wait": `${Math.max(0, i - from) * STEP_MS}ms` } as React.CSSProperties}
 					/>
 				))}
 				<path d={SOLID} className="trail-solid" />
-				<path d={SOLID} pathLength={1} className={`trail-solid is-fill${done ? " is-done" : busy ? " is-busy" : ""}`} />
+				<path
+					d={SOLID}
+					pathLength={1}
+					className={`trail-solid is-fill${done ? " is-done" : busy ? " is-busy" : ""}`}
+					style={{ "--wait": `${lead}ms` } as React.CSSProperties}
+				/>
 				<circle cx="15" cy="36.5" r="5" className={`trail-ring${done ? " is-done" : ""}`} />
 				<circle cx="15" cy="36.5" r="1.8" className="trail-hole" />
 			</g>
@@ -120,15 +140,19 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	const info = SOURCES.find((s) => s.value === source) ?? SOURCES[0];
 	const isImport = source === "import";
 
-	// Dots follow the input. A username is usually 3 or more letters, so one dot
-	// per letter up to four and the fifth once it could be a whole name; Last.fm
-	// splits them: three for the name, two for the 32-character key.
+	// Dots follow the input, but a name can be 2 letters or 30 and nobody knows
+	// which, so typing never finishes the trail: it fills at most four dots.
+	// The fifth belongs to pressing Connect, which is the one moment the input
+	// is known to be complete. Last.fm splits its four: two for the name, one
+	// when the key is started, one when it has its 32 characters.
 	const letters = name.trim().length;
+	const keyLen = key.trim().length;
+	const typed = DOTS.length - 1;
 	const lit = isImport
 		? 0
 		: source === "lastfm"
-			? Math.min(3, letters) + (key.trim().length >= 32 ? 2 : key.trim().length > 0 ? 1 : 0)
-			: Math.min(DOTS.length, letters);
+			? Math.min(2, letters) + (keyLen >= 32 ? 2 : keyLen > 0 ? 1 : 0)
+			: Math.min(typed, letters);
 
 	/** Success: hold the screen long enough for the trail to run home, then show the stats. */
 	const finish = (id: ProviderId, text: string) => {
