@@ -1,0 +1,13 @@
+{
+  "name": "jorven-soundtrail",
+  "compatibility_date": "2026-12-02",
+  "assets": {
+    "directory": "./dist-web"
+  },
+  "routes": [
+    {
+      "pattern": "soundtrail.jorven.de",
+      "custom_domain": true
+    }
+  ]
+}
