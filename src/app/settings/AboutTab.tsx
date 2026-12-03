@@ -217,6 +217,14 @@ export function AboutTab() {
 					}
 				/>
 				<Row
+					label="Imprint"
+					control={
+						<a className="ls-link" href="https://jorven.de/impressum/" target="_blank" rel="noreferrer noopener">
+							Imprint
+						</a>
+					}
+				/>
+				<Row
 					label="Support Listening Stats"
 					hint="It's free and stays free. A coffee helps keep it going."
 					control={
