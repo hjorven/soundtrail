@@ -209,6 +209,14 @@ export function AboutTab() {
 					}
 				/>
 				<Row
+					label="Privacy and legal information"
+					control={
+						<a className="ls-link" href="/datenschutz.html" target="_blank" rel="noreferrer noopener">
+							Privacy notice
+						</a>
+					}
+				/>
+				<Row
 					label="Support Listening Stats"
 					hint="It's free and stays free. A coffee helps keep it going."
 					control={
