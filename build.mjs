@@ -183,6 +183,7 @@ if (process.argv.includes("--web")) {
 	mkdirSync("dist-web", { recursive: true });
 	await esbuild.build(webConfig);
 	copyFileSync("src/web/index.html", "dist-web/index.html");
+	copyFileSync("src/web/datenschutz.html", "dist-web/datenschutz.html");
 	// GitHub Pages runs Jekyll by default; skip it, the files are final.
 	writeFileSync("dist-web/.nojekyll", "");
 	console.log(`Built web v${pkg.version} (${isProduction ? "production" : "development"}) -> dist-web/`);
