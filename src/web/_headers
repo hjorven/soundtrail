@@ -1,0 +1,22 @@
+# Security- und Cache-Header fuer soundtrail.jorven.de (Cloudflare Workers Static Assets)
+#
+# Die Web-Version hat kein Inline-Script (nur <script src="app.js">), daher
+# kommt script-src ohne 'unsafe-inline' aus. Daten bleiben lokal im Browser,
+# es gibt keine Fremd-Hosts: connect-src 'self'.
+# Esbuild gibt gehashte Assets nach /assets/, die lange gecacht werden duerfen.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: geolocation=(), camera=(), microphone=(), interest-cohort=()
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; worker-src 'self'; connect-src 'self'
+
+/app.js
+  Cache-Control: public, max-age=3600
+
+/app.css
+  Cache-Control: public, max-age=3600
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
