@@ -1,0 +1,22 @@
+{
+  "name": "jorven-soundtrail",
+  "compatibility_date": "2026-12-02",
+  // Cloudflare baut vor jedem Deploy neu: dist-web/ entsteht aus src/
+  "build": {
+    "command": "pnpm build:web"
+  },
+  "assets": {
+    "directory": "./dist-web"
+  },
+  "routes": [
+    {
+      "pattern": "soundtrail.jorven.de",
+      "custom_domain": true
+    }
+  ],
+  // Nur soundtrail.jorven.de, keine *.workers.dev-Adresse und keine Vorschau-URLs
+  "workers_dev": false,
+  "preview_urls": false,
+  // Ohne diesen Block scheitern die Branch-Vorschau-Builds ("wrangler preview")
+  "previews": {}
+}
