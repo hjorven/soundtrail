@@ -24,7 +24,7 @@ import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "
 import type { Tone } from "../brand";
 import { Art, duration, formatHour, Icon, num, SrOnly } from "./components";
 import { toneOf, tonesFor, useDaily, useStat } from "./data";
-import { Roll, useMotion } from "./fx";
+import { haptic, Roll, useMotion } from "./fx";
 import { listenerType } from "./insights";
 
 // Month names from Intl in the UI language ("Jan" / "Jan.", "March" / "März").
@@ -498,7 +498,11 @@ export function YearView() {
 
 	const last = slides.length - 1;
 	const i = Math.min(index, last);
-	const go = (n: number) => setIndex(Math.max(0, Math.min(last, n)));
+	const go = (n: number) => {
+		const next = Math.max(0, Math.min(last, n));
+		if (next !== i) haptic();
+		setIndex(next);
+	};
 
 	// Keep keyboard focus on the stage so arrow keys keep working after a tap.
 	// On a phone the Next button sits below the slide; bring the whole slide back into view.
