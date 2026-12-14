@@ -1,7 +1,15 @@
-# Soundtrail v0.1.0-beta.1
+# Changelog
+
+## Unreleased
+
+### Fixed
+- soundtrail.jorven.de could not reach any source: its Content-Security-Policy blocked requests to stats.fm, Last.fm and ListenBrainz and hid every cover ([#5](https://github.com/hjorven/soundtrail/pull/5)).
+
+## v0.1.0-beta.1 (1 December 2026)
+
 First beta. Soundtrail shows your listening stats in the browser, with nothing to install. It is built on [Listening Stats](https://github.com/Xndr2/listening-stats) by Xndr and has its own interface.
 
-This is a beta: it works, but expect rough edges. The zip below is the built web app; unpack it and serve the folder with any static web server.
+This is a beta: it works, but expect rough edges. The release has the built web app as `soundtrail-web.zip`; unpack it and serve the folder with any static web server.
 
 ### New
 - **Runs in any browser,** on desktop and phone. No Spotify desktop app, no Spicetify.
@@ -21,25 +29,11 @@ This is a beta: it works, but expect rough edges. The zip below is the built web
 
 ### Known gaps
 - ListenBrainz has no listening time, genres or artist photos, and no "Last 6 months". Its yearly stats can lag behind.
-- Imported Spotify history shows initials instead of covers.
+- Imported Spotify history shows initials instead of track and album covers.
 - Tracking, auto playlists and likes need the Spotify desktop app and are not part of the web version.
 
 Thanks to Xndr for the groundwork. Not affiliated with Spotify.
 
----
+## Before Soundtrail
 
-Below: the changelog of Listening Stats, which Soundtrail is built on.
-
-# Listening Stats v3.2
-Important update!
->>>>>>> feat/web-version
-
-## Soundtrail beta
-
-Soundtrail is a browser-only listening statistics app published with GitHub Pages.
-
-- The web app is built from `src/web` and deployed as a static site.
-- Supports listening data sources including ListenBrainz, stats.fm, Last.fm, and Spotify history imports.
-- The original [Xndr2/listening-stats](https://github.com/Xndr2/listening-stats) project is acknowledged as the source/reference.
-
-Soundtrail is not a Spicetify app. Any desktop integration code retained in the repository is not part of the Soundtrail web app.
+Soundtrail is a fork of [Listening Stats](https://github.com/Xndr2/listening-stats). Its history up to v3.2 is kept there.
