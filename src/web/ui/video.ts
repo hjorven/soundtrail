@@ -7,7 +7,7 @@
  * Motion follows the brand book: one direction (up), eased out, nothing
  * loops, and the last frames are the still card exactly.
  */
-import { type Card, draw, type Format, SIZES, type Theme } from "./share";
+import { type Card, draw, type Format, type Print, SIZES, type Theme } from "./share";
 
 export const VIDEO_MS = 5000;
 const FPS = 30;
@@ -32,6 +32,26 @@ export function videoType(): string | undefined {
 }
 
 const easeOut = (x: number) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
+
+/**
+ * The receipt, printing: the slip feeds up out of a slot at its bottom edge, one line at a time,
+ * a quick feed and a short stop per line like a till printer. `progress` runs 0..1.
+ */
+export function printFrame(ctx: CanvasRenderingContext2D, full: HTMLCanvasElement, pr: Print, progress: number): void {
+	const n = pr.lines.length;
+	const k = Math.min(1, Math.max(0, progress)) * n;
+	const idx = Math.min(n - 1, Math.floor(k));
+	const prev = idx === 0 ? pr.top : pr.lines[idx - 1];
+	const cut = progress >= 1 ? pr.bottom : prev + (pr.lines[idx] - prev) * easeOut((k - idx) * 2.5);
+	const shown = cut - pr.top;
+	if (shown <= 0) return;
+	ctx.save();
+	ctx.beginPath();
+	ctx.rect(pr.x - 2, pr.bottom - shown, pr.w + 4, shown);
+	ctx.clip();
+	ctx.drawImage(full, pr.x - 2, pr.top, pr.w + 4, shown, pr.x - 2, pr.bottom - shown, pr.w + 4, shown);
+	ctx.restore();
+}
 
 export async function recordCardVideo(
 	card: Card,
@@ -78,6 +98,11 @@ export async function recordCardVideo(
 		const h = easeOut(ms / HEAD_MS);
 		ctx.globalAlpha = h;
 		ctx.drawImage(base, 0, (1 - h) * rise);
+		if (box.print) {
+			ctx.globalAlpha = 1;
+			printFrame(ctx, full, box.print, (ms - CONTENT_START) / CONTENT_SPAN);
+			return;
+		}
 		// Content, band by band; the band stays clipped to its own strip so pieces never overlap.
 		for (let i = 0; i < n; i++) {
 			const start = CONTENT_START + (CONTENT_SPAN - PIECE_MS) * (n === 1 ? 0 : i / (n - 1));

@@ -20,8 +20,9 @@ import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "
 import type { Tone } from "../brand";
 import { Busy, Choice, duration, formatHour, num, SrOnly } from "./components";
 import { toneOf, tonesFor, useStat } from "./data";
+import { useMotion } from "./fx";
 import { listenerPersona, type Persona } from "./insights";
-import { recordCardVideo, videoType } from "./video";
+import { printFrame, recordCardVideo, videoType } from "./video";
 
 const CONTENTS = ["artists", "lineup", "receipt", "persona", "tracks", "albums", "genres", "numbers"] as const;
 type Content = (typeof CONTENTS)[number];
@@ -151,7 +152,18 @@ export interface CardBox {
 	pieces: number;
 	/** The pieces' exact strips (top, bottom) where the layout knows them; otherwise equal bands. */
 	bands?: [number, number][];
+	/** The receipt slip, so it can be printed line by line instead of rising in bands. */
+	print?: Print;
 	bg: string;
+}
+
+/** A receipt slip's column and the bottom edge of each printed line, top to bottom. */
+export interface Print {
+	x: number;
+	w: number;
+	top: number;
+	bottom: number;
+	lines: number[];
 }
 
 export async function draw(
@@ -326,7 +338,7 @@ export async function draw(
 	} else if (card.lineup?.length) {
 		drawLineup(ctx, card.lineup, bx, by, bw, bh, u * k, p);
 	} else if (card.receipt?.items.length) {
-		drawReceipt(ctx, card.receipt, bx, by, bw, bh, u);
+		box.print = drawReceipt(ctx, card.receipt, bx, by, bw, bh, u);
 	} else if (card.numbers) {
 		const nb = card.numbers;
 		ctx.textBaseline = "alphabetic";
@@ -539,7 +551,7 @@ function drawReceipt(
 	bw: number,
 	bh: number,
 	u: number,
-) {
+): Print {
 	const slipW = Math.min(bw, 760 * u);
 	const sx = bx + (bw - slipW) / 2;
 	const tooth = 18 * u;
@@ -553,6 +565,12 @@ function drawReceipt(
 		ctx.fillText("-".repeat(Math.max(1, Math.floor(inner / dash))), sx + pad, y);
 	};
 
+	// The bottom edge of each printed line (for the printing animation); a line's two texts share one.
+	const lines: number[] = [];
+	const mark = (bottom: number) => {
+		if (lines.length && Math.abs(lines[lines.length - 1] - bottom) < 1) return;
+		lines.push(bottom);
+	};
 	// Everything is laid out twice: once to measure at a scale, once to draw.
 	const run = (scale: number, paint: boolean, top: number) => {
 		const size = 30 * u * scale;
@@ -561,6 +579,7 @@ function drawReceipt(
 		let y = top + tooth + pad;
 		const text = (s: string, x: number, align: CanvasTextAlign, weight = 400, px = size) => {
 			if (!paint) return;
+			mark(y + px * 0.3);
 			ctx.font = mono(weight, px);
 			ctx.textAlign = align;
 			ctx.fillText(s, x, y);
@@ -572,7 +591,10 @@ function drawReceipt(
 		y += lh;
 		text(r.stamp, sx + slipW / 2, "center", 400, small);
 		y += lh * 0.9;
-		if (paint) rule(y, size);
+		if (paint) {
+			rule(y, size);
+			mark(y + size * 0.3);
+		}
 		y += lh;
 		text(upper(t("Item")), sx + pad, "left", 700, small);
 		text(upper(t("Plays")), sx + slipW - pad, "right", 700, small);
@@ -592,7 +614,10 @@ function drawReceipt(
 			}
 		});
 		y += lh * 0.8;
-		if (paint) rule(y, size);
+		if (paint) {
+			rule(y, size);
+			mark(y + size * 0.3);
+		}
 		for (const [label, value] of r.totals) {
 			y += lh;
 			ctx.font = mono(700, size);
@@ -601,7 +626,10 @@ function drawReceipt(
 			text(value, sx + slipW - pad, "right", 700);
 		}
 		y += lh * 0.8;
-		if (paint) rule(y, size);
+		if (paint) {
+			rule(y, size);
+			mark(y + size * 0.3);
+		}
 		// Where a barcode would be: the trail, dots of the same size at uneven steps.
 		y += lh * 1.1;
 		if (paint) {
@@ -616,6 +644,7 @@ function drawReceipt(
 				x += (12 + (c % 4) * 6) * u * scale;
 				i++;
 			}
+			mark(y);
 		}
 		y += lh;
 		text(upper(t("Thanks for listening")), sx + slipW / 2, "center", 700, small);
@@ -652,6 +681,9 @@ function drawReceipt(
 	ctx.textBaseline = "alphabetic";
 	run(scale, true, top);
 	ctx.textAlign = "left";
+	// The torn bottom edge comes out last.
+	lines.push(top + h);
+	return { x: sx, w: slipW, top, bottom: top + h, lines: lines.sort((a, b) => a - b) };
 }
 
 /* ---------------- the page ---------------- */
@@ -826,9 +858,67 @@ export function ShareView() {
 						: false
 		: false;
 
+	const motion = useMotion();
+	// While the receipt prints, this jumps to the finished card (Share, Copy and Download read the canvas).
+	const finishPrint = useRef<() => void>(() => {});
+	// The draw in progress; reading the canvas waits for it, so an export never shows the previous card.
+	const ready = useRef<Promise<void>>(Promise.resolve());
+	// The look the receipt last finished printing in: data refreshing in the background doesn't reprint it.
+	const printed = useRef("");
 	useEffect(() => {
-		if (canvas.current && card && !empty) void draw(canvas.current, card, format, theme, pictures);
-	}, [card, empty, format, theme, pictures]);
+		const el = canvas.current;
+		if (!el || !card || empty) return;
+		let frame = 0;
+		let stopped = false;
+		const key = `${chosen}|${format}|${theme}|${pictures}`;
+		const print = Boolean(card.receipt) && motion && printed.current !== key;
+		// Every card is drawn off screen and copied over only if nothing newer started meanwhile.
+		const full = document.createElement("canvas");
+		const show = () => {
+			el.width = full.width;
+			el.height = full.height;
+			el.getContext("2d")?.drawImage(full, 0, 0);
+		};
+		finishPrint.current = () => {};
+		const job = (async () => {
+			const box = await draw(full, card, format, theme, pictures);
+			if (stopped) return;
+			if (!print || !box?.print) {
+				if (card.receipt) printed.current = key;
+				return show();
+			}
+			const base = document.createElement("canvas");
+			await draw(base, card, format, theme, pictures, false);
+			const ctx = el.getContext("2d");
+			if (stopped || !ctx) return;
+			const pr = box.print;
+			el.width = full.width;
+			el.height = full.height;
+			finishPrint.current = () => {
+				if (stopped) return;
+				stopped = true;
+				cancelAnimationFrame(frame);
+				printed.current = key;
+				show();
+			};
+			const t0 = performance.now();
+			const span = Math.min(2200, 140 * pr.lines.length);
+			const tick = () => {
+				if (stopped) return;
+				const p = (performance.now() - t0) / span;
+				ctx.drawImage(base, 0, 0);
+				printFrame(ctx, full, pr, p);
+				if (p < 1) frame = requestAnimationFrame(tick);
+				else finishPrint.current();
+			};
+			tick();
+		})();
+		ready.current = job.catch(() => {});
+		return () => {
+			stopped = true;
+			cancelAnimationFrame(frame);
+		};
+	}, [card, empty, format, theme, pictures, motion, chosen]);
 
 	/** A sentence to post with the picture. */
 	const caption = useMemo(() => {
@@ -848,10 +938,13 @@ export function ShareView() {
 		return "";
 	}, [card, period]);
 
-	const blob = () =>
-		new Promise<Blob>((resolve, reject) =>
+	const blob = async () => {
+		await ready.current;
+		finishPrint.current();
+		return new Promise<Blob>((resolve, reject) =>
 			canvas.current?.toBlob((b) => (b ? resolve(b) : reject(new Error("no image"))), "image/png"),
 		);
+	};
 	const fileName = `soundtrail-${chosen}-${periodId}.png`;
 	const canShare =
 		typeof navigator.canShare === "function" &&
