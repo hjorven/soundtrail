@@ -18,7 +18,7 @@ import type { ProviderId } from "../../shared/settings/registry";
 import { BRAND } from "../brand";
 import { Busy, Choice, Icon, Lockup, Progress, SrOnly } from "./components";
 import { errorText } from "./data";
-import { Field, useImport } from "./sources";
+import { Field, ImportDone, useImport } from "./sources";
 
 type SourceKey = "listenbrainz" | "statsfm" | "import" | "lastfm";
 
@@ -156,13 +156,13 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 			: Math.min(typed, letters);
 
 	/** Success: hold the screen long enough for the trail to run home, then show the stats. */
-	const finish = (id: ProviderId, text: string) => {
+	const finish = (id: ProviderId, text: string, hold = 1100) => {
 		setProvider(id);
 		setDoneText(text);
 		setState("done");
 		onBusy(true);
 		// Long enough to see the ring light up, short enough not to feel like waiting.
-		setTimeout(() => onBusy(false), reduced ? 500 : 1100);
+		setTimeout(() => onBusy(false), reduced ? 500 : hold);
 	};
 
 	const connect = async (e: React.FormEvent) => {
@@ -204,9 +204,10 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 
 	const importFile = async (file: File | undefined) => {
 		setState("busy");
-		const ok = await imp.pick(file);
+		const added = await imp.pick(file);
 		if (fileRef.current) fileRef.current.value = "";
-		if (ok) finish("local", t("Your Spotify export is in."));
+		// New plays are counted up on screen, which needs a moment longer.
+		if (added !== undefined) finish("local", t("Your Spotify export is in."), added > 0 ? 2000 : undefined);
 		else setState("idle");
 	};
 
@@ -345,6 +346,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 						</button>
 					</form>
 				)}
+				{state === "done" && isImport && imp.added > 0 && <ImportDone n={imp.added} trail={false} />}
 				<p
 					className={
 						state === "done" || imp.msg ? `note ${state === "done" || imp.msg?.ok ? "is-ok" : "is-error"}` : "sr-only"
