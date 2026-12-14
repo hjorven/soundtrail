@@ -8,12 +8,15 @@
  * Sources reloads the page, so labels built at import time follow too.
  * scripts/check-i18n.mjs fails CI when a t("...") text has no German line.
  */
+import { IS_WEB } from "../constants/env";
 import { getSetting } from "../settings/registry";
 import { DE } from "./de";
 
 export type Lang = "en" | "de";
 
 function detect(): Lang {
+	// The Spotify desktop app (Listening Stats code) stays English: only the web UI is translated.
+	if (!IS_WEB) return "en";
 	const s = getSetting("language");
 	if (s === "en" || s === "de") return s;
 	const nav = typeof navigator === "undefined" ? "" : navigator.language || "";

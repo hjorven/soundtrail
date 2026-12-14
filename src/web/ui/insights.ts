@@ -5,9 +5,13 @@
  */
 import type { Buckets, Summary, TopArtist } from "../../shared/providers/types";
 import { num } from "./components";
+import { t } from "../../shared/i18n/i18n";
 
 export interface ListenerType {
-	name: string;
+	/** "The Night Owl": the type as a title. */
+	type: string;
+	/** "You're a night owl.": the type in a sentence. */
+	sentence: string;
 	line: string;
 }
 
@@ -23,15 +27,40 @@ export function listenerType(counts: number[]): ListenerType {
 	};
 	const total = counts.reduce((a, b) => a + b, 0) || 1;
 	const parts = [
-		{ v: sum(5, 10), name: "an early riser", line: "Your music starts before most people's coffee." },
-		{ v: sum(10, 17), name: "a daytime listener", line: "Music keeps you company through the day." },
-		{ v: sum(17, 22), name: "an evening listener", line: "Your music comes out after work." },
-		{ v: sum(22, 5), name: "a night owl", line: "Most of your listening happens after 10 pm." },
+		{
+			v: sum(5, 10),
+			type: t("The Early Riser"),
+			sentence: t("You're an early riser."),
+			line: t("Your music starts before most people's coffee."),
+		},
+		{
+			v: sum(10, 17),
+			type: t("The Daytime Listener"),
+			sentence: t("You're a daytime listener."),
+			line: t("Music keeps you company through the day."),
+		},
+		{
+			v: sum(17, 22),
+			type: t("The Evening Listener"),
+			sentence: t("You're an evening listener."),
+			line: t("Your music comes out after work."),
+		},
+		{
+			v: sum(22, 5),
+			type: t("The Night Owl"),
+			sentence: t("You're a night owl."),
+			line: t("Most of your listening happens after 10 pm."),
+		},
 	];
 	const best = parts.reduce((a, b) => (b.v > a.v ? b : a));
 	// Nothing clearly ahead: say so instead of forcing a label.
-	if (best.v / total < 0.34) return { name: "an all-day listener", line: "No hour owns your music. It's always on." };
-	return { name: best.name, line: best.line };
+	if (best.v / total < 0.34)
+		return {
+			type: t("The All-Day Listener"),
+			sentence: t("You're an all-day listener."),
+			line: t("No hour owns your music. It's always on."),
+		};
+	return { type: best.type, sentence: best.sentence, line: best.line };
 }
 
 const pct = (a: number, b: number) => Math.round((Math.abs(a - b) / b) * 100);
@@ -52,19 +81,19 @@ export function homeInsights(
 		if (p >= 5)
 			out.push(
 				s.durationMs > s.previousDurationMs
-					? `You listened ${p}% more than in the period before.`
-					: `You listened ${p}% less than in the period before. Quieter stretches happen.`,
+					? t("You listened {p}% more than in the period before.", { p })
+					: t("You listened {p}% less than in the period before. Quieter stretches happen.", { p }),
 			);
 	}
 	if (s.newArtists && s.uniqueArtists && s.newArtists >= 3)
-		out.push(`${num(s.newArtists)} of your ${num(s.uniqueArtists)} artists were new to you.`);
+		out.push(t("{a} of your {b} artists were new to you.", { a: num(s.newArtists), b: num(s.uniqueArtists) }));
 	else if (top?.count !== undefined && s.plays > 0) {
 		const share = Math.round((top.count / s.plays) * 100);
-		if (share >= 15) out.push(`${top.name} took ${share}% of your plays. That's loyalty.`);
+		if (share >= 15) out.push(t("{name} took {p}% of your plays. That's loyalty.", { name: top.name, p: share }));
 	}
 	if (out.length < 2 && hourly?.counts.some((c) => c > 0)) {
-		const t = listenerType(hourly.counts);
-		out.push(`You're ${t.name}. ${t.line}`);
+		const lt = listenerType(hourly.counts);
+		out.push(`${lt.sentence} ${lt.line}`);
 	}
 	return out.slice(0, 2);
 }
@@ -94,7 +123,7 @@ export function listenerPersona(
 	hourText: (h: number) => string = (h) => `${h}:00`,
 ): Persona | null {
 	if (!s || s.plays < 20) return null;
-	const facts: [string, string][] = [["Plays", num(s.plays)]];
+	const facts: [string, string][] = [[t("Plays"), num(s.plays)]];
 	const peak = hourly?.counts.some((c) => c > 0) ? hourly.counts.indexOf(Math.max(...hourly.counts)) : -1;
 	const candidates: { score: number; p: Omit<Persona, "facts">; fact: [string, string] }[] = [];
 
@@ -104,11 +133,11 @@ export function listenerPersona(
 			candidates.push({
 				score: share / 0.2,
 				p: {
-					name: "The Loyalist",
-					line: `${top.name} is your constant.`,
-					why: "One artist takes more than 20% of your plays.",
+					name: t("The Loyalist"),
+					line: t("{name} is your constant.", { name: top.name }),
+					why: t("One artist takes more than 20% of your plays."),
 				},
-				fact: [top.name, `${Math.round(share * 100)}% of plays`],
+				fact: [top.name, t("{p}% of plays", { p: Math.round(share * 100) })],
 			});
 	}
 	if (s.newArtists !== undefined && s.uniqueArtists) {
@@ -118,11 +147,11 @@ export function listenerPersona(
 			candidates.push({
 				score: share / 0.4,
 				p: {
-					name: "The Explorer",
-					line: "Always somewhere new.",
-					why: "At least 40% of your artists are new to you.",
+					name: t("The Explorer"),
+					line: t("Always somewhere new."),
+					why: t("At least 40% of your artists are new to you."),
 				},
-				fact: ["New artists", `${num(s.newArtists)} of ${num(s.uniqueArtists)}`],
+				fact: [t("New artists"), t("{a} of {b}", { a: num(s.newArtists), b: num(s.uniqueArtists) })],
 			});
 	}
 	if (s.uniqueTracks) {
@@ -131,50 +160,49 @@ export function listenerPersona(
 			candidates.push({
 				score: fresh / 0.7,
 				p: {
-					name: "The Collector",
-					line: "Rarely the same song twice.",
-					why: "At least 7 in 10 plays are a different track.",
+					name: t("The Collector"),
+					line: t("Rarely the same song twice."),
+					why: t("At least 7 in 10 plays are a different track."),
 				},
-				fact: ["Different tracks", num(s.uniqueTracks)],
+				fact: [t("Different tracks"), num(s.uniqueTracks)],
 			});
 		if (fresh <= 0.25)
 			candidates.push({
 				score: 0.25 / Math.max(fresh, 0.01),
 				p: {
-					name: "The Repeater",
-					line: "When a song is right, it stays.",
-					why: "Each track plays four times or more on average.",
+					name: t("The Repeater"),
+					line: t("When a song is right, it stays."),
+					why: t("Each track plays four times or more on average."),
 				},
-				fact: ["Plays per track", (s.plays / s.uniqueTracks).toFixed(1)],
+				fact: [t("Plays per track"), num(Math.round((s.plays / s.uniqueTracks) * 10) / 10)],
 			});
 	}
 	if (genreCount !== undefined && s.topGenre && genreCount >= 8 && s.topGenre.share <= 0.15)
 		candidates.push({
 			score: 0.15 / Math.max(s.topGenre.share, 0.01),
 			p: {
-				name: "The Genre Hopper",
-				line: "No one sound holds you.",
-				why: "Your top genre has 15% of your plays or less.",
+				name: t("The Genre Hopper"),
+				line: t("No one sound holds you."),
+				why: t("Your top genre has 15% of your plays or less."),
 			},
-			fact: ["Top genre", `${s.topGenre.name}, ${Math.round(s.topGenre.share * 100)}%`],
+			fact: [t("Top genre"), `${s.topGenre.name}, ${t("{n}%", { n: Math.round(s.topGenre.share * 100) })}`],
 		});
 
 	// Scores are "how far past the threshold"; capped so one rule can't run away from the others.
 	const best = candidates.map((c) => ({ ...c, score: Math.min(c.score, 3) })).sort((a, b) => b.score - a.score)[0];
 	if (best) {
 		facts.push(best.fact);
-		if (peak >= 0) facts.push(["Busiest hour", hourText(peak)]);
+		if (peak >= 0) facts.push([t("Busiest hour"), hourText(peak)]);
 		return { ...best.p, facts };
 	}
 	if (peak < 0 || !hourly) return null;
-	const t = listenerType(hourly.counts);
-	facts.push(["Busiest hour", hourText(peak)]);
-	if (top) facts.push(["Top artist", top.name]);
-	const name = t.name.replace(/^an? /, "");
+	const lt = listenerType(hourly.counts);
+	facts.push([t("Busiest hour"), hourText(peak)]);
+	if (top) facts.push([t("Top artist"), top.name]);
 	return {
-		name: `The ${name.replace(/\b\w/g, (c) => c.toUpperCase())}`,
-		line: t.line,
-		why: "From the hours most of your plays happen.",
+		name: lt.type,
+		line: lt.line,
+		why: t("From the hours most of your plays happen."),
 		facts,
 		fromHours: true,
 	};
