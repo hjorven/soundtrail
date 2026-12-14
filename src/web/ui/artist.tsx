@@ -10,13 +10,16 @@
  * from, so it grows from the grid into the page where the browser can.
  */
 import { useApp } from "../../app/state";
+import { LOCALE, midSentence, t, tn } from "../../shared/i18n/i18n";
 import { PERIOD_LABELS } from "../../shared/providers/periods";
 import type { ArtistDetail, TopArtist, TopTrack } from "../../shared/providers/types";
 import { Art, ago, Bars, ChartFigure, duration, Icon, Loaded, num, SrOnly } from "./components";
 import { spotifyHref, useArtistDetail, useStat } from "./data";
 import { Tile } from "./views";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS = Array.from({ length: 12 }, (_, i) =>
+	new Date(2024, i, 1).toLocaleDateString(LOCALE, { month: "short" }),
+);
 const CHART_MONTHS = 24;
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -27,7 +30,7 @@ function monthLabel(key: string): string {
 }
 
 function dayLabel(ms: number): string {
-	return new Date(ms).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
+	return new Date(ms).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function ArtistView({ name }: { name: string }) {
@@ -37,15 +40,15 @@ export function ArtistView({ name }: { name: string }) {
 	const detail = useArtistDetail<ArtistDetail | null>(name);
 	const top = artists.data?.find((a) => same(a.name, name));
 	const display = top?.name ?? name;
-	const period = PERIOD_LABELS[periodId].toLowerCase();
+	const period = midSentence(PERIOD_LABELS[periodId]);
 	const theirTracks = (tracks.data ?? []).filter((t) => same(t.artistName, name)).slice(0, 10);
 
 	if (!name)
 		return (
 			<div className="page-head">
 				<div>
-					<h1 className="page-title">Artist</h1>
-					<p className="note">No artist picked. Open one from Artists.</p>
+					<h1 className="page-title">{t("Artist")}</h1>
+					<p className="note">{t("No artist picked. Open one from Artists.")}</p>
 				</div>
 			</div>
 		);
@@ -55,7 +58,7 @@ export function ArtistView({ name }: { name: string }) {
 			<header className="artist-hero">
 				<a className="back-link" href="#/artists">
 					<Icon name="back" size={16} />
-					Artists
+					{t("Artists")}
 				</a>
 				<div className="artist-hero-row">
 					<span className="artist-portrait" style={{ viewTransitionName: "artist-art" }}>
@@ -64,7 +67,7 @@ export function ArtistView({ name }: { name: string }) {
 					<div className="artist-hero-text">
 						<h1 className="page-title">
 							<span className="kicker">
-								Artist
+								{t("Artist")}
 								<SrOnly>: </SrOnly>
 							</span>
 							<span>{display}</span>
@@ -72,14 +75,14 @@ export function ArtistView({ name }: { name: string }) {
 						<p className="hero-meta">
 							{top
 								? [
-										`#${top.rank} in ${period}`,
-										top.count !== undefined ? `${num(top.count)} ${top.count === 1 ? "play" : "plays"}` : null,
+										t("#{rank} in {period}", { rank: top.rank, period }),
+										top.count !== undefined ? tn(top.count, "{n} play", "{n} plays", num(top.count)) : null,
 										top.genres?.slice(0, 3).join(", "),
 									]
 										.filter(Boolean)
 										.join(" · ")
 								: artists.data
-									? `Not in your top 50 for ${period}.`
+									? t("Not in your top 50 for {period}.", { period })
 									: " "}
 						</p>
 						{providerId !== "demo" && (
@@ -89,8 +92,8 @@ export function ArtistView({ name }: { name: string }) {
 								target="_blank"
 								rel="noreferrer noopener"
 							>
-								Open in Spotify
-								<SrOnly> (opens in a new tab)</SrOnly>
+								{t("Open in Spotify")}
+								<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 								<Icon name="external" size={16} />
 							</a>
 						)}
@@ -101,14 +104,14 @@ export function ArtistView({ name }: { name: string }) {
 				<Loaded
 					q={detail}
 					empty={(d) => d === null}
-					emptyText="No plays of this artist in your history yet."
+					emptyText={t("No plays of this artist in your history yet.")}
 					skeleton={<div className="skeleton chart" />}
 				>
 					{(d) => d && <AllTime d={d} />}
 				</Loaded>
 				{!detail.supported && (
 					<section className="shelf">
-						<h2 className="artist-h2">Their tracks in your top 100</h2>
+						<h2 className="artist-h2">{t("Their tracks in your top 100")}</h2>
 						{theirTracks.length ? (
 							<ol className="artist-tracks">
 								{theirTracks.map((t) => (
@@ -134,21 +137,22 @@ function AllTime({ d }: { d: ArtistDetail }) {
 	return (
 		<>
 			<div className="stats">
-				<Tile label="Plays, all time" value={num(d.plays)} />
-				<Tile label="Listening time" value={duration(d.durationMs)} />
-				{d.firstPlayAt !== undefined && <Tile label="First heard" value={dayLabel(d.firstPlayAt)} />}
-				{d.lastPlayAt !== undefined && <Tile label="Last played" value={ago(d.lastPlayAt)} />}
+				<Tile label={t("Plays, all time")} value={num(d.plays)} />
+				<Tile label={t("Listening time")} value={duration(d.durationMs)} />
+				{d.firstPlayAt !== undefined && <Tile label={t("First heard")} value={dayLabel(d.firstPlayAt)} />}
+				{d.lastPlayAt !== undefined && <Tile label={t("Last played")} value={ago(d.lastPlayAt)} />}
 			</div>
 			<section className="shelf">
 				<ChartFigure
 					level={2}
-					title="Plays per month"
+					title={t("Plays per month")}
 					summary={
 						months[peak]?.count
-							? `Most in ${monthLabel(months[peak].key)}${d.months.length > CHART_MONTHS ? `. Last ${CHART_MONTHS} months shown` : ""}`
+							? t("Most in {month}", { month: monthLabel(months[peak].key) }) +
+								(d.months.length > CHART_MONTHS ? t(". Last {n} months shown", { n: CHART_MONTHS }) : "")
 							: undefined
 					}
-					head={["Month", "Plays"]}
+					head={[t("Month"), t("Plays")]}
 					rows={months.map((m) => [monthLabel(m.key), num(m.count)])}
 				>
 					<div className="artist-chart">
@@ -165,7 +169,7 @@ function AllTime({ d }: { d: ArtistDetail }) {
 			</section>
 			{d.tracks.length > 0 && (
 				<section className="shelf">
-					<h2 className="artist-h2">Most played, all time</h2>
+					<h2 className="artist-h2">{t("Most played, all time")}</h2>
 					<ol className="artist-tracks">
 						{d.tracks.map((t) => (
 							<li key={t.uri + t.name}>

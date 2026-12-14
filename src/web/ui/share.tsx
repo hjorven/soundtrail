@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
+import { midSentence, t, tn } from "../../shared/i18n/i18n";
 import { readLastFmConfig } from "../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../shared/providers/listenbrainz/client";
 import { PERIOD_LABELS } from "../../shared/providers/periods";
@@ -482,7 +483,7 @@ function accountName(id: string): string | undefined {
 	return undefined;
 }
 
-const plays = (n?: number) => (n === undefined ? undefined : `${num(n)} play${n === 1 ? "" : "s"}`);
+const plays = (n?: number) => (n === undefined ? undefined : tn(n, "{n} play", "{n} plays", num(n)));
 
 export function ShareView() {
 	const { periodId, provider, providerId } = useApp();
@@ -510,13 +511,13 @@ export function ShareView() {
 	// Only offer what this source can fill.
 	const contents = (
 		[
-			["artists", "Artists", artists.supported],
-			["lineup", "Lineup", artists.supported],
-			["persona", "Your type", summary.supported],
-			["tracks", "Tracks", tracks.supported],
-			["albums", "Albums", albums.supported],
-			["genres", "Genres", genres.supported],
-			["numbers", "Numbers", summary.supported],
+			["artists", t("Artists"), artists.supported],
+			["lineup", t("Lineup"), artists.supported],
+			["persona", t("Your type"), summary.supported],
+			["tracks", t("Tracks"), tracks.supported],
+			["albums", t("Albums"), albums.supported],
+			["genres", t("Genres"), genres.supported],
+			["numbers", t("Numbers"), summary.supported],
 		] as const
 	).filter((c) => c[2]);
 	const chosen = contents.some((c) => c[0] === content) ? content : (contents[0]?.[0] ?? "numbers");
@@ -528,12 +529,14 @@ export function ShareView() {
 	// The type needs all its inputs, or it flips while they load.
 	const settled = [artists, hourly, genres].every((q) => !q.supported || q.data !== undefined || q.status === "error");
 	const card = useMemo<Card | null>(() => {
-		const footer = [who ? `@${who}` : null, `via ${provider.name}`, "soundtrail.jorven.de"].filter(Boolean).join(" · ");
+		const footer = [who ? `@${who}` : null, t("via {source}", { source: provider.name }), "soundtrail.jorven.de"]
+			.filter(Boolean)
+			.join(" · ");
 		const base = { kicker: period, footer };
 		if (chosen === "artists" && artists.data)
 			return {
 				...base,
-				title: "My top artists",
+				title: t("My top artists"),
 				rows: artists.data
 					.slice(0, n)
 					.map((a) => ({ rank: a.rank, name: a.name, value: plays(a.count), image: a.image, round: true })),
@@ -543,14 +546,14 @@ export function ShareView() {
 				formatHour(h, h24),
 			);
 			// Too few plays for a type: an empty card says "pick a longer period".
-			return per ? { ...base, title: "My listening type", persona: per } : { ...base, title: "", rows: [] };
+			return per ? { ...base, title: t("My listening type"), persona: per } : { ...base, title: "", rows: [] };
 		}
 		if (chosen === "lineup" && artists.data)
-			return { ...base, title: "My lineup", lineup: artists.data.map((a) => a.name) };
+			return { ...base, title: t("My lineup"), lineup: artists.data.map((a) => a.name) };
 		if (chosen === "tracks" && tracks.data)
 			return {
 				...base,
-				title: "My top tracks",
+				title: t("My top tracks"),
 				rows: tracks.data
 					.slice(0, n)
 					.map((t) => ({ rank: t.rank, name: t.name, sub: t.artistName, value: plays(t.count), image: t.image })),
@@ -558,7 +561,7 @@ export function ShareView() {
 		if (chosen === "albums" && albums.data)
 			return {
 				...base,
-				title: "My top albums",
+				title: t("My top albums"),
 				rows: albums.data
 					.slice(0, n)
 					.map((a) => ({ rank: a.rank, name: a.name, sub: a.artistName, value: plays(a.count), image: a.image })),
@@ -566,7 +569,7 @@ export function ShareView() {
 		if (chosen === "genres" && genres.data)
 			return {
 				...base,
-				title: "My genres",
+				title: t("My genres"),
 				genres: genres.data.slice(0, n).map((g) => ({ name: g.name, share: g.share })),
 			};
 		if (chosen === "numbers" && summary.data) {
@@ -574,18 +577,18 @@ export function ShareView() {
 			const c = hourly.data?.counts;
 			const peak = c?.some((v) => v > 0) ? c.indexOf(Math.max(...c)) : -1;
 			const facts: [string, string][] = [];
-			if (s.durationMs !== undefined) facts.push(["Plays", num(s.plays)]);
-			if (s.uniqueArtists !== undefined) facts.push(["Artists", num(s.uniqueArtists)]);
-			if (s.uniqueTracks !== undefined) facts.push(["Tracks", num(s.uniqueTracks)]);
-			if (artists.data?.[0]) facts.push(["Top artist", artists.data[0].name]);
-			if (s.topGenre) facts.push(["Top genre", s.topGenre.name]);
-			if (peak >= 0) facts.push(["Busiest hour", formatHour(peak, h24)]);
+			if (s.durationMs !== undefined) facts.push([t("Plays"), num(s.plays)]);
+			if (s.uniqueArtists !== undefined) facts.push([t("Artists"), num(s.uniqueArtists)]);
+			if (s.uniqueTracks !== undefined) facts.push([t("Tracks"), num(s.uniqueTracks)]);
+			if (artists.data?.[0]) facts.push([t("Top artist"), artists.data[0].name]);
+			if (s.topGenre) facts.push([t("Top genre"), s.topGenre.name]);
+			if (peak >= 0) facts.push([t("Busiest hour"), formatHour(peak, h24)]);
 			return {
 				...base,
-				title: "My listening",
+				title: t("My listening"),
 				numbers: {
 					big: s.durationMs !== undefined ? duration(s.durationMs) : num(s.plays),
-					bigLabel: s.durationMs !== undefined ? "of music" : "plays",
+					bigLabel: s.durationMs !== undefined ? t("of music") : t("plays"),
 					facts: facts.slice(0, 6),
 				},
 			};
@@ -624,7 +627,7 @@ export function ShareView() {
 	/** A sentence to post with the picture. */
 	const caption = useMemo(() => {
 		if (!card) return "";
-		const where = period.toLowerCase();
+		const where = midSentence(period);
 		// Every shared card says where it came from, so people who see it can make their own.
 		const tail = " soundtrail.jorven.de #soundtrail";
 		if (card.rows)
@@ -649,7 +652,7 @@ export function ShareView() {
 		try {
 			if (what === "caption") {
 				await navigator.clipboard.writeText(caption);
-				return setStatus("Caption copied.");
+				return setStatus(t("Caption copied."));
 			}
 			const b = await blob();
 			if (what === "share") {
@@ -658,7 +661,7 @@ export function ShareView() {
 			}
 			if (what === "copy") {
 				await navigator.clipboard.write([new ClipboardItem({ "image/png": b })]);
-				return setStatus("Image copied. Paste it where you want it.");
+				return setStatus(t("Image copied. Paste it where you want it."));
 			}
 			const url = URL.createObjectURL(b);
 			const a = document.createElement("a");
@@ -666,12 +669,14 @@ export function ShareView() {
 			a.download = fileName;
 			a.click();
 			setTimeout(() => URL.revokeObjectURL(url), 10_000);
-			setStatus(`Saved as ${fileName}.`);
+			setStatus(t("Saved as {file}.", { file: fileName }));
 		} catch (err) {
 			// Closing the share sheet isn't an error.
 			if ((err as Error)?.name === "AbortError") return;
 			setStatus(
-				what === "copy" ? "This browser can't copy images. Use Download instead." : "That didn't work. Try Download.",
+				what === "copy"
+					? t("This browser can't copy images. Use Download instead.")
+					: t("That didn't work. Try Download."),
 			);
 		}
 	};
@@ -684,14 +689,14 @@ export function ShareView() {
 						{period}
 						<SrOnly>: </SrOnly>
 					</span>
-					Share
+					{t("Share")}
 				</h1>
 			</header>
 			<div className="content share">
 				<div className="share-controls">
 					<Choice
 						variant="chips"
-						legend="What"
+						legend={t("What")}
 						value={chosen}
 						onChange={setContent}
 						options={contents.map(([value, label]) => ({ value, label }))}
@@ -699,32 +704,32 @@ export function ShareView() {
 					/>
 					<Choice
 						variant="chips"
-						legend="Shape"
+						legend={t("Shape")}
 						value={format}
 						onChange={setFormat}
 						options={[
-							{ value: "story", label: "Story 9:16" },
-							{ value: "square", label: "Square" },
-							{ value: "wide", label: "Wide 16:9" },
+							{ value: "story", label: t("Story 9:16") },
+							{ value: "square", label: t("Square") },
+							{ value: "wide", label: t("Wide 16:9") },
 						]}
 						className="share-choice"
 					/>
 					<Choice
 						variant="chips"
-						legend="Colour"
+						legend={t("Colour")}
 						value={theme}
 						onChange={setTheme}
 						options={[
-							{ value: "night", label: "Night" },
-							{ value: "mint", label: "Mint" },
-							{ value: "colour", label: "Your colour" },
+							{ value: "night", label: t("Night") },
+							{ value: "mint", label: t("Mint") },
+							{ value: "colour", label: t("Your colour") },
 						]}
 						className="share-choice"
 					/>
 					{chosen !== "numbers" && chosen !== "lineup" && chosen !== "persona" && (
 						<Choice
 							variant="chips"
-							legend="How many"
+							legend={t("How many")}
 							value={count}
 							onChange={setCount}
 							options={[
@@ -732,24 +737,24 @@ export function ShareView() {
 								{ value: "5", label: "5" },
 								{ value: "10", label: "10" },
 							]}
-							unavailable={format === "wide" ? { values: ["10"], reason: "Wide fits 5 at most." } : undefined}
+							unavailable={format === "wide" ? { values: ["10"], reason: t("Wide fits 5 at most.") } : undefined}
 							className="share-choice"
 						/>
 					)}
 					{/* Several independent options: checkboxes, squares with a check. */}
 					{(chosen === "artists" || chosen === "tracks" || chosen === "albums" || accountName(providerId)) && (
 						<fieldset className="check-list">
-							<legend className="choice-legend">Show</legend>
+							<legend className="choice-legend">{t("Show")}</legend>
 							{(chosen === "artists" || chosen === "tracks" || chosen === "albums") && (
 								<label className="check-row">
 									<input type="checkbox" checked={pictures} onChange={(e) => setPictures(e.target.checked)} />
-									Pictures
+									{t("Pictures")}
 								</label>
 							)}
 							{accountName(providerId) && (
 								<label className="check-row">
 									<input type="checkbox" checked={showName} onChange={(e) => setShowName(e.target.checked)} />
-									My username
+									{t("My username")}
 								</label>
 							)}
 						</fieldset>
@@ -757,7 +762,7 @@ export function ShareView() {
 					<div className="share-actions">
 						{canShare && (
 							<button type="button" className="btn" disabled={!card || empty} onClick={() => void act("share")}>
-								Share
+								{t("Share")}
 							</button>
 						)}
 						<button
@@ -766,18 +771,18 @@ export function ShareView() {
 							disabled={!card || empty}
 							onClick={() => void act("download")}
 						>
-							Download
+							{t("Download")}
 						</button>
 						<button type="button" className="btn-outline" disabled={!card || empty} onClick={() => void act("copy")}>
-							Copy image
+							{t("Copy image")}
 						</button>
 					</div>
 					{caption && (
 						<div className="share-caption">
-							<span className="choice-legend">Caption</span>
+							<span className="choice-legend">{t("Caption")}</span>
 							<p>{caption}</p>
 							<button type="button" className="btn-outline is-small" onClick={() => void act("caption")}>
-								Copy caption
+								{t("Copy caption")}
 							</button>
 						</div>
 					)}
@@ -789,7 +794,7 @@ export function ShareView() {
 					{!card ? (
 						<div className="skeleton tall" />
 					) : empty ? (
-						<p className="note">Nothing to share for this period yet. Pick a longer period above.</p>
+						<p className="note">{t("Nothing to share for this period yet. Pick a longer period above.")}</p>
 					) : (
 						<canvas ref={canvas} className={`share-canvas is-${format}`} role="img" aria-label={caption} />
 					)}

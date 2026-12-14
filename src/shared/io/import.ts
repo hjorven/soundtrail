@@ -4,6 +4,8 @@
  * within 90 seconds of it (Spotify's export and the tracker disagree on the
  * exact start by a few seconds).
  */
+
+import { t } from "../i18n/i18n";
 import { playThresholdMs, SETTINGS, type SettingName, setSetting } from "../settings/registry";
 import { bulkAddPlayEvents, forEachPlayEventChunk } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
@@ -142,7 +144,7 @@ export async function importFile(file: {
 	arrayBuffer(): Promise<ArrayBuffer>;
 }): Promise<ImportResult> {
 	if (file.size > MAX_FILE_BYTES)
-		throw new Error("That file is over 300 MB. Split it or import the zip from Spotify instead.");
+		throw new Error(t("That file is over 300 MB. Split it or import the zip from Spotify instead."));
 	// Spotify exports have no "skip" flag; use the user's own play threshold.
 	const parsed = await parseImport(file.name, await file.arrayBuffer(), playThresholdMs(0) || 30_000);
 	const res = await importRows(parsed);

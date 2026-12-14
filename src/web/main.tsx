@@ -6,7 +6,11 @@
 import "./shim";
 import "./ui/style.css";
 import { createRoot } from "react-dom/client";
+import { LANG } from "../shared/i18n/i18n";
 import { WebApp } from "./ui/App";
+
+// Screen readers and hyphenation follow the language the texts are in.
+document.documentElement.lang = LANG;
 
 const el = document.getElementById("app");
 if (el) createRoot(el).render(<WebApp />);

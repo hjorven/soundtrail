@@ -10,6 +10,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { invalidate } from "../../app/query/cache";
 import { type QueryResult, useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
+import { t } from "../../shared/i18n/i18n";
 import { HttpError } from "../../shared/net/http";
 import { type PeriodWindow, periodWindow } from "../../shared/providers/periods";
 import { isPlayableUri, type Provider, type QueryArgs, supports } from "../../shared/providers/types";
@@ -166,22 +167,22 @@ export function errorText(err: unknown): string {
 	if (err instanceof HttpError) {
 		switch (err.kind) {
 			case "offline":
-				return "Couldn't connect. Check your internet connection.";
+				return t("Couldn't connect. Check your internet connection.");
 			case "timeout":
-				return "The server took too long to answer.";
+				return t("The server took too long to answer.");
 			case "rate-limited":
-				return "Too many requests right now. Try again in a minute.";
+				return t("Too many requests right now. Try again in a minute.");
 			case "circuit-open":
-				return "Paused after a few failed tries. Retrying shortly.";
+				return t("Paused after a few failed tries. Retrying shortly.");
 			case "auth":
-				return `${err.message}. Check the account under Sources.`;
+				return t("{error}. Check the account under Sources.", { error: err.message });
 			case "not-found":
-				return `${err.message}. Check the username under Sources.`;
+				return t("{error}. Check the username under Sources.", { error: err.message });
 			default:
 				return err.message;
 		}
 	}
-	return err instanceof Error ? err.message : "Something went wrong.";
+	return err instanceof Error ? err.message : t("Something went wrong.");
 }
 
 const OPEN = "https://open.spotify.com";

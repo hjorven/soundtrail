@@ -18,6 +18,7 @@
 import { type CSSProperties, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
+import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import { type PeriodWindow, periodWindow } from "../../shared/providers/periods";
 import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
@@ -25,7 +26,6 @@ import { Art, duration, formatHour, Icon, num, SrOnly } from "./components";
 import { toneOf, tonesFor, useDaily, useStat } from "./data";
 import { Roll, useMotion } from "./fx";
 import { listenerType } from "./insights";
-import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 
 // Month names from Intl in the UI language ("Jan" / "Jan.", "March" / "März").
 const monthName = (m: number, month: "short" | "long") => new Date(2026, m, 1).toLocaleDateString(LOCALE, { month });
@@ -196,7 +196,9 @@ export function YearView() {
 			tone: "panel",
 			body: (
 				<div className="st-center">
-					<p className="st-kicker st-in">{s.durationMs !== undefined ? t("You listened for") : t("You pressed play")}</p>
+					<p className="st-kicker st-in">
+						{s.durationMs !== undefined ? t("You listened for") : t("You pressed play")}
+					</p>
 					<p className="st-number st-in" style={{ "--i": 1 } as CSSProperties}>
 						<Roll text={big} />
 					</p>

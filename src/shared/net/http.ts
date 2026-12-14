@@ -3,6 +3,7 @@
  * breaker: after 3 failures in a row a host is left alone for a minute
  * instead of hammering it while it's down or rate limiting us.
  */
+import { t } from "../i18n/i18n";
 
 export type HttpErrorKind =
 	| "offline"
@@ -56,11 +57,12 @@ export async function getJson<T>(
 ): Promise<T> {
 	const host = new URL(url).host;
 	const b = breakerFor(host);
-	if (Date.now() < b.openUntil) throw new HttpError("circuit-open", `${host} is paused after repeated failures`);
+	if (Date.now() < b.openUntil)
+		throw new HttpError("circuit-open", t("{host} is paused after repeated failures", { host }));
 
 	const ctrl = new AbortController();
 	const timer = setTimeout(
-		() => ctrl.abort(new HttpError("timeout", `${host} took too long`)),
+		() => ctrl.abort(new HttpError("timeout", t("{host} took too long", { host }))),
 		opts.timeoutMs ?? 15_000,
 	);
 	const onAbort = () => ctrl.abort(opts.signal?.reason);
@@ -83,24 +85,30 @@ export async function getJson<T>(
 			if (opts.signal?.aborted) throw err; // caller cancelled: not a host failure
 			if (err instanceof HttpError) return fail(err);
 			if (ctrl.signal.reason instanceof HttpError) return fail(ctrl.signal.reason);
-			return fail(new HttpError("offline", `Couldn't reach ${host}`));
+			return fail(new HttpError("offline", t("Couldn't reach {host}", { host })));
 		}
 		if (res.status === 429) {
 			const retry = Number(res.headers.get("retry-after"));
 			return fail(
-				new HttpError("rate-limited", `${host} asked us to slow down`, 429, retry > 0 ? retry * 1000 : undefined),
+				new HttpError(
+					"rate-limited",
+					t("{host} asked us to slow down", { host }),
+					429,
+					retry > 0 ? retry * 1000 : undefined,
+				),
 			);
 		}
-		if (res.status === 404) return fail(new HttpError("not-found", `Not found on ${host}`, 404));
+		if (res.status === 404) return fail(new HttpError("not-found", t("Not found on {host}", { host }), 404));
 		if (res.status === 401 || res.status === 403)
-			return fail(new HttpError("auth", `${host} refused access`, res.status));
-		if (!res.ok) return fail(new HttpError("server", `${host} returned ${res.status}`, res.status));
+			return fail(new HttpError("auth", t("{host} refused access", { host }), res.status));
+		if (!res.ok)
+			return fail(new HttpError("server", t("{host} returned {status}", { host, status: res.status }), res.status));
 		let body: T;
 		try {
 			body = (await res.json()) as T;
 		} catch (err) {
 			if (opts.signal?.aborted) throw err; // caller cancelled mid-body: not a host failure
-			return fail(new HttpError("bad-response", `${host} sent something unreadable`));
+			return fail(new HttpError("bad-response", t("{host} sent something unreadable", { host })));
 		}
 		const bad = opts.bodyError?.(body);
 		if (bad) return fail(bad);

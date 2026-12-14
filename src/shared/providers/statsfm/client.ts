@@ -3,6 +3,7 @@
  * login. Responses are checked for the fields we read before they're used.
  */
 import { V2_KEYS } from "../../constants/storage-keys";
+import { t } from "../../i18n/i18n";
 import { getJson, HttpError } from "../../net/http";
 
 export const SFM_BASE = "https://api.stats.fm/api/v1";
@@ -100,7 +101,7 @@ export interface SfmUser {
 }
 
 function userPath(username: string): string {
-	if (!isValidUsername(username)) throw new HttpError("not-found", "That doesn't look like a stats.fm username");
+	if (!isValidUsername(username)) throw new HttpError("not-found", t("That doesn't look like a stats.fm username"));
 	return `${SFM_BASE}/users/${encodeURIComponent(username)}`;
 }
 
@@ -117,14 +118,14 @@ export async function sfmItems<T>(
 	const body = await getJson<{ items?: unknown }>(url, { signal });
 	const items = body?.items;
 	const ok = expect === "array" ? Array.isArray(items) : !!items && typeof items === "object" && !Array.isArray(items);
-	if (!ok) throw new HttpError("bad-response", "stats.fm sent an unexpected response");
+	if (!ok) throw new HttpError("bad-response", t("stats.fm sent an unexpected response"));
 	return items as T;
 }
 
 export async function fetchSfmUser(username: string, signal?: AbortSignal): Promise<SfmUser> {
 	const body = await getJson<{ item?: SfmUser }>(userPath(username), { signal });
 	if (!body?.item || typeof body.item.displayName !== "string") {
-		throw new HttpError("bad-response", "stats.fm sent an unexpected profile");
+		throw new HttpError("bad-response", t("stats.fm sent an unexpected profile"));
 	}
 	return body.item;
 }

@@ -11,6 +11,8 @@
  * artists in the same proportions; 0% means no artist in common. It is the
  * same number from both sides, so two friends always see the same score.
  */
+
+import { t } from "../../shared/i18n/i18n";
 import type { PeriodId } from "../../shared/providers/periods";
 import { PERIOD_IDS } from "../../shared/providers/periods";
 
@@ -158,9 +160,9 @@ export function compareTastes(mine: Taste, theirs: Taste): Comparison {
 
 /** Words for the score; plain, never a verdict on anyone's taste. */
 export function matchWords(match: number): string {
-	if (match >= 0.6) return "Practically the same playlist";
-	if (match >= 0.35) return "A lot in common";
-	if (match >= 0.15) return "Some common ground";
-	if (match > 0) return "A few crossings";
-	return "Two different trails";
+	if (match >= 0.6) return t("Practically the same playlist");
+	if (match >= 0.35) return t("A lot in common");
+	if (match >= 0.15) return t("Some common ground");
+	if (match > 0) return t("A few crossings");
+	return t("Two different trails");
 }

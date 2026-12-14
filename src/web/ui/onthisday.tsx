@@ -7,6 +7,7 @@
  */
 import { useMemo } from "react";
 import { useApp } from "../../app/state";
+import { LOCALE, t } from "../../shared/i18n/i18n";
 import type { PeriodWindow } from "../../shared/providers/periods";
 import type { TopTrack } from "../../shared/providers/types";
 import { Art, num, Shelf } from "./components";
@@ -25,8 +26,8 @@ function dayWindow(yearsAgo: number): PeriodWindow {
 }
 
 function label(yearsAgo: number, start: number): string {
-	const date = new Date(start).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
-	return `${yearsAgo === 1 ? "A year" : `${yearsAgo} years`} ago · ${date}`;
+	const date = new Date(start).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
+	return `${yearsAgo === 1 ? t("A year ago") : t("{n} years ago", { n: yearsAgo })} · ${date}`;
 }
 
 export function OnThisDay() {
@@ -45,7 +46,7 @@ export function OnThisDay() {
 		.filter((y) => y.q.data && y.q.data.length > 0);
 	if (!years.length) return null;
 	return (
-		<Shelf title="On this day">
+		<Shelf title={t("On this day")}>
 			<div className="otd">
 				{years.map(({ q, n, win }) => (
 					<section key={n} className="otd-year" aria-label={label(n, win.start)}>

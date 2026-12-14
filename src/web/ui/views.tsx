@@ -3,9 +3,11 @@
  * shown, how sources differ); layout and wording are Soundtrail's own.
  */
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { WEEKDAYS_LONG, WEEKDAYS_SHORT } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { enrichArtists, statsFmGenresAllowed } from "../../shared/enrichment/artists";
+import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import { PERIOD_LABELS } from "../../shared/providers/periods";
 import type {
 	Buckets,
@@ -95,7 +97,6 @@ function moveOf(prev: Ranks | null, uri: string, rank: number): Move {
 	if (was === undefined) return prev.full ? undefined : "new";
 	return was - rank;
 }
-const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /** "Show all" only when the shelf filled its limit, so the link leads somewhere new. */
 function moreIf(list: unknown[] | undefined, limit: number, href: string): string | undefined {
@@ -110,7 +111,7 @@ function EmptyPeriod() {
 			No plays in this period.{" "}
 			{provider.periods.includes("all-time") && (
 				<button type="button" className="link" onClick={() => setPeriod("all-time")}>
-					Show all time
+					{t("Show all time")}
 				</button>
 			)}
 		</span>
@@ -129,18 +130,18 @@ export function RankSwitch() {
 	const reason = provider.rankByMinutes()
 		? undefined
 		: providerId === "statsfm"
-			? "Time needs stats.fm Plus"
-			: `${provider.name} doesn't record time`;
+			? t("Time needs stats.fm Plus")
+			: t("{source} doesn't record time", { source: provider.name });
 	return (
 		<Choice
 			variant="segmented"
-			legend="Rank by"
+			legend={t("Rank by")}
 			value={rank}
 			onChange={setRank}
 			unavailable={reason ? { values: ["minutes"], reason } : undefined}
 			options={[
-				{ value: "streams", label: "Plays" },
-				{ value: "minutes", label: "Time" },
+				{ value: "streams", label: t("Plays") },
+				{ value: "minutes", label: t("Time") },
 			]}
 		/>
 	);
@@ -175,7 +176,7 @@ function Insights() {
 				<p className="insights-type">
 					Your type: <strong>{persona.name}</strong>.{" "}
 					<a className="text-link" href="#/share?what=persona">
-						Make it a card
+						{t("Make it a card")}
 					</a>
 				</p>
 			)}
@@ -208,15 +209,15 @@ function Hero() {
 			<div className="hero-text">
 				<h1 className="hero-title">
 					<span className="kicker">
-						Top artist · {PERIOD_LABELS[periodId]}
+						{t("Top artist")} · {PERIOD_LABELS[periodId]}
 						<SrOnly>: </SrOnly>
 					</span>
 					{top?.name ?? " "}
 				</h1>
 				{top && (
 					<p className="hero-meta">
-						{top.count !== undefined ? `${num(top.count)} plays` : "#1 of your artists"}
-						{share !== undefined && share > 0 && ` · ${share}% of everything you played`}
+						{top.count !== undefined ? tn(top.count, "{n} play", "{n} plays", num(top.count)) : t("#1 of your artists")}
+						{share !== undefined && share > 0 && ` · ${t("{n}% of everything you played", { n: share })}`}
 						{top.genres?.length ? ` · ${top.genres.slice(0, 2).join(", ")}` : ""}
 					</p>
 				)}
@@ -282,42 +283,53 @@ function StatTiles() {
 						{s.durationMs !== undefined && (
 							<Tile
 								main
-								label="Listening time"
+								label={t("Listening time")}
 								value={duration(s.durationMs)}
 								sub={delta && `${delta.up ? "↑" : "↓"} ${delta.text}`}
 								tone={delta ? (delta.up ? "up" : "down") : undefined}
 							/>
 						)}
 						<Tile
-							label="Plays"
+							label={t("Plays")}
 							value={num(s.plays)}
 							main={s.durationMs === undefined}
 							{...playsDelta(s.plays, s.previousPlays, periodId)}
 						/>
 						{s.uniqueArtists !== undefined && (
 							<Tile
-								label="Artists"
+								label={t("Artists")}
 								value={num(s.uniqueArtists)}
-								sub={s.newArtists ? `${num(s.newArtists)} new to you` : undefined}
+								sub={s.newArtists ? t("{n} new to you", { n: num(s.newArtists) }) : undefined}
 							/>
 						)}
-						{s.uniqueTracks !== undefined && <Tile label="Tracks" value={num(s.uniqueTracks)} />}
+						{s.uniqueTracks !== undefined && <Tile label={t("Tracks")} value={num(s.uniqueTracks)} />}
 						{s.activeDays !== undefined && s.windowDays > 1 && (
-							<Tile label="Active days" value={`${num(s.activeDays)} of ${num(s.windowDays)}`} />
+							<Tile
+								label={t("Active days")}
+								value={t("{n} of {total}", { n: num(s.activeDays), total: num(s.windowDays) })}
+							/>
 						)}
 						{s.streak !== undefined && s.streak >= 1 && (
 							<Tile
-								label="Streak"
-								value={`${num(s.streak)} ${s.streak === 1 ? "day" : "days"}`}
-								sub={s.streak > 1 ? "in a row, up to today" : undefined}
+								label={t("Streak")}
+								value={tn(s.streak, "{n} day", "{n} days", num(s.streak))}
+								sub={s.streak > 1 ? t("in a row, up to today") : undefined}
 							/>
 						)}
-						{peak >= 0 && <Tile label="Busiest hour" value={formatHour(peak, h24)} />}
+						{peak >= 0 && <Tile label={t("Busiest hour")} value={formatHour(peak, h24)} />}
 						{s.topGenre && (
-							<Tile label="Top genre" value={s.topGenre.name} sub={`${Math.round(s.topGenre.share * 100)}% of plays`} />
+							<Tile
+								label={t("Top genre")}
+								value={s.topGenre.name}
+								sub={t("{n}% of plays", { n: Math.round(s.topGenre.share * 100) })}
+							/>
 						)}
 						{s.skipRate !== undefined && s.plays > 0 && (
-							<Tile label="Skipped" value={`${Math.round(s.skipRate * 100)}%`} sub="of everything started" />
+							<Tile
+								label={t("Skipped")}
+								value={t("{n}%", { n: Math.round(s.skipRate * 100) })}
+								sub={t("of everything started")}
+							/>
 						)}
 					</div>
 				);
@@ -362,7 +374,7 @@ function ArtistGrid({ limit, genre, shelf }: { limit: number; genre?: string; sh
 		<Loaded
 			q={q}
 			empty={(d) => (genre ? !d.some((a) => a.genres?.includes(genre)) : d.length === 0)}
-			emptyText={genre ? `None of your top artists in this period are tagged ${genre}.` : <EmptyPeriod />}
+			emptyText={genre ? t("None of your top artists in this period are tagged {genre}.", { genre }) : <EmptyPeriod />}
 			skeleton={<div className="grid skeleton-row" />}
 		>
 			{(d) => {
@@ -450,13 +462,13 @@ function GenresMissing() {
 	const { providerId } = useApp();
 	const [busy, setBusy] = useState(false);
 	const [msg, setMsg] = useState<string | null>(null);
-	if (providerId !== "local") return <span>No genres for this period.</span>;
+	if (providerId !== "local") return <span>{t("No genres for this period.")}</span>;
 	const allowed = statsFmGenresAllowed();
 	return (
 		<span>
 			{allowed
-				? "Genres come from looking up your artists. "
-				: "Genres come from looking up your artists through stats.fm's public search. Only artist names are sent. "}
+				? t("Genres come from looking up your artists. ")
+				: t("Genres come from looking up your artists through stats.fm's public search. Only artist names are sent. ")}
 			<button
 				type="button"
 				className="link"
@@ -465,16 +477,20 @@ function GenresMissing() {
 					setBusy(true);
 					try {
 						const n = await enrichArtists();
-						setMsg(n ? `Found genres for ${num(n)} artists.` : "No new genres found.");
+						setMsg(
+							n
+								? tn(n, "Found genres for {n} artist.", "Found genres for {n} artists.", num(n))
+								: t("No new genres found."),
+						);
 						refreshAll();
 					} catch {
-						setMsg("The lookup didn't finish. Try again later.");
+						setMsg(t("The lookup didn't finish. Try again later."));
 					} finally {
 						setBusy(false);
 					}
 				}}
 			>
-				{busy ? "Looking up…" : allowed ? "Look up genres now" : "Look up with stats.fm"}
+				{busy ? t("Looking up…") : allowed ? t("Look up genres now") : t("Look up with stats.fm")}
 			</button>
 			{msg && <span className="block">{msg}</span>}
 		</span>
@@ -513,13 +529,15 @@ function RhythmNote() {
 	return (
 		<p className="note">
 			{r.widened
-				? `${PERIOD_LABELS[periodId]} is too short for a pattern. Showing the last 4 weeks instead.`
-				: `${PERIOD_LABELS[periodId]}, counted in plays.`}
+				? t("{period} is too short for a pattern. Showing the last 4 weeks instead.", {
+						period: PERIOD_LABELS[periodId],
+					})
+				: t("{period}, counted in plays.", { period: PERIOD_LABELS[periodId] })}
 		</p>
 	);
 }
 
-const playsText = (n: number) => `${num(n)} play${n === 1 ? "" : "s"}`;
+const playsText = (n: number) => tn(n, "{n} play", "{n} plays", num(n));
 
 function HourChart() {
 	const [h24] = useSetting("use24HourTime");
@@ -531,9 +549,9 @@ function HourChart() {
 		b ? `${playsText(b.counts[h])}${b.durationMs[h] ? `, ${duration(b.durationMs[h])}` : ""}` : "";
 	return (
 		<ChartFigure
-			title="Time of day"
-			summary={peak >= 0 && `Busiest at ${formatHour(peak, h24)}`}
-			head={["Hour", "Plays"]}
+			title={t("Time of day")}
+			summary={peak >= 0 && t("Busiest at {hour}", { hour: formatHour(peak, h24) })}
+			head={[t("Hour"), t("Plays")]}
 			rows={b?.counts.map((_, h) => [formatHour(h, h24), cell(h)])}
 		>
 			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<div className="skeleton chart" />}>
@@ -545,7 +563,7 @@ function HourChart() {
 							ticks={d.counts.map((_, h) => (h % 6 === 0 ? formatHour(h, h24) : ""))}
 							tip={(h) => `${formatHour(h, h24)}: ${cell(h)}`}
 						/>
-						{d.partial && <p className="note">Based on your most recent scrobbles only.</p>}
+						{d.partial && <p className="note">{t("Based on your most recent scrobbles only.")}</p>}
 					</>
 				)}
 			</Loaded>
@@ -562,21 +580,21 @@ function WeekdayChart() {
 		b ? `${playsText(b.counts[i])}${b.durationMs[i] ? `, ${duration(b.durationMs[i])}` : ""}` : "";
 	return (
 		<ChartFigure
-			title="Day of the week"
-			summary={peak >= 0 && `Busiest on ${WEEKDAYS[peak]}`}
-			head={["Day", "Plays"]}
-			rows={b?.counts.map((_, i) => [WEEKDAYS[i], cell(i)])}
+			title={t("Day of the week")}
+			summary={peak >= 0 && t("Busiest on {day}", { day: WEEKDAYS_LONG[peak] })}
+			head={[t("Day"), t("Plays")]}
+			rows={b?.counts.map((_, i) => [WEEKDAYS_LONG[i], cell(i)])}
 		>
 			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<div className="skeleton chart" />}>
 				{(d) => (
 					<>
 						<HBars
 							values={d.counts}
-							labels={WEEKDAYS.map((w) => w.slice(0, 3))}
+							labels={WEEKDAYS_SHORT}
 							value={(i) => num(d.counts[i])}
-							tip={(i) => `${WEEKDAYS[i]}: ${cell(i)}`}
+							tip={(i) => `${WEEKDAYS_LONG[i]}: ${cell(i)}`}
 						/>
-						{d.partial && <p className="note">Based on your most recent scrobbles only.</p>}
+						{d.partial && <p className="note">{t("Based on your most recent scrobbles only.")}</p>}
 					</>
 				)}
 			</Loaded>
@@ -619,7 +637,7 @@ function longestRun(days: DayCount[]): number {
 }
 
 const dayLabel = (date: string, opts: Intl.DateTimeFormatOptions) =>
-	new Date(`${date}T00:00`).toLocaleDateString("en", opts);
+	new Date(`${date}T00:00`).toLocaleDateString(LOCALE, opts);
 
 /**
  * 26 whole weeks, Monday on top, newest week on the right. Cells use the
@@ -631,7 +649,7 @@ function Calendar() {
 	return (
 		<div className="panel">
 			<div className="panel-head">
-				<h3>Last 26 weeks</h3>
+				<h3>{t("Last 26 weeks")}</h3>
 			</div>
 			<Loaded q={q} empty={isEmpty} skeleton={<div className="skeleton chart" />}>
 				{(days) => {
@@ -658,11 +676,11 @@ function Calendar() {
 										))}
 									</div>
 									<div className="cal-days" aria-hidden="true">
-										<span>Mon</span>
+										<span>{WEEKDAYS_SHORT[0]}</span>
 										<span />
-										<span>Wed</span>
+										<span>{WEEKDAYS_SHORT[2]}</span>
 										<span />
-										<span>Fri</span>
+										<span>{WEEKDAYS_SHORT[4]}</span>
 										<span />
 										<span />
 									</div>
@@ -678,45 +696,47 @@ function Calendar() {
 													className={`cal-cell${d.unknown ? " is-unknown" : ""}`}
 													data-level={d.unknown ? undefined : level(d.count, max)}
 													style={{ "--d": `${Math.round(dist * 32)}ms` } as React.CSSProperties}
-													title={d.unknown ? `${label}: not loaded` : `${label}: ${playsText(d.count)}`}
+													title={d.unknown ? t("{label}: not loaded", { label }) : `${label}: ${playsText(d.count)}`}
 												/>
 											);
 										})}
 									</Enter>
 								</div>
 								<span className="cal-legend" aria-hidden="true">
-									Less
+									{t("Less")}
 									{[0, 1, 2, 3, 4].map((l) => (
 										<span key={l} className="cal-cell" data-level={l} />
 									))}
-									More
+									{t("More")}
 								</span>
 							</CalScroll>
 							<dl className="cal-facts">
 								<div>
-									<dt>Days with music</dt>
+									<dt>{t("Days with music")}</dt>
 									<dd>
-										{num(active)} <small>of {num(days.length - unknown)}</small>
+										{num(active)} <small>{t("of {total}", { total: num(days.length - unknown) })}</small>
 									</dd>
 								</div>
 								<div>
-									<dt>Longest run</dt>
+									<dt>{t("Longest run")}</dt>
 									<dd>
-										{num(longestRun(days))} <small>days</small>
+										{num(longestRun(days))} <small>{t("days")}</small>
 									</dd>
 								</div>
 								{best && best.count > 0 && (
 									<div>
-										<dt>Biggest day</dt>
+										<dt>{t("Biggest day")}</dt>
 										<dd>
-											{num(best.count)} <small>plays</small>
+											{num(best.count)} <small>{t("plays")}</small>
 										</dd>
 										<dd className="cal-fact-sub">
 											{dayLabel(best.date, { weekday: "long", day: "numeric", month: "long" })}
 										</dd>
 									</div>
 								)}
-								{unknown > 0 && <p className="note">The oldest {num(unknown)} days aren't loaded from Last.fm.</p>}
+								{unknown > 0 && (
+									<p className="note">{t("The oldest {n} days aren't loaded from Last.fm.", { n: num(unknown) })}</p>
+								)}
 							</dl>
 						</div>
 					);
@@ -731,7 +751,7 @@ function Calendar() {
 function RecentList({ limit }: { limit: number }) {
 	const q = useRecent<RecentPlay[]>(limit);
 	return (
-		<Loaded q={q} empty={isEmpty} emptyText="Nothing played yet." skeleton={<div className="skeleton tall" />}>
+		<Loaded q={q} empty={isEmpty} emptyText={t("Nothing played yet.")} skeleton={<div className="skeleton tall" />}>
 			{(d) => (
 				<ol className="rows">
 					{d.map((p) => (
@@ -750,7 +770,7 @@ function RecentList({ limit }: { limit: number }) {
 								<span className="row-sub">{p.artistName}</span>
 							</span>
 							<span className="row-cell">
-								<SrOnly>played </SrOnly>
+								<SrOnly>{t("played ")}</SrOnly>
 								{ago(p.playedAt)}
 							</span>
 						</li>
@@ -790,13 +810,14 @@ function YearNotice() {
 	return (
 		<section className="notice is-year" aria-labelledby="year-title">
 			<span>
-				<strong id="year-title">Your {year} is ready.</strong> Walk your year as a trail, one slide at a time.
+				<strong id="year-title">{t("Your {year} is ready.", { year })}</strong>{" "}
+				{t("Walk your year as a trail, one slide at a time.")}
 			</span>
 			<span className="notice-actions">
 				<a className="btn" href="#/year">
-					Show my year
+					{t("Show my year")}
 				</a>
-				<button type="button" className="icon-btn" aria-label="Dismiss" onClick={close}>
+				<button type="button" className="icon-btn" aria-label={t("Dismiss")} onClick={close}>
 					<Icon name="close" size={18} />
 				</button>
 			</span>
@@ -818,7 +839,7 @@ function MonthNotice() {
 	const key = `${now.getFullYear()}-${now.getMonth()}`;
 	if (now.getDate() > 7 || dismissed === key || periodId === "last-month" || !provider.periods.includes("last-month"))
 		return null;
-	const month = new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleDateString("en", { month: "long" });
+	const month = new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleDateString(LOCALE, { month: "long" });
 	const close = () => {
 		try {
 			localStorage.setItem(RECAP_KEY, key);
@@ -828,7 +849,7 @@ function MonthNotice() {
 	return (
 		<section className="notice" aria-labelledby="recap-title">
 			<span>
-				<strong id="recap-title">{month} is done.</strong> See what you played most.
+				<strong id="recap-title">{t("{month} is done.", { month })}</strong> {t("See what you played most.")}
 			</span>
 			<span className="notice-actions">
 				<button
@@ -839,9 +860,9 @@ function MonthNotice() {
 						close();
 					}}
 				>
-					Show {month}
+					{t("Show {month}", { month })}
 				</button>
-				<button type="button" className="icon-btn" aria-label="Dismiss" onClick={close}>
+				<button type="button" className="icon-btn" aria-label={t("Dismiss")} onClick={close}>
 					<Icon name="close" size={18} />
 				</button>
 			</span>
@@ -854,7 +875,7 @@ function MonthNotice() {
 function HomeArtists() {
 	const q = useStat<TopArtist[]>("topArtists", { limit: SHELF });
 	return (
-		<Shelf title="Artists" more={moreIf(q.data, 4, "#/artists")}>
+		<Shelf title={t("Artists")} more={moreIf(q.data, 4, "#/artists")}>
 			<ArtistGrid limit={SHELF} shelf />
 		</Shelf>
 	);
@@ -862,7 +883,7 @@ function HomeArtists() {
 function HomeTracks() {
 	const q = useStat<TopTrack[]>("topTracks", { limit: 5 });
 	return (
-		<Shelf title="Tracks" more={moreIf(q.data, 5, "#/tracks")} aside={<RankSwitch />}>
+		<Shelf title={t("Tracks")} more={moreIf(q.data, 5, "#/tracks")} aside={<RankSwitch />}>
 			<TrackList limit={5} compact />
 		</Shelf>
 	);
@@ -871,7 +892,7 @@ function HomeAlbums() {
 	const q = useStat<TopAlbum[]>("topAlbums", { limit: SHELF });
 	if (!q.supported) return null;
 	return (
-		<Shelf title="Albums" more={moreIf(q.data, 4, "#/albums")}>
+		<Shelf title={t("Albums")} more={moreIf(q.data, 4, "#/albums")}>
 			<AlbumGrid limit={SHELF} shelf />
 		</Shelf>
 	);
@@ -880,7 +901,7 @@ function HomeGenres() {
 	const q = useStat<TopGenre[]>("topGenres", { limit: 8 });
 	if (!q.supported) return null;
 	return (
-		<Shelf title="Genres" more={moreIf(q.data, 8, "#/genres")}>
+		<Shelf title={t("Genres")} more={moreIf(q.data, 8, "#/genres")}>
 			<GenreGrid limit={8} />
 		</Shelf>
 	);
@@ -902,7 +923,7 @@ export function HomeView() {
 				<HomeGenres />
 				{hasRhythm && (
 					// "Show all" here leads to the page that adds the 26-week calendar.
-					<Shelf title="Listening times" more="#/times">
+					<Shelf title={t("Listening times")} more="#/times">
 						<RhythmNote />
 						<div className="two-col">
 							<HourChart />
@@ -910,7 +931,7 @@ export function HomeView() {
 						</div>
 					</Shelf>
 				)}
-				<Shelf title="History" more="#/history">
+				<Shelf title={t("History")} more="#/history">
 					<RecentList limit={5} />
 				</Shelf>
 			</div>
@@ -953,7 +974,7 @@ function Page({
 }
 
 export const TracksView = () => (
-	<Page title="Tracks" aside={<RankSwitch />}>
+	<Page title={t("Tracks")} aside={<RankSwitch />}>
 		<TrackList limit={50} />
 	</Page>
 );
@@ -977,9 +998,9 @@ function InkPanel() {
 	const start = tonesFor((q.data ?? []).map((g) => g.name));
 	const used = new Set<Tone>();
 	const tones = list.map((_, i) => {
-		const t = used.has(start[i]) ? (TONES.find((x) => !used.has(x)) ?? start[i]) : start[i];
-		used.add(t);
-		return t;
+		const tone = used.has(start[i]) ? (TONES.find((x) => !used.has(x)) ?? start[i]) : start[i];
+		used.add(tone);
+		return tone;
 	});
 	return <InkGenres items={list.map((g, i) => ({ name: g.name, share: g.share, tone: tones[i] }))} />;
 }
@@ -987,16 +1008,16 @@ function InkPanel() {
 export function ArtistsView({ genre }: { genre?: string }) {
 	if (genre)
 		return (
-			<Page title={genre} kicker="Artists tagged" titleIsName>
+			<Page title={genre} kicker={t("Artists tagged")} titleIsName>
 				<a className="back-link" href="#/artists">
 					<Icon name="back" size={16} />
-					All artists
+					{t("All artists")}
 				</a>
 				<ArtistGrid limit={50} genre={genre} />
 			</Page>
 		);
 	return (
-		<Page title="Artists" aside={<RankSwitch />}>
+		<Page title={t("Artists")} aside={<RankSwitch />}>
 			<OrbitPanel />
 			<ArtistGrid limit={50} />
 		</Page>
@@ -1011,11 +1032,9 @@ function Unavailable({ what }: { what: string }) {
 	const { provider } = useApp();
 	return (
 		<div className="empty-page">
-			<p>
-				{provider.name} doesn't share {what}.
-			</p>
+			<p>{t("{source} doesn't share {what}.", { source: provider.name, what })}</p>
 			<a className="btn-outline is-small" href="#/sources">
-				Choose another source
+				{t("Choose another source")}
 			</a>
 		</div>
 	);
@@ -1024,8 +1043,8 @@ function Unavailable({ what }: { what: string }) {
 export function AlbumsView() {
 	const ok = useSupports("topAlbums");
 	return (
-		<Page title="Albums" aside={ok && <RankSwitch />}>
-			{ok ? <AlbumGrid limit={50} /> : <Unavailable what="albums" />}
+		<Page title={t("Albums")} aside={ok && <RankSwitch />}>
+			{ok ? <AlbumGrid limit={50} /> : <Unavailable what={t("albums")} />}
 		</Page>
 	);
 }
@@ -1034,13 +1053,13 @@ export function AlbumsView() {
 function GenreHint() {
 	const q = useStat<TopGenre[]>("topGenres", { limit: 50 });
 	if (!q.data?.length) return null;
-	return <p className="note">Pick a genre to see its artists.</p>;
+	return <p className="note">{t("Pick a genre to see its artists.")}</p>;
 }
 
 export function GenresView() {
 	const ok = useSupports("topGenres");
 	return (
-		<Page title="Genres">
+		<Page title={t("Genres")}>
 			{ok ? (
 				<>
 					<InkPanel />
@@ -1048,7 +1067,7 @@ export function GenresView() {
 					<GenreGrid limit={50} />
 				</>
 			) : (
-				<Unavailable what="genres" />
+				<Unavailable what={t("genres")} />
 			)}
 		</Page>
 	);
@@ -1057,7 +1076,7 @@ export function GenresView() {
 export function TimesView() {
 	const ok = useSupports("hourly");
 	return (
-		<Page title="Listening times">
+		<Page title={t("Listening times")}>
 			{ok ? (
 				<>
 					<RhythmNote />
@@ -1068,14 +1087,14 @@ export function TimesView() {
 					<Calendar />
 				</>
 			) : (
-				<Unavailable what="listening times" />
+				<Unavailable what={t("listening times")} />
 			)}
 		</Page>
 	);
 }
 
 export const HistoryView = () => (
-	<Page title="History" kicker="Latest first">
+	<Page title={t("History")} kicker={t("Latest first")}>
 		<RecentList limit={50} />
 	</Page>
 );

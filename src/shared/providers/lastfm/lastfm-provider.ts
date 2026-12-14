@@ -7,6 +7,8 @@
  * scrobbles, capped so a big library doesn't fire hundreds of requests; the
  * result is marked partial when the cap is hit.
  */
+
+import { t } from "../../i18n/i18n";
 import { withSpotify } from "../../spotify/resolve";
 import { dateKey, PERIOD_IDS, weekdayIndex } from "../periods";
 import type { Buckets, DayCount, Provider, QueryArgs, RecentPlay } from "../types";
@@ -28,7 +30,7 @@ export const MAX_PAGES = 15;
 
 function cfg(): LastFmConfig {
 	const c = readLastFmConfig();
-	if (!c) throw new Error("Last.fm isn't connected");
+	if (!c) throw new Error(t("Last.fm isn't connected"));
 	return c;
 }
 

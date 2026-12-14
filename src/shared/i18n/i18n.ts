@@ -6,7 +6,7 @@
  * shows English instead of a key. Placeholders are {name}: t("{n} plays",
  * { n: "12" }). The language is fixed for a page load; switching it in
  * Sources reloads the page, so labels built at import time follow too.
- * scripts/check-i18n.mjs fails CI when a t("...") text has no German line.
+ * scripts/check-i18n.mjs fails CI when a text passed to t() has no German line.
  */
 import { IS_WEB } from "../constants/env";
 import { getSetting } from "../settings/registry";
@@ -35,4 +35,9 @@ export function t(text: string, vars?: Record<string, string | number>): string 
 /** "1 play" / "12 plays": one and other are English source texts with {n}. */
 export function tn(n: number, one: string, other: string, nText: string = String(n)): string {
 	return t(n === 1 ? one : other, { n: nText });
+}
+
+/** A label inside a sentence: "this month" in English, but German nouns keep their capital ("Dieser Monat"). */
+export function midSentence(label: string): string {
+	return LANG === "de" ? label : label.toLowerCase();
 }

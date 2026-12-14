@@ -10,6 +10,7 @@ import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { enrichArtists } from "../../shared/enrichment/artists";
+import { LANG, t, tn } from "../../shared/i18n/i18n";
 import { buildCsvExport, buildJsonExport, saveFile } from "../../shared/io/export";
 import { importFile } from "../../shared/io/import";
 import { HttpError } from "../../shared/net/http";
@@ -28,10 +29,10 @@ import { setMotionPref, useMotionPref } from "./fx";
 /** Same height whether it's the button or the badge, so the card head never jumps. */
 function UseButton({ id }: { id: ProviderId }) {
 	const { providerId, setProvider } = useApp();
-	if (providerId === id) return <span className="badge">Active</span>;
+	if (providerId === id) return <span className="badge">{t("Active")}</span>;
 	return (
 		<button type="button" className="btn-outline is-small" onClick={() => setProvider(id)}>
-			Use this source
+			{t("Use this source")}
 		</button>
 	);
 }
@@ -109,7 +110,7 @@ function ConfirmButton({
 				{label}
 			</button>
 			<button ref={cancel} type="button" className="btn-outline is-small" onClick={stop}>
-				Cancel
+				{t("Cancel")}
 			</button>
 		</fieldset>
 	);
@@ -179,7 +180,7 @@ export function Field({
 			)}
 			{error && (
 				<span id={`${id}-err`} className="field-error">
-					<SrOnly>Error: </SrOnly>
+					<SrOnly>{t("Error: ")}</SrOnly>
 					{error}
 				</span>
 			)}
@@ -209,7 +210,7 @@ function ListenBrainzCard({ focus }: { focus?: boolean }) {
 	};
 	const connect = async (e: React.FormEvent) => {
 		e.preventDefault();
-		if (!name.trim()) return fail("Enter your ListenBrainz username.");
+		if (!name.trim()) return fail(t("Enter your {source} username.", { source: "ListenBrainz" }));
 		setBusy(true);
 		setError(undefined);
 		try {
@@ -228,12 +229,12 @@ function ListenBrainzCard({ focus }: { focus?: boolean }) {
 			focus={focus}
 			description={
 				<>
-					Free and open. Reads your public ListenBrainz profile; only your username is sent.{" "}
+					{t("Free and open. Reads your public ListenBrainz profile; only your username is sent.")}{" "}
 					<a href="https://listenbrainz.org/settings/music-services/details/" target="_blank" rel="noreferrer noopener">
-						Connect Spotify to ListenBrainz
-						<SrOnly> (opens in a new tab)</SrOnly>
+						{t("Connect Spotify to ListenBrainz")}
+						<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 					</a>{" "}
-					and it records every play from then on.
+					{t("and it records every play from then on.")}
 				</>
 			}
 			head={cfg && <UseButton id="listenbrainz" />}
@@ -241,19 +242,19 @@ function ListenBrainzCard({ focus }: { focus?: boolean }) {
 			{cfg ? (
 				<div className="source-row">
 					<span>
-						Connected as <strong>@{cfg.username}</strong>
+						{t("Connected as")} <strong>@{cfg.username}</strong>
 					</span>
 					<ConfirmButton
-						label="Disconnect"
-						confirm="Disconnect ListenBrainz?"
+						label={t("Disconnect")}
+						confirm={t("Disconnect {source}?", { source: "ListenBrainz" })}
 						onConfirm={() => disconnect("listenbrainz")}
 					/>
 				</div>
 			) : (
 				<form className="source-form" onSubmit={connect} noValidate>
 					<Field
-						label="ListenBrainz username"
-						hint="As in listenbrainz.org/user/your-name"
+						label={t("{source} username", { source: "ListenBrainz" })}
+						hint={t("As in listenbrainz.org/user/your-name")}
 						error={error}
 						inputRef={field}
 						autoComplete="username"
@@ -261,7 +262,7 @@ function ListenBrainzCard({ focus }: { focus?: boolean }) {
 						onChange={(e) => setName(e.target.value)}
 					/>
 					<button type="submit" className="btn" disabled={busy}>
-						{busy ? <Busy text="Checking" /> : "Connect"}
+						{busy ? <Busy text={t("Checking")} /> : t("Connect")}
 					</button>
 				</form>
 			)}
@@ -282,7 +283,7 @@ function StatsFmCard({ focus }: { focus?: boolean }) {
 	};
 	const connect = async (e: React.FormEvent) => {
 		e.preventDefault();
-		if (!name.trim()) return fail("Enter your stats.fm username.");
+		if (!name.trim()) return fail(t("Enter your {source} username.", { source: "stats.fm" }));
 		setBusy(true);
 		setError(undefined);
 		try {
@@ -293,7 +294,7 @@ function StatsFmCard({ focus }: { focus?: boolean }) {
 			// Say what went wrong in this form's words, not the server's.
 			fail(
 				err instanceof HttpError && err.kind === "not-found"
-					? "There's no public stats.fm profile with that name. Check the spelling."
+					? t("There's no public {source} profile with that name. Check the spelling.", { source: "stats.fm" })
 					: errorText(err),
 			);
 		} finally {
@@ -304,22 +305,28 @@ function StatsFmCard({ focus }: { focus?: boolean }) {
 		<Card
 			title="stats.fm"
 			focus={focus}
-			description="Reads your public stats.fm profile. Only your username is sent. Plus accounts also get play counts per track and ranking by time."
+			description={t(
+				"Reads your public stats.fm profile. Only your username is sent. Plus accounts also get play counts per track and ranking by time.",
+			)}
 			head={cfg && <UseButton id="statsfm" />}
 		>
 			{cfg ? (
 				<div className="source-row">
 					<span>
-						Connected as <strong>@{cfg.username}</strong>
-						<span className="muted"> · {cfg.isPlus ? "Plus" : "Free"}</span>
+						{t("Connected as")} <strong>@{cfg.username}</strong>
+						<span className="muted"> · {cfg.isPlus ? "Plus" : t("Free")}</span>
 					</span>
-					<ConfirmButton label="Disconnect" confirm="Disconnect stats.fm?" onConfirm={() => disconnect("statsfm")} />
+					<ConfirmButton
+						label={t("Disconnect")}
+						confirm={t("Disconnect {source}?", { source: "stats.fm" })}
+						onConfirm={() => disconnect("statsfm")}
+					/>
 				</div>
 			) : (
 				<form className="source-form" onSubmit={connect} noValidate>
 					<Field
-						label="stats.fm username"
-						hint="For example your-name, or a link like stats.fm/your-name"
+						label={t("{source} username", { source: "stats.fm" })}
+						hint={t("For example your-name, or a link like stats.fm/your-name")}
 						error={error}
 						inputRef={field}
 						autoComplete="username"
@@ -327,7 +334,7 @@ function StatsFmCard({ focus }: { focus?: boolean }) {
 						onChange={(e) => setName(e.target.value)}
 					/>
 					<button type="submit" className="btn" disabled={busy}>
-						{busy ? <Busy text="Checking" /> : "Connect"}
+						{busy ? <Busy text={t("Checking")} /> : t("Connect")}
 					</button>
 				</form>
 			)}
@@ -347,8 +354,8 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 	const connect = async (e: React.FormEvent) => {
 		e.preventDefault();
 		const next: { name?: string; key?: string } = {};
-		if (!name.trim()) next.name = "Enter your Last.fm username.";
-		if (!key.trim()) next.key = "Enter your Last.fm API key.";
+		if (!name.trim()) next.name = t("Enter your {source} username.", { source: "Last.fm" });
+		if (!key.trim()) next.key = t("Enter your Last.fm API key.");
 		setErrors(next);
 		if (next.name) return nameRef.current?.focus();
 		if (next.key) return keyRef.current?.focus();
@@ -378,12 +385,12 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 			focus={focus}
 			description={
 				<>
-					Needs your username and your own API key from{" "}
+					{t("Needs your username and your own API key from")}{" "}
 					<a href="https://www.last.fm/api/account/create" target="_blank" rel="noreferrer noopener">
 						last.fm/api
-						<SrOnly> (opens in a new tab)</SrOnly>
+						<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 					</a>
-					. Last.fm doesn't record listening time, so lists rank by plays.
+					{t(". Last.fm doesn't record listening time, so lists rank by plays.")}
 				</>
 			}
 			head={cfg && <UseButton id="lastfm" />}
@@ -391,15 +398,19 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 			{cfg ? (
 				<div className="source-row">
 					<span>
-						Connected as <strong>@{cfg.username}</strong>
+						{t("Connected as")} <strong>@{cfg.username}</strong>
 					</span>
-					<ConfirmButton label="Disconnect" confirm="Disconnect Last.fm?" onConfirm={() => disconnect("lastfm")} />
+					<ConfirmButton
+						label={t("Disconnect")}
+						confirm={t("Disconnect {source}?", { source: "Last.fm" })}
+						onConfirm={() => disconnect("lastfm")}
+					/>
 				</div>
 			) : (
 				<form className="source-form" onSubmit={connect} noValidate>
 					<Field
-						label="Last.fm username"
-						hint="As in last.fm/user/your-name"
+						label={t("{source} username", { source: "Last.fm" })}
+						hint={t("As in last.fm/user/your-name")}
 						error={errors.name}
 						inputRef={nameRef}
 						autoComplete="username"
@@ -407,8 +418,8 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 						onChange={(e) => setName(e.target.value)}
 					/>
 					<Field
-						label="API key"
-						hint="32 letters and numbers"
+						label={t("API key")}
+						hint={t("32 letters and numbers")}
 						error={errors.key}
 						inputRef={keyRef}
 						type="password"
@@ -417,7 +428,7 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 						onChange={(e) => setKey(e.target.value)}
 					/>
 					<button type="submit" className="btn" disabled={busy}>
-						{busy ? <Busy text="Checking" /> : "Connect"}
+						{busy ? <Busy text={t("Checking")} /> : t("Connect")}
 					</button>
 				</form>
 			)}
@@ -441,12 +452,16 @@ export function useImport(onChange?: () => void) {
 		try {
 			const r = await importFile(file);
 			if (r.imported === 0 && r.duplicates === 0) {
-				setMsg({ ok: false, text: `No plays found in ${file.name}. Pick the zip from Spotify or a backup file.` });
+				setMsg({
+					ok: false,
+					text: t("No plays found in {file}. Pick the zip from Spotify or a backup file.", { file: file.name }),
+				});
 				return false;
 			}
-			const parts = [`Added ${num(r.imported)} plays`];
-			if (r.duplicates) parts.push(`${num(r.duplicates)} were already there`);
-			if (r.errors) parts.push(`${num(r.errors)} couldn't be read`);
+			const parts = [tn(r.imported, "Added {n} play", "Added {n} plays", num(r.imported))];
+			if (r.duplicates)
+				parts.push(tn(r.duplicates, "{n} was already there", "{n} were already there", num(r.duplicates)));
+			if (r.errors) parts.push(tn(r.errors, "{n} couldn't be read", "{n} couldn't be read", num(r.errors)));
 			setMsg({ ok: true, text: `${parts.join(". ")}.` });
 			if (
 				r.imported > 0 &&
@@ -478,7 +493,7 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 	};
 	return (
 		<Card
-			title="Spotify export"
+			title={t("Spotify export")}
 			focus={focus}
 			className={over ? "is-drop" : undefined}
 			head={(count ?? 0) > 0 && <UseButton id="local" />}
@@ -497,15 +512,15 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 		>
 			<ol className="steps">
 				<li>
-					Request your <strong>Extended streaming history</strong> on{" "}
+					{t("Request your")} <strong>{t("Extended streaming history")}</strong> {t("on")}{" "}
 					<a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noreferrer noopener">
-						Spotify's privacy page
-						<SrOnly> (opens in a new tab)</SrOnly>
+						{t("Spotify's privacy page")}
+						<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 					</a>
 					.
 				</li>
-				<li>Wait for Spotify's email. It can take a few days.</li>
-				<li>Import the zip here. A backup from the Listening Stats desktop app works too.</li>
+				<li>{t("Wait for Spotify's email. It can take a few days.")}</li>
+				<li>{t("Import the zip here. A backup from the Listening Stats desktop app works too.")}</li>
 			</ol>
 			<div className="drop-zone">
 				<input
@@ -518,13 +533,17 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 					onChange={(e) => void pick(e.target.files?.[0])}
 				/>
 				<button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
-					{busy ? <Busy text="Importing" /> : "Choose a zip, JSON or CSV file"}
+					{busy ? <Busy text={t("Importing")} /> : t("Choose a zip, JSON or CSV file")}
 				</button>
-				<span className="muted">or drop it here</span>
+				<span className="muted">{t("or drop it here")}</span>
 			</div>
-			{busy && <Progress label="Reading your file. Big exports can take a minute." />}
+			{busy && <Progress label={t("Reading your file. Big exports can take a minute.")} />}
 			<p className="muted small">
-				{count === null ? "Counting…" : count ? `${num(count)} plays in this browser.` : "Nothing imported yet."}
+				{count === null
+					? t("Counting…")
+					: count
+						? tn(count, "{n} play in this browser.", "{n} plays in this browser.", num(count))
+						: t("Nothing imported yet.")}
 			</p>
 			<p className={msg ? `note ${msg.ok ? "is-ok" : "is-error"}` : "sr-only"} role="status">
 				{msg?.text}
@@ -578,27 +597,28 @@ function Options() {
 	const [genres, setGenres] = useSetting("genresViaStatsFm");
 	const [h24, setH24] = useSetting("use24HourTime");
 	const [weekStart, setWeekStart] = useSetting("weekStart");
+	const [language, setLanguage] = useSetting("language");
 	const forced = isConnected("statsfm");
 	const [motion, systemReduced] = useMotionPref();
 	return (
-		<Card title="Options">
+		<Card title={t("Options")}>
 			<SwitchRow
-				label="Animations"
+				label={t("Animations")}
 				hint={
 					systemReduced
-						? "Off, because your system asks for reduced motion."
-						: "Charts and numbers move in once. Off shows everything right away."
+						? t("Off, because your system asks for reduced motion.")
+						: t("Charts and numbers move in once. Off shows everything right away.")
 				}
 				checked={motion && !systemReduced}
 				disabled={systemReduced}
 				onChange={setMotionPref}
 			/>
 			<SwitchRow
-				label="Look up genres for your Spotify export"
+				label={t("Look up genres for your Spotify export")}
 				hint={
 					forced
-						? "On, because stats.fm is connected."
-						: "Sends artist names, never your account, to stats.fm's public search."
+						? t("On, because stats.fm is connected.")
+						: t("Sends artist names, never your account, to stats.fm's public search.")
 				}
 				checked={genres || forced}
 				disabled={forced}
@@ -608,21 +628,46 @@ function Options() {
 				}}
 			/>
 			<SwitchRow
-				label="24-hour clock"
-				hint={h24 ? "Hours read 18:00." : "Hours read 6 pm."}
-				checked={h24}
+				label={t("24-hour clock")}
+				hint={
+					LANG === "de"
+						? t("German always uses the 24-hour clock.")
+						: h24
+							? t("Hours read 18:00.")
+							: t("Hours read 6 pm.")
+				}
+				checked={h24 || LANG === "de"}
+				disabled={LANG === "de"}
 				onChange={setH24}
 			/>
 			<div className="option">
 				<Choice
 					variant="segmented"
-					legend="Week starts on"
+					legend={t("Language")}
+					className="is-row"
+					value={language}
+					onChange={(v) => {
+						setLanguage(v);
+						// Every text is picked once at start, so a reload shows the new language everywhere at once.
+						location.reload();
+					}}
+					options={[
+						{ value: "auto", label: t("Automatic") },
+						{ value: "en", label: "English" },
+						{ value: "de", label: "Deutsch" },
+					]}
+				/>
+			</div>
+			<div className="option">
+				<Choice
+					variant="segmented"
+					legend={t("Week starts on")}
 					className="is-row"
 					value={weekStart}
 					onChange={setWeekStart}
 					options={[
-						{ value: "monday", label: "Monday" },
-						{ value: "sunday", label: "Sunday" },
+						{ value: "monday", label: t("Monday") },
+						{ value: "sunday", label: t("Sunday") },
 					]}
 				/>
 			</div>
@@ -634,9 +679,9 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 	const [msg, setMsg] = useState<string>();
 	const date = new Date().toISOString().slice(0, 10);
 	return (
-		<Card title="Your data" description="Everything is stored in this browser only.">
+		<Card title={t("Your data")} description={t("Everything is stored in this browser only.")}>
 			<div className="source-row">
-				<span className="muted">Download your imported plays.</span>
+				<span className="muted">{t("Download your imported plays.")}</span>
 				<span className="button-row">
 					<button
 						type="button"
@@ -646,7 +691,7 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 							saveFile(JSON.stringify(await buildJsonExport()), `soundtrail-backup-${date}.json`, "application/json")
 						}
 					>
-						Backup (JSON)
+						{t("Backup (JSON)")}
 					</button>
 					<button
 						type="button"
@@ -654,36 +699,38 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 						disabled={!count}
 						onClick={async () => saveFile(await buildCsvExport(), `soundtrail-plays-${date}.csv`, "text/csv")}
 					>
-						Spreadsheet (CSV)
+						{t("Spreadsheet (CSV)")}
 					</button>
 				</span>
 			</div>
 			<div className="danger-zone">
 				<div className="source-row">
 					<span>
-						Delete Spotify export
-						<span className="muted small block">Removes imported plays. Connected accounts stay.</span>
+						{t("Delete Spotify export")}
+						<span className="muted small block">{t("Removes imported plays. Connected accounts stay.")}</span>
 					</span>
 					<ConfirmButton
-						label="Delete"
-						confirm="Delete all imported plays from this browser?"
+						label={t("Delete")}
+						confirm={t("Delete all imported plays from this browser?")}
 						disabled={!count}
 						onConfirm={async () => {
 							await clearPlayEvents();
 							refreshAll();
 							onChange();
-							setMsg("Imported plays deleted.");
+							setMsg(t("Imported plays deleted."));
 						}}
 					/>
 				</div>
 				<div className="source-row">
 					<span>
-						Reset Soundtrail
-						<span className="muted small block">Removes plays, connected accounts and settings from this browser.</span>
+						{t("Reset Soundtrail")}
+						<span className="muted small block">
+							{t("Removes plays, connected accounts and settings from this browser.")}
+						</span>
 					</span>
 					<ConfirmButton
-						label="Reset"
-						confirm="Delete all plays, accounts and settings in this browser?"
+						label={t("Reset")}
+						confirm={t("Delete all plays, accounts and settings in this browser?")}
 						onConfirm={async () => {
 							await wipeEverything();
 							location.hash = "";
@@ -717,10 +764,10 @@ export function SourcesView({ focus }: { focus?: string }) {
 			<header className="page-head">
 				<h1 className="page-title">
 					<span className="kicker">
-						Where your stats come from
+						{t("Where your stats come from")}
 						<SrOnly>: </SrOnly>
 					</span>
-					Sources
+					{t("Sources")}
 				</h1>
 			</header>
 			<div className="content sources">

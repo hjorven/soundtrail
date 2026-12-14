@@ -11,6 +11,8 @@
  */
 import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from "react";
 import { useApp } from "../../app/state";
+import { midSentence, t, tn } from "../../shared/i18n/i18n";
+
 import { HttpError } from "../../shared/net/http";
 import { isValidLbUsername, type LbArtistsPayload, lbGet, statsPath } from "../../shared/providers/listenbrainz/client";
 import { PERIOD_LABELS, type PeriodId } from "../../shared/providers/periods";
@@ -20,6 +22,8 @@ import { Busy, Icon, SrOnly } from "./components";
 import { errorText, useStat } from "./data";
 import { Roll, useMotion } from "./fx";
 import { Field } from "./sources";
+
+const COPY_FAILED = t("Couldn't copy. Select the link below and copy it yourself.");
 
 const STORE = "soundtrail:compare-with";
 
@@ -64,12 +68,16 @@ async function lbTaste(name: string, period: PeriodId): Promise<Taste> {
 	const r = await lbGet<LbArtistsPayload>(statsPath(name, "artists"), { range: LB_RANGE[p], count: 50 }).catch(
 		(err) => {
 			// errorText would point to Sources, which is about your own account.
-			if (err instanceof HttpError && err.kind === "not-found") throw new Error(`No ListenBrainz user called ${name}.`);
+			if (err instanceof HttpError && err.kind === "not-found")
+				throw new Error(t("No ListenBrainz user called {name}.", { name }));
 			throw err;
 		},
 	);
 	const artists = (r?.payload.artists ?? []).map((a) => [a.artist_name, a.listen_count] as [string, number]);
-	if (!artists.length) throw new Error(`ListenBrainz has no ${PERIOD_LABELS[p].toLowerCase()} stats for ${name} yet.`);
+	if (!artists.length)
+		throw new Error(
+			t("ListenBrainz has no {period} stats for {name} yet.", { period: midSentence(PERIOD_LABELS[p]), name }),
+		);
 	return { name, period: p, artists, genres: [] };
 }
 
@@ -132,20 +140,20 @@ export function CompareView({ connected, code }: { connected: boolean; code: str
 				<div>
 					<h1 className="page-title">
 						<span className="kicker">
-							With a friend
+							{t("With a friend")}
 							<SrOnly>: </SrOnly>
 						</span>
-						<span>Compare</span>
+						<span>{t("Compare")}</span>
 					</h1>
 					<p className="muted cmp-lead">
-						See how close your listening is to a friend's. Everything stays in your two browsers.
+						{t("See how close your listening is to a friend's. Everything stays in your two browsers.")}
 					</p>
 				</div>
 			</header>
 			<div className="content compare">
 				{badLink && (
 					<p className="note is-error" role="alert">
-						This compare link is broken or cut off. Ask for it again, and paste all of it.
+						{t("This compare link is broken or cut off. Ask for it again, and paste all of it.")}
 					</p>
 				)}
 				{!connected ? (
@@ -173,18 +181,22 @@ export function CompareView({ connected, code }: { connected: boolean; code: str
 function NotConnected({ friend, onDemo }: { friend: Taste | null; onDemo: () => void }) {
 	return (
 		<section className="panel cmp-panel">
-			<h2>{friend ? `${friend.name ?? "A friend"} sent you their listening` : "Bring yours first"}</h2>
+			<h2>
+				{friend ? t("{name} sent you their listening", { name: friend.name ?? t("A friend") }) : t("Bring yours first")}
+			</h2>
 			<p className="muted">
 				{friend
-					? "Connect your own listening to see how close you are. The link is remembered, so you can come back here after."
-					: "Connect your listening, then send your link to a friend or enter their ListenBrainz name."}
+					? t(
+							"Connect your own listening to see how close you are. The link is remembered, so you can come back here after.",
+						)
+					: t("Connect your listening, then send your link to a friend or enter their ListenBrainz name.")}
 			</p>
 			<div className="cmp-actions">
 				<a className="btn" href="#/sources">
-					Connect my listening
+					{t("Connect my listening")}
 				</a>
 				<button type="button" className="btn-outline" onClick={onDemo}>
-					Try it with sample data
+					{t("Try it with sample data")}
 				</button>
 			</div>
 		</section>
@@ -198,7 +210,7 @@ function Result({ friend, onForget }: { friend: Taste; onForget: () => void }) {
 	const motion = useMotion();
 	const artists = useStat<TopArtist[]>("topArtists", { limit: 50 });
 	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
-	const them = friend.name ?? "Your friend";
+	const them = friend.name ?? t("Your friend");
 
 	const result = useMemo(() => {
 		if (!artists.data) return null;
@@ -209,11 +221,11 @@ function Result({ friend, onForget }: { friend: Taste; onForget: () => void }) {
 	if (!result)
 		return (
 			<p className="note">
-				<Busy text="Comparing" />
+				<Busy text={t("Comparing")} />
 			</p>
 		);
 	if (!artists.data?.length)
-		return <p className="note">No plays in this period yet. Pick a wider period above to compare.</p>;
+		return <p className="note">{t("No plays in this period yet. Pick a wider period above to compare.")}</p>;
 
 	const pct = Math.round(result.match * 100);
 	// Ring centres: touching-apart at 0%, on top of each other at 100%.
@@ -242,25 +254,32 @@ function Result({ friend, onForget }: { friend: Taste; onForget: () => void }) {
 				<div className="cmp-score">
 					<p id="cmp-score" className="cmp-pct">
 						<Roll text={`${pct}%`} />
-						<SrOnly> taste match with {them}</SrOnly>
+						<SrOnly>{t(" taste match with {name}", { name: them })}</SrOnly>
 					</p>
 					<p className="cmp-words">{matchWords(result.match)}</p>
 					<p className="muted small">
-						Your {PERIOD_LABELS[periodId].toLowerCase()} next to {them}'s {PERIOD_LABELS[friend.period].toLowerCase()}
-						{result.sharedGenres.length ? `, ${result.sharedGenres.length} genres in common` : ""}.
+						{t("Your {mine} next to {name}'s {theirs}", {
+							mine: midSentence(PERIOD_LABELS[periodId]),
+							name: them,
+							theirs: midSentence(PERIOD_LABELS[friend.period]),
+						})}
+						{result.sharedGenres.length
+							? tn(result.sharedGenres.length, ", {n} genre in common", ", {n} genres in common")
+							: ""}
+						.
 					</p>
 				</div>
 			</div>
 
 			{result.shared.length > 0 && (
 				<div className="cmp-block">
-					<h2>You both play</h2>
+					<h2>{t("You both play")}</h2>
 					<ol className="cmp-shared">
 						{result.shared.slice(0, 10).map((s) => (
 							<li key={s.name}>
 								<span className="cmp-name">{s.name}</span>
 								<span className="muted small">
-									your #{s.mine} · {them}'s #{s.theirs}
+									{t("your #{mine} · {name}'s #{theirs}", { mine: s.mine, name: them, theirs: s.theirs })}
 								</span>
 							</li>
 						))}
@@ -271,7 +290,7 @@ function Result({ friend, onForget }: { friend: Taste; onForget: () => void }) {
 				<div className="cmp-only">
 					{result.onlyMine.length > 0 && (
 						<div className="cmp-block">
-							<h2>Only you</h2>
+							<h2>{t("Only you")}</h2>
 							<ul className="cmp-list">
 								{result.onlyMine.slice(0, 5).map((n) => (
 									<li key={n}>{n}</li>
@@ -281,8 +300,8 @@ function Result({ friend, onForget }: { friend: Taste; onForget: () => void }) {
 					)}
 					{result.onlyTheirs.length > 0 && (
 						<div className="cmp-block">
-							<h2>Only {them}</h2>
-							<p className="muted small">Something to try.</p>
+							<h2>{friend.name ? t("Only {name}", { name: friend.name }) : t("Only them")}</h2>
+							<p className="muted small">{t("Something to try.")}</p>
 							<ul className="cmp-list">
 								{result.onlyTheirs.slice(0, 5).map((n) => (
 									<li key={n}>{n}</li>
@@ -294,12 +313,12 @@ function Result({ friend, onForget }: { friend: Taste; onForget: () => void }) {
 			)}
 			{result.sharedGenres.length > 0 && (
 				<p className="cmp-genres">
-					<span className="muted">Genres you share: </span>
+					<span className="muted">{t("Genres you share: ")}</span>
 					{result.sharedGenres.join(", ")}
 				</p>
 			)}
 			<button type="button" className="btn-outline" onClick={onForget}>
-				Compare with someone else
+				{t("Compare with someone else")}
 			</button>
 		</section>
 	);
@@ -323,14 +342,14 @@ function SendLink({ periodId }: { periodId: PeriodId }) {
 	const copy = async () => {
 		try {
 			await navigator.clipboard.writeText(url);
-			setStatus("Link copied. Send it to a friend.");
+			setStatus(t("Link copied. Send it to a friend."));
 		} catch {
-			setStatus("Couldn't copy. Select the link below and copy it yourself.");
+			setStatus(COPY_FAILED);
 		}
 	};
 	const share = async () => {
 		try {
-			await navigator.share({ title: "Compare our listening", text: "How close is our music? Open this:", url });
+			await navigator.share({ title: t("Compare our listening"), text: t("How close is our music? Open this:"), url });
 		} catch {
 			// Closed the share sheet: nothing to say.
 		}
@@ -338,14 +357,15 @@ function SendLink({ periodId }: { periodId: PeriodId }) {
 
 	return (
 		<section className="panel cmp-panel">
-			<h2>Send your link</h2>
+			<h2>{t("Send your link")}</h2>
 			<p className="muted small">
-				It holds your top 50 artists for {PERIOD_LABELS[periodId].toLowerCase()} and nothing else. Whoever opens it sees
-				how close you are.
+				{t("It holds your top 50 artists for {period} and nothing else. Whoever opens it sees how close you are.", {
+					period: midSentence(PERIOD_LABELS[periodId]),
+				})}
 			</p>
 			<Field
-				label="Your name (optional)"
-				hint="Shown to your friend"
+				label={t("Your name (optional)")}
+				hint={t("Shown to your friend")}
 				maxLength={MAX_NAME}
 				value={name}
 				onChange={(e) => setName(e.target.value)}
@@ -353,25 +373,27 @@ function SendLink({ periodId }: { periodId: PeriodId }) {
 			/>
 			<div className="cmp-actions">
 				<button type="button" className="btn" disabled={!ready} onClick={() => void copy()}>
-					Copy link
+					{t("Copy link")}
 				</button>
 				{canShare && (
 					<button type="button" className="btn-outline" disabled={!ready} onClick={() => void share()}>
 						<Icon name="share" size={18} />
-						Share
+						{t("Share")}
 					</button>
 				)}
 			</div>
-			{!ready && artists.data && <p className="note">No artists in this period yet. Pick a wider period above.</p>}
+			{!ready && artists.data && (
+				<p className="note">{t("No artists in this period yet. Pick a wider period above.")}</p>
+			)}
 			<p className="note is-ok" aria-live="polite">
 				{status}
 			</p>
-			{status.startsWith("Couldn't") && (
+			{status === COPY_FAILED && (
 				<input
 					className="cmp-url"
 					readOnly
 					value={url}
-					aria-label="Your compare link"
+					aria-label={t("Your compare link")}
 					onFocus={(e) => e.target.select()}
 				/>
 			)}
@@ -387,13 +409,13 @@ function WithListenBrainz({ periodId, onTaste }: { periodId: PeriodId; onTaste: 
 	const submit = async (e: FormEvent) => {
 		e.preventDefault();
 		const name = lbName(input);
-		if (!isValidLbUsername(name)) return setError("Enter a ListenBrainz username or profile link.");
+		if (!isValidLbUsername(name)) return setError(t("Enter a ListenBrainz username or profile link."));
 		setError(undefined);
 		setDone("");
 		setBusy(true);
 		try {
 			onTaste(await lbTaste(name, periodId));
-			setDone(`Compared with ${name}. The result is at the top of the page.`);
+			setDone(t("Compared with {name}. The result is at the top of the page.", { name }));
 			window.scrollTo({ top: 0 });
 		} catch (err) {
 			setError(errorText(err));
@@ -403,12 +425,12 @@ function WithListenBrainz({ periodId, onTaste }: { periodId: PeriodId; onTaste: 
 	};
 	return (
 		<section className="panel cmp-panel">
-			<h2>Or a ListenBrainz user</h2>
-			<p className="muted small">Their public stats, read straight from ListenBrainz.</p>
+			<h2>{t("Or a ListenBrainz user")}</h2>
+			<p className="muted small">{t("Their public stats, read straight from ListenBrainz.")}</p>
 			<form onSubmit={(e) => void submit(e)} noValidate>
 				<Field
-					label="ListenBrainz username"
-					hint="As in listenbrainz.org/user/their-name"
+					label={t("{source} username", { source: "ListenBrainz" })}
+					hint={t("As in listenbrainz.org/user/their-name")}
 					error={error}
 					value={input}
 					disabled={busy}
@@ -418,7 +440,7 @@ function WithListenBrainz({ periodId, onTaste }: { periodId: PeriodId; onTaste: 
 					}}
 				/>
 				<button type="submit" className="btn" disabled={busy}>
-					{busy ? <Busy text="Loading" /> : "Compare"}
+					{busy ? <Busy text={t("Loading")} /> : t("Compare")}
 				</button>
 			</form>
 			<p className="note is-ok" aria-live="polite">

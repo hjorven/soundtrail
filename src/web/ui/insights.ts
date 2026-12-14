@@ -3,9 +3,10 @@
  * warm, numbers do the bragging. Each rule only speaks when its numbers are
  * there; nothing is guessed.
  */
+
+import { t } from "../../shared/i18n/i18n";
 import type { Buckets, Summary, TopArtist } from "../../shared/providers/types";
 import { num } from "./components";
-import { t } from "../../shared/i18n/i18n";
 
 export interface ListenerType {
 	/** "The Night Owl": the type as a title. */

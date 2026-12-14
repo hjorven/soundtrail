@@ -4,6 +4,7 @@
  * every response goes through `lfmCall`.
  */
 import { V2_KEYS } from "../../constants/storage-keys";
+import { t } from "../../i18n/i18n";
 import { getJson, HttpError } from "../../net/http";
 
 const BASE = "https://ws.audioscrobbler.com/2.0/";
@@ -46,8 +47,10 @@ const ERR_NOT_FOUND = 6;
 const ERR_RATE = 29;
 
 // Since 1 Dec 2026 Last.fm only accepts keys whose owner has Pro, so a valid key can be rejected too
-const KEY_REJECTED =
-	"Last.fm didn't accept the API key. Since 1 December, keys only work if the account that owns them has Last.fm Pro.";
+const KEY_REJECTED = () =>
+	t(
+		"Last.fm didn't accept the API key. Since 1 December, keys only work if the account that owns them has Last.fm Pro.",
+	);
 
 /**
  * Last.fm sends rate limits as HTTP 200 with an error code. Reported as a
@@ -55,7 +58,7 @@ const KEY_REJECTED =
  */
 const rateLimited = (body: unknown) =>
 	(body as { error?: unknown } | null)?.error === ERR_RATE
-		? new HttpError("rate-limited", "Last.fm asked us to slow down")
+		? new HttpError("rate-limited", t("Last.fm asked us to slow down"))
 		: null;
 
 // A handful of calls at a time across all widgets: Last.fm allows about 5 a second per key.
@@ -91,14 +94,14 @@ export async function lfmCall<T>(
 		body = await limited(() => getJson(`${BASE}?${qs}`, { signal, bodyError: rateLimited }));
 	} catch (e) {
 		// 403 from Last.fm = bad key; give the user something to act on
-		if (e instanceof HttpError && e.kind === "auth") throw new HttpError("auth", KEY_REJECTED, e.status);
+		if (e instanceof HttpError && e.kind === "auth") throw new HttpError("auth", KEY_REJECTED(), e.status);
 		throw e;
 	}
 	if (typeof body?.error === "number") {
-		if (body.error === ERR_INVALID_KEY || body.error === ERR_SUSPENDED_KEY) throw new HttpError("auth", KEY_REJECTED);
-		if (body.error === ERR_NOT_FOUND) throw new HttpError("not-found", "Last.fm doesn't know that user");
-		if (body.error === ERR_RATE) throw new HttpError("rate-limited", "Last.fm asked us to slow down");
-		throw new HttpError("server", `Last.fm error ${body.error}`);
+		if (body.error === ERR_INVALID_KEY || body.error === ERR_SUSPENDED_KEY) throw new HttpError("auth", KEY_REJECTED());
+		if (body.error === ERR_NOT_FOUND) throw new HttpError("not-found", t("Last.fm doesn't know that user"));
+		if (body.error === ERR_RATE) throw new HttpError("rate-limited", t("Last.fm asked us to slow down"));
+		throw new HttpError("server", t("Last.fm error {code}", { code: body.error }));
 	}
 	return body;
 }

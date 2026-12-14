@@ -5,11 +5,11 @@
  */
 import { Component, type CSSProperties, type ReactNode, useId, useState } from "react";
 import { formatDelta, formatHour } from "../../app/format";
+import { LOCALE, midSentence, t } from "../../shared/i18n/i18n";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { errorText, type Query, spotifyHref, toneOf, useReportBusy } from "./data";
 import { Enter } from "./fx";
-import { LOCALE, t } from "../../shared/i18n/i18n";
 
 // Numbers follow the UI language, not the browser locale, so "1,660" never mixes with German text or "1.660" with English.
 const nf = new Intl.NumberFormat(LOCALE);
@@ -249,8 +249,8 @@ export function Shelf({
 					{aside}
 					{more && (
 						<a className="shelf-more" href={more}>
-							Show all
-							<SrOnly> {title.toLowerCase()}</SrOnly>
+							{t("Show all")}
+							<SrOnly> {midSentence(title)}</SrOnly>
 							<Icon name="chevron" size={16} />
 						</a>
 					)}
@@ -267,7 +267,11 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 		return { failed: true };
 	}
 	render() {
-		return this.state.failed ? <p className="note is-error">{t("This part couldn't be shown.")}</p> : this.props.children;
+		return this.state.failed ? (
+			<p className="note is-error">{t("This part couldn't be shown.")}</p>
+		) : (
+			this.props.children
+		);
 	}
 }
 
@@ -490,7 +494,9 @@ export function TrackRow({
 				</a>
 				<span className="row-sub">{track.artistName}</span>
 				<span className="row-bar" aria-hidden="true">
-					<span style={{ width: `${Math.max(2, share * 100)}%`, "--i": Math.min(track.rank, 12) } as React.CSSProperties} />
+					<span
+						style={{ width: `${Math.max(2, share * 100)}%`, "--i": Math.min(track.rank, 12) } as React.CSSProperties}
+					/>
 				</span>
 			</span>
 			{cols.album && (

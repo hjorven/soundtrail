@@ -33,10 +33,11 @@ export function formatHour(hour: number, use24h: boolean): string {
 	return `${h} ${hour < 12 ? "am" : "pm"}`;
 }
 
-export const WEEKDAYS_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => t(d));
-export const WEEKDAYS_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((d) =>
-	t(d),
-);
+// Monday first. 1 January 2024 was a Monday.
+const weekdays = (weekday: "short" | "long") =>
+	Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday }));
+export const WEEKDAYS_SHORT = weekdays("short");
+export const WEEKDAYS_LONG = weekdays("long");
 
 export function formatPercent(fraction: number): string {
 	return t("{n}%", { n: Math.round(fraction * 100) });
@@ -77,5 +78,8 @@ export function formatDelta(
 	const change = (current - previous) / previous;
 	if (Math.abs(change) < 0.01) return { text: t("about the same as {than}", { than }), up: true };
 	const p = formatPercent(Math.abs(change));
-	return { text: change > 0 ? t("{p} more than {than}", { p, than }) : t("{p} less than {than}", { p, than }), up: change > 0 };
+	return {
+		text: change > 0 ? t("{p} more than {than}", { p, than }) : t("{p} less than {than}", { p, than }),
+		up: change > 0,
+	};
 }

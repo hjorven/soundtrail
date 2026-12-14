@@ -6,6 +6,7 @@
  *  - one all-time index (first time each artist was heard, daily totals)
  */
 import { IS_WEB } from "../../constants/env";
+import { t } from "../../i18n/i18n";
 import type { ProviderId } from "../../settings/registry";
 import { allArtistRecords } from "../../storage/artists";
 import { countTrackPlays, forEachPlayEventChunk, lastWriteAt, recentPlayEvents } from "../../storage/play-events";
@@ -332,4 +333,4 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 	};
 }
 
-export const localProvider: Provider = makeHistoryProvider(idbStore, "local", IS_WEB ? "Spotify export" : "Local");
+export const localProvider: Provider = makeHistoryProvider(idbStore, "local", IS_WEB ? t("Spotify export") : "Local");

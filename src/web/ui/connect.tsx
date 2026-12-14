@@ -11,6 +11,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../app/state";
+import { t } from "../../shared/i18n/i18n";
 import { HttpError } from "../../shared/net/http";
 import { connectLastFm, connectListenBrainz, connectStatsFm } from "../../shared/providers/connections";
 import type { ProviderId } from "../../shared/settings/registry";
@@ -29,22 +30,22 @@ const SOURCES: { value: SourceKey; label: string; what: string }[] = [
 	{
 		value: "listenbrainz",
 		label: "ListenBrainz",
-		what: "Free and open. Connect Spotify to ListenBrainz once and it records every play from then on.",
+		what: t("Free and open. Connect Spotify to ListenBrainz once and it records every play from then on."),
 	},
 	{
 		value: "statsfm",
 		label: "stats.fm",
-		what: "Free profile with your full history and covers. Play counts per track need stats.fm Plus.",
+		what: t("Free profile with your full history and covers. Play counts per track need stats.fm Plus."),
 	},
 	{
 		value: "import",
-		label: "Spotify export",
-		what: "No account at all. Import the history file Spotify emails you; it stays in this browser.",
+		label: t("Spotify export"),
+		what: t("No account at all. Import the history file Spotify emails you; it stays in this browser."),
 	},
 	{
 		value: "lastfm",
 		label: "Last.fm",
-		what: "Needs your own API key, and Last.fm now only issues keys to Last.fm Pro accounts.",
+		what: t("Needs your own API key, and Last.fm now only issues keys to Last.fm Pro accounts."),
 	},
 ];
 
@@ -168,8 +169,8 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		e.preventDefault();
 		const next: { name?: string; key?: string } = {};
 		const label = info.label;
-		if (!name.trim()) next.name = `Enter your ${label} username.`;
-		if (source === "lastfm" && !key.trim()) next.key = "Enter your Last.fm API key.";
+		if (!name.trim()) next.name = t("Enter your {source} username.", { source: label });
+		if (source === "lastfm" && !key.trim()) next.key = t("Enter your Last.fm API key.");
 		setErrors(next);
 		if (next.name) return nameRef.current?.focus();
 		if (next.key) return keyRef.current?.focus();
@@ -177,19 +178,19 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		try {
 			if (source === "listenbrainz") {
 				const who = await connectListenBrainz(name);
-				finish("listenbrainz", `Connected as ${who}.`);
+				finish("listenbrainz", t("Connected as {name}.", { name: who }));
 			} else if (source === "statsfm") {
 				const who = await connectStatsFm(name);
-				finish("statsfm", `Connected as ${who}.`);
+				finish("statsfm", t("Connected as {name}.", { name: who }));
 			} else {
 				const who = await connectLastFm(name, key);
-				finish("lastfm", `Connected as ${who}.`);
+				finish("lastfm", t("Connected as {name}.", { name: who }));
 			}
 		} catch (err) {
 			setState("idle");
 			const text =
 				err instanceof HttpError && err.kind === "not-found"
-					? `There's no public ${label} profile with that name. Check the spelling.`
+					? t("There's no public {source} profile with that name. Check the spelling.", { source: label })
 					: errorText(err);
 			if (source === "lastfm" && /key/i.test(text)) {
 				setErrors({ key: text });
@@ -205,7 +206,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		setState("busy");
 		const ok = await imp.pick(file);
 		if (fileRef.current) fileRef.current.value = "";
-		if (ok) finish("local", "Your Spotify export is in.");
+		if (ok) finish("local", t("Your Spotify export is in."));
 		else setState("idle");
 	};
 
@@ -216,34 +217,34 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 			</div>
 			<div className="connect-form">
 				<Lockup size={28} />
-				<h1 tabIndex={-1}>Bring your listening.</h1>
+				<h1 tabIndex={-1}>{t("Bring your listening.")}</h1>
 				<p className="muted">
-					Pick where your plays are. Soundtrail only reads them, and everything stays in your browser.
+					{t("Pick where your plays are. Soundtrail only reads them, and everything stays in your browser.")}
 				</p>
 				<ul className="connect-promises">
 					<li>
 						<Icon name="check" size={16} />
-						Free, and no Spotify login
+						{t("Free, and no Spotify login")}
 					</li>
 					<li>
 						<Icon name="check" size={16} />
-						No account here, nothing on a server
+						{t("No account here, nothing on a server")}
 					</li>
 					<li>
 						<Icon name="check" size={16} />
-						Four sources, one place
+						{t("Four sources, one place")}
 					</li>
 				</ul>
 				<p className="connect-demo">
 					<button type="button" className="btn-outline" onClick={() => setProvider("demo")}>
-						Look around with sample data
+						{t("Look around with sample data")}
 					</button>
-					<span className="muted small">See every page before you connect anything.</span>
+					<span className="muted small">{t("See every page before you connect anything.")}</span>
 				</p>
 
 				<Choice
 					variant="chips"
-					legend="Where are your plays?"
+					legend={t("Where are your plays?")}
 					value={source}
 					onChange={(v) => {
 						setSource(v);
@@ -273,17 +274,17 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 							onChange={(e) => void importFile(e.target.files?.[0])}
 						/>
 						<button type="button" className="btn" disabled={state !== "idle"} onClick={() => fileRef.current?.click()}>
-							{state === "busy" ? <Busy text="Importing" /> : "Choose a zip, JSON or CSV file"}
+							{state === "busy" ? <Busy text={t("Importing")} /> : t("Choose a zip, JSON or CSV file")}
 						</button>
-						<span className="muted">or drop it here</span>
-						{state === "busy" && <Progress label="Reading your file. Big exports can take a minute." />}
+						<span className="muted">{t("or drop it here")}</span>
+						{state === "busy" && <Progress label={t("Reading your file. Big exports can take a minute.")} />}
 						<ol className="steps">
 							<li>
-								On Spotify's privacy page, tick <strong>Extended streaming history</strong>. "Account data" only covers
-								the last year.
+								{t("On Spotify's privacy page, tick")} <strong>{t("Extended streaming history")}</strong>.{" "}
+								{t('"Account data" only covers the last year.')}
 							</li>
-							<li>Confirm the email Spotify sends. The download link can take up to 30 days, often a few.</li>
-							<li>Drop the zip here as it is. No need to unpack it.</li>
+							<li>{t("Confirm the email Spotify sends. The download link can take up to 30 days, often a few.")}</li>
+							<li>{t("Drop the zip here as it is. No need to unpack it.")}</li>
 						</ol>
 						<a
 							className="text-link"
@@ -291,21 +292,21 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 							target="_blank"
 							rel="noreferrer noopener"
 						>
-							Request your export from Spotify
-							<SrOnly> (opens in a new tab)</SrOnly>
+							{t("Request your export from Spotify")}
+							<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 							<Icon name="external" size={14} />
 						</a>
 					</div>
 				) : (
 					<form className="connect-fields" onSubmit={connect} noValidate>
 						<Field
-							label={`${info.label} username`}
+							label={t("{source} username", { source: info.label })}
 							hint={
 								source === "listenbrainz"
-									? "As in listenbrainz.org/user/your-name"
+									? t("As in listenbrainz.org/user/your-name")
 									: source === "statsfm"
-										? "For example your-name, or a link like stats.fm/your-name"
-										: "As in last.fm/user/your-name"
+										? t("For example your-name, or a link like stats.fm/your-name")
+										: t("As in last.fm/user/your-name")
 							}
 							error={errors.name}
 							inputRef={nameRef}
@@ -319,8 +320,8 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 						/>
 						{source === "lastfm" && (
 							<Field
-								label="API key"
-								hint="32 characters, from last.fm/api"
+								label={t("API key")}
+								hint={t("32 characters, from last.fm/api")}
 								error={errors.key}
 								inputRef={keyRef}
 								type="password"
@@ -334,7 +335,13 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 							/>
 						)}
 						<button type="submit" className="btn" disabled={state !== "idle"}>
-							{state === "busy" ? <Busy text="Connecting" /> : state === "done" ? "Connected" : `Connect ${info.label}`}
+							{state === "busy" ? (
+								<Busy text={t("Connecting")} />
+							) : state === "done" ? (
+								t("Connected")
+							) : (
+								t("Connect {source}", { source: info.label })
+							)}
 						</button>
 					</form>
 				)}
@@ -348,43 +355,43 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 				</p>
 				{source === "listenbrainz" && (
 					<p className="muted small">
-						New to ListenBrainz?{" "}
+						{t("New to ListenBrainz?")}{" "}
 						<a
 							className="credit"
 							href="https://listenbrainz.org/settings/music-services/details/"
 							target="_blank"
 							rel="noreferrer noopener"
 						>
-							Create a free account and connect Spotify
-							<SrOnly> (opens in a new tab)</SrOnly>
+							{t("Create a free account and connect Spotify")}
+							<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 						</a>
-						. It starts recording right away.{" "}
+						{t(". It starts recording right away.")}{" "}
 						<a className="credit" href="https://listenbrainz.org/add-data/" target="_blank" rel="noreferrer noopener">
-							Bring in older Spotify or Last.fm history
-							<SrOnly> (opens in a new tab)</SrOnly>
+							{t("Bring in older Spotify or Last.fm history")}
+							<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 						</a>
-						. New stats can take a day to appear.
+						{t(". New stats can take a day to appear.")}
 					</p>
 				)}
 				{source === "lastfm" && (
 					<p className="muted small">
-						No Last.fm Pro? Import your scrobbles into ListenBrainz for free, then connect ListenBrainz here.{" "}
+						{t("No Last.fm Pro? Import your scrobbles into ListenBrainz for free, then connect ListenBrainz here.")}{" "}
 						<a className="credit" href="https://listenbrainz.org/add-data/" target="_blank" rel="noreferrer noopener">
-							How to import
-							<SrOnly> (opens in a new tab)</SrOnly>
+							{t("How to import")}
+							<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 						</a>
 					</p>
 				)}
 				<p className="muted small connect-credit">
-					{BRAND.name} is built on{" "}
+					{BRAND.name} {t("is built on")}{" "}
 					<a
 						className="credit"
 						href="https://github.com/Xndr2/listening-stats"
 						target="_blank"
 						rel="noreferrer noopener"
 					>
-						Listening Stats by Xndr
-						<SrOnly> (opens in a new tab)</SrOnly>
+						{t("Listening Stats by Xndr")}
+						<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 					</a>
 					.
 				</p>

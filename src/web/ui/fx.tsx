@@ -8,6 +8,7 @@
  *   setting turn all of it off; every piece then shows its end state.
  */
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { TopArtist } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 
@@ -196,7 +197,7 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 	motionRef.current = motion;
 	const stageRef = useRef<HTMLDivElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
-	const [info, setInfo] = useState("Drag one genre into another to add them up.");
+	const [info, setInfo] = useState(t("Drag one genre into another to add them up."));
 	const list = items.slice(0, 6);
 	const sig = list.map((g) => `${g.name}:${Math.round(g.share * 100)}`).join("|");
 
@@ -379,10 +380,10 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 			findPartner();
 			say(
 				drag && partner
-					? `${drag.n} + ${partner.n}: ${drag.s + partner.s}% of your plays`
+					? t("{a} + {b}: {n}% of your plays", { a: drag.n, b: partner.n, n: drag.s + partner.s })
 					: drag
-						? "Bring it close to another genre."
-						: "Drag one genre into another to add them up.",
+						? t("Bring it close to another genre.")
+						: t("Drag one genre into another to add them up."),
 			);
 			let moving = false;
 			for (const b of blobs) {
@@ -497,7 +498,7 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 	return (
 		<figure className="panel play-stage">
 			<div className="panel-head">
-				<h3>Mix your genres</h3>
+				<h3>{t("Mix your genres")}</h3>
 				<span className="panel-aside" role="status">
 					{info}
 				</span>
@@ -509,7 +510,10 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 						key={g.name}
 						type="button"
 						className="ink-handle"
-						aria-label={`${g.name}, ${Math.round(g.share * 100)}% of plays. Arrow keys move it towards another genre.`}
+						aria-label={t("{name}, {n}% of plays. Arrow keys move it towards another genre.", {
+							name: g.name,
+							n: Math.round(g.share * 100),
+						})}
 					/>
 				))}
 			</div>
@@ -774,23 +778,26 @@ export function ArtistOrbit({
 	return (
 		<figure className="panel play-stage">
 			<div className="panel-head">
-				<h3>Your orbit</h3>
+				<h3>{t("Your orbit")}</h3>
 				<span className="panel-aside" role="status">
 					{picked ? (
 						<>
 							#{sel + 1} {picked.name}
-							{picked.count !== undefined && ` · ${picked.count.toLocaleString("en")} plays`} ·{" "}
+							{picked.count !== undefined &&
+								` · ${tn(picked.count, "{n} play", "{n} plays", picked.count.toLocaleString(LOCALE))}`}{" "}
+							·{" "}
 							<a className="credit" href={href(picked)} target="_blank" rel="noreferrer noopener">
-								Open in Spotify<span className="sr-only"> (opens in a new tab)</span>
+								{t("Open in Spotify")}
+								<span className="sr-only">{t(" (opens in a new tab)")}</span>
 							</a>
 						</>
 					) : (
-						"Closer means more plays. Drag to spin, pick an artist."
+						t("Closer means more plays. Drag to spin, pick an artist.")
 					)}
 				</span>
 			</div>
 			<div className="orbit-stage" ref={stageRef}>
-				<svg ref={svgRef} aria-label="Your top artists in orbit. Arrow keys spin it." />
+				<svg ref={svgRef} aria-label={t("Your top artists in orbit. Arrow keys spin it.")} />
 			</div>
 		</figure>
 	);

@@ -7,6 +7,8 @@
  * against the host's circuit breaker), so 204 is handled here before the
  * body is parsed; everything else maps onto the same HttpError kinds.
  */
+
+import { t } from "../../i18n/i18n";
 import { HttpError } from "../../net/http";
 
 const BASE = "https://api.listenbrainz.org/1";
@@ -99,7 +101,7 @@ export function lbGet<T>(
 
 async function fetchLb<T>(url: string, signal?: AbortSignal): Promise<T | null> {
 	const ctrl = new AbortController();
-	const timer = setTimeout(() => ctrl.abort(new HttpError("timeout", "ListenBrainz took too long")), 20_000);
+	const timer = setTimeout(() => ctrl.abort(new HttpError("timeout", t("ListenBrainz took too long"))), 20_000);
 	const onAbort = () => ctrl.abort(signal?.reason);
 	if (signal?.aborted) throw signal.reason;
 	signal?.addEventListener("abort", onAbort);
@@ -110,7 +112,7 @@ async function fetchLb<T>(url: string, signal?: AbortSignal): Promise<T | null> 
 		} catch (err) {
 			if (signal?.aborted) throw err;
 			if (ctrl.signal.reason instanceof HttpError) throw ctrl.signal.reason;
-			throw new HttpError("offline", "Couldn't reach ListenBrainz");
+			throw new HttpError("offline", t("Couldn't reach ListenBrainz"));
 		}
 		noteRateLimit(res);
 		if (res.status === 204) return null;
@@ -118,20 +120,24 @@ async function fetchLb<T>(url: string, signal?: AbortSignal): Promise<T | null> 
 			const retry = Number(res.headers.get("x-ratelimit-reset-in") || res.headers.get("retry-after"));
 			const retryAfterMs = retry > 0 ? retry * 1000 : undefined;
 			if (retryAfterMs) pausedUntil = Math.max(pausedUntil, Date.now() + retryAfterMs);
-			throw new HttpError("rate-limited", "ListenBrainz asked us to slow down", 429, retryAfterMs);
+			throw new HttpError("rate-limited", t("ListenBrainz asked us to slow down"), 429, retryAfterMs);
 		}
 		if (!res.ok) {
 			const message = await errorMessage(res);
-			if (res.status === 404) throw new HttpError("not-found", message ?? "Not found on ListenBrainz", 404);
+			if (res.status === 404) throw new HttpError("not-found", message ?? t("Not found on ListenBrainz"), 404);
 			if (res.status === 401 || res.status === 403)
-				throw new HttpError("auth", message ?? "ListenBrainz refused access", res.status);
-			throw new HttpError("server", message ?? `ListenBrainz returned ${res.status}`, res.status);
+				throw new HttpError("auth", message ?? t("ListenBrainz refused access"), res.status);
+			throw new HttpError(
+				"server",
+				message ?? t("{host} returned {status}", { host: "ListenBrainz", status: res.status }),
+				res.status,
+			);
 		}
 		try {
 			return (await res.json()) as T;
 		} catch (err) {
 			if (signal?.aborted) throw err;
-			throw new HttpError("bad-response", "ListenBrainz sent something unreadable");
+			throw new HttpError("bad-response", t("ListenBrainz sent something unreadable"));
 		}
 	} finally {
 		clearTimeout(timer);
@@ -172,18 +178,19 @@ function parseInput(input: string): string {
  */
 export async function connectListenBrainz(input: string, signal?: AbortSignal): Promise<string> {
 	const name = parseInput(input);
-	if (!name) throw new Error("Enter your ListenBrainz username or profile link.");
+	if (!name) throw new Error(t("Enter your ListenBrainz username or profile link."));
 	if (!isValidLbUsername(name))
-		throw new Error("That doesn't look like a ListenBrainz username. Copy it from your profile page.");
+		throw new Error(t("That doesn't look like a ListenBrainz username. Copy it from your profile page."));
 	try {
 		await lbGet<{ payload: { count: number } }>(`${userPath(name)}/listen-count`, {}, signal);
 	} catch (e) {
 		if (e instanceof HttpError) {
-			if (e.kind === "not-found") throw new Error("There's no ListenBrainz user with that name. Check the spelling.");
-			if (e.kind === "rate-limited") throw new Error("ListenBrainz is busy right now. Try again in a minute.");
+			if (e.kind === "not-found")
+				throw new Error(t("There's no ListenBrainz user with that name. Check the spelling."));
+			if (e.kind === "rate-limited") throw new Error(t("ListenBrainz is busy right now. Try again in a minute."));
 			if (e.kind === "offline" || e.kind === "timeout")
-				throw new Error("Couldn't reach ListenBrainz. Check your connection and try again.");
-			throw new Error("ListenBrainz isn't answering properly right now. Try again later.");
+				throw new Error(t("Couldn't reach ListenBrainz. Check your connection and try again."));
+			throw new Error(t("ListenBrainz isn't answering properly right now. Try again later."));
 		}
 		throw e;
 	}
