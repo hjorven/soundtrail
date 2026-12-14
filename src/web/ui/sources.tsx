@@ -24,7 +24,7 @@ import { clearPlayEvents, countPlayEvents } from "../../shared/storage/play-even
 import { wipeEverything } from "../../shared/storage/wipe";
 import { Busy, Choice, num, Progress, SrOnly } from "./components";
 import { errorText, refreshAll } from "./data";
-import { Roll, setMotionPref, useMotionPref } from "./fx";
+import { Roll, setMotionPref, useLite, useMotionPref } from "./fx";
 import { canPlaySound, setSoundPref, useSoundPref } from "./sound";
 
 /** Same height whether it's the button or the badge, so the card head never jumps. */
@@ -648,6 +648,7 @@ function Options() {
 	const [language, setLanguage] = useSetting("language");
 	const forced = isConnected("statsfm");
 	const [motion, systemReduced] = useMotionPref();
+	const lite = useLite();
 	const sound = useSoundPref();
 	return (
 		<Card title={t("Options")}>
@@ -656,9 +657,11 @@ function Options() {
 				hint={
 					systemReduced
 						? t("Off, because your system asks for reduced motion.")
-						: t(
-								"Charts and numbers move in once, and phones tick softly when you change page. Off shows everything right away.",
-							)
+						: lite && motion
+							? t("On, in a lighter version because this device is busy: no physics, no page crossfade.")
+							: t(
+									"Charts and numbers move in once, and phones tick softly when you change page. Off shows everything right away.",
+								)
 				}
 				checked={motion && !systemReduced}
 				disabled={systemReduced}
