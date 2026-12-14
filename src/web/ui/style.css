@@ -3514,3 +3514,160 @@ h1:focus {
 		transform: translateY(10px);
 	}
 }
+
+/* ---------- Compare ---------- */
+
+.compare {
+	display: grid;
+	gap: 24px;
+	max-width: 1000px;
+}
+.cmp-lead {
+	margin: 8px 0 0;
+	max-width: 52ch;
+}
+.cmp-ways {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 16px;
+}
+.cmp-panel {
+	display: grid;
+	align-content: start;
+	gap: 12px;
+	padding: 20px;
+}
+.cmp-panel h2,
+.cmp-block h2 {
+	margin: 0;
+	font-size: 1.125rem;
+}
+.cmp-panel p {
+	margin: 0;
+}
+.cmp-panel form {
+	display: grid;
+	gap: 12px;
+	justify-items: start;
+}
+.cmp-panel .field {
+	width: 100%;
+}
+.cmp-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.cmp-actions .btn,
+.cmp-actions .btn-outline {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	text-decoration: none;
+}
+.cmp-url {
+	width: 100%;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	background: var(--elev);
+	color: var(--text);
+	font: inherit;
+	font-size: 0.8125rem;
+}
+.cmp-result {
+	display: grid;
+	gap: 24px;
+	justify-items: start;
+}
+.cmp-show {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 32px;
+	width: 100%;
+}
+.cmp-rings {
+	width: min(100%, 360px);
+	height: auto;
+	overflow: visible;
+}
+.cmp-ring {
+	fill: none;
+	stroke-width: 10;
+}
+.cmp-ring-you {
+	stroke: var(--accent);
+}
+.cmp-ring-them {
+	stroke: var(--text);
+}
+.cmp-score p {
+	margin: 0;
+}
+.cmp-pct {
+	font-size: clamp(3.5rem, 9vw, 6rem);
+	font-weight: 800;
+	line-height: 1;
+	letter-spacing: -0.03em;
+}
+.cmp-words {
+	margin: 8px 0 4px !important;
+	font-size: 1.25rem;
+	font-weight: 700;
+}
+.cmp-block {
+	display: grid;
+	align-content: start;
+	gap: 8px;
+	min-width: 0;
+}
+.cmp-shared,
+.cmp-list {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.cmp-shared {
+	counter-reset: cmp;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	width: 100%;
+}
+.cmp-shared li {
+	display: grid;
+	gap: 2px;
+	padding: 10px 12px;
+	border-radius: var(--radius);
+	background: var(--panel);
+}
+.cmp-name {
+	font-weight: 700;
+}
+.cmp-only {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 24px;
+	width: 100%;
+}
+.cmp-only p {
+	margin: 0;
+}
+.cmp-genres {
+	margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-motion="on"] .cmp-rings.is-moving .cmp-ring {
+		animation: cmp-meet 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+	}
+	:root[data-motion="on"] .cmp-rings.is-moving .cmp-ring-you {
+		animation-delay: 0.05s;
+	}
+}
+@keyframes cmp-meet {
+	from {
+		transform: translateX(var(--from));
+		opacity: 0;
+	}
+}

@@ -160,6 +160,8 @@ const ICONS = {
 	// Share: an arrow leaving a tray, the common "send this somewhere" sign.
 	share: "M12 15V3M8 7l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7",
 	table: "M3 5h18v14H3ZM3 10h18M3 15h18M9 5v14",
+	// Compare: two rings that overlap, like the page's showpiece.
+	compare: "M3 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0ZM9 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0Z",
 	// Your year: the logo's trail, ending in a ring.
 	year: "M20 4h-9a4 4 0 0 0 0 8h3a4 4 0 0 1 0 8H9M4.5 20a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z",
 } as const;
@@ -168,6 +170,7 @@ export type IconName = keyof typeof ICONS;
 
 /** Icons whose filled variant would hide their own detail (clock hands, lines) stay outline. */
 const NO_FILL = new Set<IconName>([
+	"compare",
 	"year",
 	"history",
 	"rhythm",

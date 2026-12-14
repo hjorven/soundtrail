@@ -16,6 +16,7 @@ import { isConnected, PROVIDERS } from "../../shared/providers/registry";
 import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import type { ProviderId } from "../../shared/settings/registry";
 import { BRAND } from "../brand";
+import { CompareView } from "./compare";
 import { Choice, Icon, type IconName, Lockup, SrOnly } from "./components";
 import { Connect } from "./connect";
 import { DATA_CHANGED, useAnyBusy, useLiveRefresh } from "./data";
@@ -33,6 +34,7 @@ const PAGES = {
 	artists: { label: "Artists", icon: "artists" },
 	albums: { label: "Albums", icon: "albums" },
 	genres: { label: "Genres", icon: "genres" },
+	compare: { label: "Compare", icon: "compare" },
 	times: { label: "Listening times", icon: "rhythm" },
 	history: { label: "History", icon: "history" },
 	share: { label: "Share", icon: "share" },
@@ -152,7 +154,7 @@ function SourceList({ count }: { count: number | null }) {
 	);
 }
 
-const NAV: Page[] = ["", "year", "tracks", "artists", "albums", "genres", "times", "history"];
+const NAV: Page[] = ["", "year", "tracks", "artists", "albums", "genres", "times", "history", "compare"];
 
 /**
  * All pages stay in the navigation for every source (Apple: don't hide tabs
@@ -367,8 +369,10 @@ function DemoBanner() {
 	);
 }
 
-function PageView({ route }: { route: Route }) {
+function PageView({ route, connected }: { route: Route; connected: boolean }) {
 	switch (route.page) {
+		case "compare":
+			return <CompareView connected={connected} code={route.params.get("t")} />;
 		case "tracks":
 			return <TracksView />;
 		case "artists":
@@ -486,7 +490,9 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 	const [holding, setHolding] = useState(false);
 	// Without any source every page shows the connect screen (Sources stays reachable),
 	// so nothing leads to an empty page.
-	const welcome = route.page !== "sources" && count !== null && (!hasAnySource(count) || holding);
+	// Compare explains itself: a friend's link must not vanish behind the welcome.
+	const welcome =
+		route.page !== "sources" && route.page !== "compare" && count !== null && (!hasAnySource(count) || holding);
 	// Pages that don't depend on the period (Sources, History) hide the period bar.
 	const showBar = !welcome && route.page !== "sources" && route.page !== "history" && route.page !== "year";
 	return (
@@ -494,7 +500,11 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 			<LoadBar />
 			{!welcome && <DemoBanner />}
 			{showBar && <TopBar count={count} />}
-			{welcome ? <Connect onBusy={setHolding} /> : <PageView route={route} />}
+			{welcome ? (
+				<Connect onBusy={setHolding} />
+			) : (
+				<PageView route={route} connected={count !== null && hasAnySource(count)} />
+			)}
 			<ScrollHint reset={key} />
 			{/* Beta notice on every page: what it is, and where problems go. */}
 			<p className="beta-note">
@@ -534,7 +544,7 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 function BottomNav({ route }: { route: Route }) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const main: Page[] = ["", "tracks", "artists"];
-	const rest: Page[] = ["year", "albums", "genres", "times", "history", "share", "sources"];
+	const rest: Page[] = ["year", "compare", "albums", "genres", "times", "history", "share", "sources"];
 	const inRest = rest.includes(route.page);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: close the sheet after navigating
 	useEffect(() => dialog.current?.close(), [route.page]);
