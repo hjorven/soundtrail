@@ -220,6 +220,26 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 				<p className="muted">
 					Pick where your plays are. Soundtrail only reads them, and everything stays in your browser.
 				</p>
+				<ul className="connect-promises">
+					<li>
+						<Icon name="check" size={16} />
+						Free, and no Spotify login
+					</li>
+					<li>
+						<Icon name="check" size={16} />
+						No account here, nothing on a server
+					</li>
+					<li>
+						<Icon name="check" size={16} />
+						Four sources, one place
+					</li>
+				</ul>
+				<p className="connect-demo">
+					<button type="button" className="btn-outline" onClick={() => setProvider("demo")}>
+						Look around with sample data
+					</button>
+					<span className="muted small">See every page before you connect anything.</span>
+				</p>
 
 				<Choice
 					variant="chips"
@@ -257,6 +277,14 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 						</button>
 						<span className="muted">or drop it here</span>
 						{state === "busy" && <Progress label="Reading your file. Big exports can take a minute." />}
+						<ol className="steps">
+							<li>
+								On Spotify's privacy page, tick <strong>Extended streaming history</strong>. "Account data" only covers
+								the last year.
+							</li>
+							<li>Confirm the email Spotify sends. The download link can take up to 30 days, often a few.</li>
+							<li>Drop the zip here as it is. No need to unpack it.</li>
+						</ol>
 						<a
 							className="text-link"
 							href="https://www.spotify.com/account/privacy/"
@@ -330,7 +358,21 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 							Create a free account and connect Spotify
 							<SrOnly> (opens in a new tab)</SrOnly>
 						</a>
-						. It starts recording right away.
+						. It starts recording right away.{" "}
+						<a className="credit" href="https://listenbrainz.org/add-data/" target="_blank" rel="noreferrer noopener">
+							Bring in older Spotify or Last.fm history
+							<SrOnly> (opens in a new tab)</SrOnly>
+						</a>
+						. New stats can take a day to appear.
+					</p>
+				)}
+				{source === "lastfm" && (
+					<p className="muted small">
+						No Last.fm Pro? Import your scrobbles into ListenBrainz for free, then connect ListenBrainz here.{" "}
+						<a className="credit" href="https://listenbrainz.org/add-data/" target="_blank" rel="noreferrer noopener">
+							How to import
+							<SrOnly> (opens in a new tab)</SrOnly>
+						</a>
 					</p>
 				)}
 				<p className="muted small connect-credit">

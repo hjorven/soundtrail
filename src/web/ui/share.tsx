@@ -19,8 +19,10 @@ import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "
 import type { Tone } from "../brand";
 import { Choice, duration, formatHour, num, SrOnly } from "./components";
 import { toneOf, tonesFor, useStat } from "./data";
+import { listenerPersona, type Persona } from "./insights";
 
-type Content = "artists" | "tracks" | "albums" | "genres" | "numbers";
+const CONTENTS = ["artists", "lineup", "persona", "tracks", "albums", "genres", "numbers"] as const;
+type Content = (typeof CONTENTS)[number];
 type Format = "story" | "square" | "wide";
 type Theme = "night" | "mint" | "colour";
 
@@ -59,6 +61,9 @@ interface Card {
 	rows?: Row[];
 	genres?: { name: string; share: number }[];
 	numbers?: { big: string; bigLabel: string; facts: [string, string][] };
+	/** Festival-bill layout: the top artist headlines, then two smaller tiers. */
+	lineup?: string[];
+	persona?: Persona;
 }
 
 /* ---------------- drawing ---------------- */
@@ -71,6 +76,16 @@ const images = new Map<string, Promise<ImageBitmap | null>>();
 function loadImage(url: string | undefined): Promise<ImageBitmap | null> {
 	if (!url) return Promise.resolve(null);
 	let p = images.get(url);
+	if (!p && url.startsWith("data:")) {
+		// Generated artwork (sample data): decode through an <img>; fetch() of data: is outside connect-src.
+		p = new Promise<ImageBitmap | null>((resolve) => {
+			const img = new Image();
+			img.onload = () => createImageBitmap(img).then(resolve, () => resolve(null));
+			img.onerror = () => resolve(null);
+			img.src = url;
+		});
+		images.set(url, p);
+	}
 	if (!p) {
 		p = fetch(url, { referrerPolicy: "no-referrer" })
 			.then((r) => (r.ok ? r.blob() : Promise.reject()))
@@ -259,6 +274,10 @@ async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme
 			ctx.textAlign = "left";
 			ctx.fillText(fit(ctx, g.name, w - barH * 0.8 - ctx.measureText(pct).width), bx + barH * 0.36, top + barH / 2);
 		});
+	} else if (card.persona) {
+		drawPersona(ctx, card.persona, bx, by, bw, bh, u, k, p);
+	} else if (card.lineup?.length) {
+		drawLineup(ctx, card.lineup, bx, by, bw, bh, u * k, p);
 	} else if (card.numbers) {
 		const nb = card.numbers;
 		ctx.textBaseline = "alphabetic";
@@ -294,6 +313,166 @@ async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme
 	ctx.textAlign = "left";
 }
 
+/** Words to lines of at most `max` px. */
+function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
+	const lines: string[] = [];
+	let line = "";
+	for (const word of text.split(" ")) {
+		// A single word wider than the line is cut, not drawn past the edge.
+		const w = fit(ctx, word, max);
+		const next = line ? `${line} ${w}` : w;
+		if (line && ctx.measureText(next).width > max) {
+			lines.push(line);
+			line = w;
+		} else line = next;
+	}
+	if (line) lines.push(line);
+	return lines;
+}
+
+/** The type: its name big in the accent, one line, the rule it passed, three facts. */
+function drawPersona(
+	ctx: CanvasRenderingContext2D,
+	per: Persona,
+	bx: number,
+	by: number,
+	bw: number,
+	bh: number,
+	u: number,
+	k: number,
+	p: Palette,
+) {
+	ctx.textBaseline = "alphabetic";
+	ctx.textAlign = "left";
+	let size = 140 * u * k;
+	ctx.font = font(900, size);
+	while (ctx.measureText(per.name).width > bw && size > 40 * u) {
+		size -= 4 * u;
+		ctx.font = font(900, size);
+	}
+	let y = by + size * 0.9;
+	ctx.fillStyle = p.accent;
+	ctx.fillText(fit(ctx, per.name, bw), bx, y);
+	y += 40 * u * k;
+	ctx.fillStyle = p.fg;
+	ctx.font = font(800, 48 * u * k);
+	for (const l of wrap(ctx, per.line, bw)) {
+		y += 56 * u * k;
+		ctx.fillText(l, bx, y);
+	}
+	ctx.fillStyle = p.sub;
+	ctx.font = font(600, 28 * u * k);
+	y += 16 * u * k;
+	for (const l of wrap(ctx, per.why, bw)) {
+		y += 38 * u * k;
+		ctx.fillText(l, bx, y);
+	}
+	const facts = per.facts.slice(0, 3);
+	y += 64 * u * k;
+	const rh = Math.min(120 * u * k, (by + bh - y) / Math.max(1, facts.length));
+	for (const [label, value] of facts) {
+		if (y + 52 * u * k > by + bh) break;
+		ctx.fillStyle = p.sub;
+		ctx.font = font(700, 26 * u * k);
+		ctx.fillText(fit(ctx, label, bw), bx, y);
+		ctx.fillStyle = p.fg;
+		ctx.font = font(800, 44 * u * k);
+		ctx.fillText(fit(ctx, value, bw), bx, y + 52 * u * k);
+		y += Math.max(rh, 100 * u);
+	}
+}
+
+/**
+ * The lineup: names in three tiers, centred like a festival bill. Each tier
+ * is one size; names never break, the trail's dots sit between them in the
+ * accent. Everything shrinks together until the bill fits the box.
+ */
+function drawLineup(
+	ctx: CanvasRenderingContext2D,
+	names: string[],
+	bx: number,
+	by: number,
+	bw: number,
+	bh: number,
+	u: number,
+	p: Palette,
+) {
+	const tiers = [names.slice(0, 1), names.slice(1, 4), names.slice(4, 16)].filter((t) => t.length);
+	const base = [150, 70, 44];
+	const weights = [900, 800, 700];
+	const colours = [p.accent, p.fg, p.fg];
+	const sepGap = (size: number) => size * 0.9;
+
+	const layout = (scale: number) => {
+		const out: { lines: string[][]; size: number; weight: number; colour: string }[] = [];
+		let height = 0;
+		tiers.forEach((names, t) => {
+			let size = base[t] * u * scale;
+			ctx.font = font(weights[t], size);
+			// The headliner alone on its line: shrink it until it fits.
+			if (t === 0) {
+				while (ctx.measureText(names[0]).width > bw && size > 24 * u) {
+					size -= 4 * u;
+					ctx.font = font(weights[t], size);
+				}
+			}
+			const lines: string[][] = [];
+			let line: string[] = [];
+			let w = 0;
+			for (const n of names) {
+				const nw = Math.min(ctx.measureText(n).width, bw);
+				const add = line.length ? sepGap(size) + nw : nw;
+				if (line.length && w + add > bw) {
+					lines.push(line);
+					line = [n];
+					w = nw;
+				} else {
+					line.push(n);
+					w += add;
+				}
+			}
+			if (line.length) lines.push(line);
+			out.push({ lines, size, weight: weights[t], colour: colours[t] });
+			height += lines.length * size * 1.18 + (t ? size * 0.7 : 0);
+		});
+		return { out, height };
+	};
+
+	let scale = 1;
+	let l = layout(scale);
+	while (l.height > bh && scale > 0.3) {
+		scale -= 0.05;
+		l = layout(scale);
+	}
+	let y = by + Math.max(0, (bh - l.height) / 2);
+	const cx = bx + bw / 2;
+	ctx.textBaseline = "alphabetic";
+	l.out.forEach((tier, t) => {
+		if (t) y += tier.size * 0.7;
+		ctx.font = font(tier.weight, tier.size);
+		for (const line of tier.lines) {
+			y += tier.size;
+			const widths = line.map((n) => Math.min(ctx.measureText(n).width, bw));
+			const total = widths.reduce((a, b) => a + b, 0) + sepGap(tier.size) * (line.length - 1);
+			let x = cx - total / 2;
+			line.forEach((n, i) => {
+				ctx.fillStyle = tier.colour;
+				ctx.textAlign = "left";
+				ctx.fillText(fit(ctx, n, bw), x, y);
+				x += widths[i];
+				if (i < line.length - 1) {
+					ctx.fillStyle = p.accent;
+					ctx.beginPath();
+					ctx.arc(x + sepGap(tier.size) / 2, y - tier.size * 0.33, Math.max(3, tier.size * 0.08), 0, Math.PI * 2);
+					ctx.fill();
+					x += sepGap(tier.size);
+				}
+			});
+			y += tier.size * 0.18;
+		}
+	});
+}
+
 /* ---------------- the page ---------------- */
 
 function accountName(id: string): string | undefined {
@@ -303,12 +482,16 @@ function accountName(id: string): string | undefined {
 	return undefined;
 }
 
-const plays = (n?: number) => (n === undefined ? undefined : `${num(n)} plays`);
+const plays = (n?: number) => (n === undefined ? undefined : `${num(n)} play${n === 1 ? "" : "s"}`);
 
 export function ShareView() {
 	const { periodId, provider, providerId } = useApp();
 	const [h24] = useSetting("use24HourTime");
-	const [content, setContent] = useState<Content>("artists");
+	// #/share?what=persona opens on that card (the link from Home).
+	const [content, setContent] = useState<Content>(() => {
+		const what = new URLSearchParams(location.hash.split("?")[1] ?? "").get("what");
+		return CONTENTS.includes(what as Content) ? (what as Content) : "artists";
+	});
 	const [format, setFormat] = useState<Format>("story");
 	const [theme, setTheme] = useState<Theme>("night");
 	const [count, setCount] = useState<"3" | "5" | "10">("5");
@@ -317,7 +500,7 @@ export function ShareView() {
 	const [status, setStatus] = useState("");
 	const canvas = useRef<HTMLCanvasElement>(null);
 
-	const artists = useStat<TopArtist[]>("topArtists", { limit: 10 });
+	const artists = useStat<TopArtist[]>("topArtists", { limit: 16 });
 	const tracks = useStat<TopTrack[]>("topTracks", { limit: 10 });
 	const albums = useStat<TopAlbum[]>("topAlbums", { limit: 10 });
 	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
@@ -328,6 +511,8 @@ export function ShareView() {
 	const contents = (
 		[
 			["artists", "Artists", artists.supported],
+			["lineup", "Lineup", artists.supported],
+			["persona", "Your type", summary.supported],
 			["tracks", "Tracks", tracks.supported],
 			["albums", "Albums", albums.supported],
 			["genres", "Genres", genres.supported],
@@ -340,8 +525,10 @@ export function ShareView() {
 	const who = showName ? accountName(providerId) : undefined;
 	const n = format === "wide" ? Math.min(Number(count), 5) : Number(count);
 
+	// The type needs all its inputs, or it flips while they load.
+	const settled = [artists, hourly, genres].every((q) => !q.supported || q.data !== undefined || q.status === "error");
 	const card = useMemo<Card | null>(() => {
-		const footer = [who ? `@${who}` : null, `via ${provider.name}`, "made with soundtrail"].filter(Boolean).join(" · ");
+		const footer = [who ? `@${who}` : null, `via ${provider.name}`, "soundtrail.jorven.de"].filter(Boolean).join(" · ");
 		const base = { kicker: period, footer };
 		if (chosen === "artists" && artists.data)
 			return {
@@ -351,6 +538,15 @@ export function ShareView() {
 					.slice(0, n)
 					.map((a) => ({ rank: a.rank, name: a.name, value: plays(a.count), image: a.image, round: true })),
 			};
+		if (chosen === "persona" && summary.data && settled) {
+			const per = listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length, (h) =>
+				formatHour(h, h24),
+			);
+			// Too few plays for a type: an empty card says "pick a longer period".
+			return per ? { ...base, title: "My listening type", persona: per } : { ...base, title: "", rows: [] };
+		}
+		if (chosen === "lineup" && artists.data)
+			return { ...base, title: "My lineup", lineup: artists.data.map((a) => a.name) };
 		if (chosen === "tracks" && tracks.data)
 			return {
 				...base,
@@ -408,9 +604,18 @@ export function ShareView() {
 		summary.data,
 		hourly.data,
 		h24,
+		settled,
 	]);
 
-	const empty = card ? (card.rows ? card.rows.length === 0 : card.genres ? card.genres.length === 0 : false) : false;
+	const empty = card
+		? card.rows
+			? card.rows.length === 0
+			: card.genres
+				? card.genres.length === 0
+				: card.lineup
+					? card.lineup.length === 0
+					: false
+		: false;
 
 	useEffect(() => {
 		if (canvas.current && card && !empty) void draw(canvas.current, card, format, theme, pictures);
@@ -420,10 +625,15 @@ export function ShareView() {
 	const caption = useMemo(() => {
 		if (!card) return "";
 		const where = period.toLowerCase();
-		if (card.rows) return `${card.title} (${where}): ${card.rows.map((r) => `${r.rank}. ${r.name}`).join(", ")}`;
+		// Every shared card says where it came from, so people who see it can make their own.
+		const tail = " soundtrail.jorven.de #soundtrail";
+		if (card.rows)
+			return `${card.title} (${where}): ${card.rows.map((r) => `${r.rank}. ${r.name}`).join(", ")}.${tail}`;
 		if (card.genres)
-			return `${card.title} (${where}): ${card.genres.map((g) => `${g.name} ${Math.round(g.share * 100)}%`).join(", ")}`;
-		if (card.numbers) return `${card.title} (${where}): ${card.numbers.big} ${card.numbers.bigLabel}`;
+			return `${card.title} (${where}): ${card.genres.map((g) => `${g.name} ${Math.round(g.share * 100)}%`).join(", ")}.${tail}`;
+		if (card.persona) return `${card.title} (${where}): ${card.persona.name}. ${card.persona.line}${tail}`;
+		if (card.lineup) return `${card.title} (${where}): ${card.lineup.join(", ")}.${tail}`;
+		if (card.numbers) return `${card.title} (${where}): ${card.numbers.big} ${card.numbers.bigLabel}.${tail}`;
 		return "";
 	}, [card, period]);
 
@@ -511,7 +721,7 @@ export function ShareView() {
 						]}
 						className="share-choice"
 					/>
-					{chosen !== "numbers" && (
+					{chosen !== "numbers" && chosen !== "lineup" && chosen !== "persona" && (
 						<Choice
 							variant="chips"
 							legend="How many"
@@ -527,21 +737,23 @@ export function ShareView() {
 						/>
 					)}
 					{/* Several independent options: checkboxes, squares with a check. */}
-					<fieldset className="check-list">
-						<legend className="choice-legend">Show</legend>
-						{(chosen === "artists" || chosen === "tracks" || chosen === "albums") && (
-							<label className="check-row">
-								<input type="checkbox" checked={pictures} onChange={(e) => setPictures(e.target.checked)} />
-								Pictures
-							</label>
-						)}
-						{accountName(providerId) && (
-							<label className="check-row">
-								<input type="checkbox" checked={showName} onChange={(e) => setShowName(e.target.checked)} />
-								My username
-							</label>
-						)}
-					</fieldset>
+					{(chosen === "artists" || chosen === "tracks" || chosen === "albums" || accountName(providerId)) && (
+						<fieldset className="check-list">
+							<legend className="choice-legend">Show</legend>
+							{(chosen === "artists" || chosen === "tracks" || chosen === "albums") && (
+								<label className="check-row">
+									<input type="checkbox" checked={pictures} onChange={(e) => setPictures(e.target.checked)} />
+									Pictures
+								</label>
+							)}
+							{accountName(providerId) && (
+								<label className="check-row">
+									<input type="checkbox" checked={showName} onChange={(e) => setShowName(e.target.checked)} />
+									My username
+								</label>
+							)}
+						</fieldset>
+					)}
 					<div className="share-actions">
 						{canShare && (
 							<button type="button" className="btn" disabled={!card || empty} onClick={() => void act("share")}>

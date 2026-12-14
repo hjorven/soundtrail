@@ -67,6 +67,8 @@ export interface Summary {
 	durationMs?: number;
 	/** Same measure for the previous window of equal length; undefined for all time. */
 	previousDurationMs?: number;
+	/** Plays in the previous window of equal length; undefined when unknown. */
+	previousPlays?: number;
 	uniqueTracks?: number;
 	uniqueArtists?: number;
 	newArtists?: number;
@@ -98,6 +100,17 @@ export interface DayCount {
 /** Last.fm and some imports carry no Spotify uri; the UI resolves these on click. */
 export const isPlayableUri = (uri: string | undefined): uri is string => !!uri && uri.startsWith("spotify:");
 
+/** Everything one artist's page shows, from sources that keep the plays themselves. */
+export interface ArtistDetail {
+	plays: number;
+	durationMs: number;
+	firstPlayAt?: number;
+	lastPlayAt?: number;
+	/** Plays per calendar month, oldest first, from the first month heard to now. */
+	months: { key: string; count: number }[];
+	tracks: { uri: string; name: string; count: number; image?: string }[];
+}
+
 export interface Provider {
 	id: ProviderId;
 	name: string;
@@ -118,6 +131,8 @@ export interface Provider {
 	weekday?(a: QueryArgs): Promise<Buckets>;
 	/** Per-day totals for the last `days` days, for the heatmap. */
 	daily?(a: { days: number; signal?: AbortSignal }): Promise<DayCount[]>;
+	/** One artist, all time, matched by name. null = never played. */
+	artistDetail?(a: { name: string; signal?: AbortSignal }): Promise<ArtistDetail | null>;
 	/** How often one track was played, all time or inside `window`. null = unknown. */
 	playCount?(a: {
 		track: { uri: string; name: string; artistName: string };

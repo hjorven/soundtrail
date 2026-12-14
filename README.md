@@ -20,11 +20,15 @@ Soundtrail is a beta (v0.1.0-beta.1). It is built on [Listening Stats](https://g
 
 ## Features
 
-- Four sources: ListenBrainz (username only), stats.fm (public profile), Last.fm (username and API key) and Spotify's "Extended streaming history" zip, read inside the browser. A JSON backup from Listening Stats can be imported too.
+- Four sources: ListenBrainz (username only), stats.fm (public profile), Last.fm (username and API key) and Spotify's "Extended streaming history" zip, read inside the browser. A JSON backup from Listening Stats can be imported too. Sample data lets you look around before connecting anything.
 - Eight periods, from Today to All time. ListenBrainz offers seven, as it has no rolling 6-month range.
-- Nine pages: Home, Tracks, Artists, Albums, Genres, Listening times, History, Share and Sources.
+- Eleven pages: Home, Your year, Tracks, Artists, Albums, Genres, Listening times, History, Compare, Share and Sources, plus a page for each artist.
+- Your year: the current year as a story of ten slides, ending in the Year Trail, twelve months on one line.
+- Compare: how close your listening is to a friend's, through a link that carries your top artists or a ListenBrainz username. Nothing goes through a server.
+- Rank changes against the period before, an "On this day" shelf, and a listening type with plain sentences on Home.
 - Listening times by hour and weekday, plus a calendar of the last 26 weeks, each with a table of the exact numbers.
-- Share cards for artists, tracks, albums, genres or totals in three formats (1080x1920, 1080x1080, 1600x900) and three colour themes.
+- Share cards for artists, a festival lineup, your listening type, tracks, albums, genres or totals in three formats (1080x1920, 1080x1080, 1600x900) and three colour themes.
+- Installable as an app, opens without a network once loaded, and the chosen period stays in the link.
 - No account and no server of its own. Connections are saved in `localStorage`, imported plays in IndexedDB, and requests go straight from the browser to the source.
 - Keyboard and screen reader support, and an Animations switch that turns all motion off.
 

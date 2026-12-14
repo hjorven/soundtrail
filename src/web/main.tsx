@@ -10,3 +10,11 @@ import { WebApp } from "./ui/App";
 
 const el = document.getElementById("app");
 if (el) createRoot(el).render(<WebApp />);
+
+// Installable app that opens offline (public/sw.js). Only in production builds,
+// so a development build never serves stale files from the cache.
+if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+	window.addEventListener("load", () => {
+		navigator.serviceWorker.register("sw.js").catch(() => {});
+	});
+}

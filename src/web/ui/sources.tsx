@@ -36,11 +36,11 @@ function UseButton({ id }: { id: ProviderId }) {
 	);
 }
 
-/** A new connection becomes active unless the user already chose another account. */
+/** A new connection becomes active unless the user already chose another account. Sample data always gives way. */
 function useAdopt() {
 	const { providerId, setProvider } = useApp();
 	return (id: ProviderId) => {
-		if (providerId === "local") setProvider(id);
+		if (providerId === "local" || providerId === "demo") setProvider(id);
 	};
 }
 
@@ -448,7 +448,11 @@ export function useImport(onChange?: () => void) {
 			if (r.duplicates) parts.push(`${num(r.duplicates)} were already there`);
 			if (r.errors) parts.push(`${num(r.errors)} couldn't be read`);
 			setMsg({ ok: true, text: `${parts.join(". ")}.` });
-			if (r.imported > 0 && providerId !== "local" && !readStatsFmConfig() && !readLastFmConfig()) setProvider("local");
+			if (
+				r.imported > 0 &&
+				(providerId === "demo" || (providerId !== "local" && !readStatsFmConfig() && !readLastFmConfig()))
+			)
+				setProvider("local");
 			refreshAll();
 			onChange?.();
 			if (genres || isConnected("statsfm")) void enrichArtists().then(refreshAll, () => {});

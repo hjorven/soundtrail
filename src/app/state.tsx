@@ -6,6 +6,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { EVENTS, listen } from "../shared/constants/events";
 import { addBreadcrumb } from "../shared/errors/log";
+import { isDemoOn, setDemo } from "../shared/providers/demo/demo-provider";
 import { readLastFmConfig } from "../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../shared/providers/listenbrainz/client";
 import {
@@ -62,7 +63,8 @@ function resolvePeriod(saved: string | undefined, provider: Provider): PeriodId 
 	const id = (PERIOD_IDS as readonly string[]).includes(saved ?? "")
 		? (saved as PeriodId)
 		: fromV2PeriodId(saved ?? "");
-	return id && provider.periods.includes(id) ? id : "this-week";
+	// First visit: four weeks, which nearly always has enough plays to show something.
+	return id && provider.periods.includes(id) ? id : "last-4-weeks";
 }
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
@@ -106,6 +108,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 	const setProvider = useCallback(
 		(id: ProviderId) => {
 			addBreadcrumb(`provider:${id}`);
+			// The demo isn't a saved choice: it's on for this tab until another source is picked.
+			if (id === "demo") return setDemo(true);
+			if (isDemoOn()) setDemo(false);
 			setChosen(id);
 		},
 		[setChosen],

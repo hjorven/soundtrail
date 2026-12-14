@@ -1,5 +1,5 @@
 import { execSync, spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { globalExternals } from "@fal-works/esbuild-plugin-global-externals";
@@ -183,6 +183,8 @@ if (process.argv.includes("--web")) {
 	mkdirSync("dist-web", { recursive: true });
 	await esbuild.build(webConfig);
 	copyFileSync("src/web/index.html", "dist-web/index.html");
+	// Icons, web app manifest, service worker and the social preview image.
+	cpSync("src/web/public", "dist-web", { recursive: true });
 	// Security-Header fuer Cloudflare Workers Static Assets (wird auf GitHub Pages ignoriert).
 	copyFileSync("src/web/_headers", "dist-web/_headers");
 	// GitHub Pages runs Jekyll by default; skip it, the files are final.

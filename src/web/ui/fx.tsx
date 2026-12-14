@@ -7,7 +7,7 @@
  * - One switch (Options, "Animations") and the system's reduced-motion
  *   setting turn all of it off; every piece then shows its end state.
  */
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { TopArtist } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 
@@ -794,4 +794,57 @@ export function ArtistOrbit({
 			</div>
 		</figure>
 	);
+}
+
+/* ---------------- lists that reorder ---------------- */
+
+/**
+ * FLIP for ranked lists: when the period changes, each item slides from its
+ * old place to its new one, so a track climbing from 7 to 2 is seen climbing.
+ * Items (any depth) need a stable `data-key`. New items fade in from the left. Runs
+ * only in answer to a change (never on first paint) and not without motion.
+ */
+export function useFlip<T extends HTMLElement>(dep: unknown): React.RefObject<T> {
+	const ref = useRef<T>(null);
+	const motion = useMotion();
+	const prev = useRef<Map<string, DOMRect>>(new Map());
+	// biome-ignore lint/correctness/useExhaustiveDependencies: measure after every change of the list
+	useLayoutEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		const next = new Map<string, DOMRect>();
+		const had = prev.current.size > 0;
+		for (const child of Array.from(el.querySelectorAll<HTMLElement>("[data-key]"))) {
+			const k = child.dataset.key;
+			if (!k) continue;
+			const r = child.getBoundingClientRect();
+			next.set(k, r);
+			if (!motion || !had || typeof child.animate !== "function") continue;
+			const old = prev.current.get(k);
+			if (old) {
+				const dx = old.left - r.left;
+				const dy = old.top - r.top;
+				if (Math.abs(dx) > 1 || Math.abs(dy) > 1)
+					child.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+						duration: 520,
+						easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+					});
+			} else {
+				child.animate(
+					[
+						{ opacity: 0, transform: "translateX(-16px)" },
+						{ opacity: 1, transform: "none" },
+					],
+					{
+						duration: 360,
+						delay: 120,
+						easing: "ease-out",
+						fill: "backwards",
+					},
+				);
+			}
+		}
+		prev.current = next;
+	}, [dep, motion]);
+	return ref;
 }

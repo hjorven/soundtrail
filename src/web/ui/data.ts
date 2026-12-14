@@ -47,11 +47,15 @@ export function rhythmWindow(win: PeriodWindow): { win: PeriodWindow; widened: b
 }
 
 /** One provider query for the current source and period (or a given window). */
-export function useStat<T>(name: PeriodQuery, opts: { limit?: number; window?: PeriodWindow } = {}): Query<T> {
+export function useStat<T>(
+	name: PeriodQuery,
+	opts: { limit?: number; window?: PeriodWindow; off?: boolean } = {},
+): Query<T> {
 	const { provider, window: appWin, rank, source } = useApp();
 	const win = opts.window ?? appWin;
 	const limit = opts.limit ?? 10;
-	const fn = provider[name] as ((a: QueryArgs) => Promise<T>) | undefined;
+	// `off` skips the request entirely (hooks can't be called conditionally).
+	const fn = opts.off ? undefined : (provider[name] as ((a: QueryArgs) => Promise<T>) | undefined);
 	return useSourceQuery<T>(
 		name,
 		`web:${source}:${name}:${win.id}:${win.start}:${rank}:${limit}`,
@@ -88,6 +92,18 @@ export function useDaily<T>(days: number): Query<T> {
 		`web:${source}:daily:${days}:${new Date().toDateString()}`,
 		fn ? (signal) => fn.call(provider, { days, signal }) as Promise<T> : null,
 		`${source}:daily`,
+	);
+}
+
+/** One artist, all time (sources that keep the plays themselves). */
+export function useArtistDetail<T>(name: string): Query<T> {
+	const { provider, source } = useApp();
+	const fn = provider.artistDetail;
+	return useSourceQuery<T>(
+		"artistDetail",
+		`web:${source}:artist:${name.trim().toLowerCase()}`,
+		fn && name.trim() ? (signal) => fn.call(provider, { name, signal }) as Promise<T> : null,
+		`${source}:artist:${name.trim().toLowerCase()}`,
 	);
 }
 

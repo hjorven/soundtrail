@@ -160,12 +160,18 @@ const ICONS = {
 	// Share: an arrow leaving a tray, the common "send this somewhere" sign.
 	share: "M12 15V3M8 7l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7",
 	table: "M3 5h18v14H3ZM3 10h18M3 15h18M9 5v14",
+	// Compare: two rings that overlap, like the page's showpiece.
+	compare: "M3 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0ZM9 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0Z",
+	// Your year: the logo's trail, ending in a ring.
+	year: "M20 4h-9a4 4 0 0 0 0 8h3a4 4 0 0 1 0 8H9M4.5 20a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z",
 } as const;
 
 export type IconName = keyof typeof ICONS;
 
 /** Icons whose filled variant would hide their own detail (clock hands, lines) stay outline. */
 const NO_FILL = new Set<IconName>([
+	"compare",
+	"year",
 	"history",
 	"rhythm",
 	"external",
@@ -338,23 +344,22 @@ function OpenBadge() {
  * Components "cards"), so a screen reader hears the name, not every word on
  * the card as one long link, and the rest of the card is read as text.
  */
-export function ArtistCard({ a }: { a: TopArtist }) {
+export function ArtistCard({ a, tone, move }: { a: TopArtist; tone?: Tone; move?: Move }) {
 	const sub = [a.count !== undefined ? plays(a.count) : null, a.genres?.slice(0, 2).join(", ")]
 		.filter(Boolean)
 		.join(" · ");
 	return (
-		<li className="card">
+		<li className="card" data-key={a.uri}>
 			<span className="card-art">
-				<Art src={a.image} name={a.name} round />
-				<OpenBadge />
+				<Art src={a.image} name={a.name} round tone={tone} />
+				<MoveMark move={move} />
 			</span>
 			<span className="card-title">
 				<span className="card-rank" aria-hidden="true">
 					{a.rank}
 				</span>
-				<a className="card-link" href={spotifyHref(a.uri, a.name)} target="_blank" rel="noreferrer noopener">
+				<a className="card-link" href={`#/artist?name=${encodeURIComponent(a.name)}`} onClick={nameArtForFlight}>
 					{a.name}
-					<SrOnly>{NEW_TAB}</SrOnly>
 				</a>
 			</span>
 			{sub && <span className="card-sub">{sub}</span>}
@@ -362,11 +367,27 @@ export function ArtistCard({ a }: { a: TopArtist }) {
 	);
 }
 
-export function AlbumCard({ a }: { a: TopAlbum }) {
+/**
+ * The portrait flies from the card to the artist page (View Transitions):
+ * only the clicked card gets the shared name, and only for a plain click,
+ * so a link opened in a new tab leaves no name behind.
+ */
+let flying: HTMLElement | null = null;
+function nameArtForFlight(e: React.MouseEvent<HTMLAnchorElement>): void {
+	if (flying) flying.style.viewTransitionName = "";
+	flying = null;
+	if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+	const art = e.currentTarget.closest(".card")?.querySelector<HTMLElement>(".card-art");
+	if (!art) return;
+	art.style.viewTransitionName = "artist-art";
+	flying = art;
+}
+
+export function AlbumCard({ a, tone }: { a: TopAlbum; tone?: Tone }) {
 	return (
 		<li className="card">
 			<span className="card-art">
-				<Art src={a.image} name={a.name} />
+				<Art src={a.image} name={a.name} tone={tone} />
 				<OpenBadge />
 			</span>
 			<span className="card-title">
@@ -415,13 +436,46 @@ function gridFor(c: Columns): string {
  * distance to #1 in the measure the list is ranked by. Each number carries
  * its unit for screen readers, since the column header is visual only.
  */
-export function TrackRow({ t, cols, share }: { t: TopTrack; cols: Columns; share: number }) {
-	return (
-		<li className="row" style={{ gridTemplateColumns: gridFor(cols) }}>
-			<span className="row-rank" aria-hidden="true">
-				{t.rank}
+/** Rank movement against the period before: positive = climbed. */
+export type Move = number | "new" | undefined;
+
+function MoveMark({ move }: { move: Move }) {
+	if (move === undefined || move === 0) return null;
+	if (move === "new")
+		return (
+			<span className="move is-new">
+				New<SrOnly> this period</SrOnly>
 			</span>
-			<Art src={t.image} name={t.name} />
+		);
+	return (
+		<span className={`move ${move > 0 ? "is-up" : "is-down"}`}>
+			{move > 0 ? "↑" : "↓"}
+			{Math.abs(move)}
+			<SrOnly> {move > 0 ? "places up" : "places down"}</SrOnly>
+		</span>
+	);
+}
+
+export function TrackRow({
+	t,
+	cols,
+	share,
+	tone,
+	move,
+}: {
+	t: TopTrack;
+	cols: Columns;
+	share: number;
+	tone?: Tone;
+	move?: Move;
+}) {
+	return (
+		<li className="row" style={{ gridTemplateColumns: gridFor(cols) }} data-key={t.uri}>
+			<span className="row-rank">
+				<span aria-hidden="true">{t.rank}</span>
+				<MoveMark move={move} />
+			</span>
+			<Art src={t.image} name={t.name} tone={tone} />
 			<span className="row-main">
 				<a
 					className="row-title row-link"
@@ -647,9 +701,12 @@ export function ChartFigure({
 	summary,
 	rows,
 	head,
+	level = 3,
 	children,
 }: {
 	title: string;
+	/** Heading level, so the chart fits the page's outline. */
+	level?: 2 | 3;
 	summary?: ReactNode;
 	/** [label, value] pairs for the table. */
 	rows?: [string, string][];
@@ -661,7 +718,7 @@ export function ChartFigure({
 	return (
 		<figure className="panel chart" aria-labelledby={`${id}-t`}>
 			<div className="panel-head">
-				<h3 id={`${id}-t`}>{title}</h3>
+				{level === 2 ? <h2 id={`${id}-t`}>{title}</h2> : <h3 id={`${id}-t`}>{title}</h3>}
 				{summary && <span className="panel-aside">{summary}</span>}
 			</div>
 			{children}
