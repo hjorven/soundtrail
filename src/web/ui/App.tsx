@@ -16,6 +16,7 @@ import { isConnected, PROVIDERS } from "../../shared/providers/registry";
 import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import type { ProviderId } from "../../shared/settings/registry";
 import { BRAND } from "../brand";
+import { ArtistView } from "./artist";
 import { CompareView } from "./compare";
 import { Choice, Icon, type IconName, Lockup, SrOnly } from "./components";
 import { Connect } from "./connect";
@@ -32,6 +33,7 @@ const PAGES = {
 	year: { label: "Your year", icon: "year" },
 	tracks: { label: "Tracks", icon: "tracks" },
 	artists: { label: "Artists", icon: "artists" },
+	artist: { label: "Artist", icon: "artists" },
 	albums: { label: "Albums", icon: "albums" },
 	genres: { label: "Genres", icon: "genres" },
 	compare: { label: "Compare", icon: "compare" },
@@ -371,6 +373,8 @@ function DemoBanner() {
 
 function PageView({ route, connected }: { route: Route; connected: boolean }) {
 	switch (route.page) {
+		case "artist":
+			return <ArtistView name={route.params.get("name") ?? ""} />;
 		case "compare":
 			return <CompareView connected={connected} code={route.params.get("t")} />;
 		case "tracks":
@@ -652,7 +656,12 @@ function Shell() {
 			route.page === "sources" || route.page === "history" || route.page === "year"
 				? ""
 				: ` – ${PERIOD_LABELS[periodId]}`;
-		document.title = genre ? `${genre} artists${period} · ${BRAND.name}` : `${page}${period} · ${BRAND.name}`;
+		const artist = route.page === "artist" ? route.params.get("name") : null;
+		document.title = artist
+			? `${artist} · ${BRAND.name}`
+			: genre
+				? `${genre} artists${period} · ${BRAND.name}`
+				: `${page}${period} · ${BRAND.name}`;
 	}, [route, periodId]);
 	return (
 		<div className="shell">

@@ -352,21 +352,35 @@ export function ArtistCard({ a, tone, move }: { a: TopArtist; tone?: Tone; move?
 		<li className="card" data-key={a.uri}>
 			<span className="card-art">
 				<Art src={a.image} name={a.name} round tone={tone} />
-				<OpenBadge />
 				<MoveMark move={move} />
 			</span>
 			<span className="card-title">
 				<span className="card-rank" aria-hidden="true">
 					{a.rank}
 				</span>
-				<a className="card-link" href={spotifyHref(a.uri, a.name)} target="_blank" rel="noreferrer noopener">
+				<a className="card-link" href={`#/artist?name=${encodeURIComponent(a.name)}`} onClick={nameArtForFlight}>
 					{a.name}
-					<SrOnly>{NEW_TAB}</SrOnly>
 				</a>
 			</span>
 			{sub && <span className="card-sub">{sub}</span>}
 		</li>
 	);
+}
+
+/**
+ * The portrait flies from the card to the artist page (View Transitions):
+ * only the clicked card gets the shared name, and only for a plain click,
+ * so a link opened in a new tab leaves no name behind.
+ */
+let flying: HTMLElement | null = null;
+function nameArtForFlight(e: React.MouseEvent<HTMLAnchorElement>): void {
+	if (flying) flying.style.viewTransitionName = "";
+	flying = null;
+	if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+	const art = e.currentTarget.closest(".card")?.querySelector<HTMLElement>(".card-art");
+	if (!art) return;
+	art.style.viewTransitionName = "artist-art";
+	flying = art;
 }
 
 export function AlbumCard({ a, tone }: { a: TopAlbum; tone?: Tone }) {

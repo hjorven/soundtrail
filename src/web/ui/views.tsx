@@ -212,7 +212,7 @@ function Hero() {
 	);
 }
 
-function Tile({
+export function Tile({
 	label,
 	value,
 	sub,

@@ -11,7 +11,7 @@ import { allArtistRecords } from "../../storage/artists";
 import { countTrackPlays, forEachPlayEventChunk, lastWriteAt, recentPlayEvents } from "../../storage/play-events";
 import type { ArtistRecord, PlayEvent } from "../../types/play-event";
 import { dateKey, PERIOD_IDS, windowDays } from "../periods";
-import type { Buckets, DayCount, Provider, QueryArgs, Summary, TopGenre } from "../types";
+import type { ArtistDetail, Buckets, DayCount, Provider, QueryArgs, Summary, TopGenre } from "../types";
 import {
 	type Aggregate,
 	addRows,
@@ -56,6 +56,7 @@ interface AllTimeIndex {
 export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: string): Provider {
 	let cacheStamp = -1;
 	const windowCache = new Map<string, Promise<Aggregate>>();
+	const artistCache = new Map<string, Promise<ArtistDetail | null>>();
 	let indexCache: Promise<AllTimeIndex> | null = null;
 
 	function freshCache(): void {
@@ -63,6 +64,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		if (stamp !== cacheStamp) {
 			cacheStamp = stamp;
 			windowCache.clear();
+			artistCache.clear();
 			indexCache = null;
 		}
 	}
@@ -262,6 +264,66 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				out.push({ date: key, count: d?.count ?? 0, durationMs: d?.ms ?? 0 });
 			}
 			return out;
+		},
+
+		artistDetail({ name }) {
+			freshCache();
+			const want = name.trim().toLowerCase();
+			let p = artistCache.get(want);
+			if (!p) {
+				p = (async () => {
+					let plays = 0;
+					let ms = 0;
+					let first: number | undefined;
+					let last: number | undefined;
+					const months = new Map<string, number>();
+					const tracks = new Map<string, { uri: string; name: string; count: number; image?: string }>();
+					await store.forEachPlayEventChunk(0, Number.MAX_SAFE_INTEGER, (rows) => {
+						for (const e of rows) {
+							if (e.artistName.toLowerCase() !== want) continue;
+							ms += e.playedMs;
+							if (!isPlay(e)) continue;
+							plays++;
+							if (first === undefined || e.startedAt < first) first = e.startedAt;
+							if (last === undefined || e.startedAt > last) last = e.startedAt;
+							const key = dateKey(e.startedAt).slice(0, 7);
+							months.set(key, (months.get(key) ?? 0) + 1);
+							const tk = e.trackName.toLowerCase();
+							const t = tracks.get(tk);
+							if (t) t.count++;
+							else tracks.set(tk, { uri: e.trackUri, name: e.trackName, count: 1, image: e.albumArt });
+						}
+					});
+					if (!plays || first === undefined) return null;
+					// Every month from the first play to now, so quiet months show as gaps.
+					const out: { key: string; count: number }[] = [];
+					const at = new Date(first);
+					let y = at.getFullYear();
+					let m = at.getMonth();
+					const now = new Date();
+					const stop = now.getFullYear() * 12 + now.getMonth();
+					while (y * 12 + m <= stop) {
+						const key = `${y}-${String(m + 1).padStart(2, "0")}`;
+						out.push({ key, count: months.get(key) ?? 0 });
+						m++;
+						if (m === 12) {
+							m = 0;
+							y++;
+						}
+					}
+					return {
+						plays,
+						durationMs: ms,
+						firstPlayAt: first,
+						lastPlayAt: last,
+						months: out,
+						tracks: [...tracks.values()].sort((a, b) => b.count - a.count).slice(0, 10),
+					};
+				})();
+				p.catch(() => artistCache.delete(want));
+				artistCache.set(want, p);
+			}
+			return p;
 		},
 
 		async playCount({ track, window }) {

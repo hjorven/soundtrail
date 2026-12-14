@@ -95,6 +95,18 @@ export function useDaily<T>(days: number): Query<T> {
 	);
 }
 
+/** One artist, all time (sources that keep the plays themselves). */
+export function useArtistDetail<T>(name: string): Query<T> {
+	const { provider, source } = useApp();
+	const fn = provider.artistDetail;
+	return useSourceQuery<T>(
+		"artistDetail",
+		`web:${source}:artist:${name.toLowerCase()}`,
+		fn && name ? (signal) => fn.call(provider, { name, signal }) as Promise<T> : null,
+		`${source}:artist:${name.toLowerCase()}`,
+	);
+}
+
 export function useSupports(q: Parameters<typeof supports>[1]): boolean {
 	return supports(useApp().provider, q);
 }
