@@ -65,6 +65,10 @@ export async function recordCardVideo(
 		Array.from({ length: n }, (_, i) => [box.y + (box.h / n) * i, box.y + (box.h / n) * (i + 1)]);
 	strips[0] = [Math.min(top, strips[0][0]), strips[0][1]];
 	strips[n - 1] = [strips[n - 1][0], Math.max(bottom, strips[n - 1][1])];
+	// Bands stay in the content's own column: in the wide format the title sits beside it on the same rows.
+	const left = Math.max(0, box.x - 24 * u);
+	const right = Math.min(W, box.x + box.w + 24 * u);
+	const cw = right - left;
 
 	const frame = (ms: number) => {
 		ctx.globalAlpha = 1;
@@ -82,43 +86,52 @@ export async function recordCardVideo(
 			const [y0, y1] = strips[i];
 			ctx.save();
 			ctx.beginPath();
-			ctx.rect(0, y0, W, y1 - y0);
+			ctx.rect(left, y0, cw, y1 - y0);
 			ctx.clip();
 			ctx.globalAlpha = e;
-			ctx.drawImage(full, 0, y0, W, y1 - y0, 0, y0 + (1 - e) * rise, W, y1 - y0);
+			ctx.drawImage(full, left, y0, cw, y1 - y0, left, y0 + (1 - e) * rise, cw, y1 - y0);
 			ctx.restore();
 		}
 	};
 
 	frame(0);
 	const stream = out.captureStream(FPS);
-	const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
-	const chunks: Blob[] = [];
-	rec.ondataavailable = (e) => {
-		if (e.data.size) chunks.push(e.data);
-	};
-	const done = new Promise<void>((resolve, reject) => {
-		rec.onstop = () => resolve();
-		rec.onerror = () => reject(new Error("recording failed"));
-	});
-	rec.start(250);
-	const t0 = performance.now();
-	await new Promise<void>((resolve) => {
-		const tick = () => {
-			const ms = performance.now() - t0;
-			frame(ms);
-			if (ms >= VIDEO_MS) return resolve();
-			requestAnimationFrame(tick);
+	let rec: MediaRecorder | undefined;
+	try {
+		rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
+		const chunks: Blob[] = [];
+		rec.ondataavailable = (e) => {
+			if (e.data.size) chunks.push(e.data);
 		};
-		requestAnimationFrame(tick);
-	});
-	// The finished card exactly, then stop.
-	ctx.globalAlpha = 1;
-	ctx.drawImage(full, 0, 0);
-	await new Promise((r) => setTimeout(r, 150));
-	rec.stop();
-	for (const track of stream.getTracks()) track.stop();
-	await done;
-	const mime = type.split(";")[0];
-	return { blob: new Blob(chunks, { type: mime }), ext: mime === "video/mp4" ? "mp4" : "webm" };
+		const r = rec;
+		const done = new Promise<void>((resolve, reject) => {
+			r.onstop = () => resolve();
+			r.onerror = () => reject(new Error("recording failed"));
+		});
+		rec.start(250);
+		// Timers, not animation frames: a tab in the background gets no frames, and the clip must still end at 5 s.
+		// Leaving the tab stops the recording instead of stretching it.
+		const t0 = performance.now();
+		await new Promise<void>((resolve, reject) => {
+			const tick = () => {
+				if (document.visibilityState === "hidden") return reject(new Error("tab hidden"));
+				const ms = performance.now() - t0;
+				frame(ms);
+				if (ms >= VIDEO_MS) return resolve();
+				setTimeout(tick, 1000 / FPS);
+			};
+			tick();
+		});
+		// The finished card exactly, then stop.
+		ctx.globalAlpha = 1;
+		ctx.drawImage(full, 0, 0);
+		await new Promise((res) => setTimeout(res, 150));
+		rec.stop();
+		await done;
+		const mime = type.split(";")[0];
+		return { blob: new Blob(chunks, { type: mime }), ext: mime === "video/mp4" ? "mp4" : "webm" };
+	} finally {
+		if (rec && rec.state !== "inactive") rec.stop();
+		for (const track of stream.getTracks()) track.stop();
+	}
 }

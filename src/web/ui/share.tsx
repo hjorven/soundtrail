@@ -680,6 +680,7 @@ export function ShareView() {
 	const [showName, setShowName] = useState(true);
 	const [status, setStatus] = useState("");
 	const [recording, setRecording] = useState(false);
+	const [video, setVideo] = useState<File>();
 	const canvas = useRef<HTMLCanvasElement>(null);
 
 	const artists = useStat<TopArtist[]>("topArtists", { limit: 16 });
@@ -888,23 +889,28 @@ export function ShareView() {
 		}
 	};
 
+	// A finished video belongs to the card it was made from; any change to the card drops it.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the dependencies are the trigger, not inputs.
+	useEffect(() => setVideo(undefined), [card, format, theme, pictures]);
 	const canVideo = videoType() !== undefined;
 	const makeVideo = async () => {
 		if (!card || recording) return;
+		setVideo(undefined);
 		setRecording(true);
 		setStatus(t("Recording a 5-second video…"));
 		try {
 			const { blob: v, ext } = await recordCardVideo(card, format, theme, pictures);
 			const name = `soundtrail-${chosen}-${periodId}.${ext}`;
 			const file = new File([v], name, { type: v.type });
-			// On a phone the share sheet goes straight to stories; elsewhere the file is saved.
-			if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
-				try {
-					await navigator.share({ files: [file], text: caption });
-					return setStatus("");
-				} catch (err) {
-					if ((err as Error)?.name === "AbortError") return setStatus("");
-				}
+			// The share sheet needs a fresh tap (the one that started the recording has expired by now),
+			// so a phone gets a "Share video" button; elsewhere the file is saved right away.
+			if (
+				typeof navigator.share === "function" &&
+				typeof navigator.canShare === "function" &&
+				navigator.canShare({ files: [file] })
+			) {
+				setVideo(file);
+				return setStatus(t("Your video is ready."));
 			}
 			const url = URL.createObjectURL(v);
 			const a = document.createElement("a");
@@ -917,6 +923,16 @@ export function ShareView() {
 			setStatus(t("This browser can't record the video. Use Download for a picture instead."));
 		} finally {
 			setRecording(false);
+		}
+	};
+
+	const shareVideo = async () => {
+		if (!video) return;
+		try {
+			await navigator.share({ files: [video], text: caption });
+			setStatus("");
+		} catch (err) {
+			if ((err as Error)?.name !== "AbortError") setStatus(t("That didn't work. Try Download."));
 		}
 	};
 
@@ -1023,6 +1039,11 @@ export function ShareView() {
 								onClick={() => void makeVideo()}
 							>
 								{recording ? <Busy text={t("Recording")} /> : t("Video (5 s)")}
+							</button>
+						)}
+						{video && !recording && (
+							<button type="button" className="btn" onClick={() => void shareVideo()}>
+								{t("Share video")}
 							</button>
 						)}
 					</div>
