@@ -27,7 +27,7 @@ Soundtrail ist eine Beta (v0.1.0-beta.1). Es baut auf [Listening Stats](https://
 - Vergleichen: wie nah dein Musikgeschmack dem einer Freundin oder eines Freundes ist, über einen Link mit deinen Top-Künstlern oder einen ListenBrainz-Namen. Nichts läuft über einen Server.
 - Platzierungsänderungen gegenüber dem Zeitraum davor, „An diesem Tag“ und dein Hörertyp mit kurzen Sätzen auf der Startseite.
 - Hörzeiten nach Stunde und Wochentag und ein Kalender der letzten 26 Wochen, jeweils mit einer Tabelle der genauen Zahlen.
-- Karten zum Teilen für Künstler, ein Festival-Lineup, deinen Hörertyp, Titel, Alben, Genres oder Gesamtwerte in drei Formaten (1080x1920, 1080x1080, 1600x900) und drei Farbthemen.
+- Karten zum Teilen für Künstler, ein Festival-Lineup, einen Kassenbon deiner Top-Songs, deinen Hörstil, Songs, Alben, Genres oder Gesamtwerte in drei Formaten (1080x1920, 1080x1080, 1600x900) und drei Farbthemen.
 - Als App installierbar, startet nach dem ersten Laden auch ohne Netz, und der gewählte Zeitraum bleibt im Link erhalten.
 - Kein Konto und kein eigener Server. Verbindungen liegen im `localStorage`, importierte Wiedergaben in IndexedDB, und Anfragen gehen direkt vom Browser an die Quelle.
 - Bedienbar mit Tastatur und Screenreader, dazu ein Schalter „Animationen“, der jede Bewegung abstellt.
