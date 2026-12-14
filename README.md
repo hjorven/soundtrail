@@ -32,6 +32,7 @@ Soundtrail is a beta (v0.1.0-beta.1). It is built on [Listening Stats](https://g
 - No account and no server of its own. Connections are saved in `localStorage`, imported plays in IndexedDB, and requests go straight from the browser to the source.
 - In English and German: it follows the browser language, and Sources, Options, Language switches it.
 - Keyboard and screen reader support, and an Animations switch that turns all motion off.
+- An optional Sound switch (off by default): bars play a soft plucked note when you point at them, taller bars sound higher.
 
 ## The hard part
 
