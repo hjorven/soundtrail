@@ -245,6 +245,7 @@ export const DE: Record<string, string> = {
 	"My genres": "Meine Genres",
 	"My lineup": "Mein Lineup",
 	"My listening": "Meine Musik",
+	"My listening receipt": "Mein Hör-Bon",
 	"My listening type": "Mein Hörstil",
 	"My top albums": "Meine Top-Alben",
 	"My top artists": "Meine Top-Künstler",
@@ -322,6 +323,7 @@ export const DE: Record<string, string> = {
 		"Deine Datei wird gelesen. Große Exporte können eine Minute dauern.",
 	"Reads your public stats.fm profile. Only your username is sent. Plus accounts also get play counts per track and ranking by time.":
 		"Liest dein öffentliches stats.fm-Profil. Nur dein Name wird gesendet. Mit Plus gibt es auch Plays pro Song und Sortierung nach Zeit.",
+	Receipt: "Kassenbon",
 	"Removes imported plays. Connected accounts stay.": "Entfernt importierte Plays. Verbundene Konten bleiben.",
 	"Removes plays, connected accounts and settings from this browser.":
 		"Entfernt Plays, verbundene Konten und Einstellungen aus diesem Browser.",
@@ -367,6 +369,7 @@ export const DE: Record<string, string> = {
 	"Story 9:16": "Story 9:16",
 	Streak: "Serie",
 	Sunday: "Sonntag",
+	"Thanks for listening": "Danke fürs Zuhören",
 	"That didn't work. Try Download.": "Das hat nicht geklappt. Versuch es mit „Herunterladen“.",
 	"That doesn't look like a Last.fm username.": "Das sieht nicht nach einem Last.fm-Namen aus.",
 	"That doesn't look like a ListenBrainz username. Copy it from your profile page.":
