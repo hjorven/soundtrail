@@ -1,16 +1,23 @@
-# Security- und Cache-Header fuer soundtrail.jorven.de (Cloudflare Workers Static Assets)
+# Security and cache headers for soundtrail.jorven.de (Cloudflare Workers static assets).
 #
-# Die Web-Version hat kein Inline-Script (nur <script src="app.js">), daher
-# kommt script-src ohne 'unsafe-inline' aus. Daten bleiben lokal im Browser,
-# es gibt keine Fremd-Hosts: connect-src 'self'.
-# Esbuild gibt gehashte Assets nach /assets/, die lange gecacht werden duerfen.
+# The page has no inline script (only <script src="app.js">), so script-src
+# stays 'self' without 'unsafe-inline'.
+#
+# connect-src and img-src must allow outside hosts: the app reads your stats
+# straight from api.stats.fm, ws.audioscrobbler.com (Last.fm) and
+# api.listenbrainz.org, shows covers from their image hosts (i.scdn.co,
+# Last.fm's CDN, archive.org and its ia*.us.archive.org mirrors) and fetches
+# those covers again as data to draw share cards. The image hosts differ per
+# source and redirect, so both directives allow any https: host.
+#
+# esbuild writes hashed files to /assets/, which may be cached for a year.
 
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: geolocation=(), camera=(), microphone=(), interest-cohort=()
-  Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; worker-src 'self'; connect-src 'self'
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self'; worker-src 'self'; connect-src 'self' https:
 
 /app.js
   Cache-Control: public, max-age=3600
