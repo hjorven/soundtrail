@@ -324,6 +324,8 @@ export const DE: Record<string, string> = {
 	"Reads your public stats.fm profile. Only your username is sent. Plus accounts also get play counts per track and ranking by time.":
 		"Liest dein öffentliches stats.fm-Profil. Nur dein Name wird gesendet. Mit Plus gibt es auch Plays pro Song und Sortierung nach Zeit.",
 	Receipt: "Kassenbon",
+	Recording: "Wird aufgenommen",
+	"Recording a 5-second video…": "Ein 5-Sekunden-Video wird aufgenommen…",
 	"Removes imported plays. Connected accounts stay.": "Entfernt importierte Plays. Verbundene Konten bleiben.",
 	"Removes plays, connected accounts and settings from this browser.":
 		"Entfernt Plays, verbundene Konten und Einstellungen aus diesem Browser.",
@@ -412,6 +414,8 @@ export const DE: Record<string, string> = {
 	"This CSV isn't a Listening Stats play history export.": "Diese CSV ist kein Hörverlauf-Export aus Listening Stats.",
 	"This browser can't copy images. Use Download instead.":
 		"Dieser Browser kann keine Bilder kopieren. Nimm stattdessen „Herunterladen“.",
+	"This browser can't record the video. Use Download for a picture instead.":
+		"Dieser Browser kann das Video nicht aufnehmen. Nimm stattdessen „Herunterladen“ für ein Bild.",
 	"This compare link is broken or cut off. Ask for it again, and paste all of it.":
 		"Dieser Vergleichslink ist kaputt oder abgeschnitten. Frag nochmal danach und füg ihn ganz ein.",
 	"This is a stats summary export, not play history.": "Das ist eine Stats-Zusammenfassung, kein Hörverlauf.",
@@ -443,6 +447,7 @@ export const DE: Record<string, string> = {
 		"Nimm den Namen aus deinem stats.fm-Profil-Link, etwa stats.fm/dein-name.",
 	"Use this source": "Diese Quelle nutzen",
 	Value: "Wert",
+	"Video (5 s)": "Video (5 s)",
 	"Wait for Spotify's email. It can take a few days.":
 		"Warte auf die E-Mail von Spotify. Das kann ein paar Tage dauern.",
 	"Walk your year as a trail, one slide at a time.": "Geh dein Jahr als Spur ab, Folie für Folie.",
