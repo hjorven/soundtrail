@@ -6,6 +6,8 @@
  *   Nothing loops except the "Updating" dots while something is loading.
  * - One switch (Options, "Animations") and the system's reduced-motion
  *   setting turn all of it off; every piece then shows its end state.
+ * - Weak devices get the light version: short entrances stay, physics,
+ *   big staggered grids and the page crossfade don't. See docs/README.md#motion.
  */
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
@@ -55,6 +57,93 @@ export function useMotion(): boolean {
 	return pref && !reduced;
 }
 
+/* ---------------- weak devices ---------------- */
+
+const LITE_EVENT = "soundtrail:lite";
+
+type DeviceHints = Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+
+/** Few cores, little memory or Data Saver: known before anything moves. */
+function startsLite(): boolean {
+	try {
+		const n = navigator as DeviceHints;
+		return (
+			(n.hardwareConcurrency > 0 && n.hardwareConcurrency <= 2) ||
+			(n.deviceMemory !== undefined && n.deviceMemory <= 2) ||
+			n.connection?.saveData === true
+		);
+	} catch {
+		return false;
+	}
+}
+
+let lite = typeof navigator !== "undefined" && startsLite();
+
+/** Whether this device gets the light version of the motion. */
+export function isLite(): boolean {
+	return lite;
+}
+
+function markLite(): void {
+	if (lite) return;
+	lite = true;
+	window.dispatchEvent(new Event(LITE_EVENT));
+}
+
+export function useLite(): boolean {
+	const [on, setOn] = useState(lite);
+	useEffect(() => {
+		const update = () => setOn(lite);
+		window.addEventListener(LITE_EVENT, update);
+		update();
+		return () => window.removeEventListener(LITE_EVENT, update);
+	}, []);
+	return on;
+}
+
+let probed = false;
+
+/**
+ * Watches 90 frames a few seconds after start (once the first data work is
+ * done): if most take longer than 40 ms (under 25 frames a second) the
+ * device is struggling, and the rest of the visit gets the light version.
+ * Gaps over 250 ms are a one-off stall (an import, garbage collection, a tab
+ * switch) and say nothing about the device, so they don't count. Hiding the
+ * tab starts the sample over. Runs once per visit.
+ */
+export function probeFrames(): () => void {
+	if (lite || probed || typeof requestAnimationFrame !== "function") return () => {};
+	const gaps: number[] = [];
+	let last = 0;
+	let raf = 0;
+	const restart = () => {
+		gaps.length = 0;
+		last = 0;
+	};
+	const stop = () => {
+		clearTimeout(wait);
+		cancelAnimationFrame(raf);
+		document.removeEventListener("visibilitychange", restart);
+	};
+	const step = (now: number) => {
+		const gap = last ? now - last : 0;
+		last = now;
+		if (gap > 0 && gap <= 250) gaps.push(gap);
+		if (gaps.length < 90) {
+			raf = requestAnimationFrame(step);
+			return;
+		}
+		probed = true;
+		stop();
+		if (gaps.filter((g) => g > 40).length > gaps.length / 2) markLite();
+	};
+	document.addEventListener("visibilitychange", restart);
+	const wait = window.setTimeout(() => {
+		raf = requestAnimationFrame(step);
+	}, 4000);
+	return stop;
+}
+
 /* ---------------- haptics ---------------- */
 
 /**
@@ -82,18 +171,22 @@ export function Enter({
 	as: Tag = "div",
 	className = "",
 	hold = 1500,
+	heavy = false,
 	children,
 	...rest
 }: {
 	as?: "div" | "ol";
 	className?: string;
+	/** Many pieces at once (the calendar's 180 cells): skipped on weak devices. */
+	heavy?: boolean;
 	/** How long the entrance takes before the element counts as settled. */
 	hold?: number;
 	children: ReactNode;
 	style?: CSSProperties;
 	"aria-hidden"?: boolean | "true";
 }) {
-	const motion = useMotion();
+	const light = useLite();
+	const motion = useMotion() && !(heavy && light);
 	const ref = useRef<HTMLElement>(null);
 	const [phase, setPhase] = useState<"wait" | "in" | "done">("wait");
 	useEffect(() => {
@@ -224,7 +317,7 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 		if (!stage || !cv || list.length < 2) return;
 		const ac = new AbortController();
 		const on = { signal: ac.signal };
-		const calm = () => !motionRef.current;
+		const calm = () => !motionRef.current || isLite();
 		const bg = hex("#1f2421");
 		const btns = [...stage.querySelectorAll<HTMLButtonElement>(".ink-handle")];
 		const blobs = list.map((g, i) => ({
@@ -347,7 +440,8 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 			cv.height = Math.round(H * dpr);
 			ctx = cv.getContext("2d");
 			ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-			S = W > 700 ? 1.5 : 1.25;
+			// The field is computed at 1/S resolution; weak devices compute a coarser one.
+			S = (W > 700 ? 1.5 : 1.25) * (isLite() ? 2 : 1);
 			const narrow = W < 560;
 			const k = narrow ? 0.8 : clamp(W / 820, 0.7, 1);
 			const homes = narrow ? HOMES_NARROW : HOMES_WIDE;
@@ -577,7 +671,7 @@ export function ArtistOrbit({
 		if (!stage || !svg || list.length < 3) return;
 		const ac = new AbortController();
 		const on = { signal: ac.signal };
-		const calm = () => !motionRef.current;
+		const calm = () => !motionRef.current || isLite();
 		// Without play counts (stats.fm Free) the rank is the weight.
 		const weight = list.map((a, i) => a.count ?? list.length - i);
 		const max = Math.max(...weight);

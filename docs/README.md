@@ -43,6 +43,46 @@ Everything stays in the browser:
 
 The `listening-stats` names come from the original project and were kept so backups stay compatible.
 
+## Motion
+
+One set of rules for everything that moves, so new pieces feel like the old ones. The code lives in [`fx.tsx`](../src/web/ui/fx.tsx); the brand book has the short version.
+
+**What may move**
+
+- Data, not chrome. Charts, numbers, the calendar and the share card may move. Controls change colour (120 ms); the one exception is the knob of a switch, which slides (0.15 s).
+- Once, or as an answer. A piece plays when it first comes into view (`Enter`, through an `IntersectionObserver`) or when you do something (hover, drag, import, change slide). Nothing loops, except loading signs while something actually loads (the "Updating" dots, the load bar and an import's progress bar).
+- One showpiece per page: the ink on Genres, the orbit on Artists, the trail on the connect screen, the story in Your year. Everything else is a short entrance.
+- Up and in. Entrances rise or grow from their base and ease out, most with a small overshoot (for example `cubic-bezier(0.3, 1.4, 0.5, 1)`); lines that draw use `cubic-bezier(0.4, 0, 0.2, 1)`. New rows in a re-sorted list slide in from the left (`useFlip`). No blur, no gradients, no shadows.
+- Mint marks the one thing that matters in the moment (the peak bar, the ring on the latest value). Motion never adds a second Mint mark.
+
+**Timing**
+
+| Piece | Duration | Stagger |
+| --- | --- | --- |
+| Bars, rows | 0.6 to 0.75 s | 22 to 45 ms per item |
+| Lines that draw (year trail, week trail) | 0.8 to 1.6 s | with or right after the dots |
+| Dots and rings popping in | 0.26 to 0.5 s | 30 to 120 ms |
+| Numbers rolling up (`Roll`) | 0.7 s | per digit |
+| Receipt printing | 140 ms per line, at most 2.2 s | line by line |
+| Share video | 5 s in total | content from 0.65 s to about 3.6 s, then the finished card holds |
+
+Keep a whole entrance at about 2 seconds or less (the year trail's ring, the longest, lands at 2.3 s). `Enter`'s `hold` must be longer than the last delay plus its duration, or the end of the entrance is cut.
+
+**Switches and gates**
+
+- The Animations switch in Options and the system's reduced-motion setting turn the motion off. Every piece then shows its end state at once. (Two small things follow only the system setting: colour transitions on controls and the trail on the connect screen, which shows before Options exist.) In CSS, gate with `@media (prefers-reduced-motion: no-preference)` plus either `:root[data-motion="on"]` or the `.fx-wait`, `.fx-in`, `.fx-done` classes that `Enter` only sets while motion is on. In code, use `useMotion()`.
+- Haptics (`haptic()`) belong to the same switch: a single 8 ms tick on page and slide changes, touch screens only.
+- Sound is its own switch and off by default (`sound.ts`). It only answers a hover.
+- Weak devices get a lighter version (`isLite()`, `useLite()`): two cores or fewer, 2 GB of memory or less, Data Saver, or most of 90 frames slower than 40 ms, sampled once 4 s after start (stalls over 250 ms don't count). Short entrances stay. Physics (ink and orbit snap instead of spring, and the ink is computed at half resolution), big staggered grids (`Enter heavy`, the calendar) and the page crossfade are skipped. Options says so under Animations.
+
+**Checklist for a new animation**
+
+1. Does it move data or answer an action? If not, leave it still.
+2. Does the page already have a showpiece? Then make it a short entrance.
+3. Gate it (see above) and check that the end state with motion off is the same picture.
+4. Keep it to about 2 seconds and make sure it ends: no `infinite` unless it is a loading sign.
+5. Test with the switch off, with `prefers-reduced-motion: reduce`, and on a phone.
+
 ## Build and deploy
 
 | Command | Result |

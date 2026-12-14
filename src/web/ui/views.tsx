@@ -686,7 +686,7 @@ function Calendar() {
 										<span />
 									</div>
 									{/* The grid soaks in from your biggest day outward, once. */}
-									<Enter className="cal-grid" hold={1800}>
+									<Enter className="cal-grid" hold={1800} heavy>
 										{days.map((d, i) => {
 											const label = dayLabel(d.date, { weekday: "short", day: "numeric", month: "short" });
 											const bi = days.indexOf(best);

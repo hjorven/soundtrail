@@ -301,6 +301,8 @@ export const DE: Record<string, string> = {
 	"On Spotify's privacy page, tick": "Wähl auf Spotifys Datenschutzseite den Export",
 	"On this day": "An diesem Tag",
 	"On, because stats.fm is connected.": "An, weil stats.fm verbunden ist.",
+	"On, in a lighter version because this device is busy: no physics, no page crossfade.":
+		"An, in einer leichteren Version, weil dieses Gerät ausgelastet ist: keine Physik, kein Überblenden zwischen Seiten.",
 	"One artist takes more than 20% of your plays.": "Ein Künstler hat mehr als 20 % deiner Plays.",
 	"Only them": "Nur bei der anderen Person",
 	"Only you": "Nur bei dir",

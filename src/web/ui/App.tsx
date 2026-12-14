@@ -22,7 +22,7 @@ import { CompareView } from "./compare";
 import { Choice, Icon, type IconName, Lockup, SrOnly } from "./components";
 import { Connect } from "./connect";
 import { DATA_CHANGED, useAnyBusy, useLiveRefresh } from "./data";
-import { haptic, useMotion } from "./fx";
+import { haptic, isLite, probeFrames, useMotion } from "./fx";
 import { ShareView } from "./share";
 import { SourcesView, usePlayCount } from "./sources";
 import { AlbumsView, ArtistsView, GenresView, HistoryView, HomeView, TimesView, TracksView } from "./views";
@@ -67,7 +67,7 @@ function useRoute(): Route {
 			const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
 			const motion =
 				document.documentElement.dataset.motion === "on" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-			if (motion && typeof doc.startViewTransition === "function")
+			if (motion && !isLite() && typeof doc.startViewTransition === "function")
 				doc.startViewTransition(() => flushSync(() => setRoute(readRoute())));
 			else setRoute(readRoute());
 		};
@@ -622,6 +622,8 @@ function Shell() {
 	useEffect(() => {
 		document.documentElement.dataset.motion = motion ? "on" : "off";
 	}, [motion]);
+	// Weak devices: decided from the hardware at once, or from a sample of frames after start.
+	useEffect(() => (motion ? probeFrames() : undefined), [motion]);
 	// Connections are stored outside React; re-render when they change.
 	const [, bump] = useReducer((n: number) => n + 1, 0);
 	useEffect(
