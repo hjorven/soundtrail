@@ -20,11 +20,15 @@ Soundtrail ist eine Beta (v0.1.0-beta.1). Es baut auf [Listening Stats](https://
 
 ## Was die App kann
 
-- Vier Quellen: ListenBrainz (nur Benutzername), stats.fm (öffentliches Profil), Last.fm (Benutzername und API-Schlüssel) und die ZIP-Datei von Spotifys „Erweitertem Streaming-Verlauf“, die im Browser gelesen wird. Auch eine JSON-Sicherung aus Listening Stats lässt sich importieren.
+- Vier Quellen: ListenBrainz (nur Benutzername), stats.fm (öffentliches Profil), Last.fm (Benutzername und API-Schlüssel) und die ZIP-Datei von Spotifys „Erweitertem Streaming-Verlauf“, die im Browser gelesen wird. Auch eine JSON-Sicherung aus Listening Stats lässt sich importieren. Mit Beispieldaten kannst du dich umsehen, bevor du etwas verbindest.
 - Acht Zeiträume, von Today bis All time. ListenBrainz bietet sieben, weil es dort keinen gleitenden 6-Monats-Zeitraum gibt.
-- Neun Seiten: Home, Tracks, Artists, Albums, Genres, Listening times, History, Share und Sources.
+- Elf Seiten: Home, Your year, Tracks, Artists, Albums, Genres, Listening times, History, Compare, Share und Sources, dazu eine eigene Seite für jeden Künstler.
+- Your year: das laufende Jahr als Geschichte in zehn Folien, am Ende der Year Trail, zwölf Monate auf einer Linie.
+- Compare: wie nah dein Musikgeschmack dem einer Freundin oder eines Freundes ist, über einen Link mit deinen Top-Künstlern oder einen ListenBrainz-Namen. Nichts läuft über einen Server.
+- Platzierungsänderungen gegenüber dem Zeitraum davor, „On this day“ und dein Hörertyp mit kurzen Sätzen auf der Startseite.
 - Hörzeiten nach Stunde und Wochentag und ein Kalender der letzten 26 Wochen, jeweils mit einer Tabelle der genauen Zahlen.
-- Karten zum Teilen für Künstler, Titel, Alben, Genres oder Gesamtwerte in drei Formaten (1080x1920, 1080x1080, 1600x900) und drei Farbthemen.
+- Karten zum Teilen für Künstler, ein Festival-Lineup, deinen Hörertyp, Titel, Alben, Genres oder Gesamtwerte in drei Formaten (1080x1920, 1080x1080, 1600x900) und drei Farbthemen.
+- Als App installierbar, startet nach dem ersten Laden auch ohne Netz, und der gewählte Zeitraum bleibt im Link erhalten.
 - Kein Konto und kein eigener Server. Verbindungen liegen im `localStorage`, importierte Wiedergaben in IndexedDB, und Anfragen gehen direkt vom Browser an die Quelle.
 - Bedienbar mit Tastatur und Screenreader, dazu ein Schalter „Animations“, der jede Bewegung abstellt.
 
