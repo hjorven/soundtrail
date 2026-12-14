@@ -5,8 +5,10 @@
  * are commented where the decision is made.
  */
 import { type KeyboardEvent, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AppStateProvider, useApp } from "../../app/state";
 import { EVENTS, listen } from "../../shared/constants/events";
+import { setDemo } from "../../shared/providers/demo/demo-provider";
 import { readLastFmConfig } from "../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../shared/providers/listenbrainz/client";
 import { PERIOD_LABELS, type PeriodId } from "../../shared/providers/periods";
@@ -21,10 +23,12 @@ import { useMotion } from "./fx";
 import { ShareView } from "./share";
 import { SourcesView, usePlayCount } from "./sources";
 import { AlbumsView, ArtistsView, GenresView, HistoryView, HomeView, TimesView, TracksView } from "./views";
+import { YearView } from "./year";
 
 /** One name per page, the same in the sidebar, the tab bar and the browser tab. */
 const PAGES = {
 	"": { label: "Home", icon: "home" },
+	year: { label: "Your year", icon: "year" },
 	tracks: { label: "Tracks", icon: "tracks" },
 	artists: { label: "Artists", icon: "artists" },
 	albums: { label: "Albums", icon: "albums" },
@@ -49,11 +53,32 @@ function readRoute(): Route {
 function useRoute(): Route {
 	const [route, setRoute] = useState<Route>(readRoute);
 	useEffect(() => {
-		const on = () => setRoute(readRoute());
+		// A short crossfade between pages where the browser can (View Transitions,
+		// baseline since 2025). Only with motion on; otherwise the page just swaps.
+		const on = () => {
+			const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+			const motion =
+				document.documentElement.dataset.motion === "on" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+			if (motion && typeof doc.startViewTransition === "function")
+				doc.startViewTransition(() => flushSync(() => setRoute(readRoute())));
+			else setRoute(readRoute());
+		};
 		window.addEventListener("hashchange", on);
 		return () => window.removeEventListener("hashchange", on);
 	}, []);
 	return route;
+}
+
+/**
+ * The period lives in the URL too (#/tracks?period=last-4-weeks), so a link
+ * or a reload shows the same thing. replaceState: changing the period isn't
+ * a new page, so Back still leaves the page instead of undoing chips.
+ */
+function writePeriodToUrl(p: PeriodId): void {
+	const [path, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
+	const params = new URLSearchParams(query);
+	params.set("period", p);
+	history.replaceState(null, "", `#/${path}?${params}`);
 }
 
 /** Short chip labels; the page heading carries the full name ("Last 4 weeks"). */
@@ -68,7 +93,7 @@ const CHIP: Record<PeriodId, string> = {
 	"all-time": "All time",
 };
 
-const SOURCE_IDS: ProviderId[] = ["listenbrainz", "statsfm", "lastfm", "local"];
+const SOURCE_IDS: ProviderId[] = ["listenbrainz", "statsfm", "lastfm", "local", "demo"];
 
 export function sourceName(id: ProviderId): string {
 	return id === "local" ? "Spotify export" : PROVIDERS[id].name;
@@ -78,6 +103,7 @@ function sourceDetail(id: ProviderId, count: number | null): string {
 	if (id === "statsfm") return `@${readStatsFmConfig()?.username ?? ""}`;
 	if (id === "lastfm") return `@${readLastFmConfig()?.username ?? ""}`;
 	if (id === "listenbrainz") return `@${readListenBrainzConfig()?.username ?? ""}`;
+	if (id === "demo") return "Made-up listening";
 	return `${(count ?? 0).toLocaleString("en")} plays imported`;
 }
 
@@ -126,7 +152,7 @@ function SourceList({ count }: { count: number | null }) {
 	);
 }
 
-const NAV: Page[] = ["", "tracks", "artists", "albums", "genres", "times", "history"];
+const NAV: Page[] = ["", "year", "tracks", "artists", "albums", "genres", "times", "history"];
 
 /**
  * All pages stay in the navigation for every source (Apple: don't hide tabs
@@ -301,7 +327,9 @@ function TopBar({ count }: { count: number | null }) {
 				hideLegend
 				className="chips"
 				value={periodId}
-				onChange={setPeriod}
+				onChange={(p) => {
+					setPeriod(p);
+				}}
 				options={provider.periods.map((p) => ({ value: p, label: CHIP[p] }))}
 			/>
 			{/* Share sits with the period it will show, left of the source. */}
@@ -315,6 +343,29 @@ function TopBar({ count }: { count: number | null }) {
 }
 
 /* ---------------- Main ---------------- */
+
+/** While the sample data is on, say so on every page and offer the way out. */
+function DemoBanner() {
+	const { providerId } = useApp();
+	if (providerId !== "demo") return null;
+	return (
+		<section className="notice demo-banner" aria-label="Sample data">
+			<span>
+				<strong>You're looking at sample data.</strong> Every artist here is made up.
+			</span>
+			<button
+				type="button"
+				className="btn"
+				onClick={() => {
+					setDemo(false);
+					location.hash = "#/";
+				}}
+			>
+				Use my own listening
+			</button>
+		</section>
+	);
+}
 
 function PageView({ route }: { route: Route }) {
 	switch (route.page) {
@@ -332,6 +383,8 @@ function PageView({ route }: { route: Route }) {
 			return <HistoryView />;
 		case "share":
 			return <ShareView />;
+		case "year":
+			return <YearView />;
 		case "sources":
 			return <SourcesView focus={route.params.get("add") ?? undefined} />;
 		default:
@@ -431,12 +484,15 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 	// The connect screen stays up after a successful connect until its trail
 	// has run home, so the success is seen before the stats replace it.
 	const [holding, setHolding] = useState(false);
-	const welcome = route.page === "" && count !== null && (!hasAnySource(count) || holding);
+	// Without any source every page shows the connect screen (Sources stays reachable),
+	// so nothing leads to an empty page.
+	const welcome = route.page !== "sources" && count !== null && (!hasAnySource(count) || holding);
 	// Pages that don't depend on the period (Sources, History) hide the period bar.
-	const showBar = !welcome && route.page !== "sources" && route.page !== "history";
+	const showBar = !welcome && route.page !== "sources" && route.page !== "history" && route.page !== "year";
 	return (
 		<main ref={ref} id="main" className="panel main" tabIndex={-1}>
 			<LoadBar />
+			{!welcome && <DemoBanner />}
 			{showBar && <TopBar count={count} />}
 			{welcome ? <Connect onBusy={setHolding} /> : <PageView route={route} />}
 			<ScrollHint reset={key} />
@@ -478,7 +534,7 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 function BottomNav({ route }: { route: Route }) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const main: Page[] = ["", "tracks", "artists"];
-	const rest: Page[] = ["albums", "genres", "times", "history", "share", "sources"];
+	const rest: Page[] = ["year", "albums", "genres", "times", "history", "share", "sources"];
 	const inRest = rest.includes(route.page);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: close the sheet after navigating
 	useEffect(() => dialog.current?.close(), [route.page]);
@@ -562,11 +618,30 @@ function Shell() {
 		window.addEventListener(DATA_CHANGED, recount);
 		return () => window.removeEventListener(DATA_CHANGED, recount);
 	}, [recount]);
+	// A period in the link wins over the remembered one, if this source has it.
+	// Once per navigation: afterwards the chips (and any other setPeriod) own the
+	// period, and the effect below writes it back into the link.
+	const { provider, setPeriod } = useApp();
+	const appliedFor = useRef<Route | null>(null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: periodId is read, not watched; see above
+	useEffect(() => {
+		if (appliedFor.current === route) return;
+		appliedFor.current = route;
+		const linked = route.params.get("period");
+		if (linked && linked !== periodId && (provider.periods as string[]).includes(linked)) setPeriod(linked as PeriodId);
+	}, [route, provider.id]);
+	useEffect(() => {
+		if (route.page === "sources" || route.page === "history" || route.page === "year") return;
+		if (new URLSearchParams(location.hash.split("?")[1] ?? "").get("period") !== periodId) writePeriodToUrl(periodId);
+	}, [route, periodId]);
 	// Browser tab: the specific part first, the site last (WCAG G88).
 	useEffect(() => {
 		const page = PAGES[route.page].label;
 		const genre = route.params.get("genre");
-		const period = route.page === "sources" || route.page === "history" ? "" : ` – ${PERIOD_LABELS[periodId]}`;
+		const period =
+			route.page === "sources" || route.page === "history" || route.page === "year"
+				? ""
+				: ` – ${PERIOD_LABELS[periodId]}`;
 		document.title = genre ? `${genre} artists${period} · ${BRAND.name}` : `${page}${period} · ${BRAND.name}`;
 	}, [route, periodId]);
 	return (

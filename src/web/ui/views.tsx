@@ -2,7 +2,7 @@
  * Pages. Logic follows Listening Stats (what each number means, when it is
  * shown, how sources differ); layout and wording are Soundtrail's own.
  */
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { enrichArtists, statsFmGenresAllowed } from "../../shared/enrichment/artists";
@@ -34,6 +34,7 @@ import {
 	HBars,
 	Icon,
 	Loaded,
+	type Move,
 	NEW_TAB,
 	num,
 	RowHeader,
@@ -52,9 +53,47 @@ import {
 	useStat,
 	useSupports,
 } from "./data";
-import { ArtistOrbit, Enter, InkGenres, Roll } from "./fx";
+import { ArtistOrbit, Enter, InkGenres, Roll, useFlip } from "./fx";
+import { homeInsights } from "./insights";
 
 const isEmpty = (d: unknown[]) => d.length === 0;
+
+/**
+ * Where each item stood in the period right before this one, for the
+ * "↑ 3" and "New" marks. Only for sources where that is one cheap query
+ * (imported history, sample data, stats.fm's explicit windows); ListenBrainz
+ * and Last.fm would have to page through raw plays for it.
+ */
+const MOVE_SOURCES = new Set(["local", "demo", "statsfm"]);
+function usePreviousRanks(kind: "topTracks" | "topArtists", limit: number): Ranks | null {
+	const { providerId, window: win } = useApp();
+	const prevWin = win.previous && win.id !== "all-time" ? { id: win.id, ...win.previous } : undefined;
+	const ok = MOVE_SOURCES.has(providerId) && !!prevWin;
+	// Deep enough that "New" really means new, not "was 51st".
+	const depth = Math.max(limit * 4, 200);
+	const q = useStat<{ uri: string; name: string; rank: number }[]>(kind, {
+		limit: depth,
+		window: prevWin,
+		off: !ok,
+	});
+	return useMemo(() => {
+		if (!ok || !q.data) return null;
+		const m: Ranks = new Map<string, number>();
+		for (const x of q.data) m.set(x.uri, x.rank);
+		m.full = q.data.length >= depth;
+		return m;
+	}, [ok, q.data, depth]);
+}
+
+/** full: the previous list hit its limit, so a missing item may just have ranked lower. */
+type Ranks = Map<string, number> & { full?: boolean };
+
+function moveOf(prev: Ranks | null, uri: string, rank: number): Move {
+	if (!prev) return undefined;
+	const was = prev.get(uri);
+	if (was === undefined) return prev.full ? undefined : "new";
+	return was - rank;
+}
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /** "Show all" only when the shelf filled its limit, so the link leads somewhere new. */
@@ -107,6 +146,29 @@ export function RankSwitch() {
 }
 
 /* ---------------- Hero + stats ---------------- */
+
+/** Same wording as the listening-time tile, when the source knows the period before. */
+function playsDelta(now: number, before: number | undefined, periodId: string): { sub?: string; tone?: "up" | "down" } {
+	const d = formatDelta(now, before, periodId);
+	if (!d) return {};
+	return { sub: `${d.up ? "↑" : "↓"} ${d.text}`, tone: d.up ? "up" : "down" };
+}
+
+/** One or two plain sentences about the period, under the hero. */
+function Insights() {
+	const summary = useStat<Summary>("summary");
+	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
+	const hourly = useStat<Buckets>("hourly");
+	const lines = homeInsights(summary.data, artists.data?.[0], hourly.data);
+	if (!lines.length) return null;
+	return (
+		<div className="insights">
+			{lines.map((l) => (
+				<p key={l}>{l}</p>
+			))}
+		</div>
+	);
+}
 
 function Hero() {
 	const { periodId } = useApp();
@@ -213,7 +275,12 @@ function StatTiles() {
 								tone={delta ? (delta.up ? "up" : "down") : undefined}
 							/>
 						)}
-						<Tile label="Plays" value={num(s.plays)} main={s.durationMs === undefined} />
+						<Tile
+							label="Plays"
+							value={num(s.plays)}
+							main={s.durationMs === undefined}
+							{...playsDelta(s.plays, s.previousPlays, periodId)}
+						/>
 						{s.uniqueArtists !== undefined && (
 							<Tile
 								label="Artists"
@@ -276,6 +343,8 @@ const SHELF = 8;
 function ArtistGrid({ limit, genre, shelf }: { limit: number; genre?: string; shelf?: boolean }) {
 	const [cols, gridRef] = useGridColumns();
 	const q = useStat<TopArtist[]>("topArtists", { limit: genre ? 50 : limit });
+	const prev = usePreviousRanks("topArtists", limit);
+	const flip = useFlip<HTMLDivElement>(q.data);
 	return (
 		<Loaded
 			q={q}
@@ -286,12 +355,16 @@ function ArtistGrid({ limit, genre, shelf }: { limit: number; genre?: string; sh
 			{(d) => {
 				const all = genre ? d.filter((a) => a.genres?.includes(genre)).map((a, i) => ({ ...a, rank: i + 1 })) : d;
 				const list = shelf ? all.slice(0, shelfCount(cols)) : all;
+				// Neighbours never share a colour (brand book), so tones are assigned per list.
+				const tones = tonesFor(list.map((a) => a.name));
 				return (
-					<ol className="grid" ref={shelf ? gridRef : undefined}>
-						{list.map((a) => (
-							<ArtistCard key={a.uri + a.rank} a={a} />
-						))}
-					</ol>
+					<div ref={flip}>
+						<ol className="grid" ref={shelf ? gridRef : undefined}>
+							{list.map((a, i) => (
+								<ArtistCard key={a.uri} a={a} tone={tones[i]} move={genre ? undefined : moveOf(prev, a.uri, a.rank)} />
+							))}
+						</ol>
+					</div>
 				);
 			}}
 		</Loaded>
@@ -303,13 +376,17 @@ function AlbumGrid({ limit, shelf }: { limit: number; shelf?: boolean }) {
 	const q = useStat<TopAlbum[]>("topAlbums", { limit });
 	return (
 		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<div className="grid skeleton-row" />}>
-			{(d) => (
-				<ol className="grid" ref={shelf ? gridRef : undefined}>
-					{(shelf ? d.slice(0, shelfCount(cols)) : d).map((a) => (
-						<AlbumCard key={a.uri + a.rank} a={a} />
-					))}
-				</ol>
-			)}
+			{(d) => {
+				const list = shelf ? d.slice(0, shelfCount(cols)) : d;
+				const tones = tonesFor(list.map((a) => a.name));
+				return (
+					<ol className="grid" ref={shelf ? gridRef : undefined}>
+						{list.map((a, i) => (
+							<AlbumCard key={a.uri + a.rank} a={a} tone={tones[i]} />
+						))}
+					</ol>
+				);
+			}}
 		</Loaded>
 	);
 }
@@ -317,6 +394,8 @@ function AlbumGrid({ limit, shelf }: { limit: number; shelf?: boolean }) {
 function TrackList({ limit, compact }: { limit: number; compact?: boolean }) {
 	const { provider, rank } = useApp();
 	const q = useStat<TopTrack[]>("topTracks", { limit });
+	const prev = usePreviousRanks("topTracks", limit);
+	const flip = useFlip<HTMLDivElement>(q.data);
 	return (
 		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<div className="skeleton tall" />}>
 			{(d) => {
@@ -329,15 +408,18 @@ function TrackList({ limit, compact }: { limit: number; compact?: boolean }) {
 				const measure = (t: TopTrack) => (rank === "minutes" ? (t.durationMs ?? 0) : (t.count ?? 0));
 				const top = Math.max(1, ...d.map(measure));
 				const hasMeasure = d.some((t) => measure(t) > 0);
+				const tones = tonesFor(d.map((t) => t.name));
 				return (
-					<div className="rank-list">
+					<div className="rank-list" ref={flip}>
 						<RowHeader cols={cols} />
 						<Enter as="ol" className="rows" hold={1100}>
 							{d.map((t, i) => (
 								<TrackRow
-									key={t.uri + t.rank}
+									key={t.uri}
 									t={t}
 									cols={cols}
+									tone={tones[i]}
+									move={moveOf(prev, t.uri, t.rank)}
 									// Without counts (stats.fm Free) the rank is all we know: bars step down by position.
 									share={hasMeasure ? measure(t) / top : 1 - i / Math.max(d.length, 1)}
 								/>
@@ -670,6 +752,45 @@ function RecentList({ limit }: { limit: number }) {
 
 const RECAP_KEY = "soundtrail:recap-dismissed";
 
+const YEAR_KEY = "soundtrail:year-dismissed";
+
+/** December and early January: the year is (nearly) done, so offer it as a story. */
+function YearNotice() {
+	const { provider } = useApp();
+	const now = new Date();
+	const year = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+	const [dismissed, setDismissed] = useState(() => {
+		try {
+			return localStorage.getItem(YEAR_KEY);
+		} catch {
+			return null;
+		}
+	});
+	// In January "This year" is the new one; the story then waits for next December.
+	if (now.getMonth() !== 11 || dismissed === String(year) || !provider.periods.includes("this-year")) return null;
+	const close = () => {
+		try {
+			localStorage.setItem(YEAR_KEY, String(year));
+		} catch {}
+		setDismissed(String(year));
+	};
+	return (
+		<section className="notice is-year" aria-labelledby="year-title">
+			<span>
+				<strong id="year-title">Your {year} is ready.</strong> Walk your year as a trail, one slide at a time.
+			</span>
+			<span className="notice-actions">
+				<a className="btn" href="#/year">
+					Show my year
+				</a>
+				<button type="button" className="icon-btn" aria-label="Dismiss" onClick={close}>
+					<Icon name="close" size={18} />
+				</button>
+			</span>
+		</section>
+	);
+}
+
 /** First week of a month: offer last month as a finished whole. */
 function MonthNotice() {
 	const { provider, periodId, setPeriod } = useApp();
@@ -756,10 +877,9 @@ export function HomeView() {
 	const hasRhythm = useSupports("hourly");
 	return (
 		<>
-			<div className="notice-slot">
-				<MonthNotice />
-			</div>
+			<div className="notice-slot">{new Date().getMonth() === 11 ? <YearNotice /> : <MonthNotice />}</div>
 			<Hero />
+			<Insights />
 			<div className="content">
 				<StatTiles />
 				<HomeArtists />
@@ -896,6 +1016,13 @@ export function AlbumsView() {
 	);
 }
 
+/** Only points at the tiles when there are tiles to pick. */
+function GenreHint() {
+	const q = useStat<TopGenre[]>("topGenres", { limit: 50 });
+	if (!q.data?.length) return null;
+	return <p className="note">Pick a genre to see its artists.</p>;
+}
+
 export function GenresView() {
 	const ok = useSupports("topGenres");
 	return (
@@ -903,7 +1030,7 @@ export function GenresView() {
 			{ok ? (
 				<>
 					<InkPanel />
-					<p className="note">Pick a genre to see its artists.</p>
+					<GenreHint />
 					<GenreGrid limit={50} />
 				</>
 			) : (

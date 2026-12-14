@@ -10,15 +10,113 @@
 			content="Soundtrail: your listening stats from stats.fm, Last.fm, ListenBrainz or your Spotify data export. Nothing to install; your data stays in your browser."
 		/>
 		<title>Soundtrail</title>
+		<link rel="canonical" href="https://soundtrail.jorven.de/" />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Soundtrail" />
+		<meta property="og:title" content="Soundtrail: your listening, traced." />
+		<meta
+			property="og:description"
+			content="Top artists, tracks, genres, the hours you listen and your year as a trail. From ListenBrainz, stats.fm, Last.fm or a Spotify export. No login, your data stays in your browser."
+		/>
+		<meta property="og:url" content="https://soundtrail.jorven.de/" />
+		<meta property="og:image" content="https://soundtrail.jorven.de/og.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="Soundtrail logo with the line: Your listening, traced." />
+		<meta name="twitter:card" content="summary_large_image" />
 		<link
 			rel="icon"
 			href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%232ce5a0'/%3E%3Cg transform='translate(1 -1.75)' fill='none' stroke='%230b0d0c' stroke-width='4.8' stroke-linecap='round'%3E%3Cpath d='M34 12.5H21.5a6 6 0 0 0 0 12' stroke-dasharray='0.01 7'/%3E%3Cpath d='M21.5 24.5h5a6 6 0 0 1 0 12H17'/%3E%3C/g%3E%3Ccircle cx='16' cy='34.75' r='5' fill='%230b0d0c'/%3E%3C/svg%3E"
 		/>
+		<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+		<link rel="manifest" href="manifest.webmanifest" />
 		<link rel="stylesheet" href="app.css" />
+		<!-- Shown until app.js has loaded: the logo draws itself (only with motion allowed). -->
+		<style>
+			.boot {
+				position: fixed;
+				inset: 0;
+				display: grid;
+				place-items: center;
+				background: #0b0d0c;
+			}
+			.boot svg {
+				width: 88px;
+				height: 88px;
+			}
+			.boot circle,
+			.boot .r {
+				fill: #2ce5a0;
+			}
+			.boot path {
+				fill: none;
+				stroke: #2ce5a0;
+				stroke-width: 4.4;
+				stroke-linecap: round;
+			}
+			@media (prefers-reduced-motion: no-preference) {
+				.boot circle {
+					animation: boot-pop 0.35s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+				}
+				.boot circle:nth-child(2) {
+					animation-delay: 0.08s;
+				}
+				.boot circle:nth-child(3) {
+					animation-delay: 0.16s;
+				}
+				.boot circle:nth-child(4) {
+					animation-delay: 0.24s;
+				}
+				.boot circle:nth-child(5) {
+					animation-delay: 0.32s;
+				}
+				.boot path {
+					stroke-dasharray: 1;
+					animation: boot-draw 0.5s 0.4s ease-out backwards;
+				}
+				.boot .r {
+					animation: boot-pop 0.4s 0.85s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+				}
+			}
+			.boot circle,
+			.boot .r {
+				transform-box: fill-box;
+				transform-origin: center;
+			}
+			@keyframes boot-pop {
+				from {
+					transform: scale(0);
+				}
+			}
+			@keyframes boot-draw {
+				from {
+					stroke-dashoffset: 1;
+				}
+			}
+		</style>
 	</head>
 	<body>
-		<div id="app"></div>
-		<noscript>This app needs JavaScript.</noscript>
+		<div id="app">
+			<div class="boot" aria-hidden="true">
+				<svg viewBox="9 5 34 40" aria-hidden="true">
+					<g transform="translate(2 0)">
+						<circle cx="34" cy="12.5" r="2.2" />
+						<circle cx="27.4" cy="12.5" r="2.2" />
+						<circle cx="20.8" cy="12.54" r="2.2" />
+						<circle cx="15.87" cy="16.42" r="2.2" />
+						<circle cx="17.09" cy="22.56" r="2.2" />
+						<path d="M21.5 24.5h5a6 6 0 0 1 0 12H17" pathLength="1" />
+						<circle class="r" cx="15" cy="36.5" r="5" />
+					</g>
+				</svg>
+			</div>
+		</div>
+		<noscript>
+			<p style="padding: 24px; color: #f3f5f2; font-family: sans-serif">
+				Soundtrail shows your listening stats from ListenBrainz, stats.fm, Last.fm or your Spotify export, right in
+				your browser. It needs JavaScript.
+			</p>
+		</noscript>
 		<script src="app.js"></script>
 	</body>
 </html>

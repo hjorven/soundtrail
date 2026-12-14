@@ -67,6 +67,8 @@ export interface Summary {
 	durationMs?: number;
 	/** Same measure for the previous window of equal length; undefined for all time. */
 	previousDurationMs?: number;
+	/** Plays in the previous window of equal length; undefined when unknown. */
+	previousPlays?: number;
 	uniqueTracks?: number;
 	uniqueArtists?: number;
 	newArtists?: number;

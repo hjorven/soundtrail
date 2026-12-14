@@ -1,0 +1,606 @@
+/**
+ * "Your year": the year told as a short story, one fact per slide.
+ *
+ * Decisions:
+ * - Not "Wrapped" (Spotify's word, brand book 07). The page is "Your year",
+ *   the idea is the product name made literal: your year as a trail.
+ * - No auto-advance. People read at their own pace and a moving deck can't be
+ *   paused by everyone (WCAG 2.2.2). Tap right or left, arrow keys, or the
+ *   Back and Next buttons; the segments on top jump to any slide.
+ * - Each slide has one movement that says something (a number rolls, bars
+ *   rise, the trail draws itself). With motion off, every slide shows its
+ *   end state. The slides are the showpiece of this page; nothing else moves.
+ * - A slide only exists when the source has its data: no genres slide for
+ *   Last.fm, no listening time for ListenBrainz. A made-up zero is wrong.
+ * - The slides are solid colour fields (Night, Panel, a data tone, Mint for
+ *   the last one), like the share cards. No gradients.
+ */
+import { type CSSProperties, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useSetting } from "../../app/hooks/useSetting";
+import { useApp } from "../../app/state";
+import { type PeriodWindow, periodWindow } from "../../shared/providers/periods";
+import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
+import type { Tone } from "../brand";
+import { Art, duration, formatHour, Icon, num, SrOnly } from "./components";
+import { toneOf, tonesFor, useDaily, useStat } from "./data";
+import { Roll, useMotion } from "./fx";
+import { listenerType } from "./insights";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_LONG = [
+	"January",
+	"February",
+	"March",
+	"April",
+	"May",
+	"June",
+	"July",
+	"August",
+	"September",
+	"October",
+	"November",
+	"December",
+];
+
+const playsText = (n: number) => `${num(n)} play${n === 1 ? "" : "s"}`;
+
+/** Days since 1 January, including today, for the daily query. */
+function daysThisYear(): number {
+	const now = new Date();
+	const jan1 = new Date(now.getFullYear(), 0, 1);
+	return Math.floor((now.getTime() - jan1.getTime()) / 86_400_000) + 1;
+}
+
+interface Slide {
+	id: string;
+	label: string;
+	tone: "night" | "panel" | "mint" | "data";
+	data?: Tone;
+	body: React.ReactNode;
+}
+
+/* ---------------- the year trail (concept 09) ---------------- */
+
+/**
+ * Twelve months on one winding path, each dot sized by plays. The ring sits
+ * on the biggest month; drag it (or use the arrow keys, it's a slider) to
+ * walk the year. Past months are solid, months still to come stay dotted.
+ */
+function YearTrail({ months, year }: { months: number[]; year: number }) {
+	const peak = months.indexOf(Math.max(...months));
+	const thisMonth = new Date().getFullYear() === year ? new Date().getMonth() : 11;
+	const [at, setAt] = useState(peak);
+	const max = Math.max(1, ...months);
+	// Two rows of six, joined by a turn on the right: a trail, not a chart.
+	const pts = months.map((_, i) => {
+		const row = i < 6 ? 0 : 1;
+		const col = row === 0 ? i : 11 - i;
+		return { x: 40 + col * 64, y: 60 + row * 120 };
+	});
+	const d = `M${pts[0].x} ${pts[0].y} H${pts[5].x} a60 60 0 0 1 0 120 H${pts[11].x}`;
+	const p = pts[at];
+	return (
+		<div className="year-trail">
+			<svg viewBox="0 0 420 240" aria-hidden="true">
+				<path d={d} className="yt-path" pathLength={1} />
+				{pts.map((pt, i) => {
+					const r = 4 + (months[i] / max) * 16;
+					return (
+						<g key={MONTHS[i]} style={{ "--i": i } as CSSProperties} className="yt-month">
+							<circle
+								cx={pt.x}
+								cy={pt.y}
+								r={r}
+								className={`yt-dot${i === peak ? " is-peak" : ""}${i > thisMonth ? " is-future" : ""}`}
+							/>
+							<text x={pt.x} y={pt.y + (i < 6 ? -30 : 38)} className="yt-label">
+								{MONTHS[i]}
+							</text>
+						</g>
+					);
+				})}
+				<circle cx={p.x} cy={p.y} r={26} className="yt-ring" />
+			</svg>
+			<label className="yt-slider">
+				<span className="sr-only">Month</span>
+				<input
+					type="range"
+					min={0}
+					max={11}
+					step={1}
+					value={at}
+					aria-valuetext={`${MONTHS_LONG[at]}: ${playsText(months[at])}`}
+					onChange={(e) => setAt(Number(e.target.value))}
+				/>
+			</label>
+			<p className="yt-readout" aria-live="polite">
+				<strong>{MONTHS_LONG[at]}</strong> {playsText(months[at])}
+				{at === peak && months[at] > 0 && <span className="yt-badge">your biggest month</span>}
+			</p>
+		</div>
+	);
+}
+
+/* ---------------- the page ---------------- */
+
+export function YearView() {
+	const { provider, periodId, setPeriod } = useApp();
+	const [h24] = useSetting("use24HourTime");
+	const motion = useMotion();
+	const year = new Date().getFullYear();
+	const supported = provider.periods.includes("this-year");
+	const win = useMemo<PeriodWindow>(() => periodWindow("this-year"), []);
+	const summary = useStat<Summary>("summary", { window: win });
+	const artists = useStat<TopArtist[]>("topArtists", { window: win, limit: 5 });
+	const tracks = useStat<TopTrack[]>("topTracks", { window: win, limit: 5 });
+	const genres = useStat<TopGenre[]>("topGenres", { window: win, limit: 5 });
+	const hourly = useStat<Buckets>("hourly", { window: win });
+	const daily = useDaily<DayCount[]>(daysThisYear());
+
+	const [index, setIndex] = useState(0);
+	const [run, setRun] = useState(0);
+	const stage = useRef<HTMLElement>(null);
+	const story = useRef<HTMLElement>(null);
+
+	// Wait for every query, so slides don't appear (and shift the index) one by one.
+	const settled = (q: { data?: unknown; status: string; supported: boolean }) =>
+		q.data !== undefined || q.status === "error" || !q.supported;
+	const ready = [summary, artists, tracks, genres, hourly, daily].every(settled);
+	const loading = !ready;
+
+	const slides = useMemo<Slide[]>(() => {
+		const s = summary.data;
+		const out: Slide[] = [];
+		const so = new Date().getMonth() < 11 ? " so far" : "";
+		out.push({
+			id: "intro",
+			label: "Start",
+			tone: "night",
+			body: (
+				<div className="st-intro">
+					<svg className="st-mark" viewBox="9 5 34 40" aria-hidden="true">
+						<g transform="translate(2 0)">
+							{[
+								[34, 12.5],
+								[27.4, 12.5],
+								[20.8, 12.54],
+								[15.87, 16.42],
+								[17.09, 22.56],
+							].map(([x, y], i) => (
+								<circle
+									key={`${x}${y}`}
+									cx={x}
+									cy={y}
+									r={2.2}
+									className="st-dot"
+									style={{ "--i": i } as CSSProperties}
+								/>
+							))}
+							<path d="M21.5 24.5h5a6 6 0 0 1 0 12H17" pathLength={1} className="st-solid" />
+							<circle cx="15" cy="36.5" r="5" className="st-ring" />
+						</g>
+					</svg>
+					<p className="st-kicker st-in" style={{ "--i": 2 } as CSSProperties}>
+						Your year, traced
+					</p>
+					<h2 className="st-huge st-in" style={{ "--i": 3 } as CSSProperties}>
+						{year}
+					</h2>
+					<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
+						{s ? `${playsText(s.plays)}${so}. Here's where they took you.` : "Gathering your plays…"}
+					</p>
+				</div>
+			),
+		});
+		if (!ready || !s || s.plays === 0) return out;
+
+		const big = s.durationMs !== undefined ? duration(s.durationMs) : num(s.plays);
+		const days = s.durationMs !== undefined ? s.durationMs / 86_400_000 : 0;
+		out.push({
+			id: "time",
+			label: s.durationMs !== undefined ? "Listening time" : "Plays",
+			tone: "panel",
+			body: (
+				<div className="st-center">
+					<p className="st-kicker st-in">{s.durationMs !== undefined ? "You listened for" : "You pressed play"}</p>
+					<p className="st-number st-in" style={{ "--i": 1 } as CSSProperties}>
+						<Roll text={big} />
+					</p>
+					<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
+						{s.durationMs !== undefined
+							? days >= 1
+								? `That's ${num(days)} full ${Math.round(days) === 1 ? "day" : "days"} of music, ${playsText(s.plays)}.`
+								: `${playsText(s.plays)} in all.`
+							: "times this year."}
+						{s.uniqueArtists !== undefined && ` From ${num(s.uniqueArtists)} artists.`}
+					</p>
+				</div>
+			),
+		});
+
+		const top = artists.data?.[0];
+		if (top) {
+			const tone = toneOf(top.name);
+			const share = top.count !== undefined && s.plays ? Math.round((top.count / s.plays) * 100) : undefined;
+			out.push({
+				id: "artist",
+				label: "Top artist",
+				tone: "data",
+				data: tone,
+				body: (
+					<div className="st-center">
+						<p className="st-kicker st-in">Your artist of the year</p>
+						<span className="st-portrait st-pop" style={{ "--i": 1 } as CSSProperties}>
+							<Art src={top.image} name={top.name} round tone={tone} />
+						</span>
+						<h2 className="st-name st-in" style={{ "--i": 3 } as CSSProperties}>
+							{top.name}
+						</h2>
+						<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
+							{top.count !== undefined ? playsText(top.count) : "Number one, all year"}
+							{share !== undefined && share > 0 && `, ${share}% of everything you played`}
+						</p>
+					</div>
+				),
+			});
+		}
+
+		const five = artists.data ?? [];
+		if (five.length >= 3) {
+			const tones = tonesFor(five.map((a) => a.name));
+			const most = Math.max(1, ...five.map((a) => a.count ?? 0));
+			out.push({
+				id: "artists",
+				label: "Top five",
+				tone: "night",
+				body: (
+					<div className="st-list">
+						<p className="st-kicker st-in">The ones you kept coming back to</p>
+						<ol>
+							{five.map((a, i) => (
+								<li key={a.uri} className="st-row st-slide" style={{ "--i": i + 1 } as CSSProperties}>
+									<span className="st-rank">{i + 1}</span>
+									<Art src={a.image} name={a.name} round tone={tones[i]} />
+									<span className="st-row-main">
+										<span className="st-row-name">{a.name}</span>
+										{a.count !== undefined && (
+											<span className="st-row-bar" aria-hidden="true">
+												<span
+													className={i === 0 ? "is-peak" : undefined}
+													style={{ width: `${(a.count / most) * 100}%` }}
+												/>
+											</span>
+										)}
+									</span>
+									{a.count !== undefined && <span className="st-row-value">{num(a.count)}</span>}
+								</li>
+							))}
+						</ol>
+					</div>
+				),
+			});
+		}
+
+		const song = tracks.data?.[0];
+		if (song) {
+			out.push({
+				id: "track",
+				label: "Top track",
+				tone: "panel",
+				body: (
+					<div className="st-center">
+						<p className="st-kicker st-in">The song of your year</p>
+						<span className="st-cover st-pop" style={{ "--i": 1 } as CSSProperties}>
+							<Art src={song.image} name={song.name} />
+						</span>
+						<h2 className="st-name st-in" style={{ "--i": 3 } as CSSProperties}>
+							{song.name}
+						</h2>
+						<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
+							{song.artistName}
+							{song.count !== undefined && ` · ${playsText(song.count)}`}
+						</p>
+						{(tracks.data?.length ?? 0) > 1 && (
+							<p className="st-small st-in" style={{ "--i": 5 } as CSSProperties}>
+								Then:{" "}
+								{tracks.data
+									?.slice(1, 4)
+									.map((t) => t.name)
+									.join(", ")}
+							</p>
+						)}
+					</div>
+				),
+			});
+		}
+
+		const g = genres.data ?? [];
+		if (g.length >= 2) {
+			const tones = tonesFor(g.map((x) => x.name));
+			out.push({
+				id: "genres",
+				label: "Genres",
+				tone: "night",
+				body: (
+					<div className="st-list">
+						<p className="st-kicker st-in">What it sounded like</p>
+						<div className="st-genres">
+							{g.map((x, i) => (
+								<div key={x.name} className="st-genre" style={{ "--i": i + 1 } as CSSProperties}>
+									<span
+										className="st-genre-bar"
+										style={{
+											width: `${Math.max(14, x.share * 100 * (100 / Math.max(1, g[0].share * 100)))}%`,
+											background: tones[i].bg,
+											color: tones[i].ink,
+										}}
+									>
+										<span className="st-genre-name">{x.name}</span>
+										<span>{Math.round(x.share * 100)}%</span>
+									</span>
+								</div>
+							))}
+						</div>
+					</div>
+				),
+			});
+		}
+
+		const counts = hourly.data?.counts;
+		if (counts?.some((c) => c > 0)) {
+			const type = listenerType(counts);
+			const peak = counts.indexOf(Math.max(...counts));
+			const most = Math.max(1, ...counts);
+			out.push({
+				id: "rhythm",
+				label: "Your hours",
+				tone: "panel",
+				body: (
+					<div className="st-center">
+						<p className="st-kicker st-in">You're</p>
+						<h2 className="st-name st-in" style={{ "--i": 1 } as CSSProperties}>
+							{type.name}
+						</h2>
+						<div className="st-hours" aria-hidden="true">
+							{counts.map((c, i) => (
+								<span
+									key={i}
+									className={`st-hour${i === peak ? " is-peak" : ""}`}
+									style={{ height: `${Math.max(3, (c / most) * 100)}%`, "--i": i } as CSSProperties}
+								/>
+							))}
+						</div>
+						<p className="st-lead st-in" style={{ "--i": 6 } as CSSProperties}>
+							{type.line} Your busiest hour was {formatHour(peak, h24)}.
+						</p>
+					</div>
+				),
+			});
+		}
+
+		const dayList = (daily.data ?? []).filter((x) => !x.unknown);
+		if (dayList.some((x) => x.count > 0)) {
+			const months = Array(12).fill(0) as number[];
+			for (const x of dayList) months[Number(x.date.slice(5, 7)) - 1] += x.count;
+			out.push({
+				id: "trail",
+				label: "Your trail",
+				tone: "night",
+				body: (
+					<div className="st-center">
+						<p className="st-kicker st-in">Your year as a trail</p>
+						<YearTrail months={months} year={year} />
+					</div>
+				),
+			});
+
+			const best = dayList.reduce((a, x) => (x.count > a.count ? x : a), dayList[0]);
+			let run = 0;
+			let longest = 0;
+			for (const x of dayList) {
+				run = x.count > 0 ? run + 1 : 0;
+				longest = Math.max(longest, run);
+			}
+			const active = dayList.filter((x) => x.count > 0).length;
+			const bestLabel = new Date(`${best.date}T00:00`).toLocaleDateString("en", {
+				weekday: "long",
+				day: "numeric",
+				month: "long",
+			});
+			out.push({
+				id: "days",
+				label: "Days",
+				tone: "panel",
+				body: (
+					<div className="st-facts">
+						<p className="st-kicker st-in">Day by day</p>
+						<dl>
+							<div className="st-in" style={{ "--i": 1 } as CSSProperties}>
+								<dt>Your biggest day</dt>
+								<dd>{bestLabel}</dd>
+								<dd className="st-sub">{playsText(best.count)}</dd>
+							</div>
+							<div className="st-in" style={{ "--i": 2 } as CSSProperties}>
+								<dt>Longest run</dt>
+								<dd>
+									<Roll text={`${num(longest)} days`} />
+								</dd>
+								<dd className="st-sub">with music every day</dd>
+							</div>
+							<div className="st-in" style={{ "--i": 3 } as CSSProperties}>
+								<dt>Days with music</dt>
+								<dd>
+									<Roll text={`${num(active)}`} />
+								</dd>
+								<dd className="st-sub">of {num(dayList.length)}</dd>
+							</div>
+						</dl>
+					</div>
+				),
+			});
+		}
+
+		out.push({
+			id: "outro",
+			label: "End",
+			tone: "mint",
+			body: (
+				<div className="st-center">
+					<p className="st-kicker st-in">That was</p>
+					<h2 className="st-huge st-in" style={{ "--i": 1 } as CSSProperties}>
+						{year}
+					</h2>
+					<p className="st-lead st-in" style={{ "--i": 2 } as CSSProperties}>
+						Every play left a mark. Keep the trail going.
+					</p>
+					<div className="st-actions st-in" style={{ "--i": 3 } as CSSProperties}>
+						<button
+							type="button"
+							className="btn is-night"
+							onClick={() => {
+								if (periodId !== "this-year") setPeriod("this-year");
+								location.hash = "#/share";
+							}}
+						>
+							<Icon name="share" size={18} />
+							Make a share card
+						</button>
+						<button
+							type="button"
+							className="btn-outline is-night"
+							onClick={() => {
+								setIndex(0);
+								setRun((r) => r + 1);
+							}}
+						>
+							Watch again
+						</button>
+					</div>
+				</div>
+			),
+		});
+		return out;
+	}, [
+		ready,
+		summary.data,
+		artists.data,
+		tracks.data,
+		genres.data,
+		hourly.data,
+		daily.data,
+		h24,
+		year,
+		periodId,
+		setPeriod,
+	]);
+
+	const last = slides.length - 1;
+	const i = Math.min(index, last);
+	const go = (n: number) => setIndex(Math.max(0, Math.min(last, n)));
+
+	// Keep keyboard focus on the stage so arrow keys keep working after a tap.
+	// On a phone the Next button sits below the slide; bring the whole slide back into view.
+	// Not on first mount: opening the page shouldn't grab focus. Also after "Watch again",
+	// whose button disappears with the old slide.
+	const mounted = useRef(false);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only when the slide changes, not when motion does
+	useEffect(() => {
+		if (!mounted.current) {
+			mounted.current = true;
+			return;
+		}
+		stage.current?.focus({ preventScroll: true });
+		const top = stage.current?.getBoundingClientRect().top ?? 0;
+		if (top < 0 || top > window.innerHeight / 3)
+			story.current?.scrollIntoView({ block: "start", behavior: motion ? "smooth" : "auto" });
+	}, [index, run]);
+
+	if (!supported)
+		return (
+			<div className="page-head">
+				<h1>Your year</h1>
+				<p className="note">{provider.name} has no stats for this year. Pick another source in Sources.</p>
+			</div>
+		);
+
+	const slide = slides[i];
+	const onKey = (e: KeyboardEvent) => {
+		if (e.target instanceof HTMLInputElement) return;
+		if (e.key === "ArrowRight" || e.key === "PageDown") {
+			e.preventDefault();
+			go(i + 1);
+		} else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+			e.preventDefault();
+			go(i - 1);
+		} else if (e.key === "Home") {
+			e.preventDefault();
+			go(0);
+		} else if (e.key === "End") {
+			e.preventDefault();
+			go(last);
+		}
+	};
+	// Taps: the left third goes back, the rest forward. Links and buttons keep their own click.
+	const onTap = (e: React.MouseEvent) => {
+		const t = e.target as HTMLElement;
+		if (t.closest("a, button, input, label")) return;
+		const r = e.currentTarget.getBoundingClientRect();
+		go(e.clientX - r.left < r.width / 3 ? i - 1 : i + 1);
+	};
+
+	return (
+		<div className="year">
+			<div className="page-head year-head">
+				<h1>Your year</h1>
+				<p className="muted">
+					{year} from {provider.name}. Tap or use the arrow keys.
+				</p>
+			</div>
+			<section ref={story} className="story" aria-roledescription="carousel" aria-label={`Your ${year}`}>
+				<div className="story-progress">
+					{slides.map((s, n) => (
+						<button
+							key={s.id}
+							type="button"
+							className={`story-seg${n < i ? " is-past" : n === i ? " is-now" : ""}`}
+							aria-label={`${s.label}, slide ${n + 1} of ${slides.length}`}
+							aria-current={n === i ? "step" : undefined}
+							onClick={() => go(n)}
+						/>
+					))}
+				</div>
+				<section
+					ref={stage}
+					className={`story-stage tone-${slide.tone}${motion ? " is-moving" : ""}`}
+					style={slide.data ? ({ "--st-bg": slide.data.bg, "--st-ink": slide.data.ink } as CSSProperties) : undefined}
+					// biome-ignore lint/a11y/noNoninteractiveTabindex: the slide takes arrow keys, so it must be focusable
+					tabIndex={0}
+					aria-roledescription="slide"
+					aria-label={`${slide.label}, ${i + 1} of ${slides.length}`}
+					onKeyDown={onKey}
+					onClick={onTap}
+				>
+					<div key={`${slide.id}-${run}`} className="story-slide">
+						{slide.body}
+					</div>
+					{loading && i === 0 && <p className="st-small story-wait">Loading your year…</p>}
+				</section>
+				<p className="sr-only" aria-live="polite">
+					{mounted.current ? `${slide.label}, slide ${i + 1} of ${slides.length}` : ""}
+				</p>
+				<div className="story-nav">
+					<button type="button" className="btn-outline" disabled={i === 0} onClick={() => go(i - 1)}>
+						Back
+					</button>
+					<span className="muted small" aria-hidden="true">
+						{i + 1} / {slides.length}
+					</span>
+					<button type="button" className="btn" disabled={i === last} onClick={() => go(i + 1)}>
+						Next
+						<SrOnly> slide</SrOnly>
+					</button>
+				</div>
+			</section>
+		</div>
+	);
+}

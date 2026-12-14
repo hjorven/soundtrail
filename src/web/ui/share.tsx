@@ -71,6 +71,16 @@ const images = new Map<string, Promise<ImageBitmap | null>>();
 function loadImage(url: string | undefined): Promise<ImageBitmap | null> {
 	if (!url) return Promise.resolve(null);
 	let p = images.get(url);
+	if (!p && url.startsWith("data:")) {
+		// Generated artwork (sample data): decode through an <img>; fetch() of data: is outside connect-src.
+		p = new Promise<ImageBitmap | null>((resolve) => {
+			const img = new Image();
+			img.onload = () => createImageBitmap(img).then(resolve, () => resolve(null));
+			img.onerror = () => resolve(null);
+			img.src = url;
+		});
+		images.set(url, p);
+	}
 	if (!p) {
 		p = fetch(url, { referrerPolicy: "no-referrer" })
 			.then((r) => (r.ok ? r.blob() : Promise.reject()))
@@ -303,7 +313,7 @@ function accountName(id: string): string | undefined {
 	return undefined;
 }
 
-const plays = (n?: number) => (n === undefined ? undefined : `${num(n)} plays`);
+const plays = (n?: number) => (n === undefined ? undefined : `${num(n)} play${n === 1 ? "" : "s"}`);
 
 export function ShareView() {
 	const { periodId, provider, providerId } = useApp();
@@ -341,7 +351,7 @@ export function ShareView() {
 	const n = format === "wide" ? Math.min(Number(count), 5) : Number(count);
 
 	const card = useMemo<Card | null>(() => {
-		const footer = [who ? `@${who}` : null, `via ${provider.name}`, "made with soundtrail"].filter(Boolean).join(" · ");
+		const footer = [who ? `@${who}` : null, `via ${provider.name}`, "soundtrail.jorven.de"].filter(Boolean).join(" · ");
 		const base = { kicker: period, footer };
 		if (chosen === "artists" && artists.data)
 			return {
@@ -420,10 +430,13 @@ export function ShareView() {
 	const caption = useMemo(() => {
 		if (!card) return "";
 		const where = period.toLowerCase();
-		if (card.rows) return `${card.title} (${where}): ${card.rows.map((r) => `${r.rank}. ${r.name}`).join(", ")}`;
+		// Every shared card says where it came from, so people who see it can make their own.
+		const tail = " soundtrail.jorven.de #soundtrail";
+		if (card.rows)
+			return `${card.title} (${where}): ${card.rows.map((r) => `${r.rank}. ${r.name}`).join(", ")}.${tail}`;
 		if (card.genres)
-			return `${card.title} (${where}): ${card.genres.map((g) => `${g.name} ${Math.round(g.share * 100)}%`).join(", ")}`;
-		if (card.numbers) return `${card.title} (${where}): ${card.numbers.big} ${card.numbers.bigLabel}`;
+			return `${card.title} (${where}): ${card.genres.map((g) => `${g.name} ${Math.round(g.share * 100)}%`).join(", ")}.${tail}`;
+		if (card.numbers) return `${card.title} (${where}): ${card.numbers.big} ${card.numbers.bigLabel}.${tail}`;
 		return "";
 	}, [card, period]);
 

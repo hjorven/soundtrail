@@ -39,3 +39,17 @@ jobs:
           test -f dist/style.css
           test -f dist/manifest.json
           echo "All required dist files present."
+
+      # The web build is what goes live on soundtrail.jorven.de; check it here too.
+      - name: Build web app
+        run: pnpm build:web
+
+      - name: Verify web build outputs
+        run: |
+          test -f dist-web/index.html
+          test -f dist-web/app.js
+          test -f dist-web/app.css
+          test -f dist-web/manifest.webmanifest
+          test -f dist-web/sw.js
+          test -f dist-web/og.png
+          echo "All required dist-web files present."
