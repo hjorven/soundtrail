@@ -152,6 +152,11 @@ export const SETTINGS = {
 		codec: json(isBool),
 		legacy: v2Pref("use24HourTime", isBool),
 	}),
+	language: def({
+		key: v3("language"),
+		default: "auto" as "auto" | "en" | "de",
+		codec: json(oneOf(["auto", "en", "de"] as const)),
+	}),
 	weekStart: def({
 		key: v3("week-start"),
 		default: "monday" as "monday" | "sunday",
