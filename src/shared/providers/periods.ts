@@ -3,6 +3,7 @@
  * ms; "previous" is the window of the same length right before it, used for
  * "12% vs previous".
  */
+import { t } from "../i18n/i18n";
 export const PERIOD_IDS = [
 	"today",
 	"this-week",
@@ -16,14 +17,14 @@ export const PERIOD_IDS = [
 export type PeriodId = (typeof PERIOD_IDS)[number];
 
 export const PERIOD_LABELS: Record<PeriodId, string> = {
-	today: "Today",
-	"this-week": "This week",
-	"this-month": "This month",
-	"last-month": "Last month",
-	"last-4-weeks": "Last 4 weeks",
-	"last-6-months": "Last 6 months",
-	"this-year": "This year",
-	"all-time": "All time",
+	today: t("Today"),
+	"this-week": t("This week"),
+	"this-month": t("This month"),
+	"last-month": t("Last month"),
+	"last-4-weeks": t("Last 4 weeks"),
+	"last-6-months": t("Last 6 months"),
+	"this-year": t("This year"),
+	"all-time": t("All time"),
 };
 
 export interface PeriodWindow {

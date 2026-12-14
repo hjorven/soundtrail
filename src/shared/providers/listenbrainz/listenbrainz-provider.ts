@@ -27,6 +27,8 @@
  *
  * No listening time (ranks by plays only), no genres, no artist images.
  */
+
+import { t } from "../../i18n/i18n";
 import { dateKey, type PeriodId, type PeriodWindow, weekdayIndex, windowDays } from "../periods";
 import type {
 	Buckets,
@@ -73,7 +75,7 @@ const STATS_RANGE: Partial<Record<PeriodId, LbRange>> = {
 
 function user(): string {
 	const c = readListenBrainzConfig();
-	if (!c) throw new Error("ListenBrainz isn't connected");
+	if (!c) throw new Error(t("ListenBrainz isn't connected"));
 	return c.username;
 }
 

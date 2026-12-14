@@ -5,13 +5,14 @@
  * (sessionStorage), so a real source always wins on the next visit.
  */
 import { EVENTS, emit } from "../../constants/events";
+import { t } from "../../i18n/i18n";
 import { getSetting } from "../../settings/registry";
 import { makeHistoryProvider } from "../local/local-provider";
 import { demoStore } from "./demo-store";
 
 export const DEMO_KEY = "soundtrail:demo";
 
-export const demoProvider = makeHistoryProvider(demoStore, "demo", "Sample data");
+export const demoProvider = makeHistoryProvider(demoStore, "demo", t("Sample data"));
 
 export function isDemoOn(): boolean {
 	try {

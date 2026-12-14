@@ -7,6 +7,7 @@
  * rankByMinutes() say so and the UI hides or disables those instead.
  */
 
+import { t } from "../../i18n/i18n";
 import { getJson } from "../../net/http";
 import { withSpotify } from "../../spotify/resolve";
 import { dateKey, PERIOD_IDS } from "../periods";
@@ -28,7 +29,7 @@ import {
 
 function username(): string {
 	const c = readStatsFmConfig();
-	if (!c) throw new Error("stats.fm isn't connected");
+	if (!c) throw new Error(t("stats.fm isn't connected"));
 	return c.username;
 }
 

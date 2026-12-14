@@ -4,6 +4,7 @@
  * as an error on every widget later.
  */
 import { EVENTS, emit } from "../constants/events";
+import { t } from "../i18n/i18n";
 import { getSetting, type ProviderId, setSetting } from "../settings/registry";
 import { mirrorCredentials } from "../storage/credential-mirror";
 import { isValidApiKey, isValidLfmUsername, lfmCall, writeLastFmConfig } from "./lastfm/client";
@@ -22,12 +23,14 @@ export async function connectStatsFm(input: string): Promise<string> {
 		.replace(/^https?:\/\/(www\.)?stats\.fm\/(user\/)?/i, "")
 		.replace(/\/$/, "");
 	if (!isValidUsername(username))
-		throw new Error("Use the username from your stats.fm profile link, like stats.fm/your-name.");
+		throw new Error(t("Use the username from your stats.fm profile link, like stats.fm/your-name."));
 	const user = await fetchSfmUser(username);
 	const privacy = (user as { privacySettings?: Record<string, boolean> }).privacySettings;
 	if (privacy && (privacy.streamStats === false || privacy.topArtists === false || privacy.topTracks === false))
 		throw new Error(
-			"This stats.fm profile keeps its stats private. In the stats.fm app, open Settings, Privacy and make your stats public, then try again.",
+			t(
+				"This stats.fm profile keeps its stats private. In the stats.fm app, open Settings, Privacy and make your stats public, then try again.",
+			),
 		);
 	writeStatsFmConfig({
 		username: user.customId || username,
@@ -46,9 +49,9 @@ export async function connectLastFm(usernameInput: string, keyInput: string): Pr
 		.replace(/^(https?:\/\/)?(www\.)?last\.fm\/([a-z]{2}\/)?user\//i, "")
 		.replace(/[/?#].*$/, "");
 	const apiKey = keyInput.replace(/\s+/g, "");
-	if (!isValidLfmUsername(username)) throw new Error("That doesn't look like a Last.fm username.");
+	if (!isValidLfmUsername(username)) throw new Error(t("That doesn't look like a Last.fm username."));
 	if (!isValidApiKey(apiKey))
-		throw new Error("A Last.fm API key is 32 letters and numbers. You can create one at last.fm/api.");
+		throw new Error(t("A Last.fm API key is 32 letters and numbers. You can create one at last.fm/api."));
 	const res = await lfmCall<{ user?: { name?: string } }>("user.getinfo", {}, { username, apiKey });
 	writeLastFmConfig({ apiKey, username: res.user?.name ?? username });
 	changed();

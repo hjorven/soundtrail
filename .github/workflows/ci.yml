@@ -29,6 +29,10 @@ jobs:
       - name: Type check
         run: pnpm typecheck
 
+      # Every UI text needs its German line (src/shared/i18n/de.ts).
+      - name: German texts complete
+        run: pnpm check:i18n
+
       - name: Build
         run: pnpm build
 

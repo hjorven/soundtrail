@@ -5,41 +5,47 @@
  */
 import { Component, type CSSProperties, type ReactNode, useId, useState } from "react";
 import { formatDelta, formatHour } from "../../app/format";
+import { LANG, LOCALE, t } from "../../shared/i18n/i18n";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { errorText, type Query, spotifyHref, toneOf, useReportBusy } from "./data";
 import { Enter } from "./fx";
 
-// Numbers follow the UI language (English), not the browser locale, so "1,660" never mixes with English text.
-const nf = new Intl.NumberFormat("en");
+// Numbers follow the UI language, not the browser locale, so "1,660" never mixes with German text or "1.660" with English.
+const nf = new Intl.NumberFormat(LOCALE);
 export const num = (n: number) => nf.format(Math.round(n));
 
 /** "45 min", "3 hr 12 min", "2 days 4 hr": the largest two units, like a person would say it. */
 export function duration(ms: number): string {
 	const min = Math.round(ms / 60_000);
-	if (min < 60) return `${min} min`;
+	if (min < 60) return t("{m} min", { m: min });
 	const h = Math.floor(min / 60);
-	if (h < 48) return min % 60 ? `${h} hr ${min % 60} min` : `${h} hr`;
-	return `${num(Math.floor(h / 24))} days ${h % 24} hr`;
+	if (h < 48) return min % 60 ? t("{h} hr {m} min", { h, m: min % 60 }) : t("{h} hr", { h });
+	return t("{d} days {h} hr", { d: num(Math.floor(h / 24)), h: h % 24 });
 }
 
 /** Table cells need one short unit so the column stays narrow: "45 min", "12.8 hr". */
 export function shortDuration(ms: number): string {
 	const min = ms / 60_000;
-	if (min < 60) return `${Math.round(min)} min`;
-	return `${(min / 60).toFixed(min < 600 ? 1 : 0)} hr`;
+	if (min < 60) return t("{m} min", { m: Math.round(min) });
+	return t("{h} hr", {
+		h: (min / 60).toLocaleString(LOCALE, {
+			minimumFractionDigits: min < 600 ? 1 : 0,
+			maximumFractionDigits: min < 600 ? 1 : 0,
+		}),
+	});
 }
 
-const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" });
+const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto", style: "short" });
 
-export function ago(t: number): string {
-	const s = Math.round((t - Date.now()) / 1000);
+export function ago(time: number): string {
+	const s = Math.round((time - Date.now()) / 1000);
 	const abs = Math.abs(s);
-	if (abs < 60) return "just now";
+	if (abs < 60) return t("just now");
 	if (abs < 3600) return rtf.format(Math.round(s / 60), "minute");
 	if (abs < 86_400) return rtf.format(Math.round(s / 3600), "hour");
 	if (abs < 7 * 86_400) return rtf.format(Math.round(s / 86_400), "day");
-	return new Date(t).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
+	return new Date(time).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
 }
 
 export { formatDelta, formatHour };
@@ -83,7 +89,7 @@ export function SrOnly({ children }: { children: ReactNode }) {
 }
 
 /** Every link to Spotify opens a new tab; WCAG G201 asks to say so in advance. */
-export const NEW_TAB = " (opens Spotify in a new tab)";
+export const NEW_TAB = t(" (opens Spotify in a new tab)");
 
 /**
  * The mark: an S-shaped trail. Dotted = history, solid = now, ring = you are
@@ -217,9 +223,9 @@ export function Art({ src, name, round, tone }: { src?: string; name: string; ro
 				onError={() => setBroken(true)}
 			/>
 		);
-	const t = tone ?? toneOf(name);
+	const c = tone ?? toneOf(name);
 	return (
-		<span className={`${cls} is-empty`} style={{ background: t.bg, color: t.ink }} aria-hidden="true">
+		<span className={`${cls} is-empty`} style={{ background: c.bg, color: c.ink }} aria-hidden="true">
 			{name.trim().charAt(0).toUpperCase()}
 		</span>
 	);
@@ -248,8 +254,9 @@ export function Shelf({
 					{aside}
 					{more && (
 						<a className="shelf-more" href={more}>
-							Show all
-							<SrOnly> {title.toLowerCase()}</SrOnly>
+							{t("Show all")}
+							{/* "Show all tracks"; German keeps the noun as it is: "Alle zeigen: Songs". */}
+							<SrOnly>{LANG === "de" ? `: ${title}` : ` ${title.toLowerCase()}`}</SrOnly>
 							<Icon name="chevron" size={16} />
 						</a>
 					)}
@@ -266,7 +273,11 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 		return { failed: true };
 	}
 	render() {
-		return this.state.failed ? <p className="note is-error">This part couldn't be shown.</p> : this.props.children;
+		return this.state.failed ? (
+			<p className="note is-error">{t("This part couldn't be shown.")}</p>
+		) : (
+			this.props.children
+		);
 	}
 }
 
@@ -280,7 +291,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 export function Loaded<T>({
 	q,
 	empty,
-	emptyText = "Nothing here for this period yet.",
+	emptyText = t("Nothing here for this period yet."),
 	skeleton,
 	children,
 }: {
@@ -295,10 +306,10 @@ export function Loaded<T>({
 	const err =
 		q.status === "error" || q.error !== undefined ? (
 			<>
-				{q.data !== undefined && "Showing older data. "}
+				{q.data !== undefined && t("Showing older data. ")}
 				{errorText(q.error)}{" "}
 				<button type="button" className="link" onClick={q.retry}>
-					Retry
+					{t("Retry")}
 				</button>
 			</>
 		) : null;
@@ -311,7 +322,7 @@ export function Loaded<T>({
 				<div className="loaded" aria-busy={q.refreshing}>
 					{q.refreshing && (
 						<span className="updating" aria-hidden="true">
-							Updating
+							{t("Updating")}
 						</span>
 					)}
 					{children(q.data)}
@@ -328,7 +339,7 @@ export function Loaded<T>({
 	);
 }
 
-const plays = (n: number) => `${num(n)} play${n === 1 ? "" : "s"}`;
+const plays = (n: number) => (n === 1 ? t("1 play") : t("{n} plays", { n: num(n) }));
 
 /** Corner marker on cards: "opens elsewhere", instead of a play button the app can't honour. */
 function OpenBadge() {
@@ -444,20 +455,21 @@ function MoveMark({ move }: { move: Move }) {
 	if (move === "new")
 		return (
 			<span className="move is-new">
-				New<SrOnly> this period</SrOnly>
+				{t("New")}
+				<SrOnly>{t(" this period")}</SrOnly>
 			</span>
 		);
 	return (
 		<span className={`move ${move > 0 ? "is-up" : "is-down"}`}>
 			{move > 0 ? "↑" : "↓"}
 			{Math.abs(move)}
-			<SrOnly> {move > 0 ? "places up" : "places down"}</SrOnly>
+			<SrOnly> {move > 0 ? t("places up") : t("places down")}</SrOnly>
 		</span>
 	);
 }
 
 export function TrackRow({
-	t,
+	t: track,
 	cols,
 	share,
 	tone,
@@ -470,49 +482,51 @@ export function TrackRow({
 	move?: Move;
 }) {
 	return (
-		<li className="row" style={{ gridTemplateColumns: gridFor(cols) }} data-key={t.uri}>
+		<li className="row" style={{ gridTemplateColumns: gridFor(cols) }} data-key={track.uri}>
 			<span className="row-rank">
-				<span aria-hidden="true">{t.rank}</span>
+				<span aria-hidden="true">{track.rank}</span>
 				<MoveMark move={move} />
 			</span>
-			<Art src={t.image} name={t.name} tone={tone} />
+			<Art src={track.image} name={track.name} tone={tone} />
 			<span className="row-main">
 				<a
 					className="row-title row-link"
-					href={spotifyHref(t.uri, `${t.name} ${t.artistName}`)}
+					href={spotifyHref(track.uri, `${track.name} ${track.artistName}`)}
 					target="_blank"
 					rel="noreferrer noopener"
 				>
-					{t.name}
+					{track.name}
 					<SrOnly>{NEW_TAB}</SrOnly>
 				</a>
-				<span className="row-sub">{t.artistName}</span>
+				<span className="row-sub">{track.artistName}</span>
 				<span className="row-bar" aria-hidden="true">
-					<span style={{ width: `${Math.max(2, share * 100)}%`, "--i": Math.min(t.rank, 12) } as React.CSSProperties} />
+					<span
+						style={{ width: `${Math.max(2, share * 100)}%`, "--i": Math.min(track.rank, 12) } as React.CSSProperties}
+					/>
 				</span>
 			</span>
 			{cols.album && (
 				<span className="row-cell is-text">
-					<SrOnly>Album: </SrOnly>
-					{t.albumName ?? ""}
+					<SrOnly>{t("Album: ")}</SrOnly>
+					{track.albumName ?? ""}
 				</span>
 			)}
 			{cols.plays && (
 				<span className="row-cell">
-					{t.count !== undefined && (
+					{track.count !== undefined && (
 						<>
-							{num(t.count)}
-							<SrOnly> plays</SrOnly>
+							{num(track.count)}
+							<SrOnly>{t(" plays")}</SrOnly>
 						</>
 					)}
 				</span>
 			)}
 			{cols.time && (
 				<span className="row-cell is-time">
-					{t.durationMs ? (
+					{track.durationMs ? (
 						<>
-							<SrOnly>listened </SrOnly>
-							{shortDuration(t.durationMs)}
+							<SrOnly>{t("listened ")}</SrOnly>
+							{shortDuration(track.durationMs)}
 						</>
 					) : null}
 				</span>
@@ -526,10 +540,10 @@ export function RowHeader({ cols }: { cols: Columns }) {
 		<div className="row is-head" style={{ gridTemplateColumns: gridFor(cols) }} aria-hidden="true">
 			<span className="row-rank">#</span>
 			<span />
-			<span>Title</span>
-			{cols.album && <span className="row-cell is-text">Album</span>}
-			{cols.plays && <span className="row-cell">Plays</span>}
-			{cols.time && <span className="row-cell is-time">Listened</span>}
+			<span>{t("Title")}</span>
+			{cols.album && <span className="row-cell is-text">{t("Album")}</span>}
+			{cols.plays && <span className="row-cell">{t("Plays")}</span>}
+			{cols.time && <span className="row-cell is-time">{t("Listened")}</span>}
 		</div>
 	);
 }
@@ -545,7 +559,8 @@ export function GenreTile({ g, tone }: { g: TopGenre; tone: Tone }) {
 			>
 				<span className="genre-name">{g.name}</span>
 				<span className="genre-share">
-					{Math.round(g.share * 100)}%<SrOnly> of plays. Show its artists</SrOnly>
+					{t("{n}%", { n: Math.round(g.share * 100) })}
+					<SrOnly>{t(" of plays. Show its artists")}</SrOnly>
 				</span>
 			</a>
 		</li>
@@ -732,15 +747,15 @@ export function ChartFigure({
 						onClick={() => setTable(!table)}
 					>
 						<Icon name="table" size={16} />
-						{table ? "Hide table" : "Show as table"}
+						{table ? t("Hide table") : t("Show as table")}
 					</button>
 					<div id={`${id}-d`} hidden={!table}>
 						<table className="data-table">
 							<caption className="sr-only">{title}</caption>
 							<thead>
 								<tr>
-									<th scope="col">{head?.[0] ?? "Item"}</th>
-									<th scope="col">{head?.[1] ?? "Value"}</th>
+									<th scope="col">{head?.[0] ?? t("Item")}</th>
+									<th scope="col">{head?.[1] ?? t("Value")}</th>
 								</tr>
 							</thead>
 							<tbody>

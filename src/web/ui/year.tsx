@@ -18,6 +18,7 @@
 import { type CSSProperties, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
+import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import { type PeriodWindow, periodWindow } from "../../shared/providers/periods";
 import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
@@ -26,23 +27,12 @@ import { toneOf, tonesFor, useDaily, useStat } from "./data";
 import { Roll, useMotion } from "./fx";
 import { listenerType } from "./insights";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MONTHS_LONG = [
-	"January",
-	"February",
-	"March",
-	"April",
-	"May",
-	"June",
-	"July",
-	"August",
-	"September",
-	"October",
-	"November",
-	"December",
-];
+// Month names from Intl in the UI language ("Jan" / "Jan.", "March" / "März").
+const monthName = (m: number, month: "short" | "long") => new Date(2026, m, 1).toLocaleDateString(LOCALE, { month });
+const MONTHS = Array.from({ length: 12 }, (_, m) => monthName(m, "short"));
+const MONTHS_LONG = Array.from({ length: 12 }, (_, m) => monthName(m, "long"));
 
-const playsText = (n: number) => `${num(n)} play${n === 1 ? "" : "s"}`;
+const playsText = (n: number) => tn(n, "1 play", "{n} plays", num(n));
 
 /** Days since 1 January, including today, for the daily query. */
 function daysThisYear(): number {
@@ -102,7 +92,7 @@ function YearTrail({ months, year }: { months: number[]; year: number }) {
 				<circle cx={p.x} cy={p.y} r={26} className="yt-ring" />
 			</svg>
 			<label className="yt-slider">
-				<span className="sr-only">Month</span>
+				<span className="sr-only">{t("Month")}</span>
 				<input
 					type="range"
 					min={0}
@@ -115,7 +105,7 @@ function YearTrail({ months, year }: { months: number[]; year: number }) {
 			</label>
 			<p className="yt-readout" aria-live="polite">
 				<strong>{MONTHS_LONG[at]}</strong> {playsText(months[at])}
-				{at === peak && months[at] > 0 && <span className="yt-badge">your biggest month</span>}
+				{at === peak && months[at] > 0 && <span className="yt-badge">{t("your biggest month")}</span>}
 			</p>
 		</div>
 	);
@@ -151,10 +141,10 @@ export function YearView() {
 	const slides = useMemo<Slide[]>(() => {
 		const s = summary.data;
 		const out: Slide[] = [];
-		const so = new Date().getMonth() < 11 ? " so far" : "";
+		const soFar = new Date().getMonth() < 11;
 		out.push({
 			id: "intro",
-			label: "Start",
+			label: t("Start"),
 			tone: "night",
 			body: (
 				<div className="st-intro">
@@ -181,13 +171,17 @@ export function YearView() {
 						</g>
 					</svg>
 					<p className="st-kicker st-in" style={{ "--i": 2 } as CSSProperties}>
-						Your year, traced
+						{t("Your year, traced")}
 					</p>
 					<h2 className="st-huge st-in" style={{ "--i": 3 } as CSSProperties}>
 						{year}
 					</h2>
 					<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
-						{s ? `${playsText(s.plays)}${so}. Here's where they took you.` : "Gathering your plays…"}
+						{s
+							? soFar
+								? t("{plays} so far. Here's where they took you.", { plays: playsText(s.plays) })
+								: t("{plays}. Here's where they took you.", { plays: playsText(s.plays) })
+							: t("Gathering your plays…")}
 					</p>
 				</div>
 			),
@@ -198,21 +192,29 @@ export function YearView() {
 		const days = s.durationMs !== undefined ? s.durationMs / 86_400_000 : 0;
 		out.push({
 			id: "time",
-			label: s.durationMs !== undefined ? "Listening time" : "Plays",
+			label: s.durationMs !== undefined ? t("Listening time") : t("Plays"),
 			tone: "panel",
 			body: (
 				<div className="st-center">
-					<p className="st-kicker st-in">{s.durationMs !== undefined ? "You listened for" : "You pressed play"}</p>
+					<p className="st-kicker st-in">
+						{s.durationMs !== undefined ? t("You listened for") : t("You pressed play")}
+					</p>
 					<p className="st-number st-in" style={{ "--i": 1 } as CSSProperties}>
 						<Roll text={big} />
 					</p>
 					<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
 						{s.durationMs !== undefined
 							? days >= 1
-								? `That's ${num(days)} full ${Math.round(days) === 1 ? "day" : "days"} of music, ${playsText(s.plays)}.`
-								: `${playsText(s.plays)} in all.`
-							: "times this year."}
-						{s.uniqueArtists !== undefined && ` From ${num(s.uniqueArtists)} artists.`}
+								? Math.floor(days) === 1
+									? t("That's 1 full day of music, {plays}.", { plays: playsText(s.plays) })
+									: t("That's {n} full days of music, {plays}.", {
+											// Full days: 30 days 20 hours is 30 full days, not 31.
+											n: num(Math.floor(days)),
+											plays: playsText(s.plays),
+										})
+								: t("{plays} in all.", { plays: playsText(s.plays) })
+							: t("times this year.")}
+						{s.uniqueArtists !== undefined && t(" From {n} artists.", { n: num(s.uniqueArtists) })}
 					</p>
 				</div>
 			),
@@ -224,12 +226,12 @@ export function YearView() {
 			const share = top.count !== undefined && s.plays ? Math.round((top.count / s.plays) * 100) : undefined;
 			out.push({
 				id: "artist",
-				label: "Top artist",
+				label: t("Top artist"),
 				tone: "data",
 				data: tone,
 				body: (
 					<div className="st-center">
-						<p className="st-kicker st-in">Your artist of the year</p>
+						<p className="st-kicker st-in">{t("Your artist of the year")}</p>
 						<span className="st-portrait st-pop" style={{ "--i": 1 } as CSSProperties}>
 							<Art src={top.image} name={top.name} round tone={tone} />
 						</span>
@@ -237,8 +239,8 @@ export function YearView() {
 							{top.name}
 						</h2>
 						<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
-							{top.count !== undefined ? playsText(top.count) : "Number one, all year"}
-							{share !== undefined && share > 0 && `, ${share}% of everything you played`}
+							{top.count !== undefined ? playsText(top.count) : t("Number one, all year")}
+							{share !== undefined && share > 0 && t(", {p}% of everything you played", { p: share })}
 						</p>
 					</div>
 				),
@@ -251,11 +253,11 @@ export function YearView() {
 			const most = Math.max(1, ...five.map((a) => a.count ?? 0));
 			out.push({
 				id: "artists",
-				label: "Top five",
+				label: t("Top five"),
 				tone: "night",
 				body: (
 					<div className="st-list">
-						<p className="st-kicker st-in">The ones you kept coming back to</p>
+						<p className="st-kicker st-in">{t("The ones you kept coming back to")}</p>
 						<ol>
 							{five.map((a, i) => (
 								<li key={a.uri} className="st-row st-slide" style={{ "--i": i + 1 } as CSSProperties}>
@@ -285,11 +287,11 @@ export function YearView() {
 		if (song) {
 			out.push({
 				id: "track",
-				label: "Top track",
+				label: t("Top track"),
 				tone: "panel",
 				body: (
 					<div className="st-center">
-						<p className="st-kicker st-in">The song of your year</p>
+						<p className="st-kicker st-in">{t("The song of your year")}</p>
 						<span className="st-cover st-pop" style={{ "--i": 1 } as CSSProperties}>
 							<Art src={song.image} name={song.name} />
 						</span>
@@ -302,10 +304,10 @@ export function YearView() {
 						</p>
 						{(tracks.data?.length ?? 0) > 1 && (
 							<p className="st-small st-in" style={{ "--i": 5 } as CSSProperties}>
-								Then:{" "}
+								{t("Then:")}{" "}
 								{tracks.data
 									?.slice(1, 4)
-									.map((t) => t.name)
+									.map((x) => x.name)
 									.join(", ")}
 							</p>
 						)}
@@ -319,11 +321,11 @@ export function YearView() {
 			const tones = tonesFor(g.map((x) => x.name));
 			out.push({
 				id: "genres",
-				label: "Genres",
+				label: t("Genres"),
 				tone: "night",
 				body: (
 					<div className="st-list">
-						<p className="st-kicker st-in">What it sounded like</p>
+						<p className="st-kicker st-in">{t("What it sounded like")}</p>
 						<div className="st-genres">
 							{g.map((x, i) => (
 								<div key={x.name} className="st-genre" style={{ "--i": i + 1 } as CSSProperties}>
@@ -336,7 +338,7 @@ export function YearView() {
 										}}
 									>
 										<span className="st-genre-name">{x.name}</span>
-										<span>{Math.round(x.share * 100)}%</span>
+										<span>{t("{n}%", { n: Math.round(x.share * 100) })}</span>
 									</span>
 								</div>
 							))}
@@ -353,13 +355,13 @@ export function YearView() {
 			const most = Math.max(1, ...counts);
 			out.push({
 				id: "rhythm",
-				label: "Your hours",
+				label: t("Your hours"),
 				tone: "panel",
 				body: (
 					<div className="st-center">
-						<p className="st-kicker st-in">You're</p>
+						<p className="st-kicker st-in">{t("Your type")}</p>
 						<h2 className="st-name st-in" style={{ "--i": 1 } as CSSProperties}>
-							{type.name}
+							{type.type}
 						</h2>
 						<div className="st-hours" aria-hidden="true">
 							{counts.map((c, i) => (
@@ -371,7 +373,7 @@ export function YearView() {
 							))}
 						</div>
 						<p className="st-lead st-in" style={{ "--i": 6 } as CSSProperties}>
-							{type.line} Your busiest hour was {formatHour(peak, h24)}.
+							{type.line} {t("Your busiest hour was {hour}.", { hour: formatHour(peak, h24) })}
 						</p>
 					</div>
 				),
@@ -384,11 +386,11 @@ export function YearView() {
 			for (const x of dayList) months[Number(x.date.slice(5, 7)) - 1] += x.count;
 			out.push({
 				id: "trail",
-				label: "Your trail",
+				label: t("Your trail"),
 				tone: "night",
 				body: (
 					<div className="st-center">
-						<p className="st-kicker st-in">Your year as a trail</p>
+						<p className="st-kicker st-in">{t("Your year as a trail")}</p>
 						<YearTrail months={months} year={year} />
 					</div>
 				),
@@ -402,37 +404,37 @@ export function YearView() {
 				longest = Math.max(longest, run);
 			}
 			const active = dayList.filter((x) => x.count > 0).length;
-			const bestLabel = new Date(`${best.date}T00:00`).toLocaleDateString("en", {
+			const bestLabel = new Date(`${best.date}T00:00`).toLocaleDateString(LOCALE, {
 				weekday: "long",
 				day: "numeric",
 				month: "long",
 			});
 			out.push({
 				id: "days",
-				label: "Days",
+				label: t("Days"),
 				tone: "panel",
 				body: (
 					<div className="st-facts">
-						<p className="st-kicker st-in">Day by day</p>
+						<p className="st-kicker st-in">{t("Day by day")}</p>
 						<dl>
 							<div className="st-in" style={{ "--i": 1 } as CSSProperties}>
-								<dt>Your biggest day</dt>
+								<dt>{t("Your biggest day")}</dt>
 								<dd>{bestLabel}</dd>
 								<dd className="st-sub">{playsText(best.count)}</dd>
 							</div>
 							<div className="st-in" style={{ "--i": 2 } as CSSProperties}>
-								<dt>Longest run</dt>
+								<dt>{t("Longest run")}</dt>
 								<dd>
-									<Roll text={`${num(longest)} days`} />
+									<Roll text={tn(longest, "1 day", "{n} days", num(longest))} />
 								</dd>
-								<dd className="st-sub">with music every day</dd>
+								<dd className="st-sub">{t("with music every day")}</dd>
 							</div>
 							<div className="st-in" style={{ "--i": 3 } as CSSProperties}>
-								<dt>Days with music</dt>
+								<dt>{t("Days with music")}</dt>
 								<dd>
 									<Roll text={`${num(active)}`} />
 								</dd>
-								<dd className="st-sub">of {num(dayList.length)}</dd>
+								<dd className="st-sub">{t("of {n}", { n: num(dayList.length) })}</dd>
 							</div>
 						</dl>
 					</div>
@@ -442,16 +444,16 @@ export function YearView() {
 
 		out.push({
 			id: "outro",
-			label: "End",
+			label: t("End"),
 			tone: "mint",
 			body: (
 				<div className="st-center">
-					<p className="st-kicker st-in">That was</p>
+					<p className="st-kicker st-in">{t("That was")}</p>
 					<h2 className="st-huge st-in" style={{ "--i": 1 } as CSSProperties}>
 						{year}
 					</h2>
 					<p className="st-lead st-in" style={{ "--i": 2 } as CSSProperties}>
-						Every play left a mark. Keep the trail going.
+						{t("Every play left a mark. Keep the trail going.")}
 					</p>
 					<div className="st-actions st-in" style={{ "--i": 3 } as CSSProperties}>
 						<button
@@ -463,7 +465,7 @@ export function YearView() {
 							}}
 						>
 							<Icon name="share" size={18} />
-							Make a share card
+							{t("Make a share card")}
 						</button>
 						<button
 							type="button"
@@ -473,7 +475,7 @@ export function YearView() {
 								setRun((r) => r + 1);
 							}}
 						>
-							Watch again
+							{t("Watch again")}
 						</button>
 					</div>
 				</div>
@@ -518,8 +520,10 @@ export function YearView() {
 	if (!supported)
 		return (
 			<div className="page-head">
-				<h1>Your year</h1>
-				<p className="note">{provider.name} has no stats for this year. Pick another source in Sources.</p>
+				<h1>{t("Your year")}</h1>
+				<p className="note">
+					{t("{source} has no stats for this year. Pick another source in Sources.", { source: provider.name })}
+				</p>
 			</div>
 		);
 
@@ -551,19 +555,24 @@ export function YearView() {
 	return (
 		<div className="year">
 			<div className="page-head year-head">
-				<h1>Your year</h1>
+				<h1>{t("Your year")}</h1>
 				<p className="muted">
-					{year} from {provider.name}. Tap or use the arrow keys.
+					{t("{year} from {source}. Tap or use the arrow keys.", { year, source: provider.name })}
 				</p>
 			</div>
-			<section ref={story} className="story" aria-roledescription="carousel" aria-label={`Your ${year}`}>
+			<section
+				ref={story}
+				className="story"
+				aria-roledescription={t("carousel")}
+				aria-label={t("Your {year}", { year })}
+			>
 				<div className="story-progress">
 					{slides.map((s, n) => (
 						<button
 							key={s.id}
 							type="button"
 							className={`story-seg${n < i ? " is-past" : n === i ? " is-now" : ""}`}
-							aria-label={`${s.label}, slide ${n + 1} of ${slides.length}`}
+							aria-label={t("{label}, slide {n} of {m}", { label: s.label, n: n + 1, m: slides.length })}
 							aria-current={n === i ? "step" : undefined}
 							onClick={() => go(n)}
 						/>
@@ -575,29 +584,29 @@ export function YearView() {
 					style={slide.data ? ({ "--st-bg": slide.data.bg, "--st-ink": slide.data.ink } as CSSProperties) : undefined}
 					// biome-ignore lint/a11y/noNoninteractiveTabindex: the slide takes arrow keys, so it must be focusable
 					tabIndex={0}
-					aria-roledescription="slide"
-					aria-label={`${slide.label}, ${i + 1} of ${slides.length}`}
+					aria-roledescription={t("slide")}
+					aria-label={t("{label}, {n} of {m}", { label: slide.label, n: i + 1, m: slides.length })}
 					onKeyDown={onKey}
 					onClick={onTap}
 				>
 					<div key={`${slide.id}-${run}`} className="story-slide">
 						{slide.body}
 					</div>
-					{loading && i === 0 && <p className="st-small story-wait">Loading your year…</p>}
+					{loading && i === 0 && <p className="st-small story-wait">{t("Loading your year…")}</p>}
 				</section>
 				<p className="sr-only" aria-live="polite">
-					{mounted.current ? `${slide.label}, slide ${i + 1} of ${slides.length}` : ""}
+					{mounted.current ? t("{label}, slide {n} of {m}", { label: slide.label, n: i + 1, m: slides.length }) : ""}
 				</p>
 				<div className="story-nav">
 					<button type="button" className="btn-outline" disabled={i === 0} onClick={() => go(i - 1)}>
-						Back
+						{t("Back")}
 					</button>
 					<span className="muted small" aria-hidden="true">
 						{i + 1} / {slides.length}
 					</span>
 					<button type="button" className="btn" disabled={i === last} onClick={() => go(i + 1)}>
-						Next
-						<SrOnly> slide</SrOnly>
+						{t("Next")}
+						<SrOnly>{t(" slide")}</SrOnly>
 					</button>
 				</div>
 			</section>

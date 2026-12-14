@@ -1,4 +1,6 @@
 /** Global charts from stats.fm's community data. Public; no account needed. */
+
+import { t } from "../../i18n/i18n";
 import { getJson, HttpError } from "../../net/http";
 import { SFM_BASE, type SfmAlbum, type SfmArtist, type SfmTrack, spotifyUri } from "./client";
 
@@ -43,7 +45,7 @@ export async function fetchChart(
 	const body = await getJson<{ items?: unknown }>(`${SFM_BASE}/charts/top/${kind}?range=${window}&limit=${limit}`, {
 		signal,
 	});
-	if (!Array.isArray(body?.items)) throw new HttpError("bad-response", "stats.fm sent unexpected chart data");
+	if (!Array.isArray(body?.items)) throw new HttpError("bad-response", t("stats.fm sent unexpected chart data"));
 	return (body.items as Array<Record<string, unknown>>).slice(0, limit).map((it, i) => {
 		const streams = typeof it.streams === "number" ? it.streams : 0;
 		if (kind === "tracks") {

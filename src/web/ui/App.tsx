@@ -8,6 +8,7 @@ import { type KeyboardEvent, useEffect, useLayoutEffect, useReducer, useRef, use
 import { flushSync } from "react-dom";
 import { AppStateProvider, useApp } from "../../app/state";
 import { EVENTS, listen } from "../../shared/constants/events";
+import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import { setDemo } from "../../shared/providers/demo/demo-provider";
 import { readLastFmConfig } from "../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../shared/providers/listenbrainz/client";
@@ -29,18 +30,18 @@ import { YearView } from "./year";
 
 /** One name per page, the same in the sidebar, the tab bar and the browser tab. */
 const PAGES = {
-	"": { label: "Home", icon: "home" },
-	year: { label: "Your year", icon: "year" },
-	tracks: { label: "Tracks", icon: "tracks" },
-	artists: { label: "Artists", icon: "artists" },
-	artist: { label: "Artist", icon: "artists" },
-	albums: { label: "Albums", icon: "albums" },
-	genres: { label: "Genres", icon: "genres" },
-	compare: { label: "Compare", icon: "compare" },
-	times: { label: "Listening times", icon: "rhythm" },
-	history: { label: "History", icon: "history" },
-	share: { label: "Share", icon: "share" },
-	sources: { label: "Sources", icon: "sources" },
+	"": { label: t("Home"), icon: "home" },
+	year: { label: t("Your year"), icon: "year" },
+	tracks: { label: t("Tracks"), icon: "tracks" },
+	artists: { label: t("Artists"), icon: "artists" },
+	artist: { label: t("Artist"), icon: "artists" },
+	albums: { label: t("Albums"), icon: "albums" },
+	genres: { label: t("Genres"), icon: "genres" },
+	compare: { label: t("Compare"), icon: "compare" },
+	times: { label: t("Listening times"), icon: "rhythm" },
+	history: { label: t("History"), icon: "history" },
+	share: { label: t("Share"), icon: "share" },
+	sources: { label: t("Sources"), icon: "sources" },
 } satisfies Record<string, { label: string; icon: IconName }>;
 type Page = keyof typeof PAGES;
 
@@ -87,28 +88,28 @@ function writePeriodToUrl(p: PeriodId): void {
 
 /** Short chip labels; the page heading carries the full name ("Last 4 weeks"). */
 const CHIP: Record<PeriodId, string> = {
-	today: "Today",
-	"this-week": "This week",
-	"this-month": "This month",
-	"last-month": "Last month",
-	"last-4-weeks": "4 weeks",
-	"last-6-months": "6 months",
-	"this-year": "This year",
-	"all-time": "All time",
+	today: t("Today"),
+	"this-week": t("This week"),
+	"this-month": t("This month"),
+	"last-month": t("Last month"),
+	"last-4-weeks": t("4 weeks"),
+	"last-6-months": t("6 months"),
+	"this-year": t("This year"),
+	"all-time": t("All time"),
 };
 
 const SOURCE_IDS: ProviderId[] = ["listenbrainz", "statsfm", "lastfm", "local", "demo"];
 
 export function sourceName(id: ProviderId): string {
-	return id === "local" ? "Spotify export" : PROVIDERS[id].name;
+	return id === "local" ? t("Spotify export") : PROVIDERS[id].name;
 }
 
 function sourceDetail(id: ProviderId, count: number | null): string {
 	if (id === "statsfm") return `@${readStatsFmConfig()?.username ?? ""}`;
 	if (id === "lastfm") return `@${readLastFmConfig()?.username ?? ""}`;
 	if (id === "listenbrainz") return `@${readListenBrainzConfig()?.username ?? ""}`;
-	if (id === "demo") return "Made-up listening";
-	return `${(count ?? 0).toLocaleString("en")} plays imported`;
+	if (id === "demo") return t("Made-up listening");
+	return tn(count ?? 0, "{n} play imported", "{n} plays imported", (count ?? 0).toLocaleString(LOCALE));
 }
 
 function available(id: ProviderId, count: number | null): boolean {
@@ -128,19 +129,19 @@ function SourceList({ count }: { count: number | null }) {
 	return (
 		<div className="library">
 			<div className="library-head">
-				<h2 id="sources-title">Sources</h2>
+				<h2 id="sources-title">{t("Sources")}</h2>
 				{/* Leads to the Sources page, so it's a "go to" chevron, not a "create here" plus. */}
 				<a className="text-link" href="#/sources">
-					Manage
-					<SrOnly> sources</SrOnly>
+					{t("Manage")}
+					<SrOnly>{t(" sources")}</SrOnly>
 					<Icon name="chevron" size={16} />
 				</a>
 			</div>
 			{ids.length === 0 ? (
-				<p className="note">No source yet.</p>
+				<p className="note">{t("No source yet.")}</p>
 			) : (
 				<fieldset className="radio-list">
-					<legend className="sr-only">Show stats from</legend>
+					<legend className="sr-only">{t("Show stats from")}</legend>
 					{ids.map((id) => (
 						<label key={id} className="radio-row">
 							<input type="radio" name="active-source" checked={providerId === id} onChange={() => setProvider(id)} />
@@ -165,10 +166,10 @@ const NAV: Page[] = ["", "year", "tracks", "artists", "albums", "genres", "times
 function Sidebar({ route, count }: { route: Route; count: number | null }) {
 	return (
 		<aside className="sidebar">
-			<nav className="panel nav" aria-label="Pages">
+			<nav className="panel nav" aria-label={t("Pages")}>
 				<a className="brand" href="#/">
 					<Lockup />
-					<SrOnly>{BRAND.name} home</SrOnly>
+					<SrOnly>{t("{brand} home", { brand: BRAND.name })}</SrOnly>
 				</a>
 				{NAV.map((p) => {
 					const current = route.page === p;
@@ -255,14 +256,14 @@ function SourceSwitch({ count }: { count: number | null }) {
 					}
 				}}
 			>
-				<span className="source-btn-label">Source</span>
+				<span className="source-btn-label">{t("Source")}</span>
 				{sourceName(providerId)}
 				<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
 					<path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
 				</svg>
 			</button>
 			{open && (
-				<div className="menu" role="menu" aria-label="Show stats from" ref={menu} onKeyDown={onMenuKey}>
+				<div className="menu" role="menu" aria-label={t("Show stats from")} ref={menu} onKeyDown={onMenuKey}>
 					{ids.map((id) => (
 						<button
 							key={id}
@@ -298,7 +299,7 @@ function SourceSwitch({ count }: { count: number | null }) {
 						}}
 					>
 						<span className="menu-check" aria-hidden="true" />
-						<span className="menu-text">Manage sources</span>
+						<span className="menu-text">{t("Manage sources")}</span>
 						<Icon name="chevron" size={16} />
 					</button>
 				</div>
@@ -327,7 +328,7 @@ function TopBar({ count }: { count: number | null }) {
 		<div className="topbar" ref={bar}>
 			<Choice
 				variant="chips"
-				legend="Period"
+				legend={t("Period")}
 				hideLegend
 				className="chips"
 				value={periodId}
@@ -339,7 +340,7 @@ function TopBar({ count }: { count: number | null }) {
 			{/* Share sits with the period it will show, left of the source. */}
 			<a className="btn-outline is-small topbar-share" href="#/share">
 				<Icon name="share" size={16} />
-				Share
+				{t("Share")}
 			</a>
 			<SourceSwitch count={count} />
 		</div>
@@ -353,9 +354,9 @@ function DemoBanner() {
 	const { providerId } = useApp();
 	if (providerId !== "demo") return null;
 	return (
-		<section className="notice demo-banner" aria-label="Sample data">
+		<section className="notice demo-banner" aria-label={t("Sample data")}>
 			<span>
-				<strong>You're looking at sample data.</strong> Every artist here is made up.
+				<strong>{t("You're looking at sample data.")}</strong> {t("Every artist here is made up.")}
 			</span>
 			<button
 				type="button"
@@ -365,7 +366,7 @@ function DemoBanner() {
 					location.hash = "#/";
 				}}
 			>
-				Use my own listening
+				{t("Use my own listening")}
 			</button>
 		</section>
 	);
@@ -408,7 +409,7 @@ function NewTabLink({ href, children }: { href: string; children: React.ReactNod
 	return (
 		<a href={href} target="_blank" rel="noreferrer noopener">
 			{children}
-			<SrOnly> (opens in a new tab)</SrOnly>
+			<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 		</a>
 	);
 }
@@ -426,7 +427,7 @@ function LoadBar() {
 		return () => clearTimeout(t);
 	}, [busy]);
 	return (
-		<div className="load-bar" hidden={!show} role="progressbar" aria-label="Loading your stats">
+		<div className="load-bar" hidden={!show} role="progressbar" aria-label={t("Loading your stats")}>
 			<span />
 		</div>
 	);
@@ -463,7 +464,7 @@ function ScrollHint({ reset }: { reset: string }) {
 	}, [reset]);
 	return (
 		<div className="scroll-hint" hidden={!show} aria-hidden="true">
-			Scroll for more
+			{t("Scroll for more")}
 			<Icon name="chevronDown" size={14} />
 		</div>
 	);
@@ -512,24 +513,24 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 			<ScrollHint reset={key} />
 			{/* Beta notice on every page: what it is, and where problems go. */}
 			<p className="beta-note">
-				<strong>Soundtrail is in beta.</strong> Things can be wrong or break. If something looks off,{" "}
+				<strong>{t("Soundtrail is in beta.")}</strong> {t("Things can be wrong or break. If something looks off,")}{" "}
 				<a href={`https://github.com/${BRAND.repo}/issues/new/choose`} target="_blank" rel="noreferrer noopener">
-					report it on GitHub
-					<SrOnly> (opens in a new tab)</SrOnly>
+					{t("report it on GitHub")}
+					<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 				</a>
-				. It takes a minute and helps a lot.
+				{t(". It takes a minute and helps a lot.")}
 			</p>
 			<footer className="footer">
 				<span>
-					{BRAND.name} {BRAND.version} is built on{" "}
-					<NewTabLink href="https://github.com/Xndr2/listening-stats">Listening Stats</NewTabLink> by{" "}
-					<NewTabLink href="https://github.com/Xndr2">Xndr</NewTabLink> (MIT). Thanks for the groundwork. Not affiliated
-					with Spotify.
+					{BRAND.name} {BRAND.version} {t("is built on")}{" "}
+					<NewTabLink href="https://github.com/Xndr2/listening-stats">Listening Stats</NewTabLink> {t("by")}{" "}
+					<NewTabLink href="https://github.com/Xndr2">Xndr</NewTabLink>{" "}
+					{t("(MIT). Thanks for the groundwork. Not affiliated with Spotify.")}
 				</span>
 				<a className="footer-code" href={`https://github.com/${BRAND.repo}`} target="_blank" rel="noreferrer noopener">
-					Code on GitHub
+					{t("Code on GitHub")}
 					<Icon name="external" size={14} />
-					<SrOnly> (opens in a new tab)</SrOnly>
+					<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 				</a>
 			</footer>
 		</main>
@@ -562,12 +563,12 @@ function BottomNav({ route }: { route: Route }) {
 				onClick={(e) => e.target === dialog.current && dialog.current?.close()}
 			>
 				<div className="sheet-head">
-					<h2 id="more-title">More pages</h2>
-					<button type="button" className="icon-btn" aria-label="Close" onClick={() => dialog.current?.close()}>
+					<h2 id="more-title">{t("More pages")}</h2>
+					<button type="button" className="icon-btn" aria-label={t("Close")} onClick={() => dialog.current?.close()}>
 						<Icon name="close" size={20} />
 					</button>
 				</div>
-				<nav aria-label="More pages">
+				<nav aria-label={t("More pages")}>
 					{rest.map((p) => {
 						const current = route.page === p;
 						return (
@@ -579,7 +580,7 @@ function BottomNav({ route }: { route: Route }) {
 					})}
 				</nav>
 			</dialog>
-			<nav className="bottom-nav" aria-label="Pages">
+			<nav className="bottom-nav" aria-label={t("Pages")}>
 				{main.map((p) => {
 					const current = route.page === p;
 					return (
@@ -600,8 +601,8 @@ function BottomNav({ route }: { route: Route }) {
 					<span className="nav-pill">
 						<Icon name="more" filled={inRest} />
 					</span>
-					<span>More</span>
-					{inRest && <SrOnly>, {PAGES[route.page].label} is open</SrOnly>}
+					<span>{t("More")}</span>
+					{inRest && <SrOnly>{t(", {page} is open", { page: PAGES[route.page].label })}</SrOnly>}
 				</button>
 			</nav>
 		</>
@@ -660,14 +661,14 @@ function Shell() {
 		document.title = artist
 			? `${artist} · ${BRAND.name}`
 			: genre
-				? `${genre} artists${period} · ${BRAND.name}`
+				? `${t("{genre} artists", { genre })}${period} · ${BRAND.name}`
 				: `${page}${period} · ${BRAND.name}`;
 	}, [route, periodId]);
 	return (
 		<div className="shell">
 			{/* A button, not a "#main" link: the hash is the router here. */}
 			<button type="button" className="skip-link" onClick={() => document.getElementById("main")?.focus()}>
-				Skip to content
+				{t("Skip to content")}
 			</button>
 			<Sidebar route={route} count={count} />
 			<Main route={route} count={count} />
