@@ -26,7 +26,7 @@ Soundtrail ist eine Beta (v0.1.0-beta.1). Es baut auf [Listening Stats](https://
 - Dein Jahr: das laufende Jahr als Geschichte in zehn Folien, am Ende der Year Trail, zwölf Monate auf einer Linie.
 - Vergleichen: wie nah dein Musikgeschmack dem einer Freundin oder eines Freundes ist, über einen Link mit deinen Top-Künstlern oder einen ListenBrainz-Namen. Nichts läuft über einen Server.
 - Platzierungsänderungen gegenüber dem Zeitraum davor, „An diesem Tag“ und dein Hörertyp mit kurzen Sätzen auf der Startseite.
-- Hörzeiten nach Stunde und Wochentag und ein Kalender der letzten 26 Wochen, jeweils mit einer Tabelle der genauen Zahlen.
+- Hörzeiten nach Stunde und Wochentag ein Kalender der letzten 26 Wochen und dieselben Wochen als Trail-Linie (Punkte vor dem gewählten Zeitraum, eine durchgezogene Linie für ihn), jeweils mit einer Tabelle der genauen Zahlen.
 - Karten zum Teilen für Künstler, ein Festival-Lineup, einen Kassenbon deiner Top-Songs, deinen Hörstil, Songs, Alben, Genres oder Gesamtwerte in drei Formaten (1080x1920, 1080x1080, 1600x900) und drei Farbthemen, als Bild oder als 5-Sekunden-Video (MP4 oder WebM, wenn der Browser es aufnehmen kann).
 - Als App installierbar, startet nach dem ersten Laden auch ohne Netz, und der gewählte Zeitraum bleibt im Link erhalten.
 - Kein Konto und kein eigener Server. Verbindungen liegen im `localStorage`, importierte Wiedergaben in IndexedDB, und Anfragen gehen direkt vom Browser an die Quelle.

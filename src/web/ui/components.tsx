@@ -677,6 +677,92 @@ export function Bars({
 }
 
 /**
+ * A trend as a trail, the brand's own picture of time: points before the
+ * chosen period are dots, the chosen stretch is one solid line, and the Mint
+ * ring sits on the latest value. Read through the data table, like the bars.
+ */
+export function TrailLine({
+	values,
+	solidFrom,
+	solidTo,
+	ticks,
+	tip,
+}: {
+	/** One value per step; `undefined` = not loaded, drawn as a gap. */
+	values: (number | undefined)[];
+	/** First and last index inside the chosen period; this stretch is solid, the rest are dots. */
+	solidFrom: number;
+	solidTo?: number;
+	/** Axis text per point; empty string = no tick. */
+	ticks: string[];
+	tip: (i: number) => string;
+}) {
+	const W = 640;
+	const H = 150;
+	const top = 16;
+	const base = 140;
+	const pad = 12;
+	const n = values.length;
+	const max = Math.max(1, ...values.map((v) => v ?? 0));
+	const x = (i: number) => pad + (n > 1 ? (i * (W - 2 * pad)) / (n - 1) : (W - 2 * pad) / 2);
+	const y = (v: number) => base - (v / max) * (base - top);
+	const from = Math.max(0, Math.min(n - 1, solidFrom));
+	const to = Math.max(from, Math.min(n - 1, solidTo ?? n - 1));
+	const solid = (i: number) => i >= from && i <= to;
+	// The solid line breaks where a step is missing, so it never invents a value.
+	let d = "";
+	let pen = false;
+	for (let i = from; i <= to; i++) {
+		const v = values[i];
+		if (v === undefined) {
+			pen = false;
+			continue;
+		}
+		d += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`;
+		pen = true;
+	}
+	const last = values.reduce<number>((a, v, i) => (v === undefined ? a : i), -1);
+	return (
+		<Enter className="trail-line" aria-hidden="true" hold={2200}>
+			<svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+				<line x1={pad} x2={W - pad} y1={base} y2={base} className="tl-base" />
+				{values.map((v, i) =>
+					v === undefined || solid(i) ? null : (
+						<circle key={`d${i}`} cx={x(i)} cy={y(v)} r={3.5} className="tl-dot" style={{ "--i": i } as CSSProperties}>
+							<title>{tip(i)}</title>
+						</circle>
+					),
+				)}
+				{d && <path d={d} pathLength={1} className="tl-solid" style={{ "--i": from } as CSSProperties} />}
+				{values.map((v, i) =>
+					v === undefined || !solid(i) ? null : (
+						<circle key={`h${i}`} cx={x(i)} cy={y(v)} r={10} className="tl-hit">
+							<title>{tip(i)}</title>
+						</circle>
+					),
+				)}
+				{last >= 0 && (
+					<g className="tl-end" style={{ "--i": from } as CSSProperties}>
+						<circle cx={x(last)} cy={y(values[last] ?? 0)} r={9} className="tl-ring" />
+						<circle cx={x(last)} cy={y(values[last] ?? 0)} r={3.5} className="tl-hole" />
+					</g>
+				)}
+			</svg>
+			{/* Ticks are HTML, so they keep a readable size when the chart shrinks on a phone. */}
+			<div className="tl-ticks">
+				{ticks.map((tick, i) =>
+					tick ? (
+						<span key={`t${i}`} className={i === 0 ? "is-first" : undefined} style={{ left: `${(x(i) / W) * 100}%` }}>
+							{tick}
+						</span>
+					) : null,
+				)}
+			</div>
+		</Enter>
+	);
+}
+
+/**
  * Lying bars for few categories (weekdays). Same 14 px mark as the hour bars
  * and calendar cells; standing bars this wide would read as blocks.
  */
