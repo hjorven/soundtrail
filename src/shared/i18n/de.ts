@@ -64,6 +64,8 @@ export const DE: Record<string, string> = {
 	Automatic: "Automatisch",
 	Back: "Zurück",
 	"Backup (JSON)": "Backup (JSON)",
+	"Bars play a soft plucked note when you point at them. Taller bars sound higher.":
+		"Balken spielen einen leisen gezupften Ton, wenn du auf sie zeigst. Höhere Balken klingen höher.",
 	"Based on your most recent scrobbles only.": "Nur aus deinen neuesten Scrobbles.",
 	"Biggest day": "Stärkster Tag",
 	"Bring in older Spotify or Last.fm history": "Älteren Spotify- oder Last.fm-Verlauf holen",
@@ -361,6 +363,7 @@ export const DE: Record<string, string> = {
 	"Some common ground": "Einige Gemeinsamkeiten",
 	"Something to try.": "Etwas zum Ausprobieren.",
 	"Something went wrong.": "Etwas ist schiefgelaufen.",
+	Sound: "Ton",
 	"Soundtrail is in beta.": "Soundtrail ist in der Beta.",
 	Source: "Quelle",
 	Sources: "Quellen",

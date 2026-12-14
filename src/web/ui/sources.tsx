@@ -25,6 +25,7 @@ import { wipeEverything } from "../../shared/storage/wipe";
 import { Busy, Choice, num, Progress, SrOnly } from "./components";
 import { errorText, refreshAll } from "./data";
 import { Roll, setMotionPref, useMotionPref } from "./fx";
+import { canPlaySound, setSoundPref, useSoundPref } from "./sound";
 
 /** Same height whether it's the button or the badge, so the card head never jumps. */
 function UseButton({ id }: { id: ProviderId }) {
@@ -647,6 +648,7 @@ function Options() {
 	const [language, setLanguage] = useSetting("language");
 	const forced = isConnected("statsfm");
 	const [motion, systemReduced] = useMotionPref();
+	const sound = useSoundPref();
 	return (
 		<Card title={t("Options")}>
 			<SwitchRow
@@ -660,6 +662,14 @@ function Options() {
 				disabled={systemReduced}
 				onChange={setMotionPref}
 			/>
+			{canPlaySound && (
+				<SwitchRow
+					label={t("Sound")}
+					hint={t("Bars play a soft plucked note when you point at them. Taller bars sound higher.")}
+					checked={sound}
+					onChange={setSoundPref}
+				/>
+			)}
 			<SwitchRow
 				label={t("Look up genres for your Spotify export")}
 				hint={

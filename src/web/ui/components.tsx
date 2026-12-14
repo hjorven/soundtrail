@@ -10,6 +10,7 @@ import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/provi
 import type { Tone } from "../brand";
 import { errorText, type Query, spotifyHref, toneOf, useReportBusy } from "./data";
 import { Enter } from "./fx";
+import { pluck } from "./sound";
 
 // Numbers follow the UI language, not the browser locale, so "1,660" never mixes with German text or "1.660" with English.
 const nf = new Intl.NumberFormat(LOCALE);
@@ -656,7 +657,12 @@ export function Bars({
 			style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, var(--mark)))` }}
 		>
 			{values.map((v, i) => (
-				<div key={labels[i]} className="bar-col" title={tip(i)}>
+				<div
+					key={labels[i]}
+					className="bar-col"
+					title={tip(i)}
+					onPointerEnter={(e) => e.pointerType === "mouse" && pluck(v / max)}
+				>
 					<div className="bar-track">
 						<div
 							className={`bar${i === peak && v > 0 ? " is-peak" : ""}`}
@@ -691,7 +697,12 @@ export function HBars({
 	return (
 		<Enter className="hbars" aria-hidden="true" hold={1100}>
 			{values.map((v, i) => (
-				<div key={labels[i]} className="hbar-row" title={tip(i)}>
+				<div
+					key={labels[i]}
+					className="hbar-row"
+					title={tip(i)}
+					onPointerEnter={(e) => e.pointerType === "mouse" && pluck(v / max)}
+				>
 					<span className="hbar-label">{labels[i]}</span>
 					<span className="hbar-track">
 						<span

@@ -31,6 +31,7 @@ Soundtrail ist eine Beta (v0.1.0-beta.1). Es baut auf [Listening Stats](https://
 - Als App installierbar, startet nach dem ersten Laden auch ohne Netz, und der gewählte Zeitraum bleibt im Link erhalten.
 - Kein Konto und kein eigener Server. Verbindungen liegen im `localStorage`, importierte Wiedergaben in IndexedDB, und Anfragen gehen direkt vom Browser an die Quelle.
 - Bedienbar mit Tastatur und Screenreader, dazu ein Schalter „Animationen“, der jede Bewegung abstellt.
+- Ein optionaler Schalter „Ton“ (standardmäßig aus): Balken spielen einen leisen gezupften Ton, wenn du auf sie zeigst, höhere Balken klingen höher.
 
 ## Das Schwierige
 
