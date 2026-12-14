@@ -26,7 +26,7 @@ Soundtrail is a beta (v0.1.0-beta.1). It is built on [Listening Stats](https://g
 - Your year: the current year as a story of ten slides, ending in the Year Trail, twelve months on one line.
 - Compare: how close your listening is to a friend's, through a link that carries your top artists or a ListenBrainz username. Nothing goes through a server.
 - Rank changes against the period before, an "On this day" shelf, and a listening type with plain sentences on Home.
-- Listening times by hour and weekday, plus a calendar of the last 26 weeks, each with a table of the exact numbers.
+- Listening times by hour and weekday, plus a calendar of the last 26 weeks and the same weeks as a trail line (dots before the chosen period, a solid line for it), each with a table of the exact numbers.
 - Share cards for artists, a festival lineup, a till receipt of your top tracks, your listening type, tracks, albums, genres or totals in three formats (1080x1920, 1080x1080, 1600x900) and three colour themes, as a picture or as a 5-second video (MP4 or WebM, where the browser can record it).
 - Installable as an app, opens without a network once loaded, and the chosen period stays in the link.
 - No account and no server of its own. Connections are saved in `localStorage`, imported plays in IndexedDB, and requests go straight from the browser to the source.

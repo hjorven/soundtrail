@@ -43,6 +43,7 @@ import {
 	Shelf,
 	SrOnly,
 	TrackRow,
+	TrailLine,
 } from "./components";
 import {
 	calendarDays,
@@ -746,6 +747,83 @@ function Calendar() {
 	);
 }
 
+/**
+ * The same 26 weeks as the calendar, summed per week and drawn as a trail:
+ * weeks before the chosen period are dots, the period is the solid line.
+ * Shares the calendar's query, so it costs no extra request.
+ */
+function WeekTrail() {
+	const q = useDaily<DayCount[]>(calendarDays(26));
+	const { window: win } = useApp();
+	const [weekStart] = useSetting("weekStart");
+	return (
+		<Loaded q={q} empty={isEmpty} skeleton={<div className="skeleton chart" />}>
+			{(days) => {
+				// Each day joins the week it belongs to by date (and the "Week starts on" setting), not by
+				// its position, so a short or shifted list can't move every week.
+				const first = weekStart === "sunday" ? 0 : 1;
+				const weeks: { date: string; start: number; end: number; count: number | undefined }[] = [];
+				for (const day of days) {
+					const d = new Date(`${day.date}T00:00`);
+					const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() - first + 7) % 7));
+					const last = weeks[weeks.length - 1];
+					const week =
+						last && last.start === start.getTime()
+							? last
+							: {
+									date: day.date,
+									start: start.getTime(),
+									// Calendar arithmetic, so a week with a clock change still ends at midnight.
+									end: new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7).getTime(),
+									count: undefined as number | undefined,
+								};
+					if (week !== last) weeks.push(week);
+					if (!day.unknown) week.count = (week.count ?? 0) + day.count;
+				}
+				const nowWeek = weeks.length - 1;
+				const weekLabel = (i: number) =>
+					t("Week of {date}", { date: dayLabel(weeks[i].date, { day: "numeric", month: "short" }) });
+				const cell = (i: number) => {
+					const c = weeks[i].count;
+					if (c === undefined) return t("not loaded");
+					return i === nowWeek ? t("{plays} so far", { plays: playsText(c) }) : playsText(c);
+				};
+				// The solid stretch is every week that overlaps the chosen period.
+				const inside = weeks.map((w) => w.start < win.end && w.end > win.start);
+				let solidFrom = inside.indexOf(true);
+				let solidTo = inside.lastIndexOf(true);
+				if (solidFrom < 0) solidFrom = solidTo = nowWeek;
+				const ticks = weeks.map((w, i) =>
+					i === 0 || new Date(`${w.date}T00:00`).getDate() <= 7 ? dayLabel(w.date, { month: "short" }) : "",
+				);
+				// The first month is usually cut short; drop its label when the next one follows closely.
+				if (ticks.slice(1, 4).some(Boolean)) ticks[0] = "";
+				const peak = weeks.reduce((a, w, i) => ((w.count ?? -1) > (weeks[a].count ?? -1) ? i : a), 0);
+				return (
+					<ChartFigure
+						title={t("Week by week")}
+						summary={
+							(weeks[peak].count ?? 0) > 0 &&
+							t("Biggest week: {date}", { date: dayLabel(weeks[peak].date, { day: "numeric", month: "short" }) })
+						}
+						head={[t("Week"), t("Plays")]}
+						rows={weeks.map((_, i) => [weekLabel(i), cell(i)])}
+					>
+						<TrailLine
+							values={weeks.map((w) => w.count)}
+							solidFrom={solidFrom}
+							solidTo={solidTo}
+							ticks={ticks}
+							tip={(i) => `${weekLabel(i)}: ${cell(i)}`}
+						/>
+						<p className="note">{t("The line is your chosen period, dots are the weeks around it.")}</p>
+					</ChartFigure>
+				);
+			}}
+		</Loaded>
+	);
+}
+
 /* ---------------- History ---------------- */
 
 function RecentList({ limit }: { limit: number }) {
@@ -1085,6 +1163,7 @@ export function TimesView() {
 						<WeekdayChart />
 					</div>
 					<Calendar />
+					<WeekTrail />
 				</>
 			) : (
 				<Unavailable what={t("listening times")} />
