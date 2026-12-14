@@ -68,3 +68,109 @@ export function homeInsights(
 	}
 	return out.slice(0, 2);
 }
+
+export interface Persona {
+	/** "The Loyalist" */
+	name: string;
+	line: string;
+	/** Why this type, in plain words, with the fixed rule it passed. */
+	why: string;
+	facts: [string, string][];
+}
+
+/**
+ * A listener type from numbers the source already has. There is no server,
+ * so nothing is compared with other people: each type is a fixed rule, and
+ * the card says which rule you passed. The strongest match wins (how far
+ * past its threshold you are); the time of day is the fallback.
+ */
+export function listenerPersona(
+	s: Summary | undefined,
+	top: TopArtist | undefined,
+	hourly: Buckets | undefined,
+	genreCount: number | undefined,
+	hourText: (h: number) => string = (h) => `${h}:00`,
+): Persona | null {
+	if (!s || s.plays < 20) return null;
+	const facts: [string, string][] = [["Plays", num(s.plays)]];
+	const peak = hourly?.counts.some((c) => c > 0) ? hourly.counts.indexOf(Math.max(...hourly.counts)) : -1;
+	const candidates: { score: number; p: Omit<Persona, "facts">; fact: [string, string] }[] = [];
+
+	if (top?.count !== undefined) {
+		const share = top.count / s.plays;
+		if (share >= 0.2)
+			candidates.push({
+				score: share / 0.2,
+				p: {
+					name: "The Loyalist",
+					line: `${top.name} is your constant.`,
+					why: "One artist takes more than 20% of your plays.",
+				},
+				fact: [top.name, `${Math.round(share * 100)}% of plays`],
+			});
+	}
+	if (s.newArtists !== undefined && s.uniqueArtists) {
+		const share = s.newArtists / s.uniqueArtists;
+		if (share >= 0.4 && s.uniqueArtists >= 10)
+			candidates.push({
+				score: share / 0.4,
+				p: {
+					name: "The Explorer",
+					line: "Always somewhere new.",
+					why: "At least 40% of your artists are new to you.",
+				},
+				fact: ["New artists", `${num(s.newArtists)} of ${num(s.uniqueArtists)}`],
+			});
+	}
+	if (s.uniqueTracks) {
+		const fresh = s.uniqueTracks / s.plays;
+		if (fresh >= 0.7)
+			candidates.push({
+				score: fresh / 0.7,
+				p: {
+					name: "The Collector",
+					line: "Rarely the same song twice.",
+					why: "At least 7 in 10 plays are a different track.",
+				},
+				fact: ["Different tracks", num(s.uniqueTracks)],
+			});
+		if (fresh <= 0.25)
+			candidates.push({
+				score: 0.25 / Math.max(fresh, 0.01),
+				p: {
+					name: "The Repeater",
+					line: "When a song is right, it stays.",
+					why: "Each track plays four times or more on average.",
+				},
+				fact: ["Plays per track", (s.plays / s.uniqueTracks).toFixed(1)],
+			});
+	}
+	if (genreCount !== undefined && s.topGenre && genreCount >= 8 && s.topGenre.share <= 0.15)
+		candidates.push({
+			score: 0.15 / Math.max(s.topGenre.share, 0.01),
+			p: {
+				name: "The Genre Hopper",
+				line: "No one sound holds you.",
+				why: "Your top genre has 15% of your plays or less.",
+			},
+			fact: ["Top genre", `${s.topGenre.name}, ${Math.round(s.topGenre.share * 100)}%`],
+		});
+
+	const best = candidates.sort((a, b) => b.score - a.score)[0];
+	if (best) {
+		facts.push(best.fact);
+		if (peak >= 0) facts.push(["Busiest hour", hourText(peak)]);
+		return { ...best.p, facts };
+	}
+	if (peak < 0 || !hourly) return null;
+	const t = listenerType(hourly.counts);
+	facts.push(["Busiest hour", hourText(peak)]);
+	if (top) facts.push(["Top artist", top.name]);
+	const name = t.name.replace(/^an? /, "");
+	return {
+		name: `The ${name.replace(/\b\w/g, (c) => c.toUpperCase())}`,
+		line: t.line,
+		why: "From the hours most of your plays happen.",
+		facts,
+	};
+}

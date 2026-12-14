@@ -19,8 +19,10 @@ import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "
 import type { Tone } from "../brand";
 import { Choice, duration, formatHour, num, SrOnly } from "./components";
 import { toneOf, tonesFor, useStat } from "./data";
+import { listenerPersona, type Persona } from "./insights";
 
-type Content = "artists" | "lineup" | "tracks" | "albums" | "genres" | "numbers";
+const CONTENTS = ["artists", "lineup", "persona", "tracks", "albums", "genres", "numbers"] as const;
+type Content = (typeof CONTENTS)[number];
 type Format = "story" | "square" | "wide";
 type Theme = "night" | "mint" | "colour";
 
@@ -61,6 +63,7 @@ interface Card {
 	numbers?: { big: string; bigLabel: string; facts: [string, string][] };
 	/** Festival-bill layout: the top artist headlines, then two smaller tiers. */
 	lineup?: string[];
+	persona?: Persona;
 }
 
 /* ---------------- drawing ---------------- */
@@ -271,6 +274,8 @@ async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme
 			ctx.textAlign = "left";
 			ctx.fillText(fit(ctx, g.name, w - barH * 0.8 - ctx.measureText(pct).width), bx + barH * 0.36, top + barH / 2);
 		});
+	} else if (card.persona) {
+		drawPersona(ctx, card.persona, bx, by, bw, bh, u, k, p);
 	} else if (card.lineup?.length) {
 		drawLineup(ctx, card.lineup, bx, by, bw, bh, u * k, p);
 	} else if (card.numbers) {
@@ -306,6 +311,73 @@ async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme
 	}
 	ctx.textBaseline = "alphabetic";
 	ctx.textAlign = "left";
+}
+
+/** Words to lines of at most `max` px. */
+function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
+	const lines: string[] = [];
+	let line = "";
+	for (const w of text.split(" ")) {
+		const next = line ? `${line} ${w}` : w;
+		if (line && ctx.measureText(next).width > max) {
+			lines.push(line);
+			line = w;
+		} else line = next;
+	}
+	if (line) lines.push(line);
+	return lines;
+}
+
+/** The type: its name big in the accent, one line, the rule it passed, three facts. */
+function drawPersona(
+	ctx: CanvasRenderingContext2D,
+	per: Persona,
+	bx: number,
+	by: number,
+	bw: number,
+	bh: number,
+	u: number,
+	k: number,
+	p: Palette,
+) {
+	ctx.textBaseline = "alphabetic";
+	ctx.textAlign = "left";
+	let size = 140 * u * k;
+	ctx.font = font(900, size);
+	while (ctx.measureText(per.name).width > bw && size > 40 * u) {
+		size -= 4 * u;
+		ctx.font = font(900, size);
+	}
+	let y = by + size * 0.9;
+	ctx.fillStyle = p.accent;
+	ctx.fillText(per.name, bx, y);
+	y += 40 * u * k;
+	ctx.fillStyle = p.fg;
+	ctx.font = font(800, 48 * u * k);
+	for (const l of wrap(ctx, per.line, bw)) {
+		y += 56 * u * k;
+		ctx.fillText(l, bx, y);
+	}
+	ctx.fillStyle = p.sub;
+	ctx.font = font(600, 28 * u * k);
+	y += 16 * u * k;
+	for (const l of wrap(ctx, per.why, bw)) {
+		y += 38 * u * k;
+		ctx.fillText(l, bx, y);
+	}
+	const facts = per.facts.slice(0, 3);
+	const rh = Math.min(120 * u * k, (by + bh - y - 40 * u) / Math.max(1, facts.length));
+	y += 64 * u * k;
+	for (const [label, value] of facts) {
+		if (y > by + bh) break;
+		ctx.fillStyle = p.sub;
+		ctx.font = font(700, 26 * u * k);
+		ctx.fillText(fit(ctx, label, bw), bx, y);
+		ctx.fillStyle = p.fg;
+		ctx.font = font(800, 44 * u * k);
+		ctx.fillText(fit(ctx, value, bw), bx, y + 52 * u * k);
+		y += Math.max(rh, 100 * u);
+	}
 }
 
 /**
@@ -413,7 +485,11 @@ const plays = (n?: number) => (n === undefined ? undefined : `${num(n)} play${n 
 export function ShareView() {
 	const { periodId, provider, providerId } = useApp();
 	const [h24] = useSetting("use24HourTime");
-	const [content, setContent] = useState<Content>("artists");
+	// #/share?what=persona opens on that card (the link from Home).
+	const [content, setContent] = useState<Content>(() => {
+		const what = new URLSearchParams(location.hash.split("?")[1] ?? "").get("what");
+		return CONTENTS.includes(what as Content) ? (what as Content) : "artists";
+	});
 	const [format, setFormat] = useState<Format>("story");
 	const [theme, setTheme] = useState<Theme>("night");
 	const [count, setCount] = useState<"3" | "5" | "10">("5");
@@ -434,6 +510,7 @@ export function ShareView() {
 		[
 			["artists", "Artists", artists.supported],
 			["lineup", "Lineup", artists.supported],
+			["persona", "Your type", summary.supported],
 			["tracks", "Tracks", tracks.supported],
 			["albums", "Albums", albums.supported],
 			["genres", "Genres", genres.supported],
@@ -457,6 +534,13 @@ export function ShareView() {
 					.slice(0, n)
 					.map((a) => ({ rank: a.rank, name: a.name, value: plays(a.count), image: a.image, round: true })),
 			};
+		if (chosen === "persona" && summary.data) {
+			const per = listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length, (h) =>
+				formatHour(h, h24),
+			);
+			// Too few plays for a type: an empty card says "pick a longer period".
+			return per ? { ...base, title: "My listening type", persona: per } : { ...base, title: "", rows: [] };
+		}
 		if (chosen === "lineup" && artists.data)
 			return { ...base, title: "My lineup", lineup: artists.data.map((a) => a.name) };
 		if (chosen === "tracks" && tracks.data)
@@ -542,6 +626,7 @@ export function ShareView() {
 			return `${card.title} (${where}): ${card.rows.map((r) => `${r.rank}. ${r.name}`).join(", ")}.${tail}`;
 		if (card.genres)
 			return `${card.title} (${where}): ${card.genres.map((g) => `${g.name} ${Math.round(g.share * 100)}%`).join(", ")}.${tail}`;
+		if (card.persona) return `${card.title} (${where}): ${card.persona.name}. ${card.persona.line}${tail}`;
 		if (card.lineup) return `${card.title} (${where}): ${card.lineup.join(", ")}.${tail}`;
 		if (card.numbers) return `${card.title} (${where}): ${card.numbers.big} ${card.numbers.bigLabel}.${tail}`;
 		return "";
@@ -631,7 +716,7 @@ export function ShareView() {
 						]}
 						className="share-choice"
 					/>
-					{chosen !== "numbers" && chosen !== "lineup" && (
+					{chosen !== "numbers" && chosen !== "lineup" && chosen !== "persona" && (
 						<Choice
 							variant="chips"
 							legend="How many"

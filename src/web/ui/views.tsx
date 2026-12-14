@@ -54,7 +54,8 @@ import {
 	useSupports,
 } from "./data";
 import { ArtistOrbit, Enter, InkGenres, Roll, useFlip } from "./fx";
-import { homeInsights } from "./insights";
+import { homeInsights, listenerPersona } from "./insights";
+import { OnThisDay } from "./onthisday";
 
 const isEmpty = (d: unknown[]) => d.length === 0;
 
@@ -159,13 +160,23 @@ function Insights() {
 	const summary = useStat<Summary>("summary");
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
 	const hourly = useStat<Buckets>("hourly");
+	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
 	const lines = homeInsights(summary.data, artists.data?.[0], hourly.data);
-	if (!lines.length) return null;
+	const persona = listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length);
+	if (!lines.length && !persona) return null;
 	return (
 		<div className="insights">
 			{lines.map((l) => (
 				<p key={l}>{l}</p>
 			))}
+			{persona && (
+				<p className="insights-type">
+					Your type: <strong>{persona.name}</strong>.{" "}
+					<a className="text-link" href="#/share?what=persona">
+						Make it a card
+					</a>
+				</p>
+			)}
 		</div>
 	);
 }
@@ -884,6 +895,7 @@ export function HomeView() {
 				<StatTiles />
 				<HomeArtists />
 				<HomeTracks />
+				<OnThisDay />
 				<HomeAlbums />
 				<HomeGenres />
 				{hasRhythm && (
