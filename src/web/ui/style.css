@@ -3819,3 +3819,56 @@ h1:focus {
 .otd-name {
 	font-weight: 700;
 }
+
+/* ---------------- import success ---------------- */
+
+/* The moment an import lands: the count rolls up, the dots light once from
+   left to right and end in the Mint ring. Still (all lit) without motion. */
+.import-done {
+	margin: 16px 0 4px;
+}
+.import-done-count {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	flex-wrap: wrap;
+	margin: 0;
+}
+.import-done-n {
+	font-size: 2.5rem;
+	font-weight: 900;
+	line-height: 1;
+	color: var(--text);
+	font-variant-numeric: tabular-nums;
+}
+.import-done-label {
+	font-weight: 700;
+	color: var(--text);
+}
+.import-trail {
+	display: block;
+	width: min(100%, 320px);
+	height: auto;
+	margin-top: 12px;
+}
+.import-trail-dot {
+	fill: var(--sub);
+}
+.import-trail-ring {
+	fill: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-motion="on"] .import-trail-dot,
+	:root[data-motion="on"] .import-trail-ring {
+		animation: import-light 0.3s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+		animation-delay: calc(var(--i) * 55ms + 150ms);
+		transform-box: fill-box;
+		transform-origin: center;
+	}
+}
+@keyframes import-light {
+	from {
+		fill: var(--line);
+		transform: scale(0.4);
+	}
+}

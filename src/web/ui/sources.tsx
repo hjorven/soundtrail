@@ -24,7 +24,7 @@ import { clearPlayEvents, countPlayEvents } from "../../shared/storage/play-even
 import { wipeEverything } from "../../shared/storage/wipe";
 import { Busy, Choice, num, Progress, SrOnly } from "./components";
 import { errorText, refreshAll } from "./data";
-import { setMotionPref, useMotionPref } from "./fx";
+import { Roll, setMotionPref, useMotionPref } from "./fx";
 
 /** Same height whether it's the button or the badge, so the card head never jumps. */
 function UseButton({ id }: { id: ProviderId }) {
@@ -443,12 +443,16 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 export function useImport(onChange?: () => void) {
 	const [busy, setBusy] = useState(false);
 	const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+	// How many plays the last import added: the success moment counts up to it.
+	const [added, setAdded] = useState(0);
 	const { setProvider, providerId } = useApp();
 	const [genres] = useSetting("genresViaStatsFm");
-	const pick = async (file: File | undefined): Promise<boolean> => {
-		if (!file) return false;
+	/** Plays added, or undefined when nothing was imported. */
+	const pick = async (file: File | undefined): Promise<number | undefined> => {
+		if (!file) return undefined;
 		setBusy(true);
 		setMsg(null);
+		setAdded(0);
 		try {
 			const r = await importFile(file);
 			if (r.imported === 0 && r.duplicates === 0) {
@@ -456,13 +460,14 @@ export function useImport(onChange?: () => void) {
 					ok: false,
 					text: t("No plays found in {file}. Pick the zip from Spotify or a backup file.", { file: file.name }),
 				});
-				return false;
+				return undefined;
 			}
 			const parts = [tn(r.imported, "Added {n} play", "Added {n} plays", num(r.imported))];
 			if (r.duplicates)
 				parts.push(tn(r.duplicates, "{n} was already there", "{n} were already there", num(r.duplicates)));
 			if (r.errors) parts.push(tn(r.errors, "{n} couldn't be read", "{n} couldn't be read", num(r.errors)));
 			setMsg({ ok: true, text: `${parts.join(". ")}.` });
+			setAdded(r.imported);
 			if (
 				r.imported > 0 &&
 				(providerId === "demo" || (providerId !== "local" && !readStatsFmConfig() && !readLastFmConfig()))
@@ -471,22 +476,63 @@ export function useImport(onChange?: () => void) {
 			refreshAll();
 			onChange?.();
 			if (genres || isConnected("statsfm")) void enrichArtists().then(refreshAll, () => {});
-			return true;
+			return r.imported;
 		} catch (err) {
 			setMsg({ ok: false, text: errorText(err) });
-			return false;
+			return undefined;
 		} finally {
 			setBusy(false);
 		}
 	};
-	return { busy, msg, pick };
+	return { busy, msg, added, pick };
+}
+
+/**
+ * The moment an import lands: the number of new plays rolls up, and a trail
+ * of dots lights from left to right once, ending in the Mint ring ("this one":
+ * your listening, now here). Visual only; the status line says it in words.
+ * Where a page already has its trail (the connect screen), only the count shows.
+ */
+export function ImportDone({ n, trail = true }: { n: number; trail?: boolean }) {
+	const dots = 14;
+	return (
+		<div className="import-done" aria-hidden="true">
+			<p className="import-done-count">
+				<span className="import-done-n">
+					<Roll text={`+${num(n)}`} />
+				</span>
+				<span className="import-done-label">{tn(n, "play added", "plays added")}</span>
+			</p>
+			{trail && (
+				<svg className="import-trail" viewBox={`0 0 ${dots * 20 + 20} 20`} role="presentation">
+					{Array.from({ length: dots }, (_, i) => (
+						<circle
+							key={i}
+							className="import-trail-dot"
+							cx={10 + i * 20}
+							cy={10}
+							r={3.5}
+							style={{ "--i": i } as React.CSSProperties}
+						/>
+					))}
+					<circle
+						className="import-trail-ring"
+						cx={10 + dots * 20}
+						cy={10}
+						r={7}
+						style={{ "--i": dots } as React.CSSProperties}
+					/>
+				</svg>
+			)}
+		</div>
+	);
 }
 
 /** Import: a button plus a visible drop zone (GOV.UK file upload); the label names every accepted type. */
 function ImportCard({ count, onChange, focus }: { count: number | null; onChange: () => void; focus?: boolean }) {
 	const input = useRef<HTMLInputElement>(null);
 	const [over, setOver] = useState(false);
-	const { busy, msg, pick: pickFile } = useImport(onChange);
+	const { busy, msg, added, pick: pickFile } = useImport(onChange);
 	const pick = async (file: File | undefined) => {
 		await pickFile(file);
 		if (input.current) input.current.value = "";
@@ -545,6 +591,7 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 						? tn(count, "{n} play in this browser.", "{n} plays in this browser.", num(count))
 						: t("Nothing imported yet.")}
 			</p>
+			{msg?.ok && added > 0 && <ImportDone key={msg.text} n={added} />}
 			<p className={msg ? `note ${msg.ok ? "is-ok" : "is-error"}` : "sr-only"} role="status">
 				{msg?.text}
 			</p>
