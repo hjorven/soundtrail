@@ -17,9 +17,11 @@ const YEARS = [1, 2, 5] as const;
 
 function dayWindow(yearsAgo: number): PeriodWindow {
 	const now = new Date();
-	const start = new Date(now.getFullYear() - yearsAgo, now.getMonth(), now.getDate()).getTime();
-	const end = new Date(now.getFullYear() - yearsAgo, now.getMonth(), now.getDate() + 1).getTime();
-	return { id: "today", start, end };
+	const y = now.getFullYear() - yearsAgo;
+	const m = now.getMonth();
+	// Feb 29 in a year without one: Feb 28, not Mar 1.
+	const d = Math.min(now.getDate(), new Date(y, m + 1, 0).getDate());
+	return { id: "today", start: new Date(y, m, d).getTime(), end: new Date(y, m, d + 1).getTime() };
 }
 
 function label(yearsAgo: number, start: number): string {
@@ -30,7 +32,7 @@ function label(yearsAgo: number, start: number): string {
 export function OnThisDay() {
 	const { providerId } = useApp();
 	const on = SOURCES.has(providerId);
-	// The date is part of the window, so the shelf rolls over at midnight with the page.
+	// The date is part of the windows: the next render after midnight shows the new day.
 	const today = new Date().toDateString();
 	// biome-ignore lint/correctness/useExhaustiveDependencies: recompute when the date changes
 	const wins = useMemo(() => YEARS.map(dayWindow), [today]);

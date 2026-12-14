@@ -162,14 +162,16 @@ function Insights() {
 	const hourly = useStat<Buckets>("hourly");
 	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
 	const lines = homeInsights(summary.data, artists.data?.[0], hourly.data);
-	const persona = listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length);
+	// Only once every input is in, so the type doesn't flip while the page loads.
+	const ready = [artists, hourly, genres].every((q) => !q.supported || q.data !== undefined || q.status === "error");
+	const persona = ready ? listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length) : null;
 	if (!lines.length && !persona) return null;
 	return (
 		<div className="insights">
 			{lines.map((l) => (
 				<p key={l}>{l}</p>
 			))}
-			{persona && (
+			{persona && !persona.fromHours && (
 				<p className="insights-type">
 					Your type: <strong>{persona.name}</strong>.{" "}
 					<a className="text-link" href="#/share?what=persona">

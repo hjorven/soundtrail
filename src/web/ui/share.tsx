@@ -317,7 +317,9 @@ async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme
 function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
 	const lines: string[] = [];
 	let line = "";
-	for (const w of text.split(" ")) {
+	for (const word of text.split(" ")) {
+		// A single word wider than the line is cut, not drawn past the edge.
+		const w = fit(ctx, word, max);
 		const next = line ? `${line} ${w}` : w;
 		if (line && ctx.measureText(next).width > max) {
 			lines.push(line);
@@ -350,7 +352,7 @@ function drawPersona(
 	}
 	let y = by + size * 0.9;
 	ctx.fillStyle = p.accent;
-	ctx.fillText(per.name, bx, y);
+	ctx.fillText(fit(ctx, per.name, bw), bx, y);
 	y += 40 * u * k;
 	ctx.fillStyle = p.fg;
 	ctx.font = font(800, 48 * u * k);
@@ -366,10 +368,10 @@ function drawPersona(
 		ctx.fillText(l, bx, y);
 	}
 	const facts = per.facts.slice(0, 3);
-	const rh = Math.min(120 * u * k, (by + bh - y - 40 * u) / Math.max(1, facts.length));
 	y += 64 * u * k;
+	const rh = Math.min(120 * u * k, (by + bh - y) / Math.max(1, facts.length));
 	for (const [label, value] of facts) {
-		if (y > by + bh) break;
+		if (y + 52 * u * k > by + bh) break;
 		ctx.fillStyle = p.sub;
 		ctx.font = font(700, 26 * u * k);
 		ctx.fillText(fit(ctx, label, bw), bx, y);
@@ -523,6 +525,8 @@ export function ShareView() {
 	const who = showName ? accountName(providerId) : undefined;
 	const n = format === "wide" ? Math.min(Number(count), 5) : Number(count);
 
+	// The type needs all its inputs, or it flips while they load.
+	const settled = [artists, hourly, genres].every((q) => !q.supported || q.data !== undefined || q.status === "error");
 	const card = useMemo<Card | null>(() => {
 		const footer = [who ? `@${who}` : null, `via ${provider.name}`, "soundtrail.jorven.de"].filter(Boolean).join(" · ");
 		const base = { kicker: period, footer };
@@ -534,7 +538,7 @@ export function ShareView() {
 					.slice(0, n)
 					.map((a) => ({ rank: a.rank, name: a.name, value: plays(a.count), image: a.image, round: true })),
 			};
-		if (chosen === "persona" && summary.data) {
+		if (chosen === "persona" && summary.data && settled) {
 			const per = listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length, (h) =>
 				formatHour(h, h24),
 			);
@@ -600,6 +604,7 @@ export function ShareView() {
 		summary.data,
 		hourly.data,
 		h24,
+		settled,
 	]);
 
 	const empty = card

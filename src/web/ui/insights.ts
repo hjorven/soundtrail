@@ -76,6 +76,8 @@ export interface Persona {
 	/** Why this type, in plain words, with the fixed rule it passed. */
 	why: string;
 	facts: [string, string][];
+	/** True for the time-of-day fallback, which Home already says in words. */
+	fromHours?: boolean;
 }
 
 /**
@@ -111,7 +113,8 @@ export function listenerPersona(
 	}
 	if (s.newArtists !== undefined && s.uniqueArtists) {
 		const share = s.newArtists / s.uniqueArtists;
-		if (share >= 0.4 && s.uniqueArtists >= 10)
+		// All new means "no history before this window" (all time), not exploring.
+		if (share >= 0.4 && s.newArtists < s.uniqueArtists && s.uniqueArtists >= 10)
 			candidates.push({
 				score: share / 0.4,
 				p: {
@@ -156,7 +159,8 @@ export function listenerPersona(
 			fact: ["Top genre", `${s.topGenre.name}, ${Math.round(s.topGenre.share * 100)}%`],
 		});
 
-	const best = candidates.sort((a, b) => b.score - a.score)[0];
+	// Scores are "how far past the threshold"; capped so one rule can't run away from the others.
+	const best = candidates.map((c) => ({ ...c, score: Math.min(c.score, 3) })).sort((a, b) => b.score - a.score)[0];
 	if (best) {
 		facts.push(best.fact);
 		if (peak >= 0) facts.push(["Busiest hour", hourText(peak)]);
@@ -172,5 +176,6 @@ export function listenerPersona(
 		line: t.line,
 		why: "From the hours most of your plays happen.",
 		facts,
+		fromHours: true,
 	};
 }
