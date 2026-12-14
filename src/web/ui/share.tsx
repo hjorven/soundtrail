@@ -18,16 +18,17 @@ import { PERIOD_LABELS } from "../../shared/providers/periods";
 import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
-import { Choice, duration, formatHour, num, SrOnly } from "./components";
+import { Busy, Choice, duration, formatHour, num, SrOnly } from "./components";
 import { toneOf, tonesFor, useStat } from "./data";
 import { listenerPersona, type Persona } from "./insights";
+import { recordCardVideo, videoType } from "./video";
 
 const CONTENTS = ["artists", "lineup", "receipt", "persona", "tracks", "albums", "genres", "numbers"] as const;
 type Content = (typeof CONTENTS)[number];
-type Format = "story" | "square" | "wide";
-type Theme = "night" | "mint" | "colour";
+export type Format = "story" | "square" | "wide";
+export type Theme = "night" | "mint" | "colour";
 
-const SIZES: Record<Format, [number, number]> = { story: [1080, 1920], square: [1080, 1080], wide: [1600, 900] };
+export const SIZES: Record<Format, [number, number]> = { story: [1080, 1920], square: [1080, 1080], wide: [1600, 900] };
 const NIGHT = "#0b0d0c";
 const PAPER = "#f3f5f2";
 const MINT = "#2ce5a0";
@@ -55,7 +56,7 @@ interface Row {
 	round?: boolean;
 }
 
-interface Card {
+export interface Card {
 	title: string;
 	kicker: string;
 	footer: string;
@@ -140,10 +141,30 @@ function logo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number,
 	ctx.restore();
 }
 
-async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme: Theme, pictures: boolean) {
+/** Where the content sits on the card, so the video can bring it in piece by piece. */
+export interface CardBox {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	/** How many pieces (rows, bars, items) the content has; the video reveals one band per piece. */
+	pieces: number;
+	/** The pieces' exact strips (top, bottom) where the layout knows them; otherwise equal bands. */
+	bands?: [number, number][];
+	bg: string;
+}
+
+export async function draw(
+	canvas: HTMLCanvasElement,
+	card: Card,
+	format: Format,
+	theme: Theme,
+	pictures: boolean,
+	withContent = true,
+): Promise<CardBox | undefined> {
 	const [W, H] = SIZES[format];
 	const ctx = canvas.getContext("2d");
-	if (!ctx) return;
+	if (!ctx) return undefined;
 	await document.fonts?.load(font(900, 40)).catch(() => {});
 	const bitmaps = pictures && card.rows ? await Promise.all(card.rows.map((r) => loadImage(r.image))) : [];
 	canvas.width = W;
@@ -197,6 +218,21 @@ async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme
 	const bh = (wide ? H - P : H - P - 72 * u) - by;
 	// The tall story format has room: rows and type grow to use it instead of leaving the lower half empty.
 	const k = format === "story" ? 1.55 : 1;
+	const box: CardBox = {
+		x: bx,
+		y: by,
+		w: bw,
+		h: bh,
+		pieces:
+			card.rows?.length ||
+			card.genres?.length ||
+			(card.receipt ? card.receipt.items.length + 4 : 0) ||
+			(card.numbers ? 1 + Math.ceil(card.numbers.facts.length / 2) : 0) ||
+			(card.lineup ? 3 : 0) ||
+			4,
+		bg: p.bg,
+	};
+	if (!withContent) return box;
 
 	if (card.rows?.length) {
 		const n = card.rows.length;
@@ -204,6 +240,7 @@ async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme
 		const img = rowH * 0.74;
 		// In the wide format the list is centred beside the title.
 		const oy = wide ? (bh - rowH * n) / 2 : 0;
+		box.bands = Array.from({ length: n }, (_, i) => [by + oy + rowH * i, by + oy + rowH * (i + 1)] as [number, number]);
 		card.rows.forEach((row, i) => {
 			// Story rows are narrow: the play count goes under the name instead of beside it.
 			const stack = format === "story" && !row.sub;
@@ -264,6 +301,7 @@ async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme
 		const rowH = Math.min(bh / n, 150 * u * k);
 		const barH = rowH * 0.74;
 		const oy = wide ? (bh - rowH * n) / 2 : 0;
+		box.bands = Array.from({ length: n }, (_, i) => [by + oy + rowH * i, by + oy + rowH * (i + 1)] as [number, number]);
 		const max = Math.max(...card.genres.map((g) => g.share));
 		const tones = tonesFor(card.genres.map((g) => g.name));
 		card.genres.forEach((g, i) => {
@@ -322,6 +360,7 @@ async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme
 	}
 	ctx.textBaseline = "alphabetic";
 	ctx.textAlign = "left";
+	return box;
 }
 
 /** Words to lines of at most `max` px. */
@@ -640,6 +679,8 @@ export function ShareView() {
 	const [pictures, setPictures] = useState(true);
 	const [showName, setShowName] = useState(true);
 	const [status, setStatus] = useState("");
+	const [recording, setRecording] = useState(false);
+	const [video, setVideo] = useState<File>();
 	const canvas = useRef<HTMLCanvasElement>(null);
 
 	const artists = useStat<TopArtist[]>("topArtists", { limit: 16 });
@@ -848,6 +889,53 @@ export function ShareView() {
 		}
 	};
 
+	// A finished video belongs to the card it was made from; any change to the card drops it.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the dependencies are the trigger, not inputs.
+	useEffect(() => setVideo(undefined), [card, format, theme, pictures]);
+	const canVideo = videoType() !== undefined;
+	const makeVideo = async () => {
+		if (!card || recording) return;
+		setVideo(undefined);
+		setRecording(true);
+		setStatus(t("Recording a 5-second video…"));
+		try {
+			const { blob: v, ext } = await recordCardVideo(card, format, theme, pictures);
+			const name = `soundtrail-${chosen}-${periodId}.${ext}`;
+			const file = new File([v], name, { type: v.type });
+			// The share sheet needs a fresh tap (the one that started the recording has expired by now),
+			// so a phone gets a "Share video" button; elsewhere the file is saved right away.
+			if (
+				typeof navigator.share === "function" &&
+				typeof navigator.canShare === "function" &&
+				navigator.canShare({ files: [file] })
+			) {
+				setVideo(file);
+				return setStatus(t("Your video is ready."));
+			}
+			const url = URL.createObjectURL(v);
+			const a = document.createElement("a");
+			a.href = url;
+			a.download = name;
+			a.click();
+			setTimeout(() => URL.revokeObjectURL(url), 10_000);
+			setStatus(t("Saved as {file}.", { file: name }));
+		} catch {
+			setStatus(t("This browser can't record the video. Use Download for a picture instead."));
+		} finally {
+			setRecording(false);
+		}
+	};
+
+	const shareVideo = async () => {
+		if (!video) return;
+		try {
+			await navigator.share({ files: [video], text: caption });
+			setStatus("");
+		} catch (err) {
+			if ((err as Error)?.name !== "AbortError") setStatus(t("That didn't work. Try Download."));
+		}
+	};
+
 	return (
 		<>
 			<header className="page-head">
@@ -943,6 +1031,21 @@ export function ShareView() {
 						<button type="button" className="btn-outline" disabled={!card || empty} onClick={() => void act("copy")}>
 							{t("Copy image")}
 						</button>
+						{canVideo && (
+							<button
+								type="button"
+								className="btn-outline"
+								disabled={!card || empty || recording}
+								onClick={() => void makeVideo()}
+							>
+								{recording ? <Busy text={t("Recording")} /> : t("Video (5 s)")}
+							</button>
+						)}
+						{video && !recording && (
+							<button type="button" className="btn" onClick={() => void shareVideo()}>
+								{t("Share video")}
+							</button>
+						)}
 					</div>
 					{caption && (
 						<div className="share-caption">
