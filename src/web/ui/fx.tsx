@@ -618,12 +618,12 @@ export function ArtistOrbit({
 			const orbits = sv("g", {}, svg);
 			sv("circle", { cx, cy, r: 15, fill: "#2ce5a0" }, svg);
 			sv("circle", { cx, cy, r: 5.4, fill: "#1f2421" }, svg);
-			const t = sv(
+			const centre = sv(
 				"text",
 				{ x: cx, y: cy + 31, "text-anchor": "middle", fill: "#a7b0ab", "font-size": 12, "font-weight": 700 },
 				svg,
 			);
-			t.textContent = "you";
+			centre.textContent = t("you");
 			const arts = sv("g", {}, svg);
 			list.forEach((a, i) => {
 				const far = max === min ? i / Math.max(1, list.length - 1) : (max - weight[i]) / (max - min);
@@ -644,7 +644,11 @@ export function ArtistOrbit({
 					orbits,
 				);
 				const g = sv("g", { class: "orbit-node", tabindex: 0, role: "button" }, arts);
-				g.setAttribute("aria-label", `Number ${i + 1}: ${a.name}${a.count !== undefined ? `, ${a.count} plays` : ""}`);
+				g.setAttribute(
+					"aria-label",
+					t("Number {n}: {name}", { n: i + 1, name: a.name }) +
+						(a.count !== undefined ? `, ${tn(a.count, "{n} play", "{n} plays", a.count.toLocaleString(LOCALE))}` : ""),
+				);
 				// Invisible 44 px touch target; the visible circle stays its true size.
 				sv("circle", { r: Math.max(22, size + 4), fill: "none", "pointer-events": "all" }, g);
 				const ring = sv("circle", { r: size + 4, fill: "none", stroke: "none", "stroke-width": 2 }, g);

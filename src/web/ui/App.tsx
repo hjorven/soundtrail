@@ -602,7 +602,7 @@ function BottomNav({ route }: { route: Route }) {
 						<Icon name="more" filled={inRest} />
 					</span>
 					<span>{t("More")}</span>
-					{inRest && <SrOnly>, {PAGES[route.page].label} is open</SrOnly>}
+					{inRest && <SrOnly>{t(", {page} is open", { page: PAGES[route.page].label })}</SrOnly>}
 				</button>
 			</nav>
 		</>

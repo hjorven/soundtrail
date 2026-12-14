@@ -178,9 +178,9 @@ export function YearView() {
 					</h2>
 					<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
 						{s
-							? t(soFar ? "{plays} so far. Here's where they took you." : "{plays}. Here's where they took you.", {
-									plays: playsText(s.plays),
-								})
+							? soFar
+								? t("{plays} so far. Here's where they took you.", { plays: playsText(s.plays) })
+								: t("{plays}. Here's where they took you.", { plays: playsText(s.plays) })
 							: t("Gathering your plays…")}
 					</p>
 				</div>
@@ -205,12 +205,13 @@ export function YearView() {
 					<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
 						{s.durationMs !== undefined
 							? days >= 1
-								? tn(
-										Math.round(days),
-										"That's 1 full day of music, {plays}.",
-										"That's {n} full days of music, {plays}.",
-										num(days),
-									).replace("{plays}", playsText(s.plays))
+								? Math.floor(days) === 1
+									? t("That's 1 full day of music, {plays}.", { plays: playsText(s.plays) })
+									: t("That's {n} full days of music, {plays}.", {
+											// Full days: 30 days 20 hours is 30 full days, not 31.
+											n: num(Math.floor(days)),
+											plays: playsText(s.plays),
+										})
 								: t("{plays} in all.", { plays: playsText(s.plays) })
 							: t("times this year.")}
 						{s.uniqueArtists !== undefined && t(" From {n} artists.", { n: num(s.uniqueArtists) })}

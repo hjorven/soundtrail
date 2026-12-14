@@ -174,7 +174,7 @@ function Insights() {
 			))}
 			{persona && !persona.fromHours && (
 				<p className="insights-type">
-					Your type: <strong>{persona.name}</strong>.{" "}
+					{t("Your type:")} <strong>{persona.name}</strong>.{" "}
 					<a className="text-link" href="#/share?what=persona">
 						{t("Make it a card")}
 					</a>
