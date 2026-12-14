@@ -20,7 +20,7 @@ import type { Tone } from "../brand";
 import { Choice, duration, formatHour, num, SrOnly } from "./components";
 import { toneOf, tonesFor, useStat } from "./data";
 
-type Content = "artists" | "tracks" | "albums" | "genres" | "numbers";
+type Content = "artists" | "lineup" | "tracks" | "albums" | "genres" | "numbers";
 type Format = "story" | "square" | "wide";
 type Theme = "night" | "mint" | "colour";
 
@@ -59,6 +59,8 @@ interface Card {
 	rows?: Row[];
 	genres?: { name: string; share: number }[];
 	numbers?: { big: string; bigLabel: string; facts: [string, string][] };
+	/** Festival-bill layout: the top artist headlines, then two smaller tiers. */
+	lineup?: string[];
 }
 
 /* ---------------- drawing ---------------- */
@@ -269,6 +271,8 @@ async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme
 			ctx.textAlign = "left";
 			ctx.fillText(fit(ctx, g.name, w - barH * 0.8 - ctx.measureText(pct).width), bx + barH * 0.36, top + barH / 2);
 		});
+	} else if (card.lineup?.length) {
+		drawLineup(ctx, card.lineup, bx, by, bw, bh, u * k, p);
 	} else if (card.numbers) {
 		const nb = card.numbers;
 		ctx.textBaseline = "alphabetic";
@@ -304,6 +308,97 @@ async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme
 	ctx.textAlign = "left";
 }
 
+/**
+ * The lineup: names in three tiers, centred like a festival bill. Each tier
+ * is one size; names never break, the trail's dots sit between them in the
+ * accent. Everything shrinks together until the bill fits the box.
+ */
+function drawLineup(
+	ctx: CanvasRenderingContext2D,
+	names: string[],
+	bx: number,
+	by: number,
+	bw: number,
+	bh: number,
+	u: number,
+	p: Palette,
+) {
+	const tiers = [names.slice(0, 1), names.slice(1, 4), names.slice(4, 16)].filter((t) => t.length);
+	const base = [150, 70, 44];
+	const weights = [900, 800, 700];
+	const colours = [p.accent, p.fg, p.fg];
+	const sepGap = (size: number) => size * 0.9;
+
+	const layout = (scale: number) => {
+		const out: { lines: string[][]; size: number; weight: number; colour: string }[] = [];
+		let height = 0;
+		tiers.forEach((names, t) => {
+			let size = base[t] * u * scale;
+			ctx.font = font(weights[t], size);
+			// The headliner alone on its line: shrink it until it fits.
+			if (t === 0) {
+				while (ctx.measureText(names[0]).width > bw && size > 24 * u) {
+					size -= 4 * u;
+					ctx.font = font(weights[t], size);
+				}
+			}
+			const lines: string[][] = [];
+			let line: string[] = [];
+			let w = 0;
+			for (const n of names) {
+				const nw = Math.min(ctx.measureText(n).width, bw);
+				const add = line.length ? sepGap(size) + nw : nw;
+				if (line.length && w + add > bw) {
+					lines.push(line);
+					line = [n];
+					w = nw;
+				} else {
+					line.push(n);
+					w += add;
+				}
+			}
+			if (line.length) lines.push(line);
+			out.push({ lines, size, weight: weights[t], colour: colours[t] });
+			height += lines.length * size * 1.18 + (t ? size * 0.7 : 0);
+		});
+		return { out, height };
+	};
+
+	let scale = 1;
+	let l = layout(scale);
+	while (l.height > bh && scale > 0.3) {
+		scale -= 0.05;
+		l = layout(scale);
+	}
+	let y = by + Math.max(0, (bh - l.height) / 2);
+	const cx = bx + bw / 2;
+	ctx.textBaseline = "alphabetic";
+	l.out.forEach((tier, t) => {
+		if (t) y += tier.size * 0.7;
+		ctx.font = font(tier.weight, tier.size);
+		for (const line of tier.lines) {
+			y += tier.size;
+			const widths = line.map((n) => Math.min(ctx.measureText(n).width, bw));
+			const total = widths.reduce((a, b) => a + b, 0) + sepGap(tier.size) * (line.length - 1);
+			let x = cx - total / 2;
+			line.forEach((n, i) => {
+				ctx.fillStyle = tier.colour;
+				ctx.textAlign = "left";
+				ctx.fillText(fit(ctx, n, bw), x, y);
+				x += widths[i];
+				if (i < line.length - 1) {
+					ctx.fillStyle = p.accent;
+					ctx.beginPath();
+					ctx.arc(x + sepGap(tier.size) / 2, y - tier.size * 0.33, Math.max(3, tier.size * 0.08), 0, Math.PI * 2);
+					ctx.fill();
+					x += sepGap(tier.size);
+				}
+			});
+			y += tier.size * 0.18;
+		}
+	});
+}
+
 /* ---------------- the page ---------------- */
 
 function accountName(id: string): string | undefined {
@@ -327,7 +422,7 @@ export function ShareView() {
 	const [status, setStatus] = useState("");
 	const canvas = useRef<HTMLCanvasElement>(null);
 
-	const artists = useStat<TopArtist[]>("topArtists", { limit: 10 });
+	const artists = useStat<TopArtist[]>("topArtists", { limit: 16 });
 	const tracks = useStat<TopTrack[]>("topTracks", { limit: 10 });
 	const albums = useStat<TopAlbum[]>("topAlbums", { limit: 10 });
 	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
@@ -338,6 +433,7 @@ export function ShareView() {
 	const contents = (
 		[
 			["artists", "Artists", artists.supported],
+			["lineup", "Lineup", artists.supported],
 			["tracks", "Tracks", tracks.supported],
 			["albums", "Albums", albums.supported],
 			["genres", "Genres", genres.supported],
@@ -361,6 +457,8 @@ export function ShareView() {
 					.slice(0, n)
 					.map((a) => ({ rank: a.rank, name: a.name, value: plays(a.count), image: a.image, round: true })),
 			};
+		if (chosen === "lineup" && artists.data)
+			return { ...base, title: "My lineup", lineup: artists.data.map((a) => a.name) };
 		if (chosen === "tracks" && tracks.data)
 			return {
 				...base,
@@ -420,7 +518,15 @@ export function ShareView() {
 		h24,
 	]);
 
-	const empty = card ? (card.rows ? card.rows.length === 0 : card.genres ? card.genres.length === 0 : false) : false;
+	const empty = card
+		? card.rows
+			? card.rows.length === 0
+			: card.genres
+				? card.genres.length === 0
+				: card.lineup
+					? card.lineup.length === 0
+					: false
+		: false;
 
 	useEffect(() => {
 		if (canvas.current && card && !empty) void draw(canvas.current, card, format, theme, pictures);
@@ -436,6 +542,7 @@ export function ShareView() {
 			return `${card.title} (${where}): ${card.rows.map((r) => `${r.rank}. ${r.name}`).join(", ")}.${tail}`;
 		if (card.genres)
 			return `${card.title} (${where}): ${card.genres.map((g) => `${g.name} ${Math.round(g.share * 100)}%`).join(", ")}.${tail}`;
+		if (card.lineup) return `${card.title} (${where}): ${card.lineup.join(", ")}.${tail}`;
 		if (card.numbers) return `${card.title} (${where}): ${card.numbers.big} ${card.numbers.bigLabel}.${tail}`;
 		return "";
 	}, [card, period]);
@@ -524,7 +631,7 @@ export function ShareView() {
 						]}
 						className="share-choice"
 					/>
-					{chosen !== "numbers" && (
+					{chosen !== "numbers" && chosen !== "lineup" && (
 						<Choice
 							variant="chips"
 							legend="How many"
@@ -540,21 +647,23 @@ export function ShareView() {
 						/>
 					)}
 					{/* Several independent options: checkboxes, squares with a check. */}
-					<fieldset className="check-list">
-						<legend className="choice-legend">Show</legend>
-						{(chosen === "artists" || chosen === "tracks" || chosen === "albums") && (
-							<label className="check-row">
-								<input type="checkbox" checked={pictures} onChange={(e) => setPictures(e.target.checked)} />
-								Pictures
-							</label>
-						)}
-						{accountName(providerId) && (
-							<label className="check-row">
-								<input type="checkbox" checked={showName} onChange={(e) => setShowName(e.target.checked)} />
-								My username
-							</label>
-						)}
-					</fieldset>
+					{(chosen === "artists" || chosen === "tracks" || chosen === "albums" || accountName(providerId)) && (
+						<fieldset className="check-list">
+							<legend className="choice-legend">Show</legend>
+							{(chosen === "artists" || chosen === "tracks" || chosen === "albums") && (
+								<label className="check-row">
+									<input type="checkbox" checked={pictures} onChange={(e) => setPictures(e.target.checked)} />
+									Pictures
+								</label>
+							)}
+							{accountName(providerId) && (
+								<label className="check-row">
+									<input type="checkbox" checked={showName} onChange={(e) => setShowName(e.target.checked)} />
+									My username
+								</label>
+							)}
+						</fieldset>
+					)}
 					<div className="share-actions">
 						{canShare && (
 							<button type="button" className="btn" disabled={!card || empty} onClick={() => void act("share")}>
