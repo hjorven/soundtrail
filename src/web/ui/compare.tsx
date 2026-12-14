@@ -101,11 +101,20 @@ export function CompareView({ connected, code }: { connected: boolean; code: str
 		if (code) setStored(code);
 	}, [code]);
 	useEffect(() => {
-		if (!stored) return setFriend(null);
+		if (!stored) {
+			setBadLink(false);
+			return setFriend(null);
+		}
 		const t = decodeTaste(stored);
 		setBadLink(!t);
-		setFriend(t);
-		writeStored(t ? stored : null);
+		// A broken link must not erase a friend you already had.
+		if (t) {
+			setFriend(t);
+			writeStored(stored);
+		} else {
+			const kept = readStored();
+			setFriend(kept && kept !== stored ? decodeTaste(kept) : null);
+		}
 	}, [stored]);
 
 	const forget = () => {
@@ -113,7 +122,8 @@ export function CompareView({ connected, code }: { connected: boolean; code: str
 		setStored(null);
 		setFriend(null);
 		setBadLink(false);
-		history.replaceState(null, "", "#/compare");
+		// A real navigation, so opening the same link again counts as a new link.
+		location.hash = "#/compare";
 	};
 
 	return (
@@ -145,7 +155,13 @@ export function CompareView({ connected, code }: { connected: boolean; code: str
 						{friend && <Result friend={friend} onForget={forget} />}
 						<div className="cmp-ways">
 							<SendLink periodId={periodId} key={providerId} />
-							<WithListenBrainz periodId={periodId} onTaste={(t) => setFriend(t)} />
+							<WithListenBrainz
+								periodId={periodId}
+								onTaste={(t) => {
+									setBadLink(false);
+									setFriend(t);
+								}}
+							/>
 						</div>
 					</>
 				)}
@@ -367,14 +383,17 @@ function WithListenBrainz({ periodId, onTaste }: { periodId: PeriodId; onTaste: 
 	const [input, setInput] = useState("");
 	const [error, setError] = useState<string>();
 	const [busy, setBusy] = useState(false);
+	const [done, setDone] = useState("");
 	const submit = async (e: FormEvent) => {
 		e.preventDefault();
 		const name = lbName(input);
 		if (!isValidLbUsername(name)) return setError("Enter a ListenBrainz username or profile link.");
 		setError(undefined);
+		setDone("");
 		setBusy(true);
 		try {
 			onTaste(await lbTaste(name, periodId));
+			setDone(`Compared with ${name}. The result is at the top of the page.`);
 			window.scrollTo({ top: 0 });
 		} catch (err) {
 			setError(errorText(err));
@@ -402,6 +421,9 @@ function WithListenBrainz({ periodId, onTaste }: { periodId: PeriodId; onTaste: 
 					{busy ? <Busy text="Loading" /> : "Compare"}
 				</button>
 			</form>
+			<p className="note is-ok" aria-live="polite">
+				{done}
+			</p>
 		</section>
 	);
 }

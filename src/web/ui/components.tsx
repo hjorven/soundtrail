@@ -701,9 +701,12 @@ export function ChartFigure({
 	summary,
 	rows,
 	head,
+	level = 3,
 	children,
 }: {
 	title: string;
+	/** Heading level, so the chart fits the page's outline. */
+	level?: 2 | 3;
 	summary?: ReactNode;
 	/** [label, value] pairs for the table. */
 	rows?: [string, string][];
@@ -715,7 +718,7 @@ export function ChartFigure({
 	return (
 		<figure className="panel chart" aria-labelledby={`${id}-t`}>
 			<div className="panel-head">
-				<h3 id={`${id}-t`}>{title}</h3>
+				{level === 2 ? <h2 id={`${id}-t`}>{title}</h2> : <h3 id={`${id}-t`}>{title}</h3>}
 				{summary && <span className="panel-aside">{summary}</span>}
 			</div>
 			{children}

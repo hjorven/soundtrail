@@ -43,7 +43,10 @@ export function ArtistView({ name }: { name: string }) {
 	if (!name)
 		return (
 			<div className="page-head">
-				<p className="note">No artist picked. Open one from Artists.</p>
+				<div>
+					<h1 className="page-title">Artist</h1>
+					<p className="note">No artist picked. Open one from Artists.</p>
+				</div>
 			</div>
 		);
 
@@ -138,6 +141,7 @@ function AllTime({ d }: { d: ArtistDetail }) {
 			</div>
 			<section className="shelf">
 				<ChartFigure
+					level={2}
 					title="Plays per month"
 					summary={
 						months[peak]?.count

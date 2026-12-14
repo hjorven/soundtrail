@@ -101,9 +101,9 @@ export function useArtistDetail<T>(name: string): Query<T> {
 	const fn = provider.artistDetail;
 	return useSourceQuery<T>(
 		"artistDetail",
-		`web:${source}:artist:${name.toLowerCase()}`,
-		fn && name ? (signal) => fn.call(provider, { name, signal }) as Promise<T> : null,
-		`${source}:artist:${name.toLowerCase()}`,
+		`web:${source}:artist:${name.trim().toLowerCase()}`,
+		fn && name.trim() ? (signal) => fn.call(provider, { name, signal }) as Promise<T> : null,
+		`${source}:artist:${name.trim().toLowerCase()}`,
 	);
 }
 

@@ -376,7 +376,7 @@ function PageView({ route, connected }: { route: Route; connected: boolean }) {
 		case "artist":
 			return <ArtistView name={route.params.get("name") ?? ""} />;
 		case "compare":
-			return <CompareView connected={connected} code={route.params.get("t")} />;
+			return <CompareView key={route.params.get("t") ?? ""} connected={connected} code={route.params.get("t")} />;
 		case "tracks":
 			return <TracksView />;
 		case "artists":

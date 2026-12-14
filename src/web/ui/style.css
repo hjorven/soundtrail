@@ -805,7 +805,8 @@ fieldset {
 	gap: 12px;
 	margin-bottom: 16px;
 }
-.panel h3 {
+.panel h3,
+.panel-head h2 {
 	font-size: 1.0625rem;
 	font-weight: 800;
 }
@@ -3763,7 +3764,9 @@ h1:focus {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-::view-transition-group(artist-art) {
-	animation-duration: 0.45s;
-	animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-motion="on"]::view-transition-group(artist-art) {
+		animation-duration: 0.45s;
+		animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
 }
