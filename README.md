@@ -1,86 +1,85 @@
-# Soundtrail
+<p align="center">
+  <img src="docs/banner.svg" alt="Soundtrail: Your listening stats from stats.fm, Last.fm, ListenBrainz or a Spotify export." width="100%">
+</p>
 
-**Your listening, traced. In the browser: https://hjorven.github.io/soundtrail/**
+<p align="center">
+  <a href="https://soundtrail.jorven.de/"><b>Open the app</b></a> ·
+  <a href="https://jorven.de">jorven.de</a> ·
+  <a href="#run-locally">Run locally</a>
+</p>
 
-> **This is a beta (v0.1.0-beta.1).** It works, but things can be wrong or break. If you find a bug or something looks off, please [open an issue](https://github.com/hjorven/soundtrail/issues/new/choose): say what you did, which source you used and which browser. Ideas are welcome there too.
+Your listening stats from stats.fm, Last.fm, ListenBrainz or a Spotify export.
 
-Connect stats.fm or Last.fm, or import the streaming history Spotify sends you, and see your top artists, tracks, albums and genres, when you listen, and what you played last. Nothing to install; everything stays in your browser. Own UI in `src/web/` (see [Web app](#web-version)).
+Soundtrail is a beta (v0.1.0-beta.1). It is built on [Listening Stats](https://github.com/Xndr2/listening-stats) by Xndr, with its own browser interface and ListenBrainz as an extra source. Found a bug? [Open an issue](https://github.com/hjorven/soundtrail/issues/new/choose) and say which source and browser you used.
 
-Built on [Listening Stats](https://github.com/Xndr2/listening-stats) by [Xndr](https://github.com/Xndr2) (MIT): its data sources, storage and import come from there. Thanks, Xndr! Not affiliated with Spotify.
-
----
-
-**Soundtrail** is a browser-based listening statistics dashboard. Open it at **[hjorven.github.io/soundtrail](https://hjorven.github.io/soundtrail/)** — no Spotify desktop app, Spicetify, or local installation required.
-
-> **Beta:** Soundtrail is under active development. Features and saved data formats may change.
-
-## Data sources
-
-Use Soundtrail with the listening history sources available in the app, including:
-
-- **ListenBrainz**
-- **stats.fm**
-- **Last.fm**
-- A Spotify listening-history export
-
-The app runs in your browser. Requests to external services are made when you choose and connect those services; imported history can be used directly in the browser.
+<p align="center">
+  <img src="docs/hero.webp" alt="Drawing of four sources sending dots along lines into a record, ringed by 24 bars for the hours of the day" width="100%">
+</p>
 
 ## Features
 
-- Explore listening activity and statistics in a browser dashboard
-- Connect supported listening services or import your Spotify listening history
-- Use the app without installing a desktop client or browser extension
+- Four sources: ListenBrainz (username only), stats.fm (public profile), Last.fm (username and API key) and Spotify's "Extended streaming history" zip, read inside the browser. A JSON backup from Listening Stats can be imported too.
+- Eight periods, from Today to All time. ListenBrainz offers seven, as it has no rolling 6-month range.
+- Nine pages: Home, Tracks, Artists, Albums, Genres, Listening times, History, Share and Sources.
+- Listening times by hour and weekday, plus a calendar of the last 26 weeks, each with a table of the exact numbers.
+- Share cards for artists, tracks, albums, genres or totals in three formats (1080x1920, 1080x1080, 1600x900) and three colour themes.
+- No account and no server of its own. Connections are saved in `localStorage`, imported plays in IndexedDB, and requests go straight from the browser to the source.
+- Keyboard and screen reader support, and an Animations switch that turns all motion off.
 
-Soundtrail is a web app only. It is not a Spicetify app and does not provide Spotify desktop integrations.
+## The hard part
 
-## Development
+Getting four APIs to fill the same dashboard. Each one fails differently. Last.fm reports rate limits as HTTP 200 with error code 29, so they used to count as successes while the hour, weekday and calendar widgets fired about 45 calls at once. Now at most 4 Last.fm calls run at a time and the hour and weekday widgets share one walk through the scrobbles ([`lastfm/client.ts`](src/shared/providers/lastfm/client.ts)). ListenBrainz answers 204 while it hasn't computed someone's stats yet, and its "this week" stats can still describe last week for about a day. So [`listenbrainz-provider.ts`](src/shared/providers/listenbrainz/listenbrainz-provider.ts) checks where each stats range starts and, if it doesn't match the chosen period, counts the plays from raw listens instead (up to 10 pages of 1,000, marked as partial beyond that). Every source implements the same small interface in [`types.ts`](src/shared/providers/types.ts), one method per widget. A source that can't answer a question leaves the method out, and the page shows a different widget in that slot.
 
-### Requirements
+## Tech stack
 
-- Node.js 22 or later
-- npm or pnpm
+- TypeScript and React 18, bundled with esbuild ([`build.mjs`](build.mjs))
+- Plain CSS with a self-hosted font (Figtree, OFL)
+- No backend: IndexedDB and `localStorage` in the browser
+- Hosting: Cloudflare Workers static assets at soundtrail.jorven.de, plus a GitHub Pages copy at [hjorven.github.io/soundtrail](https://hjorven.github.io/soundtrail/)
+- Biome for linting, `tsc` for type checks
 
-### Setup
+## Run locally
+
+Requirements: Node.js 22 and pnpm.
 
 ```bash
+git clone https://github.com/hjorven/soundtrail.git
+cd soundtrail
 pnpm install
-pnpm dev:web
-```
-
-The development build is served from `dist-web/`. To create the production-ready static site:
-
-```bash
 pnpm build:web
+python3 -m http.server 8000 -d dist-web
 ```
 
-To preview the generated files with a static server:
-
-Soundtrail is a separate browser UI (`src/web/ui/`) on top of the shared providers and storage (`src/shared/`). It runs from GitHub Pages without Spotify or Spicetify. It can't see what you play, so it works with:
-
-- **ListenBrainz** (free and open: public profile, no key; connect Spotify to ListenBrainz and it records every play), **stats.fm** (public profile) or **Last.fm** (username + API key, which now needs Last.fm Pro),
-- **imported history**: Spotify's "Extended streaming history" zip, or a backup exported from the desktop app.
+Then open http://localhost:8000. Use `pnpm dev:web` for a development build without minifying, and run the checks before a pull request:
 
 ```bash
 pnpm lint
 pnpm typecheck
-pnpm build:web
 ```
 
-For repository layout and development notes, see [the documentation](docs/README.md).
+## Project structure
 
-## Contributing
+```text
+soundtrail/
+├── src/web/             Soundtrail itself: entry point, HTML shell, browser UI in ui/
+├── src/web/shim.ts      Stand-in for the Spicetify global, so the shared code runs in a browser
+├── src/shared/          Data layer from Listening Stats: providers, storage, import, periods
+├── src/app/             The Listening Stats desktop dashboard; the web UI reuses its state and query cache
+├── src/extension/       Spicetify play tracker from Listening Stats, not part of the web build
+├── docs/                Developer notes, brand book, banner
+└── build.mjs            esbuild script; --web writes the site to dist-web/
+```
 
-Contributions are welcome. For bug reports or feature requests, open an issue on GitHub.
+More detail on the data flow and each source: [docs/README.md](docs/README.md).
 
-1. Fork the repository.
-2. Create a focused feature or fix branch.
-3. Run the checks listed above.
-4. Describe behavior changes and include screenshots for UI work.
+## Credits
 
-## Credits and source
-
-Soundtrail's source is based on [Xndr2/listening-stats](https://github.com/Xndr2/listening-stats), an MIT-licensed project. Soundtrail is an independent browser app; the reference project is credited here as a source, not presented as another way to install or run Soundtrail.
+Soundtrail started as a fork of [Listening Stats](https://github.com/Xndr2/listening-stats) by [Xndr](https://github.com/Xndr2), a Spicetify app for the Spotify desktop client. The stats.fm and Last.fm providers, local storage, the history import and most of `src/shared/` and `src/app/` come from there. Soundtrail adds the browser interface in `src/web/`, the ListenBrainz provider and the fixes listed in the [changelog](CHANGELOG.md). Not affiliated with Spotify, stats.fm, Last.fm or ListenBrainz.
 
 ## License
 
-This project is distributed under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE), copyright Xndr, as inherited from Listening Stats.
+
+---
+
+<p align="center"><sub>Made in Berlin by <a href="https://jorven.de">Jorven</a></sub></p>
