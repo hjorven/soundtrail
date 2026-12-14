@@ -316,7 +316,7 @@ export function Loaded<T>({
 				<div className="loaded" aria-busy={q.refreshing}>
 					{q.refreshing && (
 						<span className="updating" aria-hidden="true">
-							Updating
+							{t("Updating")}
 						</span>
 					)}
 					{children(q.data)}

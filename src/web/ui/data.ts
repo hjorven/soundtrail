@@ -175,9 +175,9 @@ export function errorText(err: unknown): string {
 			case "circuit-open":
 				return t("Paused after a few failed tries. Retrying shortly.");
 			case "auth":
-				return t("{error}. Check the account under Sources.", { error: err.message });
+				return t("{error}. Check the account under Sources.", { error: err.message.replace(/\.$/, "") });
 			case "not-found":
-				return t("{error}. Check the username under Sources.", { error: err.message });
+				return t("{error}. Check the username under Sources.", { error: err.message.replace(/\.$/, "") });
 			default:
 				return err.message;
 		}

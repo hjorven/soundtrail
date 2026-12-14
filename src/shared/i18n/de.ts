@@ -33,8 +33,12 @@ export const DE: Record<string, string> = {
 	"6 months": "6 Monate",
 	"A Last.fm API key is 32 letters and numbers. You can create one at last.fm/api.":
 		"Ein Last.fm-API-Key hat 32 Buchstaben und Ziffern. Du kannst einen auf last.fm/api erstellen.",
-	"A few crossings": "Ein paar Kreuzungen",
+	"A few crossings": "Ein paar Überschneidungen",
+	"A file in the zip is too large to read.": "Eine Datei in der Zip ist zu groß zum Lesen.",
+	"A file in the zip unpacks to more data than Listening Stats will read.":
+		"Eine Datei in der Zip entpackt sich zu mehr Daten, als gelesen werden.",
 	"A friend": "Jemand",
+	"A history file in the zip isn't valid JSON.": "Eine Verlaufsdatei in der Zip ist kein gültiges JSON.",
 	"A lot in common": "Viel gemeinsam",
 	"A year ago": "Vor einem Jahr",
 	"API key": "API-Key",
@@ -91,7 +95,7 @@ export const DE: Record<string, string> = {
 	"Confirm the email Spotify sends. The download link can take up to 30 days, often a few.":
 		"Bestätige die E-Mail von Spotify. Der Download-Link kann bis zu 30 Tage dauern, oft nur ein paar.",
 	Connect: "Verbinden",
-	"Connect Spotify to ListenBrainz": "Spotify mit ListenBrainz verbinden",
+	"Connect Spotify to ListenBrainz": "Verbinde Spotify mit ListenBrainz",
 	"Connect my listening": "Meine Musik verbinden",
 	"Connect your listening, then send your link to a friend or enter their ListenBrainz name.":
 		"Verbinde deine Musik und schick dann deinen Link an jemanden oder gib einen ListenBrainz-Namen ein.",
@@ -112,6 +116,7 @@ export const DE: Record<string, string> = {
 	"Couldn't reach ListenBrainz. Check your connection and try again.":
 		"ListenBrainz war nicht erreichbar. Prüf deine Verbindung und versuch es nochmal.",
 	"Couldn't reach {host}": "{host} war nicht erreichbar",
+	"Couldn't read the zip file.": "Die Zip-Datei ließ sich nicht lesen.",
 	"Counting…": "Wird gezählt…",
 	"Create a free account and connect Spotify": "Kostenloses Konto anlegen und Spotify verbinden",
 	Day: "Tag",
@@ -210,6 +215,7 @@ export const DE: Record<string, string> = {
 	"ListenBrainz took too long": "ListenBrainz hat zu lange gebraucht",
 	Listened: "Gehört",
 	"Listening Stats by Xndr": "Listening Stats von Xndr",
+	"Listening Stats doesn't recognise this file.": "Diese Datei wird nicht erkannt.",
 	"Listening time": "Hörzeit",
 	"Listening times": "Hörzeiten",
 	Loading: "Wird geladen",
@@ -269,8 +275,11 @@ export const DE: Record<string, string> = {
 		"Keine Plays in {file} gefunden. Nimm die Zip-Datei von Spotify oder eine Backup-Datei.",
 	"No plays in this period yet. Pick a wider period above to compare.":
 		"In diesem Zeitraum noch keine Plays. Wähl oben einen längeren Zeitraum zum Vergleichen.",
+	"No plays in this period.": "Keine Plays in diesem Zeitraum.",
 	"No plays of this artist in your history yet.": "Noch keine Plays von diesem Künstler in deinem Verlauf.",
 	"No source yet.": "Noch keine Quelle.",
+	'No streaming history found in the zip. Request "Extended streaming history" from Spotify.':
+		"Kein Streaming-Verlauf in der Zip gefunden. Beantrage bei Spotify den „Erweiterten Streaming-Verlauf“.",
 	"None of your top artists in this period are tagged {genre}.":
 		"Keiner deiner Top-Künstler in diesem Zeitraum hat das Genre {genre}.",
 	"Not found on ListenBrainz": "Bei ListenBrainz nicht gefunden",
@@ -285,7 +294,7 @@ export const DE: Record<string, string> = {
 	"Number {n}: {name}": "Platz {n}: {name}",
 	Numbers: "Zahlen",
 	"Off, because your system asks for reduced motion.": "Aus, weil dein System weniger Bewegung wünscht.",
-	"On Spotify's privacy page, tick": "Wähl auf Spotifys Datenschutzseite",
+	"On Spotify's privacy page, tick": "Wähl auf Spotifys Datenschutzseite den Export",
 	"On this day": "An diesem Tag",
 	"On, because stats.fm is connected.": "An, weil stats.fm verbunden ist.",
 	"One artist takes more than 20% of your plays.": "Ein Künstler hat mehr als 20 % deiner Plays.",
@@ -316,7 +325,7 @@ export const DE: Record<string, string> = {
 	"Removes imported plays. Connected accounts stay.": "Entfernt importierte Plays. Verbundene Konten bleiben.",
 	"Removes plays, connected accounts and settings from this browser.":
 		"Entfernt Plays, verbundene Konten und Einstellungen aus diesem Browser.",
-	"Request your": "Fordere deinen Verlauf an:",
+	"Request your": "Beantrage den Export",
 	"Request your export from Spotify": "Export bei Spotify anfordern",
 	Reset: "Zurücksetzen",
 	"Reset Soundtrail": "Soundtrail zurücksetzen",
@@ -340,11 +349,11 @@ export const DE: Record<string, string> = {
 	"Show my year": "Mein Jahr zeigen",
 	"Show stats from": "Stats zeigen von",
 	"Show {month}": "{month} zeigen",
-	"Showing older data. ": "Ältere Daten. ",
+	"Showing older data. ": "Ältere Daten werden angezeigt. ",
 	"Shown to your friend": "Wird der anderen Person gezeigt",
 	"Skip to content": "Zum Inhalt springen",
 	Skipped: "Übersprungen",
-	"Some common ground": "Etwas gemeinsamer Boden",
+	"Some common ground": "Einige Gemeinsamkeiten",
 	"Something to try.": "Etwas zum Ausprobieren.",
 	"Something went wrong.": "Etwas ist schiefgelaufen.",
 	"Soundtrail is in beta.": "Soundtrail ist in der Beta.",
@@ -378,13 +387,16 @@ export const DE: Record<string, string> = {
 	"The Loyalist": "Treue Seele",
 	"The Night Owl": "Nachteule",
 	"The Repeater": "Dauerschleife",
+	"The file isn't valid JSON or CSV.": "Die Datei ist weder gültiges JSON noch CSV.",
 	"The lookup didn't finish. Try again later.": "Das Nachschlagen wurde nicht fertig. Versuch es später nochmal.",
 	"The oldest {n} days aren't loaded from Last.fm.": "Die ältesten {n} Tage sind nicht von Last.fm geladen.",
 	"The ones you kept coming back to": "Zu denen du immer wieder zurückkamst",
 	"The server took too long to answer.": "Der Server hat zu lange gebraucht.",
 	"The song of your year": "Der Song deines Jahres",
+	"The zip file is damaged.": "Die Zip-Datei ist beschädigt.",
+	"The zip has {n} files; at most {max} are read.": "Die Zip hat {n} Dateien, gelesen werden höchstens {max}.",
 	"Their public stats, read straight from ListenBrainz.": "Öffentliche Stats, direkt von ListenBrainz gelesen.",
-	"Their tracks in your top 100": "Ihre Songs in deinen Top 100",
+	"Their tracks in your top 100": "Songs von diesem Künstler in deinen Top 100",
 	"Then:": "Danach:",
 	"There's no ListenBrainz user with that name. Check the spelling.":
 		"Bei ListenBrainz gibt es niemanden mit diesem Namen. Prüf die Schreibweise.",
@@ -392,10 +404,15 @@ export const DE: Record<string, string> = {
 		"Es gibt kein öffentliches {source}-Profil mit diesem Namen. Prüf die Schreibweise.",
 	"Things can be wrong or break. If something looks off,":
 		"Manches kann falsch sein oder kaputtgehen. Wenn dir etwas komisch vorkommt,",
+	"This CSV is a stats summary, not play history. Export your play history instead.":
+		"Diese CSV ist eine Stats-Zusammenfassung, kein Hörverlauf. Exportier stattdessen deinen Hörverlauf.",
+	"This CSV isn't a Listening Stats play history export.": "Diese CSV ist kein Hörverlauf-Export aus Listening Stats.",
 	"This browser can't copy images. Use Download instead.":
 		"Dieser Browser kann keine Bilder kopieren. Nimm stattdessen Herunterladen.",
 	"This compare link is broken or cut off. Ask for it again, and paste all of it.":
 		"Dieser Vergleichslink ist kaputt oder abgeschnitten. Frag nochmal danach und füg ihn ganz ein.",
+	"This is a stats summary export, not play history.": "Das ist eine Stats-Zusammenfassung, kein Hörverlauf.",
+	"This isn't a zip file.": "Das ist keine Zip-Datei.",
 	"This month": "Dieser Monat",
 	"This part couldn't be shown.": "Dieser Teil ließ sich nicht anzeigen.",
 	"This stats.fm profile keeps its stats private. In the stats.fm app, open Settings, Privacy and make your stats public, then try again.":
@@ -410,13 +427,14 @@ export const DE: Record<string, string> = {
 	"Too many requests right now. Try again in a minute.":
 		"Gerade zu viele Anfragen. Versuch es in einer Minute nochmal.",
 	"Top artist": "Top-Künstler",
-	"Top artists": "Top-Künstler",
 	"Top five": "Top fünf",
 	"Top genre": "Top-Genre",
 	"Top track": "Top-Song",
 	Tracks: "Songs",
 	"Try it with sample data": "Mit Beispieldaten ausprobieren",
 	"Two different trails": "Zwei verschiedene Spuren",
+	"Unsupported compression in {file}.": "Nicht unterstützte Komprimierung in {file}.",
+	Updating: "Wird aktualisiert",
 	"Use my own listening": "Meine eigene Musik nutzen",
 	"Use the username from your stats.fm profile link, like stats.fm/your-name.":
 		"Nimm den Namen aus deinem stats.fm-Profil-Link, etwa stats.fm/dein-name.",
@@ -478,7 +496,7 @@ export const DE: Record<string, string> = {
 	days: "Tage",
 	genres: "Genres",
 	"in a row, up to today": "am Stück, bis heute",
-	"is built on": "baut auf",
+	"is built on": "basiert auf",
 	"just now": "gerade eben",
 	"listened ": "gehört ",
 	"listening times": "Hörzeiten",

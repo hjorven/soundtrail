@@ -4,6 +4,8 @@
  * file must not be able to inflate to gigabytes inside Spotify.
  */
 
+import { t } from "../i18n/i18n";
+
 /**
  * Files are unpacked one at a time and handed to the caller, so memory holds
  * one file, not the whole archive. Each file may unpack to at most
@@ -34,15 +36,15 @@ function entries(buf: ArrayBuffer): Entry[] {
 			break;
 		}
 	}
-	if (eocd < 0) throw new ZipError("This isn't a zip file.");
+	if (eocd < 0) throw new ZipError(t("This isn't a zip file."));
 	const count = v.getUint16(eocd + 10, true);
 	if (count > ZIP_LIMITS.maxEntries)
-		throw new ZipError(`The zip has ${count} files; at most ${ZIP_LIMITS.maxEntries} are read.`);
+		throw new ZipError(t("The zip has {n} files; at most {max} are read.", { n: count, max: ZIP_LIMITS.maxEntries }));
 	let p = v.getUint32(eocd + 16, true);
 	const out: Entry[] = [];
 	const dec = new TextDecoder();
 	for (let i = 0; i < count; i++) {
-		if (p + 46 > buf.byteLength || v.getUint32(p, true) !== CENTRAL) throw new ZipError("The zip file is damaged.");
+		if (p + 46 > buf.byteLength || v.getUint32(p, true) !== CENTRAL) throw new ZipError(t("The zip file is damaged."));
 		const nameLen = v.getUint16(p + 28, true);
 		const e: Entry = {
 			method: v.getUint16(p + 10, true),
@@ -52,7 +54,7 @@ function entries(buf: ArrayBuffer): Entry[] {
 			name: dec.decode(new Uint8Array(buf, p + 46, Math.min(nameLen, buf.byteLength - p - 46))),
 		};
 		if (e.offset + 30 > buf.byteLength || e.offset + e.compressedSize > buf.byteLength) {
-			throw new ZipError("The zip file is damaged.");
+			throw new ZipError(t("The zip file is damaged."));
 		}
 		out.push(e);
 		p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
@@ -75,7 +77,7 @@ async function inflate(data: Uint8Array, budget: { left: number; entryLeft: numb
 		budget.entryLeft -= value.byteLength;
 		if (budget.left < 0 || budget.entryLeft < 0) {
 			await reader.cancel();
-			throw new ZipError("A file in the zip unpacks to more data than Listening Stats will read.");
+			throw new ZipError(t("A file in the zip unpacks to more data than Listening Stats will read."));
 		}
 		chunks.push(value);
 	}
@@ -97,17 +99,17 @@ export async function* zipTexts(
 	const budget = { left: ZIP_LIMITS.maxTotalBytes, entryLeft: 0 };
 	for (const e of entries(buf)) {
 		if (!want(e.name)) continue;
-		if (v.getUint32(e.offset, true) !== LOCAL) throw new ZipError("The zip file is damaged.");
+		if (v.getUint32(e.offset, true) !== LOCAL) throw new ZipError(t("The zip file is damaged."));
 		const start = e.offset + 30 + v.getUint16(e.offset + 26, true) + v.getUint16(e.offset + 28, true);
-		if (start + e.compressedSize > buf.byteLength) throw new ZipError("The zip file is damaged.");
+		if (start + e.compressedSize > buf.byteLength) throw new ZipError(t("The zip file is damaged."));
 		const raw = new Uint8Array(buf, start, e.compressedSize);
 		budget.entryLeft = ZIP_LIMITS.maxEntryBytes;
 		let bytes: Uint8Array;
 		if (e.method === 0) {
-			if (raw.byteLength > ZIP_LIMITS.maxEntryBytes) throw new ZipError("A file in the zip is too large to read.");
+			if (raw.byteLength > ZIP_LIMITS.maxEntryBytes) throw new ZipError(t("A file in the zip is too large to read."));
 			bytes = raw;
 		} else if (e.method === 8) bytes = await inflate(raw, budget);
-		else throw new ZipError(`Unsupported compression in ${e.name}.`);
+		else throw new ZipError(t("Unsupported compression in {file}.", { file: e.name }));
 		yield { name: e.name, text: new TextDecoder().decode(bytes) };
 	}
 }

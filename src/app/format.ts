@@ -1,7 +1,10 @@
 /** Display formatting. Plain functions, locale-aware through Intl. */
+import { IS_WEB } from "../shared/constants/env";
 import { LANG, LOCALE, t } from "../shared/i18n/i18n";
 
-const nf = new Intl.NumberFormat(LOCALE);
+// The desktop app keeps the system locale; the web app follows its own language setting.
+const FORMAT_LOCALE = IS_WEB ? LOCALE : undefined;
+const nf = new Intl.NumberFormat(FORMAT_LOCALE);
 
 export const formatNumber = (n: number) => nf.format(Math.round(n));
 
@@ -43,7 +46,7 @@ export function formatPercent(fraction: number): string {
 	return t("{n}%", { n: Math.round(fraction * 100) });
 }
 
-const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto", style: "short" });
+const rtf = new Intl.RelativeTimeFormat(FORMAT_LOCALE, { numeric: "auto", style: "short" });
 
 /** "2 min ago", "3 hr. ago", "yesterday" */
 export function formatAgo(ms: number, now = Date.now()): string {

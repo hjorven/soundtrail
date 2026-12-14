@@ -7,6 +7,8 @@
  *  - Spotify's "Extended streaming history" (zip, or one of its JSON files)
  * Output rows are unvalidated; import.ts cleans them.
  */
+
+import { t } from "../i18n/i18n";
 import { splitCsvRow } from "./csv";
 import { syntheticUris } from "./synthetic-uris";
 import { ZipError, zipTexts } from "./zip";
@@ -33,9 +35,11 @@ async function parseCsv(text: string): Promise<Parsed> {
 	const isV2 = header === V2_CSV;
 	if (!isV2 && header !== V1_CSV) {
 		if (/^(Period|Rank),/.test(header)) {
-			throw new ImportFormatError("This CSV is a stats summary, not play history. Export your play history instead.");
+			throw new ImportFormatError(
+				t("This CSV is a stats summary, not play history. Export your play history instead."),
+			);
 		}
-		throw new ImportFormatError("This CSV isn't a Listening Stats play history export.");
+		throw new ImportFormatError(t("This CSV isn't a Listening Stats play history export."));
 	}
 	const rows: unknown[] = [];
 	for (const line of lines.slice(1)) {
@@ -134,12 +138,12 @@ export async function parseImport(name: string, data: ArrayBuffer, skipBelowMs: 
 			}
 		} catch (e) {
 			if (e instanceof ZipError) throw new ImportFormatError(e.message);
-			if (e instanceof SyntaxError) throw new ImportFormatError("A history file in the zip isn't valid JSON.");
-			throw new ImportFormatError("Couldn't read the zip file.");
+			if (e instanceof SyntaxError) throw new ImportFormatError(t("A history file in the zip isn't valid JSON."));
+			throw new ImportFormatError(t("Couldn't read the zip file."));
 		}
 		if (found === 0) {
 			throw new ImportFormatError(
-				'No streaming history found in the zip. Request "Extended streaming history" from Spotify.',
+				t('No streaming history found in the zip. Request "Extended streaming history" from Spotify.'),
 			);
 		}
 		return { format: "Spotify streaming history", rows, ignored };
@@ -150,7 +154,7 @@ export async function parseImport(name: string, data: ArrayBuffer, skipBelowMs: 
 	try {
 		json = JSON.parse(text);
 	} catch {
-		throw new ImportFormatError("The file isn't valid JSON or CSV.");
+		throw new ImportFormatError(t("The file isn't valid JSON or CSV."));
 	}
 	if (json && typeof json === "object" && !Array.isArray(json)) {
 		const o = json as Record<string, unknown>;
@@ -162,7 +166,7 @@ export async function parseImport(name: string, data: ArrayBuffer, skipBelowMs: 
 		if (o.version === 1 && Array.isArray(o.events))
 			return { format: "Listening Stats v2 backup", rows: o.events, ignored: 0 };
 		if ("topTracks" in o || "totalPlays" in o) {
-			throw new ImportFormatError("This is a stats summary export, not play history.");
+			throw new ImportFormatError(t("This is a stats summary export, not play history."));
 		}
 	}
 	if (Array.isArray(json)) {
@@ -171,5 +175,5 @@ export async function parseImport(name: string, data: ArrayBuffer, skipBelowMs: 
 		}
 		return { format: "Listening Stats JSON", rows: json, ignored: 0 };
 	}
-	throw new ImportFormatError("Listening Stats doesn't recognise this file.");
+	throw new ImportFormatError(t("Listening Stats doesn't recognise this file."));
 }

@@ -4,7 +4,7 @@
  * there; nothing is guessed.
  */
 
-import { t } from "../../shared/i18n/i18n";
+import { LOCALE, t } from "../../shared/i18n/i18n";
 import type { Buckets, Summary, TopArtist } from "../../shared/providers/types";
 import { num } from "./components";
 
@@ -175,7 +175,7 @@ export function listenerPersona(
 					line: t("When a song is right, it stays."),
 					why: t("Each track plays four times or more on average."),
 				},
-				fact: [t("Plays per track"), num(Math.round((s.plays / s.uniqueTracks) * 10) / 10)],
+				fact: [t("Plays per track"), (s.plays / s.uniqueTracks).toLocaleString(LOCALE, { maximumFractionDigits: 1 })],
 			});
 	}
 	if (genreCount !== undefined && s.topGenre && genreCount >= 8 && s.topGenre.share <= 0.15)

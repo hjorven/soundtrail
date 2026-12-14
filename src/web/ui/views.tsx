@@ -108,7 +108,7 @@ function EmptyPeriod() {
 	const { setPeriod, provider } = useApp();
 	return (
 		<span>
-			No plays in this period.{" "}
+			{t("No plays in this period.")}{" "}
 			{provider.periods.includes("all-time") && (
 				<button type="button" className="link" onClick={() => setPeriod("all-time")}>
 					{t("Show all time")}

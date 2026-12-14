@@ -12,7 +12,7 @@
 
 Deine Hörstatistik aus stats.fm, Last.fm, ListenBrainz oder einem Spotify-Export.
 
-Soundtrail ist eine Beta (v0.1.0-beta.1). Es baut auf [Listening Stats](https://github.com/Xndr2/listening-stats) von Xndr auf, mit eigener Oberfläche für den Browser und ListenBrainz als zusätzlicher Quelle. Die Oberfläche der App ist auf Englisch. Fehler gefunden? [Lege ein Issue an](https://github.com/hjorven/soundtrail/issues/new/choose) und schreib dazu, welche Quelle und welchen Browser du benutzt hast.
+Soundtrail ist eine Beta (v0.1.0-beta.1). Es baut auf [Listening Stats](https://github.com/Xndr2/listening-stats) von Xndr auf, mit eigener Oberfläche für den Browser und ListenBrainz als zusätzlicher Quelle. Die Oberfläche gibt es auf Deutsch und Englisch: Sie folgt der Sprache des Browsers und lässt sich unter Quellen, Optionen, Sprache umstellen. Fehler gefunden? [Lege ein Issue an](https://github.com/hjorven/soundtrail/issues/new/choose) und schreib dazu, welche Quelle und welchen Browser du benutzt hast.
 
 <p align="center">
   <img src="docs/hero.webp" alt="Zeichnung: Vier Quellen schicken Punkte über Linien in eine Schallplatte, um die 24 Balken für die Stunden des Tages stehen" width="100%">
@@ -21,16 +21,16 @@ Soundtrail ist eine Beta (v0.1.0-beta.1). Es baut auf [Listening Stats](https://
 ## Was die App kann
 
 - Vier Quellen: ListenBrainz (nur Benutzername), stats.fm (öffentliches Profil), Last.fm (Benutzername und API-Schlüssel) und die ZIP-Datei von Spotifys „Erweitertem Streaming-Verlauf“, die im Browser gelesen wird. Auch eine JSON-Sicherung aus Listening Stats lässt sich importieren. Mit Beispieldaten kannst du dich umsehen, bevor du etwas verbindest.
-- Acht Zeiträume, von Today bis All time. ListenBrainz bietet sieben, weil es dort keinen gleitenden 6-Monats-Zeitraum gibt.
-- Elf Seiten: Home, Your year, Tracks, Artists, Albums, Genres, Listening times, History, Compare, Share und Sources, dazu eine eigene Seite für jeden Künstler.
-- Your year: das laufende Jahr als Geschichte in zehn Folien, am Ende der Year Trail, zwölf Monate auf einer Linie.
-- Compare: wie nah dein Musikgeschmack dem einer Freundin oder eines Freundes ist, über einen Link mit deinen Top-Künstlern oder einen ListenBrainz-Namen. Nichts läuft über einen Server.
-- Platzierungsänderungen gegenüber dem Zeitraum davor, „On this day“ und dein Hörertyp mit kurzen Sätzen auf der Startseite.
+- Acht Zeiträume, von Heute bis Gesamte Zeit. ListenBrainz bietet sieben, weil es dort keinen gleitenden 6-Monats-Zeitraum gibt.
+- Elf Seiten: Start, Dein Jahr, Songs, Künstler, Alben, Genres, Hörzeiten, Verlauf, Vergleichen, Teilen und Quellen, dazu eine eigene Seite für jeden Künstler.
+- Dein Jahr: das laufende Jahr als Geschichte in zehn Folien, am Ende der Year Trail, zwölf Monate auf einer Linie.
+- Vergleichen: wie nah dein Musikgeschmack dem einer Freundin oder eines Freundes ist, über einen Link mit deinen Top-Künstlern oder einen ListenBrainz-Namen. Nichts läuft über einen Server.
+- Platzierungsänderungen gegenüber dem Zeitraum davor, „An diesem Tag“ und dein Hörertyp mit kurzen Sätzen auf der Startseite.
 - Hörzeiten nach Stunde und Wochentag und ein Kalender der letzten 26 Wochen, jeweils mit einer Tabelle der genauen Zahlen.
 - Karten zum Teilen für Künstler, ein Festival-Lineup, deinen Hörertyp, Titel, Alben, Genres oder Gesamtwerte in drei Formaten (1080x1920, 1080x1080, 1600x900) und drei Farbthemen.
 - Als App installierbar, startet nach dem ersten Laden auch ohne Netz, und der gewählte Zeitraum bleibt im Link erhalten.
 - Kein Konto und kein eigener Server. Verbindungen liegen im `localStorage`, importierte Wiedergaben in IndexedDB, und Anfragen gehen direkt vom Browser an die Quelle.
-- Bedienbar mit Tastatur und Screenreader, dazu ein Schalter „Animations“, der jede Bewegung abstellt.
+- Bedienbar mit Tastatur und Screenreader, dazu ein Schalter „Animationen“, der jede Bewegung abstellt.
 
 ## Das Schwierige
 
