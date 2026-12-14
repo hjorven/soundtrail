@@ -175,7 +175,10 @@ export function listenerPersona(
 					line: t("When a song is right, it stays."),
 					why: t("Each track plays four times or more on average."),
 				},
-				fact: [t("Plays per track"), (s.plays / s.uniqueTracks).toLocaleString(LOCALE, { maximumFractionDigits: 1 })],
+				fact: [
+					t("Plays per track"),
+					(s.plays / s.uniqueTracks).toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+				],
 			});
 	}
 	if (genreCount !== undefined && s.topGenre && genreCount >= 8 && s.topGenre.share <= 0.15)

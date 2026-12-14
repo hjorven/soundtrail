@@ -338,7 +338,7 @@ export function YearView() {
 										}}
 									>
 										<span className="st-genre-name">{x.name}</span>
-										<span>{Math.round(x.share * 100)}%</span>
+										<span>{t("{n}%", { n: Math.round(x.share * 100) })}</span>
 									</span>
 								</div>
 							))}
@@ -560,7 +560,12 @@ export function YearView() {
 					{t("{year} from {source}. Tap or use the arrow keys.", { year, source: provider.name })}
 				</p>
 			</div>
-			<section ref={story} className="story" aria-roledescription="carousel" aria-label={t("Your {year}", { year })}>
+			<section
+				ref={story}
+				className="story"
+				aria-roledescription={t("carousel")}
+				aria-label={t("Your {year}", { year })}
+			>
 				<div className="story-progress">
 					{slides.map((s, n) => (
 						<button
@@ -579,7 +584,7 @@ export function YearView() {
 					style={slide.data ? ({ "--st-bg": slide.data.bg, "--st-ink": slide.data.ink } as CSSProperties) : undefined}
 					// biome-ignore lint/a11y/noNoninteractiveTabindex: the slide takes arrow keys, so it must be focusable
 					tabIndex={0}
-					aria-roledescription="slide"
+					aria-roledescription={t("slide")}
 					aria-label={t("{label}, {n} of {m}", { label: slide.label, n: i + 1, m: slides.length })}
 					onKeyDown={onKey}
 					onClick={onTap}

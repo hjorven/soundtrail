@@ -5,7 +5,7 @@
  */
 import { Component, type CSSProperties, type ReactNode, useId, useState } from "react";
 import { formatDelta, formatHour } from "../../app/format";
-import { LOCALE, midSentence, t } from "../../shared/i18n/i18n";
+import { LANG, LOCALE, t } from "../../shared/i18n/i18n";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { errorText, type Query, spotifyHref, toneOf, useReportBusy } from "./data";
@@ -28,7 +28,12 @@ export function duration(ms: number): string {
 export function shortDuration(ms: number): string {
 	const min = ms / 60_000;
 	if (min < 60) return t("{m} min", { m: Math.round(min) });
-	return t("{h} hr", { h: (min / 60).toLocaleString(LOCALE, { maximumFractionDigits: min < 600 ? 1 : 0 }) });
+	return t("{h} hr", {
+		h: (min / 60).toLocaleString(LOCALE, {
+			minimumFractionDigits: min < 600 ? 1 : 0,
+			maximumFractionDigits: min < 600 ? 1 : 0,
+		}),
+	});
 }
 
 const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto", style: "short" });
@@ -250,7 +255,8 @@ export function Shelf({
 					{more && (
 						<a className="shelf-more" href={more}>
 							{t("Show all")}
-							<SrOnly> {midSentence(title)}</SrOnly>
+							{/* "Show all tracks"; German keeps the noun as it is: "Alle zeigen: Songs". */}
+							<SrOnly>{LANG === "de" ? `: ${title}` : ` ${title.toLowerCase()}`}</SrOnly>
 							<Icon name="chevron" size={16} />
 						</a>
 					)}
@@ -553,7 +559,8 @@ export function GenreTile({ g, tone }: { g: TopGenre; tone: Tone }) {
 			>
 				<span className="genre-name">{g.name}</span>
 				<span className="genre-share">
-					{Math.round(g.share * 100)}%<SrOnly>{t(" of plays. Show its artists")}</SrOnly>
+					{t("{n}%", { n: Math.round(g.share * 100) })}
+					<SrOnly>{t(" of plays. Show its artists")}</SrOnly>
 				</span>
 			</a>
 		</li>

@@ -7,7 +7,7 @@
  */
 import { useMemo } from "react";
 import { useApp } from "../../app/state";
-import { LOCALE, t } from "../../shared/i18n/i18n";
+import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { PeriodWindow } from "../../shared/providers/periods";
 import type { TopTrack } from "../../shared/providers/types";
 import { Art, num, Shelf } from "./components";
@@ -59,7 +59,7 @@ export function OnThisDay() {
 										<span className="otd-name">{t.name}</span>
 										<span className="muted small">
 											{t.artistName}
-											{t.count !== undefined && ` · ${num(t.count)} ${t.count === 1 ? "play" : "plays"}`}
+											{t.count !== undefined && ` · ${tn(t.count, "{n} play", "{n} plays", num(t.count))}`}
 										</span>
 									</span>
 								</li>

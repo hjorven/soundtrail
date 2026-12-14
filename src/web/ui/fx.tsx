@@ -295,7 +295,7 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 				ctx.fillStyle = b.ink;
 				const fs = b.r < 34 || b.n.length > 10 ? 11 : 13;
 				ctx.font = font(800, fs + 3);
-				ctx.fillText(`${b.s}%`, b.x, b.y - fs * 0.6);
+				ctx.fillText(t("{n}%", { n: b.s }), b.x, b.y - fs * 0.6);
 				if (b.r >= 30) {
 					ctx.font = font(700, fs);
 					const label =
@@ -306,12 +306,12 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 			if (drag && partner) {
 				const a = drag;
 				const b = partner;
-				const t = a.r * a.r + b.r * b.r;
-				const cx = (a.x * a.r * a.r + b.x * b.r * b.r) / t;
-				const cy = (a.y * a.r * a.r + b.y * b.r * b.r) / t;
+				const w = a.r * a.r + b.r * b.r;
+				const cx = (a.x * a.r * a.r + b.x * b.r * b.r) / w;
+				const cy = (a.y * a.r * a.r + b.y * b.r * b.r) / w;
 				ctx.fillStyle = (a.r >= b.r ? a : b).ink;
 				ctx.font = font(900, 22);
-				ctx.fillText(`${a.s + b.s}%`, cx, cy);
+				ctx.fillText(t("{n}%", { n: a.s + b.s }), cx, cy);
 			}
 			for (const b of blobs) {
 				if (!b.btn) continue;

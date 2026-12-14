@@ -269,7 +269,7 @@ async function draw(canvas: HTMLCanvasElement, card: Card, format: Format, theme
 			ctx.fillStyle = theme === "night" ? tones[i].ink : p.onAccent;
 			ctx.textBaseline = "middle";
 			ctx.font = font(800, Math.min(barH * 0.42, 40 * u * k));
-			const pct = `${Math.round(g.share * 100)}%`;
+			const pct = t("{n}%", { n: Math.round(g.share * 100) });
 			ctx.textAlign = "right";
 			ctx.fillText(pct, bx + w - barH * 0.36, top + barH / 2);
 			ctx.textAlign = "left";
@@ -633,7 +633,7 @@ export function ShareView() {
 		if (card.rows)
 			return `${card.title} (${where}): ${card.rows.map((r) => `${r.rank}. ${r.name}`).join(", ")}.${tail}`;
 		if (card.genres)
-			return `${card.title} (${where}): ${card.genres.map((g) => `${g.name} ${Math.round(g.share * 100)}%`).join(", ")}.${tail}`;
+			return `${card.title} (${where}): ${card.genres.map((g) => `${g.name} ${t("{n}%", { n: Math.round(g.share * 100) })}`).join(", ")}.${tail}`;
 		if (card.persona) return `${card.title} (${where}): ${card.persona.name}. ${card.persona.line}${tail}`;
 		if (card.lineup) return `${card.title} (${where}): ${card.lineup.join(", ")}.${tail}`;
 		if (card.numbers) return `${card.title} (${where}): ${card.numbers.big} ${card.numbers.bigLabel}.${tail}`;

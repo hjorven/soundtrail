@@ -253,7 +253,7 @@ function Result({ friend, onForget }: { friend: Taste; onForget: () => void }) {
 				</svg>
 				<div className="cmp-score">
 					<p id="cmp-score" className="cmp-pct">
-						<Roll text={`${pct}%`} />
+						<Roll text={t("{n}%", { n: pct })} />
 						<SrOnly>{t(" taste match with {name}", { name: them })}</SrOnly>
 					</p>
 					<p className="cmp-words">{matchWords(result.match)}</p>

@@ -17,14 +17,18 @@ function files(dir) {
 // A string literal in double or single quotes (Biome picks single quotes when the text holds a double quote).
 const STR = String.raw`("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')`;
 // The literal must be the whole first argument: t("a" + x) is not a key.
-const T_CALL = new RegExp(String.raw`\bt\(\s*${STR}\s*[,)]`, "g");
-const TN_CALL = new RegExp(String.raw`\btn\(\s*[^,]+,\s*${STR}\s*,\s*${STR}\s*[,)]`, "g");
-const TN_ANY = /\btn\(/g;
+const T_CALL = new RegExp(String.raw`\bt\s*\(\s*${STR}\s*[,)]`, "g");
+const TN_CALL = new RegExp(String.raw`\btn\s*\(\s*[^,]+,\s*${STR}\s*,\s*${STR}\s*[,)]`, "g");
+const TN_ANY = /\btn\s*\(/g;
 // Any other first argument (a variable, a ternary) can't be checked, so it isn't allowed.
-const T_ANY = /\bt\(\s*(?=["'])/g;
-const T_OTHER = /\bt\(\s*(?!["'\s)])/g;
-// Comments are not usage: a t("...") in a doc comment must not keep a dead entry alive.
-const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const T_ANY = /\bt\s*\(\s*(?=["'])/g;
+const T_OTHER = /\bt\s*\(\s*(?!["'\s)])/g;
+// Comments are blanked out (newlines kept, so reported line numbers stay right). A string that holds
+// "//" (a URL) is skipped as a whole, so only real comments go.
+const stripComments = (src) =>
+	src.replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (m, str) =>
+		str ? m : m.replace(/[^\n]/g, ""),
+	);
 const unquote = (q) => (q[0] === '"' ? JSON.parse(q) : JSON.parse(`"${q.slice(1, -1).replace(/\\'/g, "'").replace(/"/g, '\\"')}"`));
 
 const used = new Map();

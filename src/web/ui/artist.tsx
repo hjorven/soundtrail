@@ -162,7 +162,9 @@ function AllTime({ d }: { d: ArtistDetail }) {
 							ticks={months.map((m, i) =>
 								m.key.endsWith("-01") || i === 0 ? `${MONTHS[Number(m.key.slice(5)) - 1]} ’${m.key.slice(2, 4)}` : "",
 							)}
-							tip={(i) => `${monthLabel(months[i].key)}: ${num(months[i].count)} plays`}
+							tip={(i) =>
+								`${monthLabel(months[i].key)}: ${tn(months[i].count, "{n} play", "{n} plays", num(months[i].count))}`
+							}
 						/>
 					</div>
 				</ChartFigure>
