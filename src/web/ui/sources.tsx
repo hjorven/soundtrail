@@ -656,7 +656,9 @@ function Options() {
 				hint={
 					systemReduced
 						? t("Off, because your system asks for reduced motion.")
-						: t("Charts and numbers move in once. Off shows everything right away.")
+						: t(
+								"Charts and numbers move in once, and phones tick softly when you change page. Off shows everything right away.",
+							)
 				}
 				checked={motion && !systemReduced}
 				disabled={systemReduced}

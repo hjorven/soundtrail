@@ -79,8 +79,8 @@ export const DE: Record<string, string> = {
 	Cancel: "Abbrechen",
 	Caption: "Text zum Posten",
 	"Caption copied.": "Text kopiert.",
-	"Charts and numbers move in once. Off shows everything right away.":
-		"Diagramme und Zahlen bewegen sich einmal herein. Aus zeigt alles sofort.",
+	"Charts and numbers move in once, and phones tick softly when you change page. Off shows everything right away.":
+		"Diagramme und Zahlen bewegen sich einmal herein, und Handys ticken leise beim Seitenwechsel. Aus zeigt alles sofort.",
 	Checking: "Wird geprüft",
 	"Choose a zip, JSON or CSV file": "Zip-, JSON- oder CSV-Datei wählen",
 	"Choose another source": "Andere Quelle wählen",

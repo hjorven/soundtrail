@@ -55,6 +55,22 @@ export function useMotion(): boolean {
 	return pref && !reduced;
 }
 
+/* ---------------- haptics ---------------- */
+
+/**
+ * A short tick under the finger when you change page or slide on a phone.
+ * Same switch as motion (it is the touch side of it), touch screens only,
+ * and only where the browser has vibration (Android; iOS has none).
+ */
+export function haptic(ms = 8): void {
+	try {
+		if (document.documentElement.dataset.motion !== "on") return;
+		if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		if (!matchMedia("(pointer: coarse)").matches) return;
+		if (typeof navigator.vibrate === "function") navigator.vibrate(ms);
+	} catch {}
+}
+
 /* ---------------- entrances ---------------- */
 
 /**
