@@ -2,7 +2,7 @@
 
 <!-- What does this PR do? Briefly describe the change. -->
 
-## Type of Change
+## Type of change
 
 <!-- Check the relevant option(s). -->
 
@@ -13,11 +13,11 @@
 - [ ] Refactor (no functional change)
 - [ ] Other (describe below)
 
-## Related Issue
+## Related issue
 
 <!-- Link any related issues. Use "Fixes #123" to auto-close. -->
 
-## How to Test
+## How to test
 
 <!-- Steps to check your change locally. -->
 

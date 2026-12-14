@@ -27,7 +27,7 @@ Notes per source:
 - **ListenBrainz** ([`client.ts`](../src/shared/providers/listenbrainz/client.ts), [`listenbrainz-provider.ts`](../src/shared/providers/listenbrainz/listenbrainz-provider.ts)). Public reads need no token. The API allows about 30 requests per 10 seconds. The client runs at most 4 at a time and pauses when the `X-RateLimit-Remaining` header gets low. Stats endpoints answer 204 until a user's stats are computed. Precomputed ranges (`this_week`, `this_month`, `month`, `this_year`, `all_time`) are used only when their start date matches the chosen period. Otherwise plays are counted from listens, 1,000 per page, at most 10 pages, and the result is marked partial past that. Stats days are UTC days and periods are local, so a play near midnight can land on the neighbouring day.
 - **stats.fm** ([`statsfm/client.ts`](../src/shared/providers/statsfm/client.ts)). Only public profile data, no login. Every period is sent as an explicit `after`/`before` window. Connecting fails with a clear message if the profile hides its stats.
 - **Last.fm** ([`lastfm/client.ts`](../src/shared/providers/lastfm/client.ts)). Last.fm reports rate limits as HTTP 200 with error 29. `bodyError` in [`http.ts`](../src/shared/net/http.ts) turns that into a failure so the circuit breaker notices. At most 4 calls run at once. Hour, weekday and calendar data come from paging through scrobbles, 200 per page, at most 15 pages. Since 1 December 2026 Last.fm only accepts API keys whose owner has Last.fm Pro, and the connect screen says so when a key is rejected.
-- **Spotify export** ([`formats.ts`](../src/shared/io/formats.ts), [`zip.ts`](../src/shared/io/zip.ts), [`import.ts`](../src/shared/io/import.ts)). Reads `Streaming_History_Audio_*.json` (and older `endsong_*.json`) from the zip with the browser's `DecompressionStream`, no zip library. Limits: 300 MB per file, 200 entries, 2 GB unpacked. A play counts as a duplicate when the same track already has a play starting within 90 seconds. Imported plays have no cover images, so the UI shows initials.
+- **Spotify export** ([`formats.ts`](../src/shared/io/formats.ts), [`zip.ts`](../src/shared/io/zip.ts), [`import.ts`](../src/shared/io/import.ts)). Reads `Streaming_History_Audio_*.json` (and older `endsong_*.json`) from the zip with the browser's `DecompressionStream`, no zip library. Limits: 300 MB per file, 200 entries, 200 MB per unpacked entry, 2 GB unpacked in total. The same import also takes one of those JSON files on its own, CSV play history from Listening Stats and JSON backups. A play counts as a duplicate when the same track already has a play starting within 90 seconds. Imported tracks and albums have no covers, so the UI shows initials.
 
 All HTTP goes through `getJson` in [`http.ts`](../src/shared/net/http.ts) (ListenBrainz has its own fetch for the 204 case). It adds a 15-second timeout, typed errors (`offline`, `rate-limited`, `auth` and so on) and a circuit breaker per host: after 3 failures in a row the host is left alone for a minute.
 
@@ -36,8 +36,10 @@ All HTTP goes through `getJson` in [`http.ts`](../src/shared/net/http.ts) (Liste
 Everything stays in the browser:
 
 - Connections and settings: `localStorage`, keys starting with `listening-stats:`.
+- A copy of the stats.fm and Last.fm connection (including the Last.fm API key) and the active source: IndexedDB database `listening-stats-credentials` ([`credential-mirror.ts`](../src/shared/storage/credential-mirror.ts)). Listening Stats added it because some Spotify updates cleared `localStorage`; it is restored from there at startup.
 - Imported plays: IndexedDB database `listening-stats-v3`.
-- Removing a source in the app deletes its saved connection.
+- Removing a source in the app deletes its saved connection in both places.
+- The Sources page exports a JSON backup (plays and settings) or the plays as CSV, and imports both again.
 
 The `listening-stats` names come from the original project and were kept so backups stay compatible.
 
@@ -51,11 +53,15 @@ The `listening-stats` names come from the original project and were kept so back
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm build` | The Listening Stats Spicetify app in `dist/` (checked by CI, not deployed) |
 
-`build.mjs --web` bundles `src/web/main.tsx` to `app.js` and `app.css`, copies `index.html` and the font, and copies [`src/web/_headers`](../src/web/_headers) next to them.
+`build.mjs --web` bundles `src/web/main.tsx` to `app.js` and `app.css` (the font goes to `assets/` with a hashed name), copies `index.html` and [`src/web/_headers`](../src/web/_headers), and writes `.nojekyll` for GitHub Pages.
+
+The version shown in the app and used for release tags is `BRAND.version` in [`src/web/brand.ts`](../src/web/brand.ts) (`0.1.0-beta.1`). `package.json` still says `3.2`, the Listening Stats version, which is why the build prints "Built web v3.2"; that number is also written into exported backups, so it was left alone.
+
+There are no automated tests yet. CI ([`ci.yml`](../.github/workflows/ci.yml)) runs lint, type check and the Spicetify build.
 
 Two places serve the app:
 
-- **soundtrail.jorven.de**: Cloudflare Workers static assets, configured in [`wrangler.jsonc`](../wrangler.jsonc). Cloudflare builds and deploys every push to `main`. Pull requests get a build check but no preview URL. `_headers` sets the security headers here. Its `connect-src` and `img-src` must allow outside `https:` hosts, otherwise the browser blocks every source and cover.
+- **soundtrail.jorven.de**: Cloudflare Workers static assets, configured in [`wrangler.jsonc`](../wrangler.jsonc). Cloudflare builds and deploys every push to `main` (set up in the Cloudflare dashboard, not in this repo). Pull requests get a "Workers Builds" check but no preview URL (`preview_urls: false`). `_headers` sets the security headers here. Its `connect-src` and `img-src` must allow outside `https:` hosts, otherwise the browser blocks every source and cover.
 - **hjorven.github.io/soundtrail**: GitHub Pages, from [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) on pushes to `main` and `beta`. GitHub Pages ignores `_headers`.
 
 Publishing a GitHub release runs [`release.yml`](../.github/workflows/release.yml), which attaches `soundtrail-web.zip` with a SHA-256 checksum.

@@ -29,7 +29,7 @@ This is a beta: it works, but expect rough edges. The release has the built web 
 
 ### Known gaps
 - ListenBrainz has no listening time, genres or artist photos, and no "Last 6 months". Its yearly stats can lag behind.
-- Imported Spotify history shows initials instead of covers.
+- Imported Spotify history shows initials instead of track and album covers.
 - Tracking, auto playlists and likes need the Spotify desktop app and are not part of the web version.
 
 Thanks to Xndr for the groundwork. Not affiliated with Spotify.
