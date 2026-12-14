@@ -19,20 +19,20 @@
 
 ## How to Test
 
-<!-- Steps to test your changes locally. -->
+<!-- Steps to check your change locally. -->
 
-1. `npm install && npm run build`
-2. Deploy to Spicetify: `npm run deploy`
-3. Open Listening Stats in Spotify sidebar
+1. `pnpm install && pnpm build:web`
+2. `python3 -m http.server 8000 -d dist-web` and open http://localhost:8000
+3. Connect a source (ListenBrainz needs only a username) and open the page you changed
 4. ...
 
 ## Checklist
 
-- [ ] Tested locally with `npm run build` (no errors)
-- [ ] Tested in Spotify with Spicetify applied
-- [ ] Changes work with all providers (Local / stats.fm / Last.fm) if applicable
-- [ ] No sensitive data (API keys, tokens) included in the code
+- [ ] `pnpm lint` and `pnpm typecheck` pass
+- [ ] `pnpm build:web` builds without errors
+- [ ] Checked with every source the change touches (ListenBrainz / stats.fm / Last.fm / Spotify export)
+- [ ] No API keys, tokens or personal listening data in the code or screenshots
 
 ## Screenshots
 
-<!-- If applicable, add screenshots showing the change. -->
+<!-- For UI changes, before and after. -->
