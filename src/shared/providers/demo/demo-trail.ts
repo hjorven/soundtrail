@@ -40,11 +40,26 @@ function rng(seed: number): () => number {
 	};
 }
 
-let cache: { trail: DataTrail | null; builtFor: number } | null = null;
+/** Counting the whole sample history takes a moment; hand the page a frame every few milliseconds meanwhile. */
+const SLICE_MS = 8;
+const BATCH = 400;
+const breathe = () => new Promise<void>((done) => setTimeout(done, 0));
 
-export async function demoDataTrail(): Promise<DataTrail | null> {
+let cache: { trail: Promise<DataTrail | null>; builtFor: number } | null = null;
+
+export function demoDataTrail(): Promise<DataTrail | null> {
 	const stamp = demoStore.lastWriteAt();
 	if (cache && cache.builtFor === stamp) return cache.trail;
+	const trail = build(stamp);
+	cache = { trail, builtFor: stamp };
+	// A failed count isn't kept, so the next visit tries again.
+	trail.catch(() => {
+		if (cache?.trail === trail) cache = null;
+	});
+	return trail;
+}
+
+async function build(stamp: number): Promise<DataTrail | null> {
 	const rows: PlayEvent[] = [];
 	await demoStore.forEachPlayEventChunk(0, Number.MAX_SAFE_INTEGER, (chunk) => {
 		for (const r of chunk) rows.push(r);
@@ -52,7 +67,8 @@ export async function demoDataTrail(): Promise<DataTrail | null> {
 	const rand = rng(20261215);
 	const today = stamp || Date.now();
 	const collector = new DataTrailCollector();
-	const records: Record<string, unknown>[] = [];
+	let records: Record<string, unknown>[] = [];
+	let sliceStart = performance.now();
 	let prevEnd = 0;
 	let prevSkipped = false;
 	let sessionShuffle = true;
@@ -142,8 +158,15 @@ export async function demoDataTrail(): Promise<DataTrail | null> {
 		});
 		prevEnd = r.endedAt;
 		prevSkipped = skipped;
+		if (records.length === BATCH) {
+			collector.add(records);
+			records = [];
+			if (performance.now() - sliceStart > SLICE_MS) {
+				await breathe();
+				sliceStart = performance.now();
+			}
+		}
 	}
 	collector.add(records);
-	cache = { trail: collector.finish(today), builtFor: stamp };
-	return cache.trail;
+	return collector.finish(today);
 }

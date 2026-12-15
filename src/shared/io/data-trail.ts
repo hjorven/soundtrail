@@ -233,10 +233,11 @@ const title = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 
 // Spotify joins words with underscores ("sony_tv", "android_auto"), and "_"
 // counts as a letter for \b, so the short words are matched between
-// non-letters instead.
-const CONSOLE = /playstation|xbox|(?<![a-z])ps[345](?![a-z])/;
-const TV = /tizen|webos|roku|(?<![a-z])tv(?![a-z])/;
-const CAR = /carplay|tesla|polestar|(?<![a-z])(?:car|auto|bmw|volvo)(?![a-z])/;
+// non-letters instead. No lookbehind: Safari before 16.4 can't read one, and
+// a pattern it can't read stops the whole app from loading.
+const CONSOLE = /playstation|xbox|(?:^|[^a-z])ps[345](?![a-z])/;
+const TV = /tizen|webos|roku|(?:^|[^a-z])tv(?![a-z])/;
+const CAR = /carplay|tesla|polestar|(?:^|[^a-z])(?:car|auto|bmw|volvo)(?![a-z])/;
 
 /**
  * Reads Spotify's platform value. It comes in two styles: a bare word

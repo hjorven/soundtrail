@@ -372,7 +372,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 	<div class="wrap cover-grid">
 		<svg class="cover-mark" style="--m-bg:var(--mint);--m-fg:var(--night)" role="img" aria-label="Soundtrail mark"><use href="#mark"/></svg>
 		<div>
-			<span class="eyebrow">Brand book · v3 · November 2026</span>
+			<span class="eyebrow">Brand book · v4 · December 2026</span>
 			<h1>soundtrail</h1>
 			<p class="cover-lead">Your listening, traced. A browser app that shows where your music has taken you: top artists, tracks, genres and the hours you spend with them.</p>
 			<div class="cover-meta">
@@ -623,6 +623,14 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 					<div><small>Say</small>Added 1,204 plays. 37 were already there.</div>
 					<div class="no"><small>Not</small>Import completed successfully.</div>
 				</div>
+				<div class="say">
+					<div><small>Say</small>12 details kept for one play of 2 min 41 s.</div>
+					<div class="no"><small>Not</small>Each stream generates 12 metadata attributes.</div>
+				</div>
+				<div class="say">
+					<div><small>Say</small>Spotify's file has the whole address. Soundtrail cut it before keeping anything.</div>
+					<div class="no"><small>Not</small>Spotify is spying on you! Your IP address is exposed.</div>
+				</div>
 			</div>
 		</div>
 	</section>
@@ -642,6 +650,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 						<tr><td>Colour</td><td><span class="dot" style="background:var(--mint)"></span>Mint <code>#2CE5A0</code></td><td><span class="dot" style="background:#1ed760"></span>Spotify green <code>#1ED760</code></td></tr>
 						<tr><td>Name</td><td>"Soundtrail", "open in Spotify"</td><td>"Spotify Stats", "Spotify Wrapped", Spotify in our name</td></tr>
 						<tr><td>Links</td><td>Tracks and artists open on open.spotify.com</td><td>Pretend to play music in the app</td></tr>
+						<tr><td>Your data</td><td>Show what stands in your own export, under Spotify's field names, and say that it is your file</td><td>Guess what Spotify does with it, look an address up, or call it spying</td></tr>
 						<tr><td>Credit</td><td>"Built on Listening Stats by Xndr (MIT)" with links on the welcome screen, in every footer and the README, plus "Not affiliated with Spotify."</td><td>Hide where the code comes from or drop Xndr's name</td></tr>
 					</tbody>
 				</table>
@@ -660,7 +669,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 				<table class="compare decisions">
 					<thead><tr><th scope="col">Element</th><th scope="col">Decision</th><th scope="col">Why</th></tr></thead>
 					<tbody>
-						<tr><td>Page names</td><td>Home, Tracks, Artists, Albums, Genres, Listening times, History, Sources. The same word in the sidebar, the phone tab bar and the tab title.</td><td>One thing, one name. The period already says "top", so "Top tracks" repeats it.</td></tr>
+						<tr><td>Page names</td><td>Home, Your year, Tracks, Artists, Albums, Genres, Listening times, History, Compare, Data trail, Share, Sources. The same word in the sidebar, the phone tab bar and the tab title.</td><td>One thing, one name. The period already says "top", so "Top tracks" repeats it.</td></tr>
 						<tr><td>Source switch</td><td>Top right, "Source stats.fm ⌄". The chevron points down; the menu drops down and aligns to the button's right edge. On phones it rises as a sheet from the bottom.</td><td>It's a choice, so it looks like one. A trigger at the right edge opens into the page, not past the window. Phones are used with the thumb.</td></tr>
 						<tr><td>"Manage ›" in Sources</td><td>A chevron pointing right, not a plus.</td><td>It goes to another page. A plus would promise "add here".</td></tr>
 						<tr><td>Period chips</td><td>A radio group shaped as chips. The chosen one is Mint with a ✓. On phones the row runs to the screen edge and keeps the chosen chip in view.</td><td>Mint means "this one". A row cut at the edge reads as scrollable.</td></tr>
@@ -680,8 +689,15 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 						<tr><td>Focus</td><td>Every control shows a 2 px Mint ring when reached by keyboard.</td><td>If you can't see where you are, you can't use the page without a mouse.</td></tr>
 						<tr><td>Numbers</td><td>Formatted in the UI language: 1,660 and 3 hr 12 min in English, 1.660 and 3 Std. 12 Min. in German.</td><td>The UI is English or German (browser language, or the Language option). A German 1.660 inside English text reads as one point six six, so numbers always follow the text around them.</td></tr>
 						<tr><td>Connect screen</td><td>Pick the source first (radio chips: ListenBrainz, stats.fm, Spotify export, Last.fm), then only that source's fields appear. Each typed letter lights a dot of the logo's trail; connecting draws the line home to the ring.</td><td>Four forms stacked down a page make you read all of them to find yours. The order puts free sources that keep up on their own first and Last.fm, which now needs Pro, last. The trail explains the logo while you wait.</td></tr>
-						<tr><td>Play</td><td>Genres: drops of ink you drag together to add their shares. Artists: your top ten in orbit around "you". Stat numbers roll when the period changes; bars rise once and wobble on hover; the calendar soaks in from your biggest day.</td><td>Each one says something about the data (a sum, a distance, a change, a peak), so it isn't decoration. One per page keeps it from becoming noise; the period trail, trail cursor, year trail and share card from the concept page were left out for that reason.</td></tr>
+						<tr><td>Play</td><td>Genres: drops of ink you drag together to add their shares. Artists: your top ten in orbit around "you". Stat numbers roll when the period changes; bars rise once and wobble on hover; the calendar soaks in from your biggest day. Data trail: one play prints field by field down a trail of dots.</td><td>Each one says something about the data (a sum, a distance, a change, a peak, a record), so it isn't decoration. One per page keeps it from becoming noise; the period trail, trail cursor, year trail and share card from the concept page were left out for that reason.</td></tr>
 						<tr><td>Phone tab bar</td><td>Home, Tracks, Artists, More. "More" opens a modal sheet with the other pages; its label never changes.</td><td>Four targets fit a thumb's reach; every page stays reachable; a label that changes is hard to find again.</td></tr>
+						<tr><td>Data trail: name</td><td>The page about what Spotify's export keeps besides the song is called "Data trail". "What Spotify knows about you" stands small above the title and is not the name.</td><td>It's our name turned around: Soundtrail draws the trail of your music, this page the one you left while listening. Spotify stays out of our names.</td></tr>
+						<tr><td>Data trail: one play</td><td>One entry of the file, printed field by field as a trail of dots that ends in the Mint ring, "Filed under: your account". Spotify's field name stands next to each line, and the number of details beside the list in Hero type.</td><td>One real play says more than a total. The field names show it is the file talking, not Soundtrail guessing. The ring is the logo's "here": everything in the entry leads to you.</td></tr>
+						<tr><td>Data trail: addresses</td><td>IP addresses are cut before anything is saved and shown cut: the first two numbers or groups, dots over the rest. Never looked up, never shown whole.</td><td>Enough to recognise your own networks, too little to find you. A page about what is kept on you must not keep it too.</td></tr>
+						<tr><td>Data trail: private</td><td>Plays from private sessions are counted. Their titles appear only after "Show what you played most in them".</td><td>That they were logged is the point. What they were was private on purpose, so you decide when it is on the screen.</td></tr>
+						<tr><td>Data trail: codes</td><td>Charts say why a play started or ended in our words ("You pressed next"). "Show as table" adds Spotify's code (<code>fwdbtn</code>).</td><td>A code means nothing to most people, but the wording is our reading of it. The original stays one click away.</td></tr>
+						<tr><td>Data trail: devices</td><td>One lane per device on a shared time axis, rounded at both ends, #1 by plays in Mint.</td><td>A new phone shows as one lane ending and the next beginning. Both ends of a lane are values, so both are free ends. Mint is #1, as in every list.</td></tr>
+						<tr><td>Data trail: left out</td><td>No period chips and no share card.</td><td>The point is the whole file, not a period. And it isn't something to post.</td></tr>
 					</tbody>
 				</table>
 			</div>
@@ -731,7 +747,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 
 <footer>
 	<div class="wrap" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap">
-		<span>Soundtrail brand book · v3</span>
+		<span>Soundtrail brand book · v4</span>
 		<span>Built on the data layer of Listening Stats by Xndr (MIT). Not affiliated with Spotify.</span>
 	</div>
 </footer>

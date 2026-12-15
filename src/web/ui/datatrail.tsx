@@ -45,8 +45,18 @@ const stampFmt = new Intl.DateTimeFormat(LOCALE, {
 	second: "2-digit",
 });
 const day = (ts: number) => dayFmt.format(ts);
-const days = (from: number, to: number) => dayFmt.formatRange(from, to);
-const months = (from: number, to: number) => monthFmt.formatRange(from, to);
+/** "Oct 15 – 24, 2026" where the browser can write a range, both dates in full where it can't. */
+function range(fmt: Intl.DateTimeFormat, from: number, to: number): string {
+	try {
+		return fmt.formatRange(from, to);
+	} catch {
+		const a = fmt.format(from);
+		const b = fmt.format(to);
+		return a === b ? a : `${a} – ${b}`;
+	}
+}
+const days = (from: number, to: number) => range(dayFmt, from, to);
+const months = (from: number, to: number) => range(monthFmt, from, to);
 
 let regions: Intl.DisplayNames | undefined;
 try {
