@@ -114,10 +114,12 @@ export function ArtistView({ name }: { name: string }) {
 						<h2 className="artist-h2">{t("Their tracks in your top 100")}</h2>
 						{theirTracks.length ? (
 							<ol className="artist-tracks">
-								{theirTracks.map((t) => (
-									<li key={t.uri}>
-										<span className="artist-track-name">{t.name}</span>
-										{t.count !== undefined && <span className="muted small">{num(t.count)} plays</span>}
+								{theirTracks.map((tr) => (
+									<li key={tr.uri}>
+										<span className="artist-track-name">{tr.name}</span>
+										{tr.count !== undefined && (
+											<span className="muted small">{tn(tr.count, "{n} play", "{n} plays", num(tr.count))}</span>
+										)}
 									</li>
 								))}
 							</ol>
@@ -173,13 +175,11 @@ function AllTime({ d }: { d: ArtistDetail }) {
 				<section className="shelf">
 					<h2 className="artist-h2">{t("Most played, all time")}</h2>
 					<ol className="artist-tracks">
-						{d.tracks.map((t) => (
-							<li key={t.uri + t.name}>
-								<Art src={t.image} name={t.name} />
-								<span className="artist-track-name">{t.name}</span>
-								<span className="muted small">
-									{num(t.count)} {t.count === 1 ? "play" : "plays"}
-								</span>
+						{d.tracks.map((tr) => (
+							<li key={tr.uri + tr.name}>
+								<Art src={tr.image} name={tr.name} />
+								<span className="artist-track-name">{tr.name}</span>
+								<span className="muted small">{tn(tr.count, "{n} play", "{n} plays", num(tr.count))}</span>
 							</li>
 						))}
 					</ol>
