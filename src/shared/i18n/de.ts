@@ -497,6 +497,7 @@ export const DE: Record<string, string> = {
 		"Die Linie ist dein gewählter Zeitraum, die Punkte sind die Wochen drumherum.",
 	"The lookup didn't finish. Try again later.": "Das Nachschlagen wurde nicht fertig. Versuch es später nochmal.",
 	"The networks you used most": "Deine meistgenutzten Netze",
+	"The newer kind (IPv6)": "Die neuere Art (IPv6)",
 	"The oldest {n} days aren't loaded from Last.fm.": "Die ältesten {n} Tage sind nicht von Last.fm geladen.",
 	"The ones you kept coming back to": "Zu denen du immer wieder zurückkamst",
 	"The server took too long to answer.": "Der Server hat zu lange gebraucht.",

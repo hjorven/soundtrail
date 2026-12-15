@@ -399,6 +399,7 @@ function Journeys({ trail }: { trail: DataTrail }) {
 	if (!trail.home || list.length === 0) return null;
 	const short = 5;
 	const shown = all ? list : list.slice(0, short);
+	// One step per country, and no more than 16 steps of delay: a long journey must not stretch the entrance.
 	let dot = 0;
 	const line = (j: TrailJourney) => {
 		const names = j.stops.map(countryName);
@@ -406,7 +407,7 @@ function Journeys({ trail }: { trail: DataTrail }) {
 			<li key={j.from} className="dt-journey">
 				<span className="dt-stops">
 					{names.map((name, n) => (
-						<span key={name} className="dt-stop" style={{ "--i": dot++ } as CSSProperties}>
+						<span key={name} className="dt-stop" style={{ "--i": Math.min(dot++, 16) } as CSSProperties}>
 							{n > 0 && <span className="dt-leg" aria-hidden="true" />}
 							<span className="dt-dot" aria-hidden="true" />
 							{name}
@@ -462,38 +463,45 @@ function Addresses({ trail }: { trail: DataTrail }) {
 				`${num(n.plays)} · ${tn(n.addresses, "{n} address", "{n} addresses", num(n.addresses))} · ${months(n.first, n.last)}`,
 			])}
 		>
-			<dl className="dt-facts">
-				<div>
-					<dt>{t("Address changed")}</dt>
-					<dd>{tn(ip.changes, "{n} time", "{n} times", num(ip.changes))}</dd>
-					<dd className="dt-fact-sub">{t("from one play to the next")}</dd>
+			{/* The chart with its facts beside it, as on the calendar. */}
+			<div className="cal-layout">
+				<div className="dt-chart">
+					<h3 className="dt-sub">{t("The networks you used most")}</h3>
+					<NamedBars
+						items={ip.networks.slice(0, 8).map((n) => ({
+							key: n.prefix,
+							label: maskIp(n.prefix, n.v6),
+							value: n.plays,
+							text: num(n.plays),
+							tip: `${maskIp(n.prefix, n.v6)}: ${plays(n.plays)}, ${tn(n.addresses, "{n} address", "{n} addresses", num(n.addresses))}, ${months(n.first, n.last)}`,
+						}))}
+					/>
+					<p className="note">
+						{t(
+							"An IP address tells a service which provider you are with and roughly where you are. The network you used most is probably home. Soundtrail never looks an address up.",
+						)}
+					</p>
 				</div>
-				<div>
-					<dt>{t("Networks")}</dt>
-					<dd>{num(ip.networkCount)}</dd>
-					<dd className="dt-fact-sub">{t("such as home, work or mobile data")}</dd>
-				</div>
-				<div>
-					<dt>IPv6</dt>
-					<dd>{percent(ip.v6, ip.distinct)}</dd>
-					<dd className="dt-fact-sub">{t("of the addresses")}</dd>
-				</div>
-			</dl>
-			<h3 className="dt-sub">{t("The networks you used most")}</h3>
-			<NamedBars
-				items={ip.networks.slice(0, 8).map((n) => ({
-					key: n.prefix,
-					label: maskIp(n.prefix, n.v6),
-					value: n.plays,
-					text: num(n.plays),
-					tip: `${maskIp(n.prefix, n.v6)}: ${plays(n.plays)}, ${tn(n.addresses, "{n} address", "{n} addresses", num(n.addresses))}, ${months(n.first, n.last)}`,
-				}))}
-			/>
-			<p className="note">
-				{t(
-					"An IP address tells a service which provider you are with and roughly where you are. The network you used most is probably home. Soundtrail never looks an address up.",
-				)}
-			</p>
+				<dl className="cal-facts">
+					<div>
+						<dt>{t("Address changed")}</dt>
+						<dd>{tn(ip.changes, "{n} time", "{n} times", num(ip.changes))}</dd>
+						<dd className="cal-fact-sub">{t("from one play to the next")}</dd>
+					</div>
+					<div>
+						<dt>{t("Networks")}</dt>
+						<dd>{num(ip.networkCount)}</dd>
+						<dd className="cal-fact-sub">{t("such as home, work or mobile data")}</dd>
+					</div>
+					{ip.v6 > 0 && (
+						<div>
+							<dt>{t("The newer kind (IPv6)")}</dt>
+							<dd>{percent(ip.v6, ip.distinct)}</dd>
+							<dd className="cal-fact-sub">{t("of the addresses")}</dd>
+						</div>
+					)}
+				</dl>
+			</div>
 		</ChartFigure>
 	);
 }
@@ -501,13 +509,14 @@ function Addresses({ trail }: { trail: DataTrail }) {
 /**
  * Devices as lanes on one time axis: each bar runs from the first to the
  * last play Spotify logged on that device, so a new phone shows as one lane
- * ending and the next beginning. Mint marks the device of the latest play.
+ * ending and the next beginning. Both ends of a bar are values, so both are
+ * rounded. Mint marks #1, the device with the most plays, as in every other
+ * chart and list; the lanes are in that order.
  */
 function Devices({ trail }: { trail: DataTrail }) {
 	const list = trail.devices;
 	if (list.length === 0) return null;
 	const span = Math.max(1, trail.last - trail.first);
-	const latest = list.reduce((a, d) => (d.last > a.last ? d : a), list[0]);
 	const named = list.filter((d) => d.model && d.family !== "other");
 	// A tick where a year starts, at most six, and none so close to the first label that they'd touch.
 	const firstYear = new Date(trail.first).getFullYear();
@@ -541,8 +550,8 @@ function Devices({ trail }: { trail: DataTrail }) {
 							</span>
 							<span className="dt-lane-track">
 								<span
-									className={`dt-span${d === latest ? " is-peak" : ""}`}
-									style={{ marginLeft: `${left}%`, width: `${width}%`, "--i": i } as CSSProperties}
+									className={`dt-span${i === 0 ? " is-peak" : ""}`}
+									style={{ marginLeft: `${left}%`, width: `${width}%`, "--i": Math.min(i, 18) } as CSSProperties}
 								/>
 							</span>
 							<span className="dt-lane-value">{num(d.plays)}</span>
@@ -882,11 +891,13 @@ export function DataTrailView() {
 									sub={tn(trail.ips.changes, "changed {n} time", "changed {n} times", num(trail.ips.changes))}
 								/>
 							)}
-							<Tile
-								label={t("Devices")}
-								value={num(trail.deviceCount)}
-								sub={named > 0 ? tn(named, "{n} named by model", "{n} named by model", num(named)) : undefined}
-							/>
+							{trail.deviceCount > 0 && (
+								<Tile
+									label={t("Devices")}
+									value={num(trail.deviceCount)}
+									sub={named > 0 ? tn(named, "{n} named by model", "{n} named by model", num(named)) : undefined}
+								/>
+							)}
 							{trail.countries.length > 0 && (
 								<Tile
 									label={t("Countries")}

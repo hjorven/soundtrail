@@ -642,7 +642,8 @@ export class DataTrailCollector {
 			fields: [...this.fields.entries()].map(([name, filled]) => ({ name, filled })),
 			kinds: this.kinds,
 			devices: kept.map((d) => d.device),
-			deviceCount: deviceList.length,
+			// Entries without a platform get a lane of their own, but that lane is no device.
+			deviceCount: deviceList.filter((d) => d.device.family !== "unknown").length,
 			home,
 			countries,
 			journeys: journeys.slice(0, MAX_JOURNEYS),
