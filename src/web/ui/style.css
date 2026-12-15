@@ -514,7 +514,6 @@ fieldset {
 	gap: 16px;
 	margin: 8px 0 16px;
 	padding: 12px 12px 12px 16px;
-	border-left: 3px solid var(--accent);
 	border-radius: var(--radius);
 	background: var(--elev);
 }
@@ -1942,13 +1941,11 @@ figure.chart {
 	font-size: 0.875rem;
 	font-weight: 700;
 }
-/* Error: a bar at the left edge plus the message, so it's not colour alone. */
-.field.has-error {
-	padding-left: 12px;
-	border-left: 3px solid var(--danger);
-}
+/* Error: the message in words above the field and a thicker border on it, so it's not colour alone. */
 .field.has-error input {
-	border-color: var(--danger);
+	/* One pixel less padding for the pixel more border: the typed text stays where it was. */
+	padding: 0 13px;
+	border: 2px solid var(--danger);
 }
 .field input:focus-visible {
 	border-color: var(--accent);
@@ -2095,6 +2092,11 @@ dialog.sheet::backdrop {
 	.badge {
 		min-height: 44px;
 	}
+	/* A chip that only says "3" would be narrower than a fingertip. */
+	.choice-face {
+		min-width: 44px;
+		justify-content: center;
+	}
 	.choice.is-segmented .choice-face {
 		min-height: 40px;
 	}
@@ -2105,8 +2107,13 @@ dialog.sheet::backdrop {
 	.text-link,
 	.shelf-more,
 	.chart-toggle,
-	.footer-code {
+	.footer-code,
+	.back-link {
 		min-height: 44px;
+	}
+	/* The taller link brings its own space; the gap to the title stays as it was. */
+	.back-link {
+		margin-bottom: 4px;
 	}
 }
 
@@ -2727,7 +2734,6 @@ dialog.sheet::backdrop {
 .beta-note {
 	margin: 32px var(--gutter) 0;
 	padding: 12px 16px;
-	border-left: 3px solid var(--accent);
 	border-radius: var(--radius);
 	background: var(--elev);
 	color: var(--sub);

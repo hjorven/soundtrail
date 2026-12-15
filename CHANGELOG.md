@@ -5,7 +5,12 @@
 ### New
 - **Data trail:** a page for what else Spotify's export keeps with every play: the device, the country, the IP address, why the play started and stopped, shuffle, offline and private session. It shows one entry line by line, then devices over time, countries, stays away from home, networks and reasons. The file is read in the browser as before. Only totals are saved, addresses are cut before saving, and "Delete Spotify export" removes them again. An export you imported earlier needs to be imported once more ([#18](https://github.com/hjorven/soundtrail/pull/18)).
 
+### Changed
+- Notices (sample data, the beta note, the year recap) are plain panels now, without the Mint stripe down the side. A form error shows as a thicker Ember border on the field instead of a bar beside it.
+
 ### Fixed
+- The artist page said "plays" in English in the German version.
+- On phones, the "Artists" back link and the narrow number chips on Share are now big enough to tap (44 px).
 - soundtrail.jorven.de could not reach any source: its Content-Security-Policy blocked requests to stats.fm, Last.fm and ListenBrainz and hid every cover ([#5](https://github.com/hjorven/soundtrail/pull/5)).
 
 ## v0.1.0-beta.1 (1 December 2026)
