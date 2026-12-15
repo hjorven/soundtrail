@@ -20,9 +20,10 @@ import { readListenBrainzConfig } from "../../shared/providers/listenbrainz/clie
 import { isConnected } from "../../shared/providers/registry";
 import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import type { ProviderId } from "../../shared/settings/registry";
+import { clearDataTrail } from "../../shared/storage/data-trail";
 import { clearPlayEvents, countPlayEvents } from "../../shared/storage/play-events";
 import { wipeEverything } from "../../shared/storage/wipe";
-import { Busy, Choice, num, Progress, SrOnly } from "./components";
+import { Busy, Choice, Icon, num, Progress, SrOnly } from "./components";
 import { errorText, refreshAll } from "./data";
 import { Roll, setMotionPref, useLite, useMotionPref } from "./fx";
 import { canPlaySound, setSoundPref, useSoundPref } from "./sound";
@@ -446,6 +447,8 @@ export function useImport(onChange?: () => void) {
 	const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 	// How many plays the last import added: the success moment counts up to it.
 	const [added, setAdded] = useState(0);
+	// The last import was a Spotify export, so the Data trail page has something to show.
+	const [trail, setTrail] = useState(false);
 	const { setProvider, providerId } = useApp();
 	const [genres] = useSetting("genresViaStatsFm");
 	/** Plays added, or undefined when nothing was imported. */
@@ -454,9 +457,11 @@ export function useImport(onChange?: () => void) {
 		setBusy(true);
 		setMsg(null);
 		setAdded(0);
+		setTrail(false);
 		try {
 			const r = await importFile(file);
-			if (r.imported === 0 && r.duplicates === 0) {
+			setTrail(r.trail);
+			if (r.imported === 0 && r.duplicates === 0 && !r.trail) {
 				setMsg({
 					ok: false,
 					text: t("No plays found in {file}. Pick the zip from Spotify or a backup file.", { file: file.name }),
@@ -485,7 +490,7 @@ export function useImport(onChange?: () => void) {
 			setBusy(false);
 		}
 	};
-	return { busy, msg, added, pick };
+	return { busy, msg, added, trail, pick };
 }
 
 /**
@@ -533,7 +538,7 @@ export function ImportDone({ n, trail = true }: { n: number; trail?: boolean }) 
 function ImportCard({ count, onChange, focus }: { count: number | null; onChange: () => void; focus?: boolean }) {
 	const input = useRef<HTMLInputElement>(null);
 	const [over, setOver] = useState(false);
-	const { busy, msg, added, pick: pickFile } = useImport(onChange);
+	const { busy, msg, added, trail, pick: pickFile } = useImport(onChange);
 	const pick = async (file: File | undefined) => {
 		await pickFile(file);
 		if (input.current) input.current.value = "";
@@ -596,6 +601,13 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 			<p className={msg ? `note ${msg.ok ? "is-ok" : "is-error"}` : "sr-only"} role="status">
 				{msg?.text}
 			</p>
+			{/* The same file holds more than plays; say where to see it. */}
+			{msg?.ok && trail && (
+				<a className="text-link" href="#/datatrail">
+					{t("See what else Spotify kept with every play")}
+					<Icon name="chevron" size={16} />
+				</a>
+			)}
 		</Card>
 	);
 }
@@ -769,7 +781,9 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 				<div className="source-row">
 					<span>
 						{t("Delete Spotify export")}
-						<span className="muted small block">{t("Removes imported plays. Connected accounts stay.")}</span>
+						<span className="muted small block">
+							{t("Removes imported plays and the data trail. Connected accounts stay.")}
+						</span>
 					</span>
 					<ConfirmButton
 						label={t("Delete")}
@@ -777,6 +791,7 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 						disabled={!count}
 						onConfirm={async () => {
 							await clearPlayEvents();
+							await clearDataTrail();
 							refreshAll();
 							onChange();
 							setMsg(t("Imported plays deleted."));

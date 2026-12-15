@@ -22,6 +22,7 @@ import { CompareView } from "./compare";
 import { Choice, Icon, type IconName, Lockup, SrOnly } from "./components";
 import { Connect } from "./connect";
 import { DATA_CHANGED, useAnyBusy, useLiveRefresh } from "./data";
+import { DataTrailView } from "./datatrail";
 import { haptic, isLite, probeFrames, useMotion } from "./fx";
 import { ShareView } from "./share";
 import { SourcesView, usePlayCount } from "./sources";
@@ -40,10 +41,14 @@ const PAGES = {
 	compare: { label: t("Compare"), icon: "compare" },
 	times: { label: t("Listening times"), icon: "rhythm" },
 	history: { label: t("History"), icon: "history" },
+	datatrail: { label: t("Data trail"), icon: "datatrail" },
 	share: { label: t("Share"), icon: "share" },
 	sources: { label: t("Sources"), icon: "sources" },
 } satisfies Record<string, { label: string; icon: IconName }>;
 type Page = keyof typeof PAGES;
+
+/** Pages that show the same thing whatever the period: no period chips, no period in the link or the tab title. */
+const NO_PERIOD = new Set<Page>(["sources", "history", "year", "datatrail"]);
 
 interface Route {
 	page: Page;
@@ -160,7 +165,7 @@ function SourceList({ count }: { count: number | null }) {
 	);
 }
 
-const NAV: Page[] = ["", "year", "tracks", "artists", "albums", "genres", "times", "history", "compare"];
+const NAV: Page[] = ["", "year", "tracks", "artists", "albums", "genres", "times", "history", "compare", "datatrail"];
 
 /**
  * All pages stay in the navigation for every source (Apple: don't hide tabs
@@ -397,6 +402,8 @@ function PageView({ route, connected }: { route: Route; connected: boolean }) {
 			return <ShareView />;
 		case "year":
 			return <YearView />;
+		case "datatrail":
+			return <DataTrailView />;
 		case "sources":
 			return <SourcesView focus={route.params.get("add") ?? undefined} />;
 		default:
@@ -502,7 +509,7 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 	const welcome =
 		route.page !== "sources" && route.page !== "compare" && count !== null && (!hasAnySource(count) || holding);
 	// Pages that don't depend on the period (Sources, History) hide the period bar.
-	const showBar = !welcome && route.page !== "sources" && route.page !== "history" && route.page !== "year";
+	const showBar = !welcome && !NO_PERIOD.has(route.page);
 	return (
 		<main ref={ref} id="main" className="panel main" tabIndex={-1}>
 			<LoadBar />
@@ -552,7 +559,7 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 function BottomNav({ route }: { route: Route }) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const main: Page[] = ["", "tracks", "artists"];
-	const rest: Page[] = ["year", "compare", "albums", "genres", "times", "history", "share", "sources"];
+	const rest: Page[] = ["year", "compare", "albums", "genres", "times", "history", "datatrail", "share", "sources"];
 	const inRest = rest.includes(route.page);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: close the sheet after navigating
 	useEffect(() => dialog.current?.close(), [route.page]);
@@ -651,17 +658,14 @@ function Shell() {
 		if (linked && linked !== periodId && (provider.periods as string[]).includes(linked)) setPeriod(linked as PeriodId);
 	}, [route, provider.id]);
 	useEffect(() => {
-		if (route.page === "sources" || route.page === "history" || route.page === "year") return;
+		if (NO_PERIOD.has(route.page)) return;
 		if (new URLSearchParams(location.hash.split("?")[1] ?? "").get("period") !== periodId) writePeriodToUrl(periodId);
 	}, [route, periodId]);
 	// Browser tab: the specific part first, the site last (WCAG G88).
 	useEffect(() => {
 		const page = PAGES[route.page].label;
 		const genre = route.params.get("genre");
-		const period =
-			route.page === "sources" || route.page === "history" || route.page === "year"
-				? ""
-				: ` – ${PERIOD_LABELS[periodId]}`;
+		const period = NO_PERIOD.has(route.page) ? "" : ` – ${PERIOD_LABELS[periodId]}`;
 		const artist = route.page === "artist" ? route.params.get("name") : null;
 		document.title = artist
 			? `${artist} · ${BRAND.name}`

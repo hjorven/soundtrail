@@ -30,3 +30,10 @@ export async function v3Put(store: V3Store, value: unknown, key?: IDBValidKey): 
 	tx.objectStore(store).put(value, key);
 	await txDone(tx);
 }
+
+export async function v3Delete(store: V3Store, key: IDBValidKey): Promise<void> {
+	const db = await getV3Db();
+	const tx = db.transaction(store, "readwrite");
+	tx.objectStore(store).delete(key);
+	await txDone(tx);
+}

@@ -171,6 +171,8 @@ const ICONS = {
 	compare: "M3 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0ZM9 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0Z",
 	// Your year: the logo's trail, ending in a ring.
 	year: "M20 4h-9a4 4 0 0 0 0 8h3a4 4 0 0 1 0 8H9M4.5 20a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z",
+	// Data trail: an eye, for what someone else sees of you.
+	datatrail: "M3 12c2.4-4 5.4-6 9-6s6.6 2 9 6c-2.4 4-5.4 6-9 6s-6.6-2-9-6ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
 } as const;
 
 export type IconName = keyof typeof ICONS;

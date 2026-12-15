@@ -3948,3 +3948,478 @@ h1:focus {
 		transform-origin: center;
 	}
 }
+
+/* ---------------- Data trail ---------------- */
+
+/* What Spotify's export holds besides the song. Same surfaces and marks as
+   the rest: Raised panels, 14 px bars, Mint for "this one" only. */
+.dt-lead {
+	max-width: 64ch;
+	margin: 0 0 4px;
+	color: var(--sub);
+	font-size: 1.0625rem;
+	line-height: 1.5;
+}
+.data-trail code {
+	font-family: inherit;
+	font-variant-numeric: tabular-nums;
+}
+.data-trail > .two-col {
+	margin-top: 8px;
+}
+.data-trail > .panel,
+.data-trail .two-col > .panel {
+	margin-bottom: 0;
+}
+.panel .dt-sub {
+	margin: 22px 0 10px;
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+.dt-by {
+	color: var(--sub);
+	font-weight: 500;
+}
+.dt-foot {
+	margin: 16px 0 0;
+}
+
+/* One play: the entry as a trail. A dot per field, the Mint ring where they lead. */
+.dt-play .panel-aside {
+	/* "Entry 3 of 12" stays on one line; the heading wraps instead. */
+	white-space: nowrap;
+}
+.dt-entry-body {
+	display: grid;
+	grid-template-columns: minmax(0, 760px) minmax(180px, 1fr);
+	align-items: center;
+	gap: 16px 40px;
+}
+.dt-lines {
+	display: grid;
+	margin: 0;
+}
+/* The card in one line: a hero-size count and what it counts. */
+.dt-sum {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	max-width: 15rem;
+}
+.dt-sum-n {
+	font-size: clamp(3.5rem, 7vw, 5.5rem);
+	font-weight: 900;
+	letter-spacing: -0.045em;
+	line-height: 0.95;
+	font-variant-numeric: tabular-nums;
+}
+.dt-sum-text {
+	color: var(--sub);
+	font-weight: 600;
+	line-height: 1.35;
+}
+.dt-line {
+	display: grid;
+	grid-template-columns: 14px minmax(9rem, 15rem) minmax(0, 1fr);
+	align-items: baseline;
+	column-gap: 14px;
+	padding: 6px 0;
+}
+.dt-line::before {
+	content: "";
+	align-self: center;
+	justify-self: center;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--bar);
+}
+.dt-line dt {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 0 8px;
+	color: var(--sub);
+	font-size: 0.875rem;
+	font-weight: 700;
+}
+.dt-line dt code {
+	font-size: 0.75rem;
+	font-weight: 500;
+}
+.dt-line dd {
+	margin: 0;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+/* The ring is the logo's "you are here": a Mint ring with the panel showing through. */
+.dt-line.is-you::before {
+	width: 14px;
+	height: 14px;
+	border: 4px solid var(--accent);
+	background: var(--elev);
+}
+.dt-line.is-you dd {
+	font-weight: 800;
+}
+.dt-play-foot {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px 16px;
+	margin-top: 14px;
+}
+.dt-play-foot p {
+	margin: 0;
+}
+
+/* Lying bars with a name in front (countries, networks, reasons). */
+.dt-bars .hbar-row {
+	grid-template-columns: minmax(6rem, 13rem) minmax(0, 1fr) 3.5rem;
+}
+.dt-bars .hbar-label {
+	overflow: hidden;
+	color: var(--text);
+	line-height: 1.2;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Facts beside a chart: a label, a big number, a line under it. */
+.dt-facts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 16px 24px;
+	margin: 0;
+}
+.dt-facts dt {
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+.dt-facts dd {
+	margin: 2px 0 0;
+	font-size: 1.5rem;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+	font-variant-numeric: tabular-nums;
+}
+.dt-facts .dt-fact-sub {
+	margin: 0;
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	letter-spacing: 0;
+}
+
+/* Devices: one lane per device on a shared time axis. */
+.dt-lanes {
+	display: grid;
+	gap: 10px;
+}
+.dt-lane {
+	display: grid;
+	grid-template-columns: minmax(7rem, 15rem) minmax(0, 1fr) 3.5rem;
+	align-items: center;
+	column-gap: 12px;
+}
+.dt-lane-name {
+	min-width: 0;
+	overflow: hidden;
+	font-size: 0.875rem;
+	font-weight: 700;
+	line-height: 1.25;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dt-lane-name small {
+	display: block;
+	overflow: hidden;
+	color: var(--sub);
+	font-size: 0.75rem;
+	font-weight: 500;
+	text-overflow: ellipsis;
+}
+.dt-lane-track {
+	display: flex;
+	height: var(--mark);
+	border-radius: var(--mark-r);
+	background: var(--hover);
+}
+.dt-span {
+	flex: none;
+	min-width: 6px;
+	height: 100%;
+	border-radius: var(--mark-r);
+	background: var(--bar);
+	transform-origin: left;
+}
+.dt-lane:hover .dt-span {
+	background: var(--sub);
+}
+.dt-span.is-peak,
+.dt-lane:hover .dt-span.is-peak {
+	background: var(--accent);
+}
+.dt-lane-value {
+	color: var(--sub);
+	font-size: 0.75rem;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+.dt-lane-ticks {
+	position: relative;
+	height: 1.2em;
+	color: var(--sub);
+	font-size: 0.75rem;
+}
+.dt-lane-ticks > span {
+	position: absolute;
+	top: 0;
+	white-space: nowrap;
+	transform: translateX(-50%);
+}
+.dt-lane-ticks > span.is-first {
+	transform: none;
+}
+
+/* Journeys: a dot per country, three small dots for the way between them. */
+.dt-journeys {
+	display: grid;
+	gap: 14px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.dt-journey {
+	display: grid;
+	gap: 3px;
+}
+.dt-stops {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 0;
+	font-weight: 700;
+}
+.dt-stop {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+.dt-stop.is-more {
+	margin-left: 12px;
+	color: var(--sub);
+	font-size: 0.8125rem;
+}
+.dt-dot {
+	flex: none;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--text);
+}
+.dt-leg {
+	flex: none;
+	width: 4px;
+	height: 4px;
+	margin: 0 22px 0 10px;
+	border-radius: 50%;
+	background: var(--bar);
+	/* Two more dots of the same solid colour, drawn as offsets. */
+	box-shadow:
+		8px 0 0 var(--bar),
+		16px 0 0 var(--bar);
+}
+.dt-journey-meta {
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Tiles inside a Raised panel sit one step down, on Panel. */
+.dt-habits .stats {
+	margin-top: 0;
+}
+.dt-habits .stat {
+	background: var(--panel);
+}
+.dt-habits .stat-sub {
+	white-space: normal;
+}
+.dt-list {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 0.875rem;
+}
+/* display: grid would otherwise win over the hidden attribute. */
+.dt-list[hidden] {
+	display: none;
+}
+.dt-list li {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 7px 0;
+	border-bottom: 1px solid var(--line);
+}
+.dt-list-main {
+	min-width: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.dt-list-value {
+	flex: none;
+	color: var(--sub);
+	font-variant-numeric: tabular-nums;
+}
+.dt-private p {
+	margin: 0;
+	max-width: 64ch;
+}
+
+/* Every field: name, what it holds, how many entries fill it. */
+.dt-table-wrap {
+	overflow-x: auto;
+}
+.dt-table {
+	margin-top: 0;
+}
+.dt-table th[scope="row"] {
+	font-weight: 600;
+}
+.dt-table td.is-text {
+	text-align: left;
+}
+
+/* No trail yet: the import, right on the page. */
+.dt-empty {
+	max-width: 760px;
+}
+.dt-empty p {
+	margin: 0;
+	max-width: 62ch;
+}
+.dt-empty-lead {
+	font-size: 1.125rem;
+	font-weight: 700;
+	line-height: 1.4;
+}
+.dt-empty .drop-zone {
+	justify-self: stretch;
+}
+.dt-empty.is-drop .drop-zone {
+	border-color: var(--accent);
+}
+.dt-empty .progress-wrap {
+	justify-self: stretch;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	/* The entry prints line by line like the receipt, the ring lands last, then the sum rises. */
+	:root[data-motion="on"] .dt-entry.is-wait .dt-line,
+	:root[data-motion="on"] .dt-entry.is-wait .dt-sum {
+		opacity: 0;
+	}
+	:root[data-motion="on"] .dt-entry.is-in .dt-line {
+		animation: dt-print 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+		animation-delay: calc(var(--i) * 120ms);
+	}
+	:root[data-motion="on"] .dt-entry.is-in .dt-line::before {
+		animation: st-pop 0.36s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+		animation-delay: calc(var(--i) * 120ms);
+	}
+	:root[data-motion="on"] .dt-entry.is-in .dt-sum {
+		animation: st-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+		animation-delay: calc(var(--i) * 120ms);
+	}
+	/* Device lanes grow along the time axis, top to bottom. */
+	.fx-wait .dt-span {
+		transform: scaleX(0);
+	}
+	.fx-in .dt-span {
+		animation: fx-grow 0.6s cubic-bezier(0.3, 1.2, 0.5, 1) both;
+		animation-delay: calc(var(--i) * 45ms);
+	}
+	/* Journeys: country after country steps in from the left. */
+	.fx-wait .dt-stop {
+		opacity: 0;
+	}
+	.fx-in .dt-stop {
+		animation: dt-step 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+		animation-delay: calc(var(--i) * 70ms);
+	}
+}
+@keyframes dt-print {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+@keyframes dt-step {
+	from {
+		opacity: 0;
+		transform: translateX(-10px);
+	}
+}
+
+@media (max-width: 900px) {
+	/* The sum moves under the list and lies down. */
+	.dt-entry-body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.dt-sum {
+		grid-template-columns: auto minmax(0, 1fr);
+		align-items: center;
+		gap: 14px;
+		max-width: none;
+	}
+	.dt-sum-n {
+		font-size: 3rem;
+	}
+}
+@media (max-width: 560px) {
+	/* Phones: the name goes above its bar, so neither is cut short. */
+	.dt-line {
+		grid-template-columns: 14px minmax(0, 1fr);
+		row-gap: 1px;
+	}
+	.dt-line dd {
+		grid-column: 2;
+	}
+	.dt-bars {
+		gap: 10px;
+	}
+	.dt-bars .hbar-row {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 4px 10px;
+		height: auto;
+	}
+	.dt-bars .hbar-label {
+		order: 1;
+	}
+	.dt-bars .hbar-value {
+		order: 2;
+	}
+	.dt-bars .hbar-track {
+		order: 3;
+		grid-column: 1 / -1;
+	}
+	.dt-lane {
+		grid-template-columns: minmax(0, 1fr) auto;
+		row-gap: 4px;
+	}
+	.dt-lane-track,
+	.dt-lane-ticks {
+		order: 3;
+		grid-column: 1 / -1;
+	}
+	.dt-lane.is-axis > span:not(.dt-lane-ticks) {
+		display: none;
+	}
+}

@@ -1,0 +1,944 @@
+/**
+ * "Data trail": what Spotify's export says about you besides the music.
+ * Every entry also holds the device, the country, the IP address, why the
+ * play started and why it stopped. The numbers come from data-trail.ts.
+ *
+ * Decisions:
+ * - The name. "Data trail" is what people call the traces they leave, and
+ *   it is the product name turned around: Soundtrail draws the trail of your
+ *   music, this page draws the one you left behind while listening.
+ * - It is the file talking, not Soundtrail guessing. Every number is a count
+ *   of what stands in the export; where a label is our reading of one of
+ *   Spotify's codes, the table next to the chart shows the code itself.
+ * - Private by default. IP addresses are cut before anything is saved and
+ *   shown cut; nothing is looked up; plays from private sessions are counted,
+ *   their titles only appear when you ask for them. No share card.
+ * - One showpiece: a single play, printed field by field as a trail of dots
+ *   that ends in the Mint ring ("this one": you). It plays once and again
+ *   when you ask for another entry. Everything else is a short entrance.
+ * - The page doesn't follow the period chips: the point is the whole file.
+ */
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { useApp } from "../../app/state";
+import { LOCALE, t, tn } from "../../shared/i18n/i18n";
+import type { DataTrail, DeviceFamily, TrailDevice, TrailEntry, TrailJourney } from "../../shared/io/data-trail";
+import { demoDataTrail } from "../../shared/providers/demo/demo-trail";
+import { loadDataTrail } from "../../shared/storage/data-trail";
+import { Busy, ChartFigure, Icon, num, Progress, SrOnly, shortDuration } from "./components";
+import { DATA_CHANGED } from "./data";
+import { Enter, haptic } from "./fx";
+import { pluck } from "./sound";
+import { useImport, usePlayCount } from "./sources";
+import { Tile } from "./views";
+
+/* ---------------- words ---------------- */
+
+const dayFmt = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" });
+const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: "short", year: "numeric" });
+const stampFmt = new Intl.DateTimeFormat(LOCALE, {
+	weekday: "short",
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+	hour: "2-digit",
+	minute: "2-digit",
+	second: "2-digit",
+});
+const day = (ts: number) => dayFmt.format(ts);
+const days = (from: number, to: number) => dayFmt.formatRange(from, to);
+const months = (from: number, to: number) => monthFmt.formatRange(from, to);
+
+let regions: Intl.DisplayNames | undefined;
+try {
+	regions = new Intl.DisplayNames([LOCALE], { type: "region" });
+} catch {
+	// very old browsers: country codes stay codes
+}
+function countryName(code: string): string {
+	try {
+		return regions?.of(code) ?? code;
+	} catch {
+		return code;
+	}
+}
+
+/** A share in whole percent; a share that is there but rounds to nothing says so instead of "0%". */
+function percent(part: number, whole: number): string {
+	const p = whole > 0 ? Math.round((part / whole) * 100) : 0;
+	return p === 0 && part > 0 ? t("under 1%") : t("{n}%", { n: p });
+}
+
+/** "3 min 19 s": an entry holds milliseconds, so the card is exact too. */
+function clock(ms: number): string {
+	const s = Math.round(ms / 1000);
+	return s < 60 ? t("{s} s", { s }) : t("{m} min {s} s", { m: num(Math.floor(s / 60)), s: s % 60 });
+}
+
+/** The address as it is kept: the start stays, the rest is covered. */
+const maskIp = (prefix: string, v6: boolean) => (v6 ? `${prefix}:••••:…` : `${prefix}.•••.•••`);
+
+const FAMILY: Record<DeviceFamily, string> = {
+	android: t("Android device"),
+	ios: t("iPhone or iPad"),
+	windows: t("Windows computer"),
+	mac: t("Mac"),
+	linux: t("Linux computer"),
+	web: t("Web player"),
+	playstation: "PlayStation",
+	xbox: "Xbox",
+	tv: t("TV"),
+	cast: "Chromecast",
+	speaker: t("Speaker"),
+	car: t("Car"),
+	watch: t("Watch"),
+	unknown: t("Not recorded"),
+	other: t("Other device"),
+};
+
+function deviceName(d: TrailDevice): string {
+	return d.model ?? FAMILY[d.family];
+}
+
+function deviceDetail(d: TrailDevice): string {
+	return [d.model ? FAMILY[d.family] : null, d.systems.join(", ")].filter(Boolean).join(" · ");
+}
+
+/** Soundtrail's reading of Spotify's reason codes. An unknown code is shown as it is. */
+const STARTS: Record<string, string> = {
+	trackdone: t("The track before ended"),
+	fwdbtn: t("You pressed next"),
+	backbtn: t("You pressed back"),
+	clickrow: t("You picked it from a list"),
+	playbtn: t("You pressed play"),
+	appload: t("The app started"),
+	remote: t("Another device started it"),
+	trackerror: t("The track before failed"),
+	uriopen: t("You opened a link"),
+	"switched-to-video": t("You switched to the video"),
+	"switched-to-audio": t("You switched to audio"),
+	unknown: t("Not recorded"),
+};
+const ENDS: Record<string, string> = {
+	trackdone: t("It played to the end"),
+	fwdbtn: t("You pressed next"),
+	backbtn: t("You pressed back"),
+	endplay: t("Playback stopped"),
+	logout: t("The session ended"),
+	"unexpected-exit": t("The app quit unexpectedly"),
+	"unexpected-exit-while-paused": t("The app quit while paused"),
+	remote: t("Another device took over"),
+	trackerror: t("Playback failed"),
+	clickrow: t("You picked another track"),
+	"switched-to-video": t("You switched to the video"),
+	"switched-to-audio": t("You switched to audio"),
+	unknown: t("Not recorded"),
+};
+
+/** What each field holds, after Spotify's own read-me file. */
+const FIELDS: Record<string, string> = {
+	ts: t("When the play stopped"),
+	username: t("Your Spotify username"),
+	platform: t("The device or system it played on"),
+	ms_played: t("How long it played, in milliseconds"),
+	conn_country: t("The country you were connected from"),
+	ip_addr: t("The IP address you were connected from"),
+	ip_addr_decrypted: t("The IP address you were connected from"),
+	user_agent_decrypted: t("The browser or app that played it"),
+	master_metadata_track_name: t("Track"),
+	master_metadata_album_artist_name: t("Artist"),
+	master_metadata_album_album_name: t("Album"),
+	spotify_track_uri: t("Spotify's id for the track"),
+	episode_name: t("Podcast episode"),
+	episode_show_name: t("Podcast show"),
+	spotify_episode_uri: t("Spotify's id for the episode"),
+	audiobook_title: t("Audiobook"),
+	audiobook_uri: t("Spotify's id for the audiobook"),
+	audiobook_chapter_uri: t("Spotify's id for the chapter"),
+	audiobook_chapter_title: t("Audiobook chapter"),
+	reason_start: t("Why the play started"),
+	reason_end: t("Why the play ended"),
+	shuffle: t("Whether shuffle was on"),
+	skipped: t("Whether you skipped it"),
+	offline: t("Whether it played offline"),
+	offline_timestamp: t("When offline mode was used"),
+	incognito_mode: t("Whether it was a private session"),
+};
+const FIELD_ORDER = Object.keys(FIELDS);
+
+const yesNo = (v: boolean | null) => (v === null ? t("Not recorded") : v ? t("Yes") : t("No"));
+
+/* ---------------- loading ---------------- */
+
+type Loaded = { status: "loading" } | { status: "none" } | { status: "ready"; trail: DataTrail };
+
+/** The saved trail, or the made-up one while the sample data is on. Reloads after an import or a delete. */
+function useDataTrail(demo: boolean): Loaded {
+	const [state, setState] = useState<Loaded>({ status: "loading" });
+	useEffect(() => {
+		let live = true;
+		const load = () =>
+			void (demo ? demoDataTrail() : loadDataTrail()).then(
+				(trail) => live && setState(trail ? { status: "ready", trail } : { status: "none" }),
+				() => live && setState({ status: "none" }),
+			);
+		load();
+		window.addEventListener(DATA_CHANGED, load);
+		return () => {
+			live = false;
+			window.removeEventListener(DATA_CHANGED, load);
+		};
+	}, [demo]);
+	return state;
+}
+
+/** True once the element has scrolled into view; stays true. */
+function useSeen<T extends Element>(): [React.RefObject<T>, boolean] {
+	const ref = useRef<T>(null);
+	const [seen, setSeen] = useState(false);
+	useEffect(() => {
+		const el = ref.current;
+		if (!el || seen) return;
+		if (!("IntersectionObserver" in window)) return setSeen(true);
+		const io = new IntersectionObserver(
+			(entries) => {
+				if (entries.some((e) => e.isIntersecting)) {
+					io.disconnect();
+					setSeen(true);
+				}
+			},
+			{ threshold: 0.25 },
+		);
+		io.observe(el);
+		return () => io.disconnect();
+	}, [seen]);
+	return [ref, seen];
+}
+
+/* ---------------- one play (the showpiece) ---------------- */
+
+/**
+ * One entry of the file, field by field. The dots down the left are the
+ * logo's trail: one dot per thing Spotify wrote down, and the Mint ring at
+ * the end is where they all lead. Lines print one after the other, the way
+ * the receipt does, in about two seconds; with motion off they are all there.
+ * The big number beside them is the card in one line: how much was noted
+ * for how little music.
+ */
+function OnePlay({ trail }: { trail: DataTrail }) {
+	const [index, setIndex] = useState(0);
+	const [ref, seen] = useSeen<HTMLDivElement>();
+	const list = trail.samples;
+	if (list.length === 0) return null;
+	const i = index % list.length;
+	const e: TrailEntry = list[i];
+	const device = trail.devices[e.device];
+	const what = e.kind === "episode" ? t("Podcast episode") : e.kind === "audiobook" ? t("Audiobook") : t("Track");
+	const rows: [string, string, ReactNode][] = [
+		[t("Stopped at"), "ts", stampFmt.format(e.ts)],
+		[
+			what,
+			e.kind === "track" ? "master_metadata_track_name" : e.kind === "episode" ? "episode_name" : "audiobook_title",
+			<>
+				{e.title}
+				{e.by && <span className="dt-by"> · {e.by}</span>}
+			</>,
+		],
+		[t("Played for"), "ms_played", `${clock(e.ms)} (${num(e.ms)} ms)`],
+		[
+			t("Device"),
+			"platform",
+			device ? [deviceName(device), deviceDetail(device)].filter(Boolean).join(" · ") : t("Not recorded"),
+		],
+		[t("Country"), "conn_country", e.country ? countryName(e.country) : t("Not recorded")],
+		[t("IP address"), "ip_addr", maskIp(e.ip, e.ipV6)],
+		[t("Why it started"), "reason_start", STARTS[e.reasonStart] ?? (e.reasonStart || t("Not recorded"))],
+		[t("Why it ended"), "reason_end", ENDS[e.reasonEnd] ?? (e.reasonEnd || t("Not recorded"))],
+		[t("Shuffle"), "shuffle", e.shuffle === null ? t("Not recorded") : e.shuffle ? t("On") : t("Off")],
+		[t("Skipped"), "skipped", yesNo(e.skipped)],
+		[t("Offline"), "offline", yesNo(e.offline)],
+		[t("Private session"), "incognito_mode", t("No")],
+	];
+	return (
+		<section className="panel dt-play" aria-labelledby="dt-play-title">
+			<div className="panel-head">
+				<h2 id="dt-play-title">{t("One play, the way Spotify kept it")}</h2>
+				<span className="panel-aside" role="status">
+					{t("Entry {n} of {m}", { n: i + 1, m: list.length })}
+				</span>
+			</div>
+			<div ref={ref} className={`dt-entry ${seen ? "is-in" : "is-wait"}`}>
+				<div key={i} className="dt-entry-body">
+					<dl className="dt-lines">
+						{rows.map(([label, field, value], n) => (
+							<div key={field} className="dt-line" style={{ "--i": n } as CSSProperties}>
+								<dt>
+									{label}
+									<code>{field}</code>
+								</dt>
+								<dd>{value}</dd>
+							</div>
+						))}
+						<div className="dt-line is-you" style={{ "--i": rows.length } as CSSProperties}>
+							<dt>{t("Filed under")}</dt>
+							<dd>{t("Your account")}</dd>
+						</div>
+					</dl>
+					{/* The sum of the card, said once the last line is there. */}
+					<p className="dt-sum" style={{ "--i": rows.length + 1 } as CSSProperties}>
+						<span className="dt-sum-n">{rows.length}</span>
+						<span className="dt-sum-text">{t("details kept for one play of {time}", { time: clock(e.ms) })}</span>
+					</p>
+				</div>
+			</div>
+			<div className="dt-play-foot">
+				{list.length > 1 && (
+					<button
+						type="button"
+						className="btn-outline is-small"
+						onClick={() => {
+							haptic();
+							setIndex(i + 1);
+						}}
+					>
+						{t("Another entry")}
+					</button>
+				)}
+				<p className="muted small">
+					{t("Spotify's file has the whole address. Soundtrail cut it before keeping anything.")}
+				</p>
+			</div>
+		</section>
+	);
+}
+
+/* ---------------- charts ---------------- */
+
+/** Lying bars with room for a name: countries, networks, reasons. Same marks and motion as the weekday bars. */
+function NamedBars({
+	items,
+	hold = 1300,
+}: {
+	items: { key: string; label: string; value: number; text: string; tip: string }[];
+	hold?: number;
+}) {
+	const max = Math.max(1, ...items.map((x) => x.value));
+	return (
+		<Enter className="hbars dt-bars" aria-hidden="true" hold={hold}>
+			{items.map((x, i) => (
+				<div
+					key={x.key}
+					className="hbar-row"
+					title={x.tip}
+					onPointerEnter={(e) => e.pointerType === "mouse" && pluck(x.value / max)}
+				>
+					<span className="hbar-label">{x.label}</span>
+					<span className="hbar-track">
+						<span
+							className={`hbar${i === 0 && x.value > 0 ? " is-peak" : ""}`}
+							style={{ width: `${(x.value / max) * 100}%`, "--i": i } as CSSProperties}
+						/>
+					</span>
+					<span className="hbar-value">{x.text}</span>
+				</div>
+			))}
+		</Enter>
+	);
+}
+
+const plays = (n: number) => tn(n, "1 play", "{n} plays", num(n));
+
+function Countries({ trail }: { trail: DataTrail }) {
+	const list = trail.countries;
+	if (list.length === 0) return null;
+	const top = list.slice(0, 8);
+	return (
+		<ChartFigure
+			level={2}
+			title={t("Countries")}
+			summary={tn(list.length, "{n} country", "{n} countries", num(list.length))}
+			head={[t("Country"), t("Plays")]}
+			rows={list.map((c) => [
+				countryName(c.code),
+				`${num(c.plays)} · ${tn(c.days, "{n} day", "{n} days", num(c.days))}`,
+			])}
+		>
+			<NamedBars
+				items={top.map((c) => ({
+					key: c.code,
+					label: countryName(c.code),
+					value: c.plays,
+					text: num(c.plays),
+					tip: `${countryName(c.code)}: ${plays(c.plays)}, ${tn(c.days, "{n} day", "{n} days", num(c.days))}, ${days(c.first, c.last)}`,
+				}))}
+			/>
+			{list.length > top.length && (
+				<p className="note">
+					{tn(
+						list.length - top.length,
+						"{n} more is in the table.",
+						"{n} more are in the table.",
+						num(list.length - top.length),
+					)}
+				</p>
+			)}
+			<p className="note">
+				{t("Spotify takes the country from your connection. A VPN or roaming shows up as the country it runs through.")}
+			</p>
+		</ChartFigure>
+	);
+}
+
+/**
+ * Stretches away from home, each one a short trail: a dot per country in
+ * the order it first showed up. The text carries everything; the dots are
+ * the picture.
+ */
+function Journeys({ trail }: { trail: DataTrail }) {
+	const [all, setAll] = useState(false);
+	const list = trail.journeys;
+	if (!trail.home || list.length === 0) return null;
+	const short = 5;
+	const shown = all ? list : list.slice(0, short);
+	let dot = 0;
+	const line = (j: TrailJourney) => {
+		const names = j.stops.map(countryName);
+		return (
+			<li key={j.from} className="dt-journey">
+				<span className="dt-stops">
+					{names.map((name, n) => (
+						<span key={name} className="dt-stop" style={{ "--i": dot++ } as CSSProperties}>
+							{n > 0 && <span className="dt-leg" aria-hidden="true" />}
+							<span className="dt-dot" aria-hidden="true" />
+							{name}
+							{n < names.length - 1 && <SrOnly>, </SrOnly>}
+						</span>
+					))}
+					{j.stopCount > j.stops.length && (
+						<span className="dt-stop is-more">{t("+{n} more", { n: j.stopCount - j.stops.length })}</span>
+					)}
+				</span>
+				<span className="dt-journey-meta">
+					{days(j.from, j.to)} · {plays(j.plays)}
+				</span>
+			</li>
+		);
+	};
+	return (
+		<section className="panel dt-away" aria-labelledby="dt-away-title">
+			<div className="panel-head">
+				<h2 id="dt-away-title">{t("Away from home")}</h2>
+				<span className="panel-aside">{tn(trail.journeyCount, "{n} time", "{n} times", num(trail.journeyCount))}</span>
+			</div>
+			<Enter as="ol" className="dt-journeys" hold={1600}>
+				{shown.map(line)}
+			</Enter>
+			{list.length > short && (
+				<button type="button" className="text-link chart-toggle" aria-expanded={all} onClick={() => setAll(!all)}>
+					<Icon name="chevronDown" size={16} />
+					{all ? t("Show fewer") : t("Show all {n}", { n: num(list.length) })}
+				</button>
+			)}
+			<p className="note">
+				{t(
+					"Each line is a run of plays from abroad, with the countries in the order they first appeared. Home here is {country}, the country with most of your plays.",
+					{ country: countryName(trail.home) },
+				)}
+			</p>
+		</section>
+	);
+}
+
+function Addresses({ trail }: { trail: DataTrail }) {
+	const ip = trail.ips;
+	if (ip.distinct === 0) return null;
+	return (
+		<ChartFigure
+			level={2}
+			title={t("IP addresses")}
+			summary={tn(ip.distinct, "{n} address", "{n} different addresses", num(ip.distinct))}
+			head={[t("Network"), t("Plays")]}
+			rows={ip.networks.map((n) => [
+				maskIp(n.prefix, n.v6),
+				`${num(n.plays)} · ${tn(n.addresses, "{n} address", "{n} addresses", num(n.addresses))} · ${months(n.first, n.last)}`,
+			])}
+		>
+			<dl className="dt-facts">
+				<div>
+					<dt>{t("Address changed")}</dt>
+					<dd>{tn(ip.changes, "{n} time", "{n} times", num(ip.changes))}</dd>
+					<dd className="dt-fact-sub">{t("from one play to the next")}</dd>
+				</div>
+				<div>
+					<dt>{t("Networks")}</dt>
+					<dd>{num(ip.networkCount)}</dd>
+					<dd className="dt-fact-sub">{t("such as home, work or mobile data")}</dd>
+				</div>
+				<div>
+					<dt>IPv6</dt>
+					<dd>{percent(ip.v6, ip.distinct)}</dd>
+					<dd className="dt-fact-sub">{t("of the addresses")}</dd>
+				</div>
+			</dl>
+			<h3 className="dt-sub">{t("The networks you used most")}</h3>
+			<NamedBars
+				items={ip.networks.slice(0, 8).map((n) => ({
+					key: n.prefix,
+					label: maskIp(n.prefix, n.v6),
+					value: n.plays,
+					text: num(n.plays),
+					tip: `${maskIp(n.prefix, n.v6)}: ${plays(n.plays)}, ${tn(n.addresses, "{n} address", "{n} addresses", num(n.addresses))}, ${months(n.first, n.last)}`,
+				}))}
+			/>
+			<p className="note">
+				{t(
+					"An IP address tells a service which provider you are with and roughly where you are. The network you used most is probably home. Soundtrail never looks an address up.",
+				)}
+			</p>
+		</ChartFigure>
+	);
+}
+
+/**
+ * Devices as lanes on one time axis: each bar runs from the first to the
+ * last play Spotify logged on that device, so a new phone shows as one lane
+ * ending and the next beginning. Mint marks the device of the latest play.
+ */
+function Devices({ trail }: { trail: DataTrail }) {
+	const list = trail.devices;
+	if (list.length === 0) return null;
+	const span = Math.max(1, trail.last - trail.first);
+	const latest = list.reduce((a, d) => (d.last > a.last ? d : a), list[0]);
+	const named = list.filter((d) => d.model && d.family !== "other");
+	// A tick where a year starts, at most six, and none so close to the first label that they'd touch.
+	const firstYear = new Date(trail.first).getFullYear();
+	const lastYear = new Date(trail.last).getFullYear();
+	const every = Math.ceil((lastYear - firstYear) / 6) || 1;
+	const ticks: { label: string; at: number }[] = [];
+	for (let y = lastYear; y > firstYear; y -= every) {
+		const at = (new Date(y, 0, 1).getTime() - trail.first) / span;
+		if (at > 0.14 && at < 0.97) ticks.unshift({ label: String(y), at });
+	}
+	return (
+		<ChartFigure
+			level={2}
+			title={t("Devices")}
+			summary={t("{n} since {date}", { n: num(trail.deviceCount), date: monthFmt.format(trail.first) })}
+			head={[t("Device"), t("Plays")]}
+			rows={list.map((d) => [
+				[deviceName(d), deviceDetail(d)].filter(Boolean).join(", "),
+				`${num(d.plays)} · ${months(d.first, d.last)}`,
+			])}
+		>
+			<Enter className="dt-lanes" aria-hidden="true" hold={1500}>
+				{list.map((d, i) => {
+					const left = ((d.first - trail.first) / span) * 100;
+					const width = Math.max(0, ((d.last - d.first) / span) * 100);
+					return (
+						<div key={`${d.family}${d.model ?? ""}`} className="dt-lane" title={`${months(d.first, d.last)}`}>
+							<span className="dt-lane-name">
+								{deviceName(d)}
+								{deviceDetail(d) && <small>{deviceDetail(d)}</small>}
+							</span>
+							<span className="dt-lane-track">
+								<span
+									className={`dt-span${d === latest ? " is-peak" : ""}`}
+									style={{ marginLeft: `${left}%`, width: `${width}%`, "--i": i } as CSSProperties}
+								/>
+							</span>
+							<span className="dt-lane-value">{num(d.plays)}</span>
+						</div>
+					);
+				})}
+				<div className="dt-lane is-axis">
+					<span />
+					<span className="dt-lane-ticks">
+						<span className="is-first">{firstYear}</span>
+						{ticks.map((tick) => (
+							<span key={tick.label} style={{ left: `${tick.at * 100}%` }}>
+								{tick.label}
+							</span>
+						))}
+					</span>
+					<span />
+				</div>
+			</Enter>
+			<p className="note">
+				{named.length > 0
+					? t("Some entries name the exact model: {model}. Others only say the system.", {
+							model: named
+								.slice(0, 2)
+								.map((d) => [d.model, d.systems[d.systems.length - 1]].filter(Boolean).join(", "))
+								.join("; "),
+						})
+					: t("Your entries only name the system, not the model.")}
+			</p>
+		</ChartFigure>
+	);
+}
+
+function Reasons({
+	title,
+	codes,
+	labels,
+}: {
+	title: string;
+	codes: [string, number][];
+	labels: Record<string, string>;
+}) {
+	if (codes.length === 0) return null;
+	const total = codes.reduce((s, [, n]) => s + n, 0);
+	const top = codes.slice(0, 7);
+	const name = (code: string) => labels[code] ?? code;
+	return (
+		<ChartFigure
+			level={2}
+			title={title}
+			summary={tn(codes.length, "{n} reason", "{n} reasons", num(codes.length))}
+			head={[t("Spotify's code"), t("Plays")]}
+			rows={codes.map(([code, n]) => [labels[code] ? `${labels[code]} (${code})` : code, num(n)])}
+		>
+			<NamedBars
+				items={top.map(([code, n]) => ({
+					key: code,
+					label: name(code),
+					value: n,
+					text: percent(n, total),
+					tip: `${name(code)} (${code}): ${num(n)}`,
+				}))}
+			/>
+		</ChartFigure>
+	);
+}
+
+/* ---------------- habits ---------------- */
+
+function Habits({ trail }: { trail: DataTrail }) {
+	const [open, setOpen] = useState(false);
+	const nextCount = trail.ends.find(([code]) => code === "fwdbtn")?.[1] ?? 0;
+	const known = (x: { yes: number; no: number }) => x.yes + x.no;
+	return (
+		<section className="panel dt-habits" aria-labelledby="dt-habits-title">
+			<div className="panel-head">
+				<h2 id="dt-habits-title">{t("How you listen")}</h2>
+				<span className="panel-aside">{t("a yes or no on every play")}</span>
+			</div>
+			<div className="stats">
+				{known(trail.shuffle) > 0 && (
+					<Tile
+						label={t("Shuffle on")}
+						value={percent(trail.shuffle.yes, known(trail.shuffle))}
+						sub={t("of your plays")}
+					/>
+				)}
+				{nextCount > 0 && (
+					<Tile label={t("Pressed next")} value={percent(nextCount, trail.entries)} sub={t("before the end")} />
+				)}
+				{trail.offline.yes > 0 && (
+					<Tile
+						label={t("Offline")}
+						value={num(trail.offline.yes)}
+						sub={t("plays, reported once you were back online")}
+					/>
+				)}
+				{trail.crashes > 0 && (
+					<Tile
+						label={t("Unexpected exits")}
+						value={num(trail.crashes)}
+						sub={t("times the app quit during a play or a pause")}
+					/>
+				)}
+			</div>
+			{trail.nexted.length > 0 && (
+				<>
+					<h3 className="dt-sub">{t("The songs you pressed next on most")}</h3>
+					<ol className="dt-list">
+						{trail.nexted.map((x) => (
+							<li key={`${x.title}${x.by}`}>
+								<span className="dt-list-main">
+									{x.title}
+									<span className="dt-by"> · {x.by}</span>
+								</span>
+								<span className="dt-list-value">
+									{t("{n} of {total}", { n: num(x.nexted ?? 0), total: num(x.plays) })}
+								</span>
+							</li>
+						))}
+					</ol>
+				</>
+			)}
+			{trail.private.plays > 0 && (
+				<div className="dt-private">
+					<h3 className="dt-sub">{t("Private sessions")}</h3>
+					<p>
+						{tn(
+							trail.private.plays,
+							"{n} play in a private session is in the file like any other, with its title.",
+							"{n} plays in private sessions are in the file like any other, with their titles.",
+							num(trail.private.plays),
+						)}
+					</p>
+					{trail.private.top.length > 0 && (
+						<>
+							<button
+								type="button"
+								className="text-link chart-toggle"
+								aria-expanded={open}
+								aria-controls="dt-private-list"
+								onClick={() => setOpen(!open)}
+							>
+								<Icon name="chevronDown" size={16} />
+								{open ? t("Hide them") : t("Show what you played most in them")}
+							</button>
+							<ol id="dt-private-list" className="dt-list" hidden={!open}>
+								{trail.private.top.map((x) => (
+									<li key={`${x.title}${x.by}`}>
+										<span className="dt-list-main">
+											{x.title}
+											<span className="dt-by"> · {x.by}</span>
+										</span>
+										<span className="dt-list-value">{plays(x.plays)}</span>
+									</li>
+								))}
+							</ol>
+						</>
+					)}
+				</div>
+			)}
+		</section>
+	);
+}
+
+/* ---------------- the whole file ---------------- */
+
+function Fields({ trail }: { trail: DataTrail }) {
+	const order = (name: string) => {
+		const i = FIELD_ORDER.indexOf(name);
+		return i < 0 ? FIELD_ORDER.length : i;
+	};
+	const list = [...trail.fields].sort((a, b) => order(a.name) - order(b.name));
+	return (
+		<section className="panel dt-fields" aria-labelledby="dt-fields-title">
+			<div className="panel-head">
+				<h2 id="dt-fields-title">{t("Every field in the file")}</h2>
+				<span className="panel-aside">{tn(list.length, "{n} field", "{n} fields", num(list.length))}</span>
+			</div>
+			<div className="dt-table-wrap">
+				<table className="data-table dt-table">
+					<thead>
+						<tr>
+							<th scope="col">{t("Field")}</th>
+							<th scope="col">{t("What it holds")}</th>
+							<th scope="col">{t("Entries")}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{list.map((f) => (
+							<tr key={f.name}>
+								<th scope="row">
+									{/* Long names may break after an underscore, not in the middle of a word. */}
+									<code>
+										{f.name.split("_").map((part, n) => (
+											<span key={n}>
+												{n > 0 && "_"}
+												{n > 0 && <wbr />}
+												{part}
+											</span>
+										))}
+									</code>
+								</th>
+								<td className="is-text">{FIELDS[f.name] ?? ""}</td>
+								<td>{num(f.filled)}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p className="note">
+				{t(
+					"This is the streaming history only. On its privacy page Spotify also offers your account data and technical log information; this page doesn't read those.",
+				)}
+			</p>
+		</section>
+	);
+}
+
+/* ---------------- without a trail yet ---------------- */
+
+/**
+ * No trail saved: say what the page shows and take the zip right here.
+ * People who imported before this page existed have plays but no trail,
+ * because those fields were not kept then; they are told to import once more.
+ */
+function NoTrail() {
+	const input = useRef<HTMLInputElement>(null);
+	const [over, setOver] = useState(false);
+	const [count] = usePlayCount();
+	const { busy, msg, pick: pickFile } = useImport();
+	const pick = async (file: File | undefined) => {
+		await pickFile(file);
+		if (input.current) input.current.value = "";
+	};
+	return (
+		<section
+			className={`empty-page dt-empty${over ? " is-drop" : ""}`}
+			aria-label={t("Import your Spotify export")}
+			onDragOver={(e) => {
+				e.preventDefault();
+				setOver(true);
+			}}
+			onDragLeave={() => setOver(false)}
+			onDrop={(e) => {
+				e.preventDefault();
+				setOver(false);
+				void pick(e.dataTransfer.files[0]);
+			}}
+		>
+			<p className="dt-empty-lead">
+				{t(
+					"Spotify's export says more than what you played. Every entry also has your device, your country and your IP address, and why the play started and stopped.",
+				)}
+			</p>
+			<p className="muted">
+				{(count ?? 0) > 0
+					? t(
+							"Your plays are already here, but these details weren't kept until now. Import the zip from Spotify once more; plays you already have are skipped.",
+						)
+					: t("Import the zip from Spotify and this page shows what is in it.")}
+			</p>
+			<div className="drop-zone">
+				<input
+					ref={input}
+					type="file"
+					accept=".json,.zip"
+					className="sr-only"
+					tabIndex={-1}
+					aria-hidden="true"
+					onChange={(e) => void pick(e.target.files?.[0])}
+				/>
+				<button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
+					{busy ? <Busy text={t("Importing")} /> : t("Choose the zip from Spotify")}
+				</button>
+				<span className="muted">{t("or drop it here")}</span>
+			</div>
+			{busy && <Progress label={t("Reading your file. Big exports can take a minute.")} />}
+			<p className={msg ? `note ${msg.ok ? "is-ok" : "is-error"}` : "sr-only"} role="status">
+				{msg?.text}
+			</p>
+			<a className="text-link" href="#/sources?add=import">
+				{t("How to get the zip")}
+				<Icon name="chevron" size={16} />
+			</a>
+			<p className="muted small">
+				{t(
+					"The file is read in this browser and not uploaded. Soundtrail keeps totals only and cuts every IP address before saving.",
+				)}
+			</p>
+		</section>
+	);
+}
+
+/* ---------------- the page ---------------- */
+
+export function DataTrailView() {
+	const { providerId } = useApp();
+	const state = useDataTrail(providerId === "demo");
+	const trail = state.status === "ready" ? state.trail : null;
+	const named = trail?.devices.filter((d) => d.model && d.family !== "other").length ?? 0;
+	const songFields = trail?.fields.filter((f) => /^(master_metadata_|spotify_track_uri$)/.test(f.name)).length ?? 0;
+	return (
+		<>
+			<header className="page-head">
+				<div>
+					<h1 className="page-title">
+						<span className="kicker">
+							{t("What Spotify knows about you")}
+							<SrOnly>: </SrOnly>
+						</span>
+						{t("Data trail")}
+					</h1>
+				</div>
+			</header>
+			<div className="content data-trail">
+				{state.status === "loading" && <div className="skeleton" />}
+				{state.status === "none" && <NoTrail />}
+				{trail && (
+					<>
+						<p className="dt-lead">
+							{t(
+								"Every play in Spotify's file comes with more than the song: where you were, on which device, from which IP address, and why it started and stopped. This is your file, read in this browser.",
+							)}
+						</p>
+						<div className="stats">
+							<Tile
+								main
+								label={t("Entries Spotify kept")}
+								value={num(trail.entries)}
+								sub={days(trail.first, trail.last)}
+							/>
+							{trail.ips.distinct > 0 && (
+								<Tile
+									label={t("IP addresses")}
+									value={num(trail.ips.distinct)}
+									sub={tn(trail.ips.changes, "changed {n} time", "changed {n} times", num(trail.ips.changes))}
+								/>
+							)}
+							<Tile
+								label={t("Devices")}
+								value={num(trail.deviceCount)}
+								sub={named > 0 ? tn(named, "{n} named by model", "{n} named by model", num(named)) : undefined}
+							/>
+							{trail.countries.length > 0 && (
+								<Tile
+									label={t("Countries")}
+									value={num(trail.countries.length)}
+									sub={
+										trail.home && trail.journeyCount > 0
+											? tn(
+													trail.journeyCount,
+													"{n} time away from home",
+													"{n} times away from home",
+													num(trail.journeyCount),
+												)
+											: undefined
+									}
+								/>
+							)}
+							<Tile
+								label={t("Fields per entry")}
+								value={num(trail.fields.length)}
+								sub={
+									songFields > 0 ? tn(songFields, "{n} is the song", "{n} are the song", num(songFields)) : undefined
+								}
+							/>
+							{trail.private.plays > 0 && (
+								<Tile label={t("Private session")} value={num(trail.private.plays)} sub={t("plays, logged anyway")} />
+							)}
+							{trail.ms > 0 && (
+								<Tile label={t("Time logged")} value={shortDuration(trail.ms)} sub={t("counted in milliseconds")} />
+							)}
+						</div>
+						<OnePlay trail={trail} />
+						<div className="two-col dt-two">
+							<Countries trail={trail} />
+							<Journeys trail={trail} />
+						</div>
+						<Addresses trail={trail} />
+						<Devices trail={trail} />
+						<div className="two-col dt-two">
+							<Reasons title={t("Why plays started")} codes={trail.starts} labels={STARTS} />
+							<Reasons title={t("Why plays ended")} codes={trail.ends} labels={ENDS} />
+						</div>
+						<Habits trail={trail} />
+						<Fields trail={trail} />
+						<p className="note dt-foot">
+							{t(
+								"Soundtrail keeps these totals in this browser and nowhere else. Deleting the Spotify export in Sources deletes them too.",
+							)}{" "}
+							{providerId !== "demo" && t("From the file you imported on {date}.", { date: day(trail.builtAt) })}
+						</p>
+					</>
+				)}
+			</div>
+		</>
+	);
+}
