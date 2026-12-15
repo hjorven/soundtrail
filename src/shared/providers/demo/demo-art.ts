@@ -33,15 +33,11 @@ export function demoArt(name: string, round: boolean): string {
 	const [bg, ink] = TONES[h % TONES.length];
 	let body: string;
 	if (round) {
-		// Artist: a ring ("you are here") with a short trail of dots leading in.
-		const angle = ((h >>> 3) % 360) * (Math.PI / 180);
+		// Artist: a ring ("you are here") with a short trail of dots leading up
+		// into it. Every artist uses the same direction, so a row of artists
+		// reads as one set; the colour is what tells them apart.
 		const dots = [0, 1, 2, 3]
-			.map((i) => {
-				const r = 34 - i * 6;
-				const x = 50 + Math.cos(angle) * r;
-				const y = 50 + Math.sin(angle) * r;
-				return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(3.4 - i * 0.3).toFixed(1)}" fill="${ink}"/>`;
-			})
+			.map((i) => `<circle cx="50" cy="${84 - i * 6}" r="${(3.4 - i * 0.3).toFixed(1)}" fill="${ink}"/>`)
 			.join("");
 		body = `${dots}<circle cx="50" cy="50" r="9" fill="none" stroke="${ink}" stroke-width="5"/>`;
 	} else {
