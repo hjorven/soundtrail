@@ -5,8 +5,10 @@
  * exact start by a few seconds).
  */
 
+import { IS_WEB } from "../constants/env";
 import { t } from "../i18n/i18n";
 import { playThresholdMs, SETTINGS, type SettingName, setSetting } from "../settings/registry";
+import { saveDataTrail } from "../storage/data-trail";
 import { bulkAddPlayEvents, forEachPlayEventChunk } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
 import { type Parsed, parseImport } from "./formats";
@@ -26,6 +28,8 @@ export interface ImportResult {
 	errorDetails: string[];
 	/** Settings restored from a v3 backup. */
 	settings: number;
+	/** The file was a Spotify export and its data trail was saved (web app only). */
+	trail: boolean;
 }
 
 /**
@@ -63,6 +67,7 @@ export async function importRows(parsed: Parsed): Promise<ImportResult> {
 		errors: 0,
 		errorDetails: [],
 		settings: 0,
+		trail: false,
 	};
 	const clean: PlayEvent[] = [];
 	for (let i = 0; i < parsed.rows.length; i++) {
@@ -146,8 +151,12 @@ export async function importFile(file: {
 	if (file.size > MAX_FILE_BYTES)
 		throw new Error(t("That file is over 300 MB. Split it or import the zip from Spotify instead."));
 	// Spotify exports have no "skip" flag; use the user's own play threshold.
-	const parsed = await parseImport(file.name, await file.arrayBuffer(), playThresholdMs(0) || 30_000);
+	// The data trail is a page of the web app; the desktop app keeps ignoring those fields.
+	const parsed = await parseImport(file.name, await file.arrayBuffer(), playThresholdMs(0) || 30_000, {
+		trail: IS_WEB,
+	});
 	const res = await importRows(parsed);
 	res.settings = restoreSettings(parsed.settings);
+	if (parsed.trail) res.trail = await saveDataTrail(parsed.trail).catch(() => false);
 	return res;
 }
