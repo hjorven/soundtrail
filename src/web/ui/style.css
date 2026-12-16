@@ -789,12 +789,14 @@ fieldset {
 	gap: 8px;
 }
 .content > .panel,
+.content > .loaded > .panel,
 .two-col .panel {
 	padding: 18px 20px 16px;
 	border-radius: var(--radius-tile);
 	background: var(--elev);
 }
-.content > .panel {
+.content > .panel,
+.content > .loaded > .panel {
 	margin-top: 8px;
 }
 .panel-head {
@@ -3880,7 +3882,8 @@ h1:focus {
 }
 
 /* Trail line (trends over time): dots before the chosen period, one solid
-   line for the period, the Mint ring on the latest value. */
+   line for the period, the Mint ring on the latest value. Same colours as
+   the bars: other weeks in the neutral bar tone, the chosen period in Mint. */
 .trail-line svg {
 	display: block;
 	width: 100%;
@@ -3892,11 +3895,11 @@ h1:focus {
 	stroke-width: 1;
 }
 .tl-dot {
-	fill: var(--sub);
+	fill: var(--bar);
 }
 .tl-solid {
 	fill: none;
-	stroke: var(--text);
+	stroke: var(--accent);
 	stroke-width: 4;
 	stroke-linecap: round;
 	stroke-linejoin: round;
@@ -3908,7 +3911,7 @@ h1:focus {
 	fill: var(--accent);
 }
 .tl-hole {
-	fill: var(--panel);
+	fill: var(--elev);
 }
 .tl-ticks {
 	position: relative;
