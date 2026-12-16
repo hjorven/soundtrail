@@ -22,8 +22,9 @@ Soundtrail ist eine Beta (v0.1.0-beta.1). Es baut auf [Listening Stats](https://
 
 - Vier Quellen: ListenBrainz (nur Benutzername), stats.fm (öffentliches Profil), Last.fm (Benutzername und API-Schlüssel) und die ZIP-Datei von Spotifys „Erweitertem Streaming-Verlauf“, die im Browser gelesen wird. Auch eine JSON-Sicherung aus Listening Stats lässt sich importieren. Mit Beispieldaten kannst du dich umsehen, bevor du etwas verbindest.
 - Acht Zeiträume, von Heute bis Gesamte Zeit. ListenBrainz bietet sieben, weil es dort keinen gleitenden 6-Monats-Zeitraum gibt.
-- Elf Seiten: Start, Dein Jahr, Songs, Künstler, Alben, Genres, Hörzeiten, Verlauf, Vergleichen, Teilen und Quellen, dazu eine eigene Seite für jeden Künstler.
+- Zwölf Seiten: Start, Dein Jahr, Songs, Künstler, Alben, Genres, Hörzeiten, Verlauf, Vergleichen, Teilen, Quellen und Datenspur, dazu eine eigene Seite für jeden Künstler.
 - Dein Jahr: das laufende Jahr als Geschichte in zehn Folien, am Ende der Year Trail, zwölf Monate auf einer Linie.
+- Datenspur: was Spotifys Export außerdem zu jeder Wiedergabe festhält. Geräte im Lauf der Zeit, Länder und Aufenthalte außerhalb des Heimatlandes, IP-Adressen (gekürzt angezeigt), warum Wiedergaben begonnen und geendet haben, Shuffle, Offline und Private Sessions. Gespeichert werden nur Summen, im Browser.
 - Vergleichen: wie nah dein Musikgeschmack dem einer Freundin oder eines Freundes ist, über einen Link mit deinen Top-Künstlern oder einen ListenBrainz-Namen. Nichts läuft über einen Server.
 - Platzierungsänderungen gegenüber dem Zeitraum davor, „An diesem Tag“ und dein Hörertyp mit kurzen Sätzen auf der Startseite.
 - Hörzeiten nach Stunde und Wochentag ein Kalender der letzten 26 Wochen und dieselben Wochen als Trail-Linie (Punkte vor dem gewählten Zeitraum, eine durchgezogene Linie für ihn), jeweils mit einer Tabelle der genauen Zahlen.

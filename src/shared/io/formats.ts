@@ -6,10 +6,14 @@
  *  - v1 and v2 CSV exports
  *  - Spotify's "Extended streaming history" (zip, or one of its JSON files)
  * Output rows are unvalidated; import.ts cleans them.
+ *
+ * For Spotify's files the web app can also ask for the data trail: totals of
+ * what each entry holds besides the song (data-trail.ts has the rules).
  */
 
 import { t } from "../i18n/i18n";
 import { splitCsvRow } from "./csv";
+import { type DataTrail, DataTrailCollector } from "./data-trail";
 import { syntheticUris } from "./synthetic-uris";
 import { ZipError, zipTexts } from "./zip";
 
@@ -20,6 +24,8 @@ export interface Parsed {
 	ignored: number;
 	/** Saved settings from a v3 backup, by localStorage key. */
 	settings?: Record<string, unknown>;
+	/** Spotify's files only, and only when asked for: what the entries hold besides the song. */
+	trail?: DataTrail | null;
 }
 
 export class ImportFormatError extends Error {}
@@ -83,7 +89,10 @@ interface SpotifyRecord {
 const isSpotifyRecord = (v: unknown): v is SpotifyRecord =>
 	!!v && typeof v === "object" && "ms_played" in v && "ts" in v;
 
-/** Spotify history rows. Only track fields are read: IP, country and device fields are ignored. */
+/**
+ * Spotify history rows. Only track fields are read here: IP, country and
+ * device fields never reach a play. The data trail counts them separately.
+ */
 async function fromSpotify(
 	records: SpotifyRecord[],
 	skipBelowMs: number,
@@ -119,20 +128,33 @@ async function fromSpotify(
 }
 
 const SPOTIFY_FILE = /(^|\/)(Streaming_History_Audio_[^/]*|endsong_\d+)\.json$/i;
+/** Video plays aren't imported as plays, but their entries carry the same device, country and IP fields. */
+const SPOTIFY_VIDEO_FILE = /(^|\/)Streaming_History_Video_[^/]*\.json$/i;
 
-export async function parseImport(name: string, data: ArrayBuffer, skipBelowMs: number): Promise<Parsed> {
+export async function parseImport(
+	name: string,
+	data: ArrayBuffer,
+	skipBelowMs: number,
+	opts: { trail?: boolean } = {},
+): Promise<Parsed> {
 	const lower = name.toLowerCase();
+	const collector = opts.trail ? new DataTrailCollector() : null;
 	if (lower.endsWith(".zip")) {
 		const rows: unknown[] = [];
 		let ignored = 0;
 		let found = 0;
 		try {
 			// One file at a time: its text is dropped before the next is unpacked.
-			for await (const f of zipTexts(data, (n) => SPOTIFY_FILE.test(n))) {
-				found++;
+			const wanted = (n: string) => SPOTIFY_FILE.test(n) || (collector !== null && SPOTIFY_VIDEO_FILE.test(n));
+			for await (const f of zipTexts(data, wanted)) {
+				const audio = SPOTIFY_FILE.test(f.name);
+				if (audio) found++;
 				const j: unknown = JSON.parse(f.text);
 				if (!Array.isArray(j)) continue;
-				const part = await fromSpotify(j.filter(isSpotifyRecord), skipBelowMs);
+				const records = j.filter(isSpotifyRecord);
+				collector?.add(records);
+				if (!audio) continue;
+				const part = await fromSpotify(records, skipBelowMs);
 				for (const r of part.rows) rows.push(r);
 				ignored += part.ignored;
 			}
@@ -146,7 +168,7 @@ export async function parseImport(name: string, data: ArrayBuffer, skipBelowMs: 
 				t('No streaming history found in the zip. Request "Extended streaming history" from Spotify.'),
 			);
 		}
-		return { format: "Spotify streaming history", rows, ignored };
+		return { format: "Spotify streaming history", rows, ignored, trail: collector?.finish() };
 	}
 	const text = new TextDecoder().decode(data);
 	if (lower.endsWith(".csv")) return parseCsv(text);
@@ -171,7 +193,13 @@ export async function parseImport(name: string, data: ArrayBuffer, skipBelowMs: 
 	}
 	if (Array.isArray(json)) {
 		if (json.length > 0 && isSpotifyRecord(json[0])) {
-			return { format: "Spotify streaming history", ...(await fromSpotify(json.filter(isSpotifyRecord), skipBelowMs)) };
+			const records = json.filter(isSpotifyRecord);
+			collector?.add(records);
+			return {
+				format: "Spotify streaming history",
+				...(await fromSpotify(records, skipBelowMs)),
+				trail: collector?.finish(),
+			};
 		}
 		return { format: "Listening Stats JSON", rows: json, ignored: 0 };
 	}
