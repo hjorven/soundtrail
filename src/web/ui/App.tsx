@@ -61,7 +61,7 @@ interface Route {
 
 function readRoute(): Route {
 	const [path, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
-	return { page: (path in PAGES ? path : "") as Page, params: new URLSearchParams(query) };
+	return { page: (Object.hasOwn(PAGES, path) ? path : "") as Page, params: new URLSearchParams(query) };
 }
 
 function useRoute(): Route {
@@ -625,6 +625,9 @@ function BottomNav({ route }: { route: Route }) {
 								className="sheet-item"
 								aria-current={current ? (route.page === p ? "page" : "true") : undefined}
 								href={`#/${p}`}
+								// The open page (or one whose link only differs in ?period=) doesn't change
+								// route.page, so the effect below wouldn't close the sheet.
+								onClick={() => dialog.current?.close()}
 							>
 								<Icon name={PAGES[p].icon} filled={current} />
 								{PAGES[p].label}

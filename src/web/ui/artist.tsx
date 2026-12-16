@@ -14,7 +14,7 @@ import { LOCALE, midSentence, t, tn } from "../../shared/i18n/i18n";
 import { PERIOD_LABELS } from "../../shared/providers/periods";
 import type { ArtistDetail, TopArtist, TopTrack } from "../../shared/providers/types";
 import { Art, ago, Bars, ChartFigure, duration, Icon, Loaded, num, SrOnly } from "./components";
-import { spotifyHref, useArtistDetail, useStat } from "./data";
+import { itemKey, spotifyHref, useArtistDetail, useStat } from "./data";
 import { Tile } from "./views";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) =>
@@ -115,7 +115,7 @@ export function ArtistView({ name }: { name: string }) {
 						{theirTracks.length ? (
 							<ol className="artist-tracks">
 								{theirTracks.map((track) => (
-									<li key={track.uri}>
+									<li key={itemKey(track)}>
 										<span className="artist-track-name">{track.name}</span>
 										{track.count !== undefined && (
 											<span className="muted small">{tn(track.count, "{n} play", "{n} plays", num(track.count))}</span>
@@ -124,7 +124,7 @@ export function ArtistView({ name }: { name: string }) {
 								))}
 							</ol>
 						) : (
-							<p className="note">{tracks.data ? `None in ${period}.` : "Loading…"}</p>
+							<p className="note">{tracks.data ? t("None in {period}.", { period }) : t("Loading…")}</p>
 						)}
 					</section>
 				)}
