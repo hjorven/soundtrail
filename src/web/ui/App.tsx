@@ -25,7 +25,7 @@ import { DATA_CHANGED, useAnyBusy, useLiveRefresh } from "./data";
 import { DataTrailView } from "./datatrail";
 import { haptic, isLite, probeFrames, useMotion } from "./fx";
 import { ShareView } from "./share";
-import { SourcesView, usePlayCount } from "./sources";
+import { SettingsView, SourcesView, usePlayCount } from "./sources";
 import { AlbumsView, ArtistsView, GenresView, HistoryView, HomeView, TimesView, TracksView } from "./views";
 import { YearView } from "./year";
 
@@ -44,11 +44,12 @@ const PAGES = {
 	datatrail: { label: t("Data trail"), icon: "datatrail" },
 	share: { label: t("Share"), icon: "share" },
 	sources: { label: t("Sources"), icon: "sources" },
+	settings: { label: t("Settings"), icon: "settings" },
 } satisfies Record<string, { label: string; icon: IconName }>;
 type Page = keyof typeof PAGES;
 
 /** Pages that show the same thing whatever the period: no period chips, no period in the link or the tab title. */
-const NO_PERIOD = new Set<Page>(["sources", "history", "year", "datatrail"]);
+const NO_PERIOD = new Set<Page>(["sources", "settings", "history", "year", "datatrail"]);
 
 interface Route {
 	page: Page;
@@ -165,7 +166,19 @@ function SourceList({ count }: { count: number | null }) {
 	);
 }
 
-const NAV: Page[] = ["", "year", "tracks", "artists", "albums", "genres", "times", "history", "compare", "datatrail"];
+const NAV: Page[] = [
+	"",
+	"year",
+	"tracks",
+	"artists",
+	"albums",
+	"genres",
+	"times",
+	"history",
+	"compare",
+	"datatrail",
+	"settings",
+];
 
 /**
  * All pages stay in the navigation for every source (Apple: don't hide tabs
@@ -406,6 +419,8 @@ function PageView({ route, connected }: { route: Route; connected: boolean }) {
 			return <DataTrailView />;
 		case "sources":
 			return <SourcesView focus={route.params.get("add") ?? undefined} />;
+		case "settings":
+			return <SettingsView />;
 		default:
 			return <HomeView />;
 	}
@@ -503,11 +518,15 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 	// The connect screen stays up after a successful connect until its trail
 	// has run home, so the success is seen before the stats replace it.
 	const [holding, setHolding] = useState(false);
-	// Without any source every page shows the connect screen (Sources stays reachable),
-	// so nothing leads to an empty page.
+	// Without any source every page shows the connect screen (Sources and Settings stay
+	// reachable), so nothing leads to an empty page.
 	// Compare explains itself: a friend's link must not vanish behind the welcome.
 	const welcome =
-		route.page !== "sources" && route.page !== "compare" && count !== null && (!hasAnySource(count) || holding);
+		route.page !== "sources" &&
+		route.page !== "settings" &&
+		route.page !== "compare" &&
+		count !== null &&
+		(!hasAnySource(count) || holding);
 	// Pages that don't depend on the period (Sources, History) hide the period bar.
 	const showBar = !welcome && !NO_PERIOD.has(route.page);
 	return (
@@ -559,7 +578,18 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 function BottomNav({ route }: { route: Route }) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const main: Page[] = ["", "tracks", "artists"];
-	const rest: Page[] = ["year", "compare", "albums", "genres", "times", "history", "datatrail", "share", "sources"];
+	const rest: Page[] = [
+		"year",
+		"compare",
+		"albums",
+		"genres",
+		"times",
+		"history",
+		"datatrail",
+		"share",
+		"sources",
+		"settings",
+	];
 	const inRest = rest.includes(route.page);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: close the sheet after navigating
 	useEffect(() => dialog.current?.close(), [route.page]);

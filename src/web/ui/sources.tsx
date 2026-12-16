@@ -852,6 +852,25 @@ export function SourcesView({ focus }: { focus?: string }) {
 				<StatsFmCard focus={focus === "statsfm"} />
 				<LastFmCard focus={focus === "lastfm"} />
 				<ImportCard count={count} onChange={recount} focus={focus === "import"} />
+			</div>
+		</>
+	);
+}
+
+export function SettingsView() {
+	const [count, recount] = usePlayCount();
+	return (
+		<>
+			<header className="page-head">
+				<h1 className="page-title">
+					<span className="kicker">
+						{t("Options and your data")}
+						<SrOnly>: </SrOnly>
+					</span>
+					{t("Settings")}
+				</h1>
+			</header>
+			<div className="content sources">
 				<Options />
 				<DataCard count={count} onChange={recount} />
 			</div>
