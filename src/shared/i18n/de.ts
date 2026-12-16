@@ -438,8 +438,8 @@ export const DE: Record<string, string> = {
 	"Something went wrong.": "Etwas ist schiefgelaufen.",
 	Sound: "Ton",
 	"Soundtrail is in beta.": "Soundtrail ist in der Beta.",
-	"Soundtrail keeps these totals in this browser and nowhere else. Deleting the Spotify export in Sources deletes them too.":
-		"Soundtrail behält diese Summen in diesem Browser und nirgends sonst. Wenn du unter Quellen den Spotify-Export löschst, sind auch sie weg.",
+	"Soundtrail keeps these totals in this browser and nowhere else. Deleting the Spotify export in Settings deletes them too.":
+		"Soundtrail behält diese Summen in diesem Browser und nirgends sonst. Wenn du unter Einstellungen den Spotify-Export löschst, sind auch sie weg.",
 	Source: "Quelle",
 	Sources: "Quellen",
 	Speaker: "Lautsprecher",

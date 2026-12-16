@@ -3,7 +3,7 @@
  * follow established patterns (WAI-ARIA APG, GOV.UK, Material 3, Apple HIG).
  * Comments say which, where it isn't obvious.
  */
-import { Component, type CSSProperties, type ReactNode, useId, useState } from "react";
+import { Component, type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { formatDelta, formatHour } from "../../app/format";
 import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
@@ -507,7 +507,7 @@ export function TrackRow({
 					<SrOnly>{NEW_TAB}</SrOnly>
 				</a>
 				<span className="row-sub">{track.artistName}</span>
-				<span className="row-bar" aria-hidden="true">
+				<span className={`row-bar${track.rank === 1 ? " is-top" : ""}`} aria-hidden="true">
 					<span
 						style={{ width: `${Math.max(2, share * 100)}%`, "--i": Math.min(track.rank, 12) } as React.CSSProperties}
 					/>
@@ -704,7 +704,19 @@ export function TrailLine({
 	ticks: string[];
 	tip: (i: number) => string;
 }) {
-	const W = 640;
+	// Drawn at the width it gets, 1:1, so dots and line keep the chart grid's size on a phone
+	// and on a wide screen instead of scaling with the panel.
+	const box = useRef<HTMLDivElement>(null);
+	const [W, setW] = useState(640);
+	useLayoutEffect(() => {
+		const el = box.current;
+		if (!el) return;
+		const measure = () => el.clientWidth > 0 && setW(Math.round(el.clientWidth));
+		measure();
+		const ro = new ResizeObserver(measure);
+		ro.observe(el);
+		return () => ro.disconnect();
+	}, []);
 	const H = 150;
 	const top = 16;
 	const base = 140;
@@ -730,42 +742,51 @@ export function TrailLine({
 	}
 	const last = values.reduce<number>((a, v, i) => (v === undefined ? a : i), -1);
 	return (
-		<Enter className="trail-line" aria-hidden="true" hold={2200}>
-			<svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
-				<line x1={pad} x2={W - pad} y1={base} y2={base} className="tl-base" />
-				{values.map((v, i) =>
-					v === undefined || solid(i) ? null : (
-						<circle key={`d${i}`} cx={x(i)} cy={y(v)} r={3.5} className="tl-dot" style={{ "--i": i } as CSSProperties}>
-							<title>{tip(i)}</title>
-						</circle>
-					),
-				)}
-				{d && <path d={d} pathLength={1} className="tl-solid" style={{ "--i": from } as CSSProperties} />}
-				{values.map((v, i) =>
-					v === undefined || !solid(i) ? null : (
-						<circle key={`h${i}`} cx={x(i)} cy={y(v)} r={10} className="tl-hit">
-							<title>{tip(i)}</title>
-						</circle>
-					),
-				)}
-				{last >= 0 && (
-					<g className="tl-end" style={{ "--i": from } as CSSProperties}>
-						<circle cx={x(last)} cy={y(values[last] ?? 0)} r={9} className="tl-ring" />
-						<circle cx={x(last)} cy={y(values[last] ?? 0)} r={3.5} className="tl-hole" />
-					</g>
-				)}
-			</svg>
-			{/* Ticks are HTML, so they keep a readable size when the chart shrinks on a phone. */}
-			<div className="tl-ticks">
-				{ticks.map((tick, i) =>
-					tick ? (
-						<span key={`t${i}`} className={i === 0 ? "is-first" : undefined} style={{ left: `${(x(i) / W) * 100}%` }}>
-							{tick}
-						</span>
-					) : null,
-				)}
-			</div>
-		</Enter>
+		<div ref={box}>
+			<Enter className="trail-line" aria-hidden="true" hold={2200}>
+				<svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
+					<line x1={pad} x2={W - pad} y1={base} y2={base} className="tl-base" />
+					{values.map((v, i) =>
+						v === undefined || solid(i) ? null : (
+							<circle
+								key={`d${i}`}
+								cx={x(i)}
+								cy={y(v)}
+								r={3.5}
+								className="tl-dot"
+								style={{ "--i": i } as CSSProperties}
+							>
+								<title>{tip(i)}</title>
+							</circle>
+						),
+					)}
+					{d && <path d={d} pathLength={1} className="tl-solid" style={{ "--i": from } as CSSProperties} />}
+					{values.map((v, i) =>
+						v === undefined || !solid(i) ? null : (
+							<circle key={`h${i}`} cx={x(i)} cy={y(v)} r={10} className="tl-hit">
+								<title>{tip(i)}</title>
+							</circle>
+						),
+					)}
+					{last >= 0 && (
+						<g className="tl-end" style={{ "--i": from } as CSSProperties}>
+							<circle cx={x(last)} cy={y(values[last] ?? 0)} r={9} className="tl-ring" />
+							<circle cx={x(last)} cy={y(values[last] ?? 0)} r={3.5} className="tl-hole" />
+						</g>
+					)}
+				</svg>
+				{/* Ticks are HTML, so they keep a readable size when the chart shrinks on a phone. */}
+				<div className="tl-ticks">
+					{ticks.map((tick, i) =>
+						tick ? (
+							<span key={`t${i}`} className={i === 0 ? "is-first" : undefined} style={{ left: `${(x(i) / W) * 100}%` }}>
+								{tick}
+							</span>
+						) : null,
+					)}
+				</div>
+			</Enter>
+		</div>
 	);
 }
 

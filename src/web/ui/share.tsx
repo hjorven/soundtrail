@@ -9,6 +9,7 @@
  * Colours are the brand's solid ones; covers come from the source.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { genreTitle } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { LOCALE, midSentence, t, tn } from "../../shared/i18n/i18n";
@@ -19,7 +20,7 @@ import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { Busy, Choice, duration, formatHour, num, SrOnly } from "./components";
-import { toneOf, tonesFor, useStat } from "./data";
+import { sourceInSentence, toneOf, tonesFor, useStat } from "./data";
 import { useMotion } from "./fx";
 import { listenerPersona, type Persona } from "./insights";
 import { printFrame, recordCardVideo, videoType } from "./video";
@@ -331,7 +332,11 @@ export async function draw(
 			ctx.textAlign = "right";
 			ctx.fillText(pct, bx + w - barH * 0.36, top + barH / 2);
 			ctx.textAlign = "left";
-			ctx.fillText(fit(ctx, g.name, w - barH * 0.8 - ctx.measureText(pct).width), bx + barH * 0.36, top + barH / 2);
+			ctx.fillText(
+				fit(ctx, genreTitle(g.name), w - barH * 0.8 - ctx.measureText(pct).width),
+				bx + barH * 0.36,
+				top + barH / 2,
+			);
 		});
 	} else if (card.persona) {
 		drawPersona(ctx, card.persona, bx, by, bw, bh, u, k, p);
@@ -742,9 +747,10 @@ export function ShareView() {
 	const n = format === "wide" ? Math.min(Number(count), 5) : Number(count);
 
 	// The type needs all its inputs, or it flips while they load.
+	const via = sourceInSentence(provider);
 	const settled = [artists, hourly, genres].every((q) => !q.supported || q.data !== undefined || q.status === "error");
 	const card = useMemo<Card | null>(() => {
-		const footer = [who ? `@${who}` : null, t("via {source}", { source: provider.name }), "soundtrail.jorven.de"]
+		const footer = [who ? `@${who}` : null, t("via {source}", { source: via }), "soundtrail.jorven.de"]
 			.filter(Boolean)
 			.join(" · ");
 		const base = { kicker: period, footer };
@@ -817,7 +823,7 @@ export function ShareView() {
 			if (s.uniqueArtists !== undefined) facts.push([t("Artists"), num(s.uniqueArtists)]);
 			if (s.uniqueTracks !== undefined) facts.push([t("Tracks"), num(s.uniqueTracks)]);
 			if (artists.data?.[0]) facts.push([t("Top artist"), artists.data[0].name]);
-			if (s.topGenre) facts.push([t("Top genre"), s.topGenre.name]);
+			if (s.topGenre) facts.push([t("Top genre"), genreTitle(s.topGenre.name)]);
 			if (peak >= 0) facts.push([t("Busiest hour"), formatHour(peak, h24)]);
 			return {
 				...base,
@@ -835,7 +841,7 @@ export function ShareView() {
 		n,
 		period,
 		who,
-		provider.name,
+		via,
 		artists.data,
 		tracks.data,
 		albums.data,
@@ -929,7 +935,7 @@ export function ShareView() {
 		if (card.rows)
 			return `${card.title} (${where}): ${card.rows.map((r) => `${r.rank}. ${r.name}`).join(", ")}.${tail}`;
 		if (card.genres)
-			return `${card.title} (${where}): ${card.genres.map((g) => `${g.name} ${t("{n}%", { n: Math.round(g.share * 100) })}`).join(", ")}.${tail}`;
+			return `${card.title} (${where}): ${card.genres.map((g) => `${genreTitle(g.name)} ${t("{n}%", { n: Math.round(g.share * 100) })}`).join(", ")}.${tail}`;
 		if (card.persona) return `${card.title} (${where}): ${card.persona.name}. ${card.persona.line}${tail}`;
 		if (card.lineup) return `${card.title} (${where}): ${card.lineup.join(", ")}.${tail}`;
 		if (card.receipt)

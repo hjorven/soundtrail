@@ -953,7 +953,7 @@ export function DataTrailView() {
 						<Fields trail={trail} />
 						<p className="note dt-foot">
 							{t(
-								"Soundtrail keeps these totals in this browser and nowhere else. Deleting the Spotify export in Sources deletes them too.",
+								"Soundtrail keeps these totals in this browser and nowhere else. Deleting the Spotify export in Settings deletes them too.",
 							)}{" "}
 							{providerId !== "demo" && t("From the file you imported on {date}.", { date: day(trail.builtAt) })}
 						</p>

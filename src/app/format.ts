@@ -42,6 +42,13 @@ const weekdays = (weekday: "short" | "long") =>
 export const WEEKDAYS_SHORT = weekdays("short");
 export const WEEKDAYS_LONG = weekdays("long");
 
+/**
+ * Genre names arrive lowercase ("hip-hop", "r&b"). Where one stands as a title (tile, stat,
+ * bubble) every word starts with a capital, the same as CSS text-transform: capitalize.
+ */
+export const genreTitle = (name: string) =>
+	name.replace(/(^|[^\p{L}\p{N}'’])(\p{Ll})/gu, (_, a, b) => a + b.toUpperCase());
+
 export function formatPercent(fraction: number): string {
 	return t("{n}%", { n: Math.round(fraction * 100) });
 }

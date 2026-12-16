@@ -48,6 +48,9 @@ const PAGES = {
 } satisfies Record<string, { label: string; icon: IconName }>;
 type Page = keyof typeof PAGES;
 
+/** The navigation entry a page belongs to: an artist's page sits under Artists. */
+const navPage = (page: Page): Page => (page === "artist" ? "artists" : page);
+
 /** Pages that show the same thing whatever the period: no period chips, no period in the link or the tab title. */
 const NO_PERIOD = new Set<Page>(["sources", "settings", "history", "year", "datatrail"]);
 
@@ -193,9 +196,14 @@ function Sidebar({ route, count }: { route: Route; count: number | null }) {
 					<SrOnly>{t("{brand} home", { brand: BRAND.name })}</SrOnly>
 				</a>
 				{NAV.map((p) => {
-					const current = route.page === p;
+					const current = navPage(route.page) === p;
 					return (
-						<a key={p} className="nav-item" aria-current={current ? "page" : undefined} href={`#/${p}`}>
+						<a
+							key={p}
+							className="nav-item"
+							aria-current={current ? (route.page === p ? "page" : "true") : undefined}
+							href={`#/${p}`}
+						>
 							<Icon name={PAGES[p].icon} filled={current} />
 							<span>{PAGES[p].label}</span>
 						</a>
@@ -610,9 +618,14 @@ function BottomNav({ route }: { route: Route }) {
 				</div>
 				<nav aria-label={t("More pages")}>
 					{rest.map((p) => {
-						const current = route.page === p;
+						const current = navPage(route.page) === p;
 						return (
-							<a key={p} className="sheet-item" aria-current={current ? "page" : undefined} href={`#/${p}`}>
+							<a
+								key={p}
+								className="sheet-item"
+								aria-current={current ? (route.page === p ? "page" : "true") : undefined}
+								href={`#/${p}`}
+							>
 								<Icon name={PAGES[p].icon} filled={current} />
 								{PAGES[p].label}
 							</a>
@@ -622,9 +635,9 @@ function BottomNav({ route }: { route: Route }) {
 			</dialog>
 			<nav className="bottom-nav" aria-label={t("Pages")}>
 				{main.map((p) => {
-					const current = route.page === p;
+					const current = navPage(route.page) === p;
 					return (
-						<a key={p} aria-current={current ? "page" : undefined} href={`#/${p}`}>
+						<a key={p} aria-current={current ? (route.page === p ? "page" : "true") : undefined} href={`#/${p}`}>
 							<span className="nav-pill">
 								<Icon name={PAGES[p].icon} filled={current} />
 							</span>
