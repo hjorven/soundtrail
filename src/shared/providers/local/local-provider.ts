@@ -157,14 +157,17 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			const prev = a.window.previous
 				? await aggregateRange(a.window.previous.start, stableEnd(a.window.previous.end))
 				: undefined;
-			let newArtists = 0;
-			for (const r of agg.artists.values()) {
+			// "New" needs history from before the period; in All time (or a period that starts
+			// before the first play) every artist would count as new.
+			const canTell = idx.firstPlayAt !== undefined && a.window.start > idx.firstPlayAt;
+			let newArtists: number | undefined = canTell ? 0 : undefined;
+			for (const r of canTell ? agg.artists.values() : []) {
 				// Imported rows of this artist are indexed under its name, not its uri.
 				const first = Math.min(
 					idx.artistFirstSeen.get(r.key) ?? Number.POSITIVE_INFINITY,
 					idx.artistFirstSeen.get(artistNameKey(r.name)) ?? Number.POSITIVE_INFINITY,
 				);
-				if (first !== Number.POSITIVE_INFINITY && first >= a.window.start) newArtists++;
+				if (newArtists !== undefined && first !== Number.POSITIVE_INFINITY && first >= a.window.start) newArtists++;
 			}
 			const genres = await genreCounts(agg, a.rank).catch(() => []);
 			const total = agg.plays + agg.skips;

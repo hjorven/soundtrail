@@ -10,7 +10,7 @@
 import { t } from "../../i18n/i18n";
 import { getJson } from "../../net/http";
 import { withSpotify } from "../../spotify/resolve";
-import { dateKey, PERIOD_IDS } from "../periods";
+import { dateKey, PERIOD_IDS, windowDays } from "../periods";
 import type { Buckets, DayCount, Provider, QueryArgs, Summary, TopTrack } from "../types";
 import {
 	readStatsFmConfig,
@@ -148,10 +148,15 @@ export const statsFmProvider: Provider = {
 			plays: stats.count,
 			durationMs: stats.durationMs,
 			previousDurationMs: prev?.durationMs,
+			previousPlays: prev?.count,
 			uniqueTracks: stats.cardinality?.tracks,
 			uniqueArtists: stats.cardinality?.artists,
 			activeDays: dates?.monthDays ? Object.values(dates.monthDays).filter((d) => d.count > 0).length : undefined,
-			windowDays: Math.max(1, Math.ceil((a.window.end - Math.max(a.window.start, 0)) / 86_400_000)),
+			// Calendar days, so October (with its 25-hour day) has 31, not 32.
+			windowDays:
+				a.window.id === "all-time"
+					? Math.max(1, Math.ceil((a.window.end - Math.max(a.window.start, 0)) / 86_400_000))
+					: windowDays(a.window),
 			topGenre: g ? { name: g.genre.tag, share: (num(g.streams) ?? 0) / total } : undefined,
 		};
 	},
