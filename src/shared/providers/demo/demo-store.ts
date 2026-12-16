@@ -232,7 +232,8 @@ function build(): { rows: PlayEvent[]; artists: Map<string, ArtistRecord> } {
 			// The first track of an album is played most.
 			const ti = Math.min(album.tracks.length - 1, Math.floor(rand() ** 1.8 * album.tracks.length));
 			const track = album.tracks[ti];
-			const length = 150_000 + Math.floor(rand() * 150_000);
+			// A song keeps its length on every play, so ranking by time differs from ranking by plays.
+			const length = songLength(artist.name + track);
 			const skipped = rand() < 0.09;
 			const played = skipped ? Math.floor(5_000 + rand() * 20_000) : length;
 			rows.push({
@@ -292,3 +293,10 @@ export const demoStore: HistoryStore = {
 		return build().artists;
 	},
 };
+
+/** A fixed length per song between 2:00 and 6:00, from its name. */
+function songLength(key: string): number {
+	let h = 2166136261;
+	for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+	return 120_000 + ((h >>> 0) % 240_000);
+}

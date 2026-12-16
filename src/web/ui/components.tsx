@@ -5,7 +5,7 @@
  */
 import { Component, type CSSProperties, type ReactNode, useId, useState } from "react";
 import { formatDelta, formatHour } from "../../app/format";
-import { LANG, LOCALE, t } from "../../shared/i18n/i18n";
+import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { errorText, type Query, spotifyHref, toneOf, useReportBusy } from "./data";
@@ -466,7 +466,10 @@ function MoveMark({ move }: { move: Move }) {
 		<span className={`move ${move > 0 ? "is-up" : "is-down"}`}>
 			{move > 0 ? "↑" : "↓"}
 			{Math.abs(move)}
-			<SrOnly> {move > 0 ? t("places up") : t("places down")}</SrOnly>
+			<SrOnly>
+				{" "}
+				{move > 0 ? tn(Math.abs(move), "place up", "places up") : tn(Math.abs(move), "place down", "places down")}
+			</SrOnly>
 		</span>
 	);
 }

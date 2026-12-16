@@ -673,6 +673,8 @@ export const DE: Record<string, string> = {
 	"of {total}": "von {total}",
 	on: "auf",
 	"or drop it here": "oder hierher ziehen",
+	"place down": "Platz runter",
+	"place up": "Platz hoch",
 	"places down": "Plätze runter",
 	"places up": "Plätze hoch",
 	"play added": "Play hinzugefügt",
@@ -768,7 +770,7 @@ export const DE: Record<string, string> = {
 	"{n} was already there": "{n} war schon da",
 	"{n} were already there": "{n} waren schon da",
 	"{n} years ago": "Vor {n} Jahren",
-	"{n}%": "{n} %",
+	"{n}%": "{n}\u00a0%",
 	"{n}% of everything you played": "{n} % von allem, was du gehört hast",
 	"{n}% of plays": "{n} % der Plays",
 	"{period} is too short for a pattern. Showing the last 4 weeks instead.":
