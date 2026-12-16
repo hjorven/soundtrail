@@ -263,6 +263,7 @@ export const DE: Record<string, string> = {
 	"Listening time": "Hörzeit",
 	"Listening times": "Hörzeiten",
 	Loading: "Wird geladen",
+	"Loading…": "Wird geladen…",
 	"Loading your stats": "Deine Stats werden geladen",
 	"Loading your year…": "Dein Jahr wird geladen…",
 	"Longest run": "Längste Serie",
@@ -331,6 +332,7 @@ export const DE: Record<string, string> = {
 		"Kein Streaming-Verlauf in der Zip gefunden. Beantrage bei Spotify den „Erweiterten Streaming-Verlauf“.",
 	"None of your top artists in this period are tagged {genre}.":
 		"Keiner deiner Top-Künstler in diesem Zeitraum hat das Genre {genre}.",
+	"None in {period}.": "Nichts in „{period}“.",
 	"Not found on ListenBrainz": "Bei ListenBrainz nicht gefunden",
 	"Not found on {host}": "Bei {host} nicht gefunden",
 	"Not in your top 50 for {period}.": "Nicht in deinen Top 50 für „{period}“.",

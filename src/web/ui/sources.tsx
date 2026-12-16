@@ -14,7 +14,13 @@ import { LANG, t, tn } from "../../shared/i18n/i18n";
 import { buildCsvExport, buildJsonExport, saveFile } from "../../shared/io/export";
 import { importFile } from "../../shared/io/import";
 import { HttpError } from "../../shared/net/http";
-import { connectLastFm, connectListenBrainz, connectStatsFm, disconnect } from "../../shared/providers/connections";
+import {
+	connectLastFm,
+	connectListenBrainz,
+	connectStatsFm,
+	disconnect,
+	fallbackSource,
+} from "../../shared/providers/connections";
 import { readLastFmConfig } from "../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../shared/providers/listenbrainz/client";
 import { isConnected } from "../../shared/providers/registry";
@@ -451,20 +457,37 @@ export function useImport(onChange?: () => void) {
 	const [trail, setTrail] = useState(false);
 	const { setProvider, providerId } = useApp();
 	const [genres] = useSetting("genresViaStatsFm");
-	/** Plays added, or undefined when nothing was imported. */
-	const pick = async (file: File | undefined): Promise<number | undefined> => {
-		if (!file) return undefined;
+	// A second drop while one import runs would build its duplicate check before the
+	// first one has written anything, and store every play twice.
+	const running = useRef(false);
+	/**
+	 * Plays added, or undefined when nothing was imported. Several files (Safari unpacks
+	 * the zip into its JSON files) are read one after another and reported as one.
+	 */
+	const pick = async (input: File | FileList | File[] | null | undefined): Promise<number | undefined> => {
+		const files = input instanceof File ? [input] : [...(input ?? [])];
+		if (files.length === 0 || running.current) return undefined;
+		running.current = true;
 		setBusy(true);
 		setMsg(null);
 		setAdded(0);
 		setTrail(false);
 		try {
-			const r = await importFile(file);
+			const r = { imported: 0, duplicates: 0, errors: 0, trail: false };
+			for (const file of files) {
+				const one = await importFile(file);
+				r.imported += one.imported;
+				r.duplicates += one.duplicates;
+				r.errors += one.errors;
+				r.trail ||= one.trail;
+			}
 			setTrail(r.trail);
 			if (r.imported === 0 && r.duplicates === 0 && !r.trail) {
 				setMsg({
 					ok: false,
-					text: t("No plays found in {file}. Pick the zip from Spotify or a backup file.", { file: file.name }),
+					text: t("No plays found in {file}. Pick the zip from Spotify or a backup file.", {
+						file: files.map((f) => f.name).join(", "),
+					}),
 				});
 				return undefined;
 			}
@@ -474,10 +497,8 @@ export function useImport(onChange?: () => void) {
 			if (r.errors) parts.push(tn(r.errors, "{n} couldn't be read", "{n} couldn't be read", num(r.errors)));
 			setMsg({ ok: true, text: `${parts.join(". ")}.` });
 			setAdded(r.imported);
-			if (
-				r.imported > 0 &&
-				(providerId === "demo" || (providerId !== "local" && !readStatsFmConfig() && !readLastFmConfig()))
-			)
+			// Only switch when the current source can't show anything (sample data, or not connected).
+			if (r.imported > 0 && (providerId === "demo" || (providerId !== "local" && !isConnected(providerId))))
 				setProvider("local");
 			refreshAll();
 			onChange?.();
@@ -487,6 +508,7 @@ export function useImport(onChange?: () => void) {
 			setMsg({ ok: false, text: errorText(err) });
 			return undefined;
 		} finally {
+			running.current = false;
 			setBusy(false);
 		}
 	};
@@ -539,8 +561,8 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 	const input = useRef<HTMLInputElement>(null);
 	const [over, setOver] = useState(false);
 	const { busy, msg, added, trail, pick: pickFile } = useImport(onChange);
-	const pick = async (file: File | undefined) => {
-		await pickFile(file);
+	const pick = async (files: FileList | null | undefined) => {
+		await pickFile(files);
 		if (input.current) input.current.value = "";
 	};
 	return (
@@ -558,7 +580,7 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 				onDrop: (e) => {
 					e.preventDefault();
 					setOver(false);
-					void pick(e.dataTransfer.files[0]);
+					void pick(e.dataTransfer.files);
 				},
 			}}
 		>
@@ -579,10 +601,11 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 					ref={input}
 					type="file"
 					accept=".json,.csv,.zip"
+					multiple
 					className="sr-only"
 					tabIndex={-1}
 					aria-hidden="true"
-					onChange={(e) => void pick(e.target.files?.[0])}
+					onChange={(e) => void pick(e.target.files)}
 				/>
 				<button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
 					{busy ? <Busy text={t("Importing")} /> : t("Choose a zip, JSON or CSV file")}
@@ -751,6 +774,7 @@ function Options() {
 
 function DataCard({ count, onChange }: { count: number | null; onChange: () => void }) {
 	const [msg, setMsg] = useState<string>();
+	const { providerId, setProvider } = useApp();
 	const date = new Date().toISOString().slice(0, 10);
 	return (
 		<Card title={t("Your data")} description={t("Everything is stored in this browser only.")}>
@@ -792,6 +816,8 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 						onConfirm={async () => {
 							await clearPlayEvents();
 							await clearDataTrail();
+							// The export was the active source: show a connected account instead of nothing.
+							if (providerId === "local") setProvider(fallbackSource());
 							refreshAll();
 							onChange();
 							setMsg(t("Imported plays deleted."));

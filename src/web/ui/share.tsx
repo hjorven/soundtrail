@@ -99,10 +99,15 @@ function loadImage(url: string | undefined): Promise<ImageBitmap | null> {
 		images.set(url, p);
 	}
 	if (!p) {
-		p = fetch(url, { referrerPolicy: "no-referrer" })
+		// A host that hangs must not hold the card (and Download) forever; a failed cover is
+		// tried again next time instead of staying blank for the visit.
+		p = fetch(url, { referrerPolicy: "no-referrer", signal: AbortSignal.timeout(8000) })
 			.then((r) => (r.ok ? r.blob() : Promise.reject()))
 			.then((b) => createImageBitmap(b))
-			.catch(() => null);
+			.catch(() => {
+				images.delete(url);
+				return null;
+			});
 		images.set(url, p);
 	}
 	return p;
@@ -961,14 +966,16 @@ export function ShareView() {
 				await navigator.clipboard.writeText(caption);
 				return setStatus(t("Caption copied."));
 			}
+			if (what === "copy") {
+				// The promise goes straight into the ClipboardItem: Safari only allows the write
+				// while the click still counts, and drawing the card can take longer than that.
+				await navigator.clipboard.write([new ClipboardItem({ "image/png": blob() })]);
+				return setStatus(t("Image copied. Paste it where you want it."));
+			}
 			const b = await blob();
 			if (what === "share") {
 				await navigator.share({ files: [new File([b], fileName, { type: "image/png" })], text: caption });
 				return setStatus("");
-			}
-			if (what === "copy") {
-				await navigator.clipboard.write([new ClipboardItem({ "image/png": b })]);
-				return setStatus(t("Image copied. Paste it where you want it."));
 			}
 			const url = URL.createObjectURL(b);
 			const a = document.createElement("a");

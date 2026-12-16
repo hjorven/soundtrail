@@ -47,6 +47,7 @@ import {
 } from "./components";
 import {
 	calendarDays,
+	itemKey,
 	refreshAll,
 	rhythmWindow,
 	spotifyHref,
@@ -75,7 +76,7 @@ function usePreviousRanks(kind: "topTracks" | "topArtists", limit: number): Rank
 	const ok = MOVE_SOURCES.has(providerId) && !!prevWin;
 	// Deep enough that "New" really means new, not "was 51st".
 	const depth = Math.max(limit * 4, 200);
-	const q = useStat<{ uri: string; name: string; rank: number }[]>(kind, {
+	const q = useStat<{ uri: string; name: string; artistName?: string; rank: number }[]>(kind, {
 		limit: depth,
 		window: prevWin,
 		off: !ok,
@@ -83,7 +84,7 @@ function usePreviousRanks(kind: "topTracks" | "topArtists", limit: number): Rank
 	return useMemo(() => {
 		if (!ok || !q.data) return null;
 		const m: Ranks = new Map<string, number>();
-		for (const x of q.data) m.set(x.uri, x.rank);
+		for (const x of q.data) m.set(itemKey(x), x.rank);
 		m.full = q.data.length >= depth;
 		return m;
 	}, [ok, q.data, depth]);
@@ -387,7 +388,12 @@ function ArtistGrid({ limit, genre, shelf }: { limit: number; genre?: string; sh
 					<div ref={flip}>
 						<ol className="grid" ref={shelf ? gridRef : undefined}>
 							{list.map((a, i) => (
-								<ArtistCard key={a.uri} a={a} tone={tones[i]} move={genre ? undefined : moveOf(prev, a.uri, a.rank)} />
+								<ArtistCard
+									key={itemKey(a)}
+									a={a}
+									tone={tones[i]}
+									move={genre ? undefined : moveOf(prev, itemKey(a), a.rank)}
+								/>
 							))}
 						</ol>
 					</div>
@@ -441,11 +447,11 @@ function TrackList({ limit, compact }: { limit: number; compact?: boolean }) {
 						<Enter as="ol" className="rows" hold={1100}>
 							{d.map((t, i) => (
 								<TrackRow
-									key={t.uri}
+									key={itemKey(t)}
 									t={t}
 									cols={cols}
 									tone={tones[i]}
-									move={moveOf(prev, t.uri, t.rank)}
+									move={moveOf(prev, itemKey(t), t.rank)}
 									// Without counts (stats.fm Free) the rank is all we know: bars step down by position.
 									share={hasMeasure ? measure(t) / top : 1 - i / Math.max(d.length, 1)}
 								/>
@@ -540,7 +546,8 @@ function RhythmNote() {
 
 const playsText = (n: number) => tn(n, "{n} play", "{n} plays", num(n));
 
-function HourChart() {
+/** level: 2 where the charts sit right under the page title, 3 under a shelf heading. */
+function HourChart({ level = 3 }: { level?: 2 | 3 }) {
 	const [h24] = useSetting("use24HourTime");
 	const r = useRhythm();
 	const q = useStat<Buckets>("hourly", { window: r.win });
@@ -550,6 +557,7 @@ function HourChart() {
 		b ? `${playsText(b.counts[h])}${b.durationMs[h] ? `, ${duration(b.durationMs[h])}` : ""}` : "";
 	return (
 		<ChartFigure
+			level={level}
 			title={t("Time of day")}
 			summary={peak >= 0 && t("Busiest at {hour}", { hour: formatHour(peak, h24) })}
 			head={[t("Hour"), t("Plays")]}
@@ -572,7 +580,7 @@ function HourChart() {
 	);
 }
 
-function WeekdayChart() {
+function WeekdayChart({ level = 3 }: { level?: 2 | 3 }) {
 	const r = useRhythm();
 	const q = useStat<Buckets>("weekday", { window: r.win });
 	const b = q.data;
@@ -581,6 +589,7 @@ function WeekdayChart() {
 		b ? `${playsText(b.counts[i])}${b.durationMs[i] ? `, ${duration(b.durationMs[i])}` : ""}` : "";
 	return (
 		<ChartFigure
+			level={level}
 			title={t("Day of the week")}
 			summary={peak >= 0 && t("Busiest on {day}", { day: WEEKDAYS_LONG[peak] })}
 			head={[t("Day"), t("Plays")]}
@@ -645,12 +654,13 @@ const dayLabel = (date: string, opts: Intl.DateTimeFormatOptions) =>
  * shared 14 px mark, so the grid keeps its size and the facts beside it
  * use the rest of the width.
  */
-function Calendar() {
+function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 	const q = useDaily<DayCount[]>(calendarDays(26));
+	const H = heading === 2 ? "h2" : "h3";
 	return (
 		<div className="panel">
 			<div className="panel-head">
-				<h3>{t("Last 26 weeks")}</h3>
+				<H>{t("Last 26 weeks")}</H>
 			</div>
 			<Loaded q={q} empty={isEmpty} skeleton={<div className="skeleton chart" />}>
 				{(days) => {
@@ -752,7 +762,7 @@ function Calendar() {
  * weeks before the chosen period are dots, the period is the solid line.
  * Shares the calendar's query, so it costs no extra request.
  */
-function WeekTrail() {
+function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 	const q = useDaily<DayCount[]>(calendarDays(26));
 	const { window: win } = useApp();
 	const [weekStart] = useSetting("weekStart");
@@ -801,6 +811,7 @@ function WeekTrail() {
 				const peak = weeks.reduce((a, w, i) => ((w.count ?? -1) > (weeks[a].count ?? -1) ? i : a), 0);
 				return (
 					<ChartFigure
+						level={level}
 						title={t("Week by week")}
 						summary={
 							(weeks[peak].count ?? 0) > 0 &&
@@ -1159,11 +1170,11 @@ export function TimesView() {
 				<>
 					<RhythmNote />
 					<div className="two-col">
-						<HourChart />
-						<WeekdayChart />
+						<HourChart level={2} />
+						<WeekdayChart level={2} />
 					</div>
-					<Calendar />
-					<WeekTrail />
+					<Calendar heading={2} />
+					<WeekTrail level={2} />
 				</>
 			) : (
 				<Unavailable what={t("listening times")} />

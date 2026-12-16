@@ -23,7 +23,7 @@ import { type PeriodWindow, periodWindow } from "../../shared/providers/periods"
 import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { Art, duration, formatHour, Icon, num, SrOnly } from "./components";
-import { sourceInSentence, toneOf, tonesFor, useDaily, useStat } from "./data";
+import { itemKey, sourceInSentence, toneOf, tonesFor, useDaily, useStat } from "./data";
 import { haptic, Roll, useMotion } from "./fx";
 import { listenerType } from "./insights";
 
@@ -260,7 +260,7 @@ export function YearView() {
 						<p className="st-kicker st-in">{t("The ones you kept coming back to")}</p>
 						<ol>
 							{five.map((a, i) => (
-								<li key={a.uri} className="st-row st-slide" style={{ "--i": i + 1 } as CSSProperties}>
+								<li key={itemKey(a)} className="st-row st-slide" style={{ "--i": i + 1 } as CSSProperties}>
 									<span className="st-rank">{i + 1}</span>
 									<Art src={a.image} name={a.name} round tone={tones[i]} />
 									<span className="st-row-main">
@@ -521,6 +521,20 @@ export function YearView() {
 			story.current?.scrollIntoView({ block: "start", behavior: motion ? "smooth" : "auto" });
 	}, [index, run]);
 
+	// The hint says "use the arrow keys", so they also work before the slide has focus
+	// (page just opened, or focus on the heading), but never while a control or field has it.
+	const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+	useEffect(() => {
+		const on = (e: globalThis.KeyboardEvent) => {
+			const el = e.target as HTMLElement | null;
+			if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !el || stage.current?.contains(el)) return;
+			if (el !== document.body && el.id !== "main" && el.tagName !== "H1") return;
+			keyRef.current(e as unknown as KeyboardEvent);
+		};
+		window.addEventListener("keydown", on);
+		return () => window.removeEventListener("keydown", on);
+	}, []);
+
 	if (!supported)
 		return (
 			<div className="page-head">
@@ -548,6 +562,7 @@ export function YearView() {
 			go(last);
 		}
 	};
+	keyRef.current = onKey;
 	// Taps: the left third goes back, the rest forward. Links and buttons keep their own click.
 	const onTap = (e: React.MouseEvent) => {
 		const t = e.target as HTMLElement;

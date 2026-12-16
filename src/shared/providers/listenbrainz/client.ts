@@ -61,7 +61,8 @@ async function limited<T>(fn: () => Promise<T>): Promise<T> {
 	running++;
 	try {
 		const wait = pausedUntil - Date.now();
-		if (wait > 0) await new Promise((r) => setTimeout(r, Math.min(wait, 10_000)));
+		// Same cap as the retry in lbGet, so a retried request waits out the whole pause.
+		if (wait > 0) await new Promise((r) => setTimeout(r, Math.min(wait, 15_000)));
 		return await fn();
 	} finally {
 		running--;

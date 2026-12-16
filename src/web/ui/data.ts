@@ -163,6 +163,14 @@ export function useLiveRefresh(): void {
 	}, []);
 }
 
+/**
+ * A stable key for a track, artist or album. Last.fm (and stats.fm for items without a
+ * Spotify id) give an empty uri, so the name stands in; otherwise every such item would
+ * share one React key and one previous rank.
+ */
+export const itemKey = (x: { uri?: string; name: string; artistName?: string }): string =>
+	x.uri || `name:${x.name.toLowerCase()}|${(x.artistName ?? "").toLowerCase()}`;
+
 /** A source's name inside a sentence: "from sample data", but "from ListenBrainz". */
 export const sourceInSentence = (p: Provider): string => (p.id === "demo" ? midSentence(p.name) : p.name);
 

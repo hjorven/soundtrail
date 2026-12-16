@@ -11,7 +11,7 @@ import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { PeriodWindow } from "../../shared/providers/periods";
 import type { TopTrack } from "../../shared/providers/types";
 import { Art, num, Shelf } from "./components";
-import { useStat } from "./data";
+import { itemKey, useStat } from "./data";
 
 const SOURCES = new Set(["local", "demo", "listenbrainz"]);
 const YEARS = [1, 2, 5] as const;
@@ -53,7 +53,7 @@ export function OnThisDay() {
 						<p className="kicker">{label(n, win.start)}</p>
 						<ol className="otd-list">
 							{q.data?.map((t) => (
-								<li key={t.uri}>
+								<li key={itemKey(t)}>
 									<Art src={t.image} name={t.name} />
 									<span className="otd-text">
 										<span className="otd-name">{t.name}</span>

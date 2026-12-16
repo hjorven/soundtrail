@@ -202,9 +202,10 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		}
 	};
 
-	const importFile = async (file: File | undefined) => {
+	const importFile = async (files: FileList | null | undefined) => {
+		if (!files?.length || state !== "idle") return;
 		setState("busy");
-		const added = await imp.pick(file);
+		const added = await imp.pick(files);
 		if (fileRef.current) fileRef.current.value = "";
 		// New plays are counted up on screen, which needs a moment longer.
 		if (added !== undefined) finish("local", t("Your Spotify export is in."), added > 0 ? 2000 : undefined);
@@ -262,7 +263,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 						onDragOver={(e) => e.preventDefault()}
 						onDrop={(e) => {
 							e.preventDefault();
-							void importFile(e.dataTransfer.files[0]);
+							void importFile(e.dataTransfer.files);
 						}}
 					>
 						<input
@@ -272,7 +273,8 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 							className="sr-only"
 							tabIndex={-1}
 							aria-hidden="true"
-							onChange={(e) => void importFile(e.target.files?.[0])}
+							multiple
+							onChange={(e) => void importFile(e.target.files)}
 						/>
 						<button type="button" className="btn" disabled={state !== "idle"} onClick={() => fileRef.current?.click()}>
 							{state === "busy" ? <Busy text={t("Importing")} /> : t("Choose a zip, JSON or CSV file")}

@@ -8,7 +8,7 @@ import { formatDelta, formatHour } from "../../app/format";
 import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
-import { errorText, type Query, spotifyHref, toneOf, useReportBusy } from "./data";
+import { errorText, itemKey, type Query, spotifyHref, toneOf, useReportBusy } from "./data";
 import { Enter } from "./fx";
 import { pluck } from "./sound";
 
@@ -215,9 +215,10 @@ export function Icon({ name, size = 22, filled }: { name: IconName; size?: numbe
 
 /** Cover or portrait. A missing or broken image falls back to a solid tone tile with the initial. */
 export function Art({ src, name, round, tone }: { src?: string; name: string; round?: boolean; tone?: Tone }) {
-	const [broken, setBroken] = useState(false);
+	// Remembers which picture failed, so the next item's picture still gets its chance.
+	const [brokenSrc, setBrokenSrc] = useState<string>();
 	const cls = `art${round ? " is-round" : ""}`;
-	if (src && !broken)
+	if (src && src !== brokenSrc)
 		return (
 			<img
 				className={cls}
@@ -225,7 +226,7 @@ export function Art({ src, name, round, tone }: { src?: string; name: string; ro
 				alt=""
 				loading="lazy"
 				referrerPolicy="no-referrer"
-				onError={() => setBroken(true)}
+				onError={() => setBrokenSrc(src)}
 			/>
 		);
 	const c = tone ?? toneOf(name);
@@ -365,7 +366,7 @@ export function ArtistCard({ a, tone, move }: { a: TopArtist; tone?: Tone; move?
 		.filter(Boolean)
 		.join(" · ");
 	return (
-		<li className="card" data-key={a.uri}>
+		<li className="card" data-key={itemKey(a)}>
 			<span className="card-art">
 				<Art src={a.image} name={a.name} round tone={tone} />
 				<MoveMark move={move} />
@@ -490,7 +491,7 @@ export function TrackRow({
 	move?: Move;
 }) {
 	return (
-		<li className="row" style={{ gridTemplateColumns: gridFor(cols) }} data-key={track.uri}>
+		<li className="row" style={{ gridTemplateColumns: gridFor(cols) }} data-key={itemKey(track)}>
 			<span className="row-rank">
 				<span aria-hidden="true">{track.rank}</span>
 				<MoveMark move={move} />

@@ -609,7 +609,7 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 	return (
 		<figure className="panel play-stage">
 			<div className="panel-head">
-				<h3>{t("Mix your genres")}</h3>
+				<h2>{t("Mix your genres")}</h2>
 				<span className="panel-aside" role="status">
 					{info}
 				</span>
@@ -663,7 +663,7 @@ export function ArtistOrbit({
 	const svgRef = useRef<SVGSVGElement>(null);
 	const [sel, setSel] = useState(-1);
 	const list = artists.slice(0, 10);
-	const sig = list.map((a) => a.uri + (a.count ?? "")).join("|");
+	const sig = list.map((a) => `${a.uri || a.name}:${a.count ?? ""}`).join("|");
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: sig stands for the list's content
 	useEffect(() => {
@@ -893,7 +893,7 @@ export function ArtistOrbit({
 	return (
 		<figure className="panel play-stage">
 			<div className="panel-head">
-				<h3>{t("Your orbit")}</h3>
+				<h2>{t("Your orbit")}</h2>
 				<span className="panel-aside" role="status">
 					{picked ? (
 						<>

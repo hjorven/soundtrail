@@ -7,7 +7,7 @@
 
 import { IS_WEB } from "../constants/env";
 import { t } from "../i18n/i18n";
-import { playThresholdMs, SETTINGS, type SettingName, setSetting } from "../settings/registry";
+import { getSetting, SETTINGS, type SettingName, setSetting } from "../settings/registry";
 import { saveDataTrail } from "../storage/data-trail";
 import { bulkAddPlayEvents, forEachPlayEventChunk } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
@@ -152,7 +152,9 @@ export async function importFile(file: {
 		throw new Error(t("That file is over 300 MB. Split it or import the zip from Spotify instead."));
 	// Spotify exports have no "skip" flag; use the user's own play threshold.
 	// The data trail is a page of the web app; the desktop app keeps ignoring those fields.
-	const parsed = await parseImport(file.name, await file.arrayBuffer(), playThresholdMs(0) || 30_000, {
+	// In percent mode there is no track length to apply it to, so 30 s stands in; a set 0 s stays 0.
+	const threshold = getSetting("thresholdMode") === "percent" ? 30_000 : getSetting("thresholdMs");
+	const parsed = await parseImport(file.name, await file.arrayBuffer(), threshold, {
 		trail: IS_WEB,
 	});
 	const res = await importRows(parsed);
