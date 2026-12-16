@@ -7,9 +7,13 @@ import { EVENTS, emit } from "../constants/events";
 import { t } from "../i18n/i18n";
 import { getSetting, type ProviderId, setSetting } from "../settings/registry";
 import { mirrorCredentials } from "../storage/credential-mirror";
-import { isValidApiKey, isValidLfmUsername, lfmCall, writeLastFmConfig } from "./lastfm/client";
-import { connectListenBrainz as lbConnect, writeListenBrainzConfig } from "./listenbrainz/client";
-import { fetchSfmUser, isValidUsername, writeStatsFmConfig } from "./statsfm/client";
+import { isValidApiKey, isValidLfmUsername, lfmCall, readLastFmConfig, writeLastFmConfig } from "./lastfm/client";
+import {
+	connectListenBrainz as lbConnect,
+	readListenBrainzConfig,
+	writeListenBrainzConfig,
+} from "./listenbrainz/client";
+import { fetchSfmUser, isValidUsername, readStatsFmConfig, writeStatsFmConfig } from "./statsfm/client";
 
 function changed(): void {
 	emit(EVENTS.SETTINGS_CHANGED, { name: "connections", value: null });
@@ -69,6 +73,17 @@ export function disconnect(id: Exclude<ProviderId, "local">): void {
 	if (id === "statsfm") writeStatsFmConfig(null);
 	else if (id === "listenbrainz") writeListenBrainzConfig(null);
 	else writeLastFmConfig(null);
-	if (getSetting("activeProvider") === id) setSetting("activeProvider", "local");
+	if (getSetting("activeProvider") === id) setSetting("activeProvider", fallbackSource());
 	changed();
+}
+
+/**
+ * Where to go when the active source goes away: another connected account first, so the
+ * pages don't fall back to an empty Spotify export while stats are one click away.
+ */
+export function fallbackSource(): ProviderId {
+	if (readListenBrainzConfig()) return "listenbrainz";
+	if (readStatsFmConfig()) return "statsfm";
+	if (readLastFmConfig()) return "lastfm";
+	return "local";
 }

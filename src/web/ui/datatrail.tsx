@@ -793,8 +793,8 @@ function NoTrail() {
 	const [over, setOver] = useState(false);
 	const [count] = usePlayCount();
 	const { busy, msg, pick: pickFile } = useImport();
-	const pick = async (file: File | undefined) => {
-		await pickFile(file);
+	const pick = async (files: FileList | null | undefined) => {
+		await pickFile(files);
 		if (input.current) input.current.value = "";
 	};
 	return (
@@ -809,7 +809,7 @@ function NoTrail() {
 			onDrop={(e) => {
 				e.preventDefault();
 				setOver(false);
-				void pick(e.dataTransfer.files[0]);
+				void pick(e.dataTransfer.files);
 			}}
 		>
 			<p className="dt-empty-lead">
@@ -829,10 +829,11 @@ function NoTrail() {
 					ref={input}
 					type="file"
 					accept=".json,.zip"
+					multiple
 					className="sr-only"
 					tabIndex={-1}
 					aria-hidden="true"
-					onChange={(e) => void pick(e.target.files?.[0])}
+					onChange={(e) => void pick(e.target.files)}
 				/>
 				<button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
 					{busy ? <Busy text={t("Importing")} /> : t("Choose the zip from Spotify")}

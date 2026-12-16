@@ -2,7 +2,8 @@
  * Removes everything Listening Stats keeps in this Spotify: every
  * "listening-stats:" localStorage key (settings, connections, keys) and all of
  * its IndexedDB databases (play history, v2's backup, the connection mirror,
- * v3's cache and error log). Nothing that isn't LS's is touched.
+ * v3's cache and error log), plus the web app's "soundtrail:" keys. Nothing
+ * else is touched.
  *
  * Open handles close themselves when a delete arrives (see lazyDb), so the
  * deletes don't stay blocked. Callers reload the page afterwards: in-memory
@@ -27,7 +28,12 @@ function deleteDb(name: string): Promise<void> {
 	});
 }
 
+/** The web app's own keys (motion, sound, a friend's compare name, dismissed notices, sample data). */
+const WEB_PREFIX = "soundtrail:";
+
 export async function wipeEverything(): Promise<void> {
 	await Promise.all(LS_DATABASES.map(deleteDb));
-	for (const k of Object.keys(localStorage)) if (k.startsWith(KEY_PREFIX)) localStorage.removeItem(k);
+	for (const k of Object.keys(localStorage))
+		if (k.startsWith(KEY_PREFIX) || k.startsWith(WEB_PREFIX)) localStorage.removeItem(k);
+	for (const k of Object.keys(sessionStorage)) if (k.startsWith(WEB_PREFIX)) sessionStorage.removeItem(k);
 }
