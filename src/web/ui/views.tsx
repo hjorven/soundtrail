@@ -3,7 +3,7 @@
  * shown, how sources differ); layout and wording are Soundtrail's own.
  */
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { WEEKDAYS_LONG, WEEKDAYS_SHORT } from "../../app/format";
+import { genreTitle, WEEKDAYS_LONG, WEEKDAYS_SHORT } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { enrichArtists, statsFmGenresAllowed } from "../../shared/enrichment/artists";
@@ -321,7 +321,7 @@ function StatTiles() {
 						{s.topGenre && (
 							<Tile
 								label={t("Top genre")}
-								value={s.topGenre.name}
+								value={genreTitle(s.topGenre.name)}
 								sub={t("{n}% of plays", { n: Math.round(s.topGenre.share * 100) })}
 							/>
 						)}

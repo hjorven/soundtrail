@@ -190,7 +190,7 @@ fieldset {
 .nav-item:hover {
 	color: var(--text);
 }
-.nav-item[aria-current="page"] {
+.nav-item[aria-current] {
 	color: var(--text);
 	background: var(--elev);
 }
@@ -729,7 +729,7 @@ fieldset {
 	border-radius: 2px;
 	background: var(--bar);
 }
-.row.is-head + .row .row-bar > span {
+.row-bar.is-top > span {
 	background: var(--accent);
 }
 .row-cell {
@@ -790,7 +790,8 @@ fieldset {
 }
 .content > .panel,
 .content > .loaded > .panel,
-.two-col .panel {
+.two-col .panel,
+.panel.chart {
 	padding: 18px 20px 16px;
 	border-radius: var(--radius-tile);
 	background: var(--elev);
@@ -799,11 +800,13 @@ fieldset {
 .content > .loaded > .panel {
 	margin-top: 8px;
 }
+/* A long aside moves under the title instead of squeezing it onto two lines. */
 .panel-head {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: baseline;
 	justify-content: space-between;
-	gap: 12px;
+	gap: 4px 12px;
 	margin-bottom: 16px;
 }
 .panel h3,
@@ -1477,7 +1480,7 @@ fieldset {
 		height: 30px;
 		border-radius: 999px;
 	}
-	.bottom-nav [aria-current="page"] {
+	.bottom-nav [aria-current] {
 		color: var(--text);
 	}
 }
@@ -2068,13 +2071,13 @@ dialog.sheet::backdrop {
 	color: var(--sub);
 	font-weight: 700;
 }
-.sheet-item[aria-current="page"] {
+.sheet-item[aria-current] {
 	background: var(--hover);
 	color: var(--text);
 }
 
 /* Active tab: filled icon on a Mint pill, label in Paper. */
-.bottom-nav [aria-current="page"] .nav-pill,
+.bottom-nav [aria-current] .nav-pill,
 .bottom-nav [data-active] .nav-pill {
 	background: var(--accent);
 	color: var(--bg);
@@ -2335,9 +2338,6 @@ dialog.sheet::backdrop {
 /* Showpiece stages */
 .play-stage {
 	margin: 0 0 16px;
-}
-.play-stage .panel-aside {
-	text-align: right;
 }
 .ink-stage,
 .orbit-stage {
@@ -3538,13 +3538,15 @@ h1:focus {
 .cmp-ways {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-	gap: 16px;
+	gap: 8px;
 }
 .cmp-panel {
 	display: grid;
 	align-content: start;
 	gap: 12px;
 	padding: 20px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
 }
 .cmp-panel h2,
 .cmp-block h2 {
@@ -3784,7 +3786,7 @@ h1:focus {
 .otd {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-	gap: 16px;
+	gap: 8px;
 }
 .otd-year {
 	display: grid;
@@ -3792,7 +3794,7 @@ h1:focus {
 	gap: 12px;
 	padding: 16px;
 	border-radius: var(--radius-tile);
-	background: var(--panel);
+	background: var(--elev);
 }
 .otd-year .kicker {
 	margin: 0;

@@ -23,7 +23,7 @@ import { type PeriodWindow, periodWindow } from "../../shared/providers/periods"
 import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { Art, duration, formatHour, Icon, num, SrOnly } from "./components";
-import { toneOf, tonesFor, useDaily, useStat } from "./data";
+import { sourceInSentence, toneOf, tonesFor, useDaily, useStat } from "./data";
 import { haptic, Roll, useMotion } from "./fx";
 import { listenerType } from "./insights";
 
@@ -561,7 +561,7 @@ export function YearView() {
 			<div className="page-head year-head">
 				<h1>{t("Your year")}</h1>
 				<p className="muted">
-					{t("{year} from {source}. Tap or use the arrow keys.", { year, source: provider.name })}
+					{t("{year} from {source}. Tap or use the arrow keys.", { year, source: sourceInSentence(provider) })}
 				</p>
 			</div>
 			<section

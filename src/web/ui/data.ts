@@ -10,7 +10,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { invalidate } from "../../app/query/cache";
 import { type QueryResult, useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
-import { t } from "../../shared/i18n/i18n";
+import { midSentence, t } from "../../shared/i18n/i18n";
 import { HttpError } from "../../shared/net/http";
 import { type PeriodWindow, periodWindow } from "../../shared/providers/periods";
 import { isPlayableUri, type Provider, type QueryArgs, supports } from "../../shared/providers/types";
@@ -162,6 +162,9 @@ export function useLiveRefresh(): void {
 		return () => clearInterval(t);
 	}, []);
 }
+
+/** A source's name inside a sentence: "from sample data", but "from ListenBrainz". */
+export const sourceInSentence = (p: Provider): string => (p.id === "demo" ? midSentence(p.name) : p.name);
 
 export function errorText(err: unknown): string {
 	if (err instanceof HttpError) {

@@ -10,6 +10,7 @@
  *   big staggered grids and the page crossfade don't. See docs/README.md#motion.
  */
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { genreTitle } from "../../app/format";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { TopArtist } from "../../shared/providers/types";
 import type { Tone } from "../brand";
@@ -321,7 +322,7 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 		const bg = hex("#1f2421");
 		const btns = [...stage.querySelectorAll<HTMLButtonElement>(".ink-handle")];
 		const blobs = list.map((g, i) => ({
-			n: g.name,
+			n: genreTitle(g.name),
 			s: Math.max(1, Math.round(g.share * 100)),
 			rgb: hex(g.tone.bg),
 			ink: g.tone.ink,

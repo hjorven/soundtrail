@@ -40,7 +40,7 @@ Everything stays in the browser:
 - Imported plays: IndexedDB database `listening-stats-v3`.
 - The data trail (web build only): one record of totals, about 13 KB, under the key `data-trail` in the `meta` store of `listening-stats-v3` ([`storage/data-trail.ts`](../src/shared/storage/data-trail.ts)). It holds counts per device, country, network and reason, the stays away from the home country, and up to 12 sample entries. IP addresses are cut before saving (IPv4 to the first two numbers, IPv6 to the first two groups); whole addresses are only counted while the file is read. Nothing is looked up, so an address never becomes a place or a provider. There is no log per play, and the username and user agent of older exports are not copied. Plays from private sessions are never sample entries; their five most played titles are kept and shown only on request. The record is in no backup file, "Delete Spotify export" and "Reset" remove it, and an export imported before the page existed has no trail until it is imported once more.
 - Removing a source in the app deletes its saved connection in both places.
-- The Sources page exports a JSON backup (plays and settings) or the plays as CSV, and imports both again.
+- The Settings page exports a JSON backup (plays and settings) or the plays as CSV; the Sources page imports both again.
 
 The `listening-stats` names come from the original project and were kept so backups stay compatible.
 
@@ -72,7 +72,7 @@ Keep a whole entrance at about 2 seconds or less (the year trail's ring, the lon
 
 **Switches and gates**
 
-- The Animations switch in Options and the system's reduced-motion setting turn the motion off. Every piece then shows its end state at once. (Two small things follow only the system setting: colour transitions on controls and the trail on the connect screen, which shows before Options exist.) In CSS, gate with `@media (prefers-reduced-motion: no-preference)` plus either `:root[data-motion="on"]` or the `.fx-wait`, `.fx-in`, `.fx-done` classes that `Enter` only sets while motion is on. In code, use `useMotion()`.
+- The Animations switch in Settings and the system's reduced-motion setting turn the motion off. Every piece then shows its end state at once. (Two small things follow only the system setting: colour transitions on controls and the trail on the connect screen, which shows before Options exist.) In CSS, gate with `@media (prefers-reduced-motion: no-preference)` plus either `:root[data-motion="on"]` or the `.fx-wait`, `.fx-in`, `.fx-done` classes that `Enter` only sets while motion is on. In code, use `useMotion()`.
 - Haptics (`haptic()`) belong to the same switch: a single 8 ms tick on page and slide changes, touch screens only.
 - Sound is its own switch and off by default (`sound.ts`). It only answers a hover.
 - Weak devices get a lighter version (`isLite()`, `useLite()`): two cores or fewer, 2 GB of memory or less, Data Saver, or most of 90 frames slower than 40 ms, sampled once 4 s after start (stalls over 250 ms don't count). Short entrances stay. Physics (ink and orbit snap instead of spring, and the ink is computed at half resolution), big staggered grids (`Enter heavy`, the calendar) and the page crossfade are skipped. Options says so under Animations.
