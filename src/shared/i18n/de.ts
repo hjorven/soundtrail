@@ -359,6 +359,7 @@ export const DE: Record<string, string> = {
 	"Only {name}": "Nur bei {name}",
 	"Open in Spotify": "In Spotify öffnen",
 	Options: "Optionen",
+	"Options and your data": "Optionen und deine Daten",
 	"Or a ListenBrainz user": "Oder jemand auf ListenBrainz",
 	"Other device": "Anderes Gerät",
 	Pages: "Seiten",
@@ -410,6 +411,7 @@ export const DE: Record<string, string> = {
 	"Send your link": "Schick deinen Link",
 	"Sends artist names, never your account, to stats.fm's public search.":
 		"Schickt Künstlernamen, nie dein Konto, an die öffentliche Suche von stats.fm.",
+	Settings: "Einstellungen",
 	Shape: "Format",
 	Share: "Teilen",
 	"Share video": "Video teilen",

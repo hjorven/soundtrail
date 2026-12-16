@@ -173,6 +173,8 @@ const ICONS = {
 	year: "M20 4h-9a4 4 0 0 0 0 8h3a4 4 0 0 1 0 8H9M4.5 20a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z",
 	// Data trail: an eye, for what someone else sees of you.
 	datatrail: "M3 12c2.4-4 5.4-6 9-6s6.6 2 9 6c-2.4 4-5.4 6-9 6s-6.6-2-9-6ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
+	// Settings: two sliders with their knobs; a gear's teeth get lost at 22 px.
+	settings: "M3 7h9M18 7h3M3 17h3M12 17h9M15 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM9 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
 } as const;
 
 export type IconName = keyof typeof ICONS;

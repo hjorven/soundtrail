@@ -1019,11 +1019,11 @@ fieldset {
 
 /* ---------- sources ---------- */
 
+/* Cards side by side as soon as two fit, so wide screens don't leave half the page empty. */
 .sources {
-	display: flex;
-	flex-direction: column;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
 	gap: 8px;
-	max-width: 760px;
 }
 .source-card {
 	display: flex;
