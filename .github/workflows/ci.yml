@@ -51,8 +51,7 @@ jobs:
       - name: Verify web build outputs
         run: |
           test -f dist-web/index.html
-          test -f dist-web/app.js
-          test -f dist-web/app.css
+          ls dist-web/assets/app-*.js dist-web/assets/app-*.css
           test -f dist-web/manifest.webmanifest
           test -f dist-web/sw.js
           test -f dist-web/og.png

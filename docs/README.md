@@ -95,7 +95,7 @@ Keep a whole entrance at about 2 seconds or less (the year trail's ring, the lon
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm build` | The Listening Stats Spicetify app in `dist/` (checked by CI, not deployed) |
 
-`build.mjs --web` bundles `src/web/main.tsx` to `app.js` and `app.css` (the font goes to `assets/` with a hashed name), copies `index.html` and [`src/web/_headers`](../src/web/_headers), and writes `.nojekyll` for GitHub Pages.
+`build.mjs --web` bundles `src/web/main.tsx` to `assets/app-[hash].js` and `assets/app-[hash].css` (the font also goes to `assets/` with a hashed name), writes those names into `index.html` and the service worker's precache list, copies [`src/web/_headers`](../src/web/_headers), and writes `.nojekyll` for GitHub Pages. A new release has new file names, so no cache can mix old and new files; only `index.html` is revalidated on every visit.
 
 The version shown in the app and used for release tags is `BRAND.version` in [`src/web/brand.ts`](../src/web/brand.ts) (`0.1.0-beta.1`). `package.json` still says `3.2`, the Listening Stats version, which is why the build prints "Built web v3.2"; that number is also written into exported backups, so it was left alone.
 
