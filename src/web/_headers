@@ -1,6 +1,6 @@
 # Security and cache headers for soundtrail.jorven.de (Cloudflare Workers static assets).
 #
-# The page has no inline script (only <script src="app.js">), so script-src
+# The page has no inline script (only <script src="assets/app-[hash].js">), so script-src
 # stays 'self' without 'unsafe-inline'.
 #
 # connect-src and img-src must allow outside hosts: the app reads your stats
@@ -10,7 +10,8 @@
 # those covers again as data to draw share cards. The image hosts differ per
 # source and redirect, so both directives allow any https: host.
 #
-# esbuild writes hashed files to /assets/, which may be cached for a year.
+# esbuild writes hashed files to /assets/ (the app itself and the font), which may be
+# cached for a year: a new release has new names.
 
 /*
   X-Content-Type-Options: nosniff
@@ -19,11 +20,12 @@
   Permissions-Policy: geolocation=(), camera=(), microphone=(), interest-cohort=()
   Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self'; worker-src 'self'; connect-src 'self' https:
 
-/app.js
-  Cache-Control: public, max-age=3600
+# index.html names the hashed app-[hash].js and .css, so it is checked on every visit.
+/
+  Cache-Control: no-cache
 
-/app.css
-  Cache-Control: public, max-age=3600
+/index.html
+  Cache-Control: no-cache
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

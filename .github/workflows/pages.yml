@@ -46,8 +46,7 @@ jobs:
       - name: Verify build outputs
         run: |
           test -f dist-web/index.html
-          test -f dist-web/app.js
-          test -f dist-web/app.css
+          ls dist-web/assets/app-*.js dist-web/assets/app-*.css
 
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -32,8 +32,7 @@ jobs:
       - name: Create release zip
         run: |
           test -f dist-web/index.html
-          test -f dist-web/app.js
-          test -f dist-web/app.css
+          ls dist-web/assets/app-*.js dist-web/assets/app-*.css
           mkdir -p release
           cp -r dist-web release/soundtrail
           (cd release && zip -r soundtrail-web.zip soundtrail/)

@@ -169,7 +169,11 @@ const webConfig = {
 	...sharedOptions,
 	plugins: [],
 	entryPoints: ["src/web/main.tsx"],
-	outfile: "dist-web/app.js",
+	// The hash in the name changes with the content, so a release can never mix a new
+	// app.js with an old app.css from a cache. index.html and sw.js get the names below.
+	outdir: "dist-web",
+	entryNames: "assets/app-[hash]",
+	metafile: true,
 	define: { ...sharedOptions.define, __WEB__: "true" },
 	minify: isProduction,
 	target: ["es2020"],
@@ -181,10 +185,30 @@ const webConfig = {
 if (process.argv.includes("--web")) {
 	rmSync("dist-web", { recursive: true, force: true });
 	mkdirSync("dist-web", { recursive: true });
-	await esbuild.build(webConfig);
-	copyFileSync("src/web/index.html", "dist-web/index.html");
+	const { metafile } = await esbuild.build(webConfig);
+	const [js, out] = Object.entries(metafile.outputs).find(([, o]) => o.entryPoint === "src/web/main.tsx");
+	const css = out.cssBundle;
+	if (!css) throw new Error("Web build: no CSS bundle next to the app.");
+	const name = (path) => path.replace(/^dist-web\//, "");
+	const html = readFileSync("src/web/index.html", "utf8");
+	if (!html.includes('href="app.css"') || !html.includes('src="app.js"'))
+		throw new Error('Web build: src/web/index.html must reference "app.css" and "app.js".');
+	writeFileSync(
+		"dist-web/index.html",
+		html.replace('href="app.css"', `href="${name(css)}"`).replace('src="app.js"', `src="${name(js)}"`),
+	);
 	// Icons, web app manifest, service worker and the social preview image.
 	cpSync("src/web/public", "dist-web", { recursive: true });
+	// The service worker precaches this release's files; its content changes with them,
+	// so browsers install the new worker and drop the old cache.
+	const sw = readFileSync("dist-web/sw.js", "utf8");
+	if (!sw.includes('"app.js", "app.css"')) throw new Error('Web build: sw.js must precache "app.js", "app.css".');
+	writeFileSync(
+		"dist-web/sw.js",
+		sw
+			.replace('"app.js", "app.css"', `"${name(js)}", "${name(css)}"`)
+			.replace(/const CACHE = "([^"]+)";/, `const CACHE = "$1-${name(js).replace(/^assets\/app-|\.js$/g, "")}";`),
+	);
 	// Security-Header fuer Cloudflare Workers Static Assets (wird auf GitHub Pages ignoriert).
 	copyFileSync("src/web/_headers", "dist-web/_headers");
 	// GitHub Pages runs Jekyll by default; skip it, the files are final.

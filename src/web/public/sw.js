@@ -2,9 +2,12 @@
  * Soundtrail service worker: lets the installed app open without a network.
  * - Only this site's own files are handled. Requests to stats.fm, Last.fm,
  *   ListenBrainz and cover hosts go straight to the network, untouched.
- * - Hashed files in /assets/ never change: cache first.
- * - Everything else (index.html, app.js, app.css): network first, so a new
+ * - Hashed files in /assets/ (app-[hash].js and .css, fonts) never change:
+ *   cache first.
+ * - Everything else (index.html, manifest, icons): network first, so a new
  *   release shows up on the next visit; the cached copy is the offline fallback.
+ * - The build writes this release's file names into the list below and the
+ *   hash into CACHE, so every release installs a fresh worker and cache.
  */
 const CACHE = "soundtrail-v2";
 
@@ -51,8 +54,8 @@ self.addEventListener("fetch", (e) => {
 		);
 		return;
 	}
-	// cache: "no-cache" revalidates with the server, so app.js and app.css
-	// (max-age=3600, no hash in the name) never come from a stale HTTP cache.
+	// cache: "no-cache" revalidates with the server, so index.html never comes
+	// from a stale HTTP cache and always names the current release's files.
 	e.respondWith(
 		fetch(req, { cache: "no-cache" })
 			.then((res) => {
