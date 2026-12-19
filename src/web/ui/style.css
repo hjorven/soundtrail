@@ -2935,7 +2935,8 @@ h1:focus {
 	display: grid;
 	gap: 4px;
 	padding: 0 var(--gutter) 8px;
-	max-width: 70ch;
+	/* The line stays readable; the gutter comes on top, or a wide screen's gutter eats the line. */
+	max-width: calc(70ch + 2 * var(--gutter));
 	font-size: 1.0625rem;
 	font-weight: 600;
 	line-height: 1.4;
@@ -4127,10 +4128,11 @@ h1:focus {
 	margin: 12px 0 0;
 }
 
-/* Countries: a map of dots. Each dot is a path of "h0" with round caps, so a
-   country is one path and takes its colour like a bar: Raised for land you
-   didn't play from, the bar grey for countries you did, Mint for the one with
-   most plays, Mist while lifted. */
+/* Countries: a flat map, one path per country, coloured like a bar: Raised
+   for land you didn't play from, the bar grey for countries you did, Mint
+   for the one with most plays, Mist while lifted. Borders are thin gaps in
+   the chart panel's colour, like the gap between two bars. The hover card is
+   Night, so it stands off the panel and the map alike. */
 .wm {
 	position: relative;
 	width: 100%;
@@ -4141,25 +4143,22 @@ h1:focus {
 	height: 100%;
 	touch-action: manipulation;
 }
-.wm-svg path {
-	fill: none;
-	stroke-width: 0.68;
-	stroke-linecap: round;
-}
-.wm-land {
-	stroke: var(--hover);
-}
 .wm-c {
-	stroke: var(--bar);
+	fill: var(--hover);
+	stroke: var(--elev);
+	stroke-linejoin: round;
+}
+.wm-c.is-played {
+	fill: var(--bar);
 }
 .wm-c.is-top {
-	stroke: var(--accent);
+	fill: var(--accent);
 }
 .wm-c.is-on {
-	stroke: var(--sub);
+	fill: var(--sub);
 }
 .wm-c.is-top.is-on {
-	stroke: var(--accent-press);
+	fill: var(--accent-press);
 }
 .wm-tip {
 	position: absolute;
@@ -4168,7 +4167,7 @@ h1:focus {
 	gap: 2px;
 	padding: 8px 12px;
 	border-radius: var(--radius);
-	background: var(--elev);
+	background: var(--bg);
 	color: var(--text);
 	font-size: 0.8125rem;
 	white-space: nowrap;
@@ -4176,7 +4175,7 @@ h1:focus {
 	transform: translate(-50%, calc(-100% - 6px));
 }
 .wm-tip.is-below {
-	transform: translate(-50%, 6px);
+	transform: translate(-50%, 16px);
 }
 .wm-tip.is-left {
 	transform: translate(-12px, calc(-100% - 6px));
@@ -4185,10 +4184,10 @@ h1:focus {
 	transform: translate(calc(-100% + 12px), calc(-100% - 6px));
 }
 .wm-tip.is-left.is-below {
-	transform: translate(-12px, 6px);
+	transform: translate(-12px, 16px);
 }
 .wm-tip.is-right.is-below {
-	transform: translate(calc(-100% + 12px), 6px);
+	transform: translate(calc(-100% + 12px), 16px);
 }
 .wm-tip span {
 	color: var(--sub);
@@ -4475,10 +4474,10 @@ h1:focus {
 		animation-delay: calc(var(--i) * 45ms);
 	}
 	/* Countries ink in from the one with most plays, the rest of the land is already there. */
-	.fx-wait .wm-c {
-		stroke: var(--hover);
+	.fx-wait .wm-c.is-played {
+		fill: var(--hover);
 	}
-	.fx-in .wm-c {
+	.fx-in .wm-c.is-played {
 		animation: wm-ink 0.5s ease-out both;
 		animation-delay: calc(var(--i) * 80ms);
 	}
@@ -4493,7 +4492,7 @@ h1:focus {
 }
 @keyframes wm-ink {
 	from {
-		stroke: var(--hover);
+		fill: var(--hover);
 	}
 }
 @keyframes dt-print {

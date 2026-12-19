@@ -1,7 +1,7 @@
 /**
- * Builds src/web/ui/world-map-data.ts: the world as a grid of dots, each dot
- * holding the country it lies in. The Data trail page draws its country map
- * from it. Run it again only to change the grid or the borders.
+ * Builds src/web/ui/world-map-data.ts: every country as one SVG path, for
+ * the country map on the Data trail page. Run it again only to change the
+ * borders or how fine they are.
  *
  * Source: Natural Earth 1:50m admin 0 countries (public domain).
  *
@@ -10,34 +10,38 @@
  *   node scripts/world-map.mjs /tmp/ne_50m_admin_0_countries.geojson
  *
  * Decisions:
- * - Miller's projection (see below), Antarctica left out: the map shows
- *   where you were, and a close frame on Europe should still look like it.
- * - A dot belongs to the country under its centre. Countries too small to
- *   own a centre (Malta, Singapore, Andorra) get the dot under their
- *   label point, so every country Spotify can name has at least one dot.
+ * - Miller's projection, Antarctica left out: a close frame on Europe looks
+ *   like Europe, without Mercator's giant Greenland.
+ * - Borders simplified to about 15 km and written in tenths of a degree, so
+ *   the whole world is a small file and still sharp when the map frames
+ *   one region.
  * - Spotify writes conn_country as ISO 3166-1 alpha-2, so that is the key.
+ *   Countries too small to see (Monaco, Singapore, Malta) are flagged; the
+ *   map draws a dot at their label point that you can point at.
  */
+import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
-const STEP = 1; // degrees of longitude per dot, and the same distance down
 const NORTH = 84;
 const SOUTH = -57;
-const COLS = Math.round(360 / STEP);
-
-/**
- * Miller's projection: rows closer together in latitude towards the poles,
- * so Europe and Scandinavia keep their shape in a close frame, without
- * Mercator's giant Greenland. y in degrees, like the columns.
- */
-const RAD = Math.PI / 180;
-const millerY = (lat) => (1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * lat * RAD))) / RAD;
-const millerLat = (y) => (2.5 * Math.atan(Math.exp(0.8 * y * RAD)) - 0.625 * Math.PI) / RAD;
-const TOP = millerY(NORTH);
-const ROWS = Math.round((TOP - millerY(SOUTH)) / STEP);
-const rowOf = (lat) => Math.max(0, Math.min(ROWS - 1, Math.floor((TOP - millerY(lat)) / STEP)));
+/** Simplification tolerance and grid, in degrees. */
+const TOLERANCE = 0.15;
+const GRID = 0.1;
+/** Parts smaller than this (square degrees) are dropped, unless they are a country's largest. */
+const MIN_PART = 0.08;
+/** A country whose main part is narrower than this (degrees) gets a dot. */
+const DOT_BELOW = 0.8;
 
 // Natural Earth leaves these without a code; Spotify would report the country they belong to.
 const FIX = { Somaliland: "SO", "Northern Cyprus": "CY", "Siachen Glacier": "" };
+
+const RAD = Math.PI / 180;
+const millerY = (lat) => (1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * lat * RAD))) / RAD;
+const TOP = millerY(NORTH);
+const HEIGHT = TOP - millerY(SOUTH);
+/** [x, y] in degrees from the top left corner of the map: x is longitude + 180. */
+const project = ([lon, lat]) => [lon + 180, TOP - millerY(Math.max(SOUTH - 5, Math.min(NORTH + 5, lat)))];
 
 const file = process.argv[2];
 if (!file) {
@@ -46,129 +50,144 @@ if (!file) {
 }
 const geo = JSON.parse(readFileSync(file, "utf-8"));
 
-const shapes = [];
-const labels = [];
+function area(ring) {
+	let a = 0;
+	for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += (ring[j][0] + ring[i][0]) * (ring[j][1] - ring[i][1]);
+	return Math.abs(a) / 2;
+}
+
+/** Douglas-Peucker on a closed ring, split at the point farthest from its start (a ring ends where it begins). */
+function simplify(ring, tol) {
+	const keep = new Uint8Array(ring.length);
+	let far = 0;
+	let farD = -1;
+	for (let i = 1; i < ring.length; i++) {
+		const d = Math.hypot(ring[i][0] - ring[0][0], ring[i][1] - ring[0][1]);
+		if (d > farD) {
+			farD = d;
+			far = i;
+		}
+	}
+	keep[0] = keep[far] = keep[ring.length - 1] = 1;
+	const stack = [
+		[0, far],
+		[far, ring.length - 1],
+	];
+	while (stack.length) {
+		const [a, b] = stack.pop();
+		const [ax, ay] = ring[a];
+		const [bx, by] = ring[b];
+		const dx = bx - ax;
+		const dy = by - ay;
+		const len = Math.hypot(dx, dy) || 1;
+		let worst = -1;
+		let at = -1;
+		for (let i = a + 1; i < b; i++) {
+			const d = Math.abs(dy * (ring[i][0] - ax) - dx * (ring[i][1] - ay)) / len;
+			if (d > worst) {
+				worst = d;
+				at = i;
+			}
+		}
+		if (worst > tol) {
+			keep[at] = 1;
+			stack.push([a, at], [at, b]);
+		}
+	}
+	return ring.filter((_, i) => keep[i]);
+}
+
+function inside(ring, x, y) {
+	let hit = false;
+	for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+		const [xi, yi] = ring[i];
+		const [xj, yj] = ring[j];
+		if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+	}
+	return hit;
+}
+
+/** Per code: polygons (projected), the main part's box, the label point. */
+const countries = new Map();
 for (const f of geo.features) {
 	const p = f.properties;
 	// ISO_A2_EH: "TW" where ISO_A2 says "CN-TW", "FR" and "NO" where it says -99.
 	const code = /^[A-Z]{2}$/.test(p.ISO_A2_EH) ? p.ISO_A2_EH : FIX[p.ADMIN];
 	if (code === undefined) throw new Error(`no code for ${p.ADMIN}`);
-	if (code === "AQ") continue;
-	const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+	if (!code || code === "AQ") continue;
+	const polys = (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).map((rings) =>
+		rings.map((r) => r.map(project)),
+	);
+	const total = polys.reduce((n, rings) => n + area(rings[0]), 0);
+	const label = project([p.LABEL_X, p.LABEL_Y]);
+	const c = countries.get(code) ?? { polys: [], total: 0 };
+	c.polys.push(...polys);
+	// Where two features share a code (Australia and its Indian Ocean islands), the bigger one frames it.
+	if (total > c.total) {
+		c.total = total;
+		c.label = label;
+		const main =
+			polys.find((rings) => inside(rings[0], label[0], label[1])) ??
+			polys.reduce((a, b) => (area(b[0]) > area(a[0]) ? b : a));
+		const xs = main[0].map((pt) => pt[0]);
+		const ys = main[0].map((pt) => pt[1]);
+		c.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+	}
+	countries.set(code, c);
+}
+
+const q = (v) => Math.round(v / GRID);
+/** One path per country: absolute start of each ring, then relative steps, in tenths of a degree. */
+function pathOf(polys) {
+	let largest = 0;
+	for (const rings of polys) largest = Math.max(largest, area(rings[0]));
+	let d = "";
 	for (const rings of polys) {
-		let [x0, y0, x1, y1] = [180, 90, -180, -90];
-		for (const [x, y] of rings[0]) {
-			x0 = Math.min(x0, x);
-			x1 = Math.max(x1, x);
-			y0 = Math.min(y0, y);
-			y1 = Math.max(y1, y);
-		}
-		shapes.push({ code, rings, box: [x0, y0, x1, y1] });
-	}
-	labels.push({ code, x: p.LABEL_X, y: p.LABEL_Y, polys });
-}
-
-/** Even-odd ray cast over every ring, so holes (Lesotho in South Africa) stay holes. */
-function inside(rings, x, y) {
-	let hit = false;
-	for (const ring of rings) {
-		for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-			const [xi, yi] = ring[i];
-			const [xj, yj] = ring[j];
-			if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+		if (area(rings[0]) < MIN_PART && area(rings[0]) < largest) continue;
+		for (const ring of rings) {
+			if (ring !== rings[0] && area(ring) < MIN_PART) continue;
+			const pts = simplify(ring, TOLERANCE).map(([x, y]) => [q(x), q(y)]);
+			const clean = pts.filter((pt, i) => i === 0 || pt[0] !== pts[i - 1][0] || pt[1] !== pts[i - 1][1]);
+			if (clean.length < 3) continue;
+			d += `M${clean[0][0]} ${clean[0][1]}l`;
+			const steps = [];
+			for (let i = 1; i < clean.length; i++) steps.push(`${clean[i][0] - clean[i - 1][0]} ${clean[i][1] - clean[i - 1][1]}`);
+			d += `${steps.join(" ")}z`;
 		}
 	}
-	return hit;
+	return d;
 }
 
-const grid = Array.from({ length: ROWS }, () => new Array(COLS).fill(null));
-for (let r = 0; r < ROWS; r++) {
-	const y = millerLat(TOP - (r + 0.5) * STEP);
-	for (let c = 0; c < COLS; c++) {
-		const x = -180 + (c + 0.5) * STEP;
-		for (const s of shapes) {
-			const [x0, y0, x1, y1] = s.box;
-			if (x < x0 || x > x1 || y < y0 || y > y1) continue;
-			if (inside(s.rings, x, y)) {
-				grid[r][c] = s.code;
-				break;
-			}
-		}
-	}
-}
-
-const owned = new Set(grid.flat().filter((c) => c !== null));
-for (const { code, x, y } of labels) {
-	if (!code || owned.has(code)) continue;
-	if (y > NORTH || y < SOUTH) continue;
-	const r = rowOf(y);
-	const c = Math.floor((x + 180) / STEP);
-	grid[r][c] = code;
-	owned.add(code);
-}
-
-/**
- * The main land of each country, in dots: the part under its label point
- * (or its largest part). The map frames these, so French Guiana doesn't
- * stretch a trip to Paris across the Atlantic.
- */
-const boxes = {};
-const area = (ring) => Math.abs(ring.reduce((a, [x, y], i) => a + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * y, 0)) / 2;
-// Where two features share a code (Australia and its Indian Ocean islands), the bigger one frames it.
-labels.sort((a, b) => b.polys.reduce((n, r) => n + area(r[0]), 0) - a.polys.reduce((n, r) => n + area(r[0]), 0));
-for (const { code, x, y, polys } of labels) {
-	if (!code || boxes[code]) continue;
-	const main = polys.find((rings) => inside(rings, x, y)) ?? polys.reduce((a, b) => (area(b[0]) > area(a[0]) ? b : a));
-	const xs = main[0].map((pt) => pt[0]);
-	const ys = main[0].map((pt) => pt[1]);
-	const col = (lon) => Math.max(0, Math.min(COLS - 1, Math.floor((lon + 180) / STEP)));
-	boxes[code] = [col(Math.min(...xs)), rowOf(Math.max(...ys)), col(Math.max(...xs)), rowOf(Math.min(...ys))];
-}
-
-// One character per dot: " " is sea, "-" land without a code, any other a country by its place in CODES.
-const codes = [...owned].filter(Boolean).sort();
-// Printable ASCII without the characters a template string or the sea and border marks need, then Latin Extended.
-const keys = [];
-for (let n = 0x21; n <= 0x7e; n++) if (!"\\`$-".includes(String.fromCharCode(n))) keys.push(String.fromCharCode(n));
-for (let n = 0x100; keys.length < codes.length; n++) keys.push(String.fromCharCode(n));
-const KEYS = keys.slice(0, codes.length).join("");
-// Runs: the dot's character, then the run's length as one character from U+00C0 on.
-const RUN = 0xc0;
-const rows = grid.map((row) => {
-	const chars = row.map((code) => (code === null ? " " : code === "" ? "-" : KEYS[codes.indexOf(code)]));
-	let out = "";
-	for (let i = 0; i < chars.length; ) {
-		let n = 1;
-		while (i + n < chars.length && chars[i + n] === chars[i]) n++;
-		out += chars[i] + String.fromCharCode(RUN + n);
-		i += n;
-	}
-	return out;
+const codes = [...countries.keys()].sort();
+const r1 = (v) => Math.round(v * 10) / 10;
+const lines = codes.map((code) => {
+	const c = countries.get(code);
+	const [x0, y0, x1, y1] = c.box;
+	const dot = Math.max(x1 - x0, y1 - y0) < DOT_BELOW ? 1 : 0;
+	const nums = [c.label[0], c.label[1], x0, y0, x1, y1].map(r1).join(", ");
+	return `\t${code}: [\n\t\t${JSON.stringify(pathOf(c.polys))},\n\t\t${nums.replace(/, /g, ",\n\t\t")},\n\t\t${dot},\n\t],`;
 });
 
 const out = `/**
- * The world as ${COLS} × ${ROWS} dots, ${STEP}° of longitude apart, from ${NORTH}° N to ${-SOUTH}° S
- * in Miller's projection. Made by scripts/world-map.mjs from Natural Earth
- * (public domain); don't edit by hand.
- * A row is a list of runs, two characters each: what the dots are (" " sea,
- * "-" land without a country code, any other the country
- * CODES[MAP_KEYS.indexOf(character)]), then how many, as charCode - MAP_RUN.
+ * Every country as an SVG path in Miller's projection, from ${NORTH}° N to ${-SOUTH}° S.
+ * Made by scripts/world-map.mjs from Natural Earth (public domain); don't edit by hand.
+ * Map units are degrees: x is longitude + 180, y runs down from ${NORTH}° N.
+ * Paths are in tenths of those units (draw them scaled by 0.1).
  */
-export const MAP_COLS = ${COLS};
-export const MAP_ROWS = ${ROWS};
-export const MAP_RUN = ${RUN};
-export const MAP_KEYS =
-	${JSON.stringify(KEYS)};
-export const CODES: readonly string[] = [
-${codes.map((c) => `\t${JSON.stringify(c)},`).join("\n")}
-];
-/** Each country's main land as [first column, first row, last column, last row]. */
-export const MAP_BOXES: Readonly<Record<string, readonly [number, number, number, number]>> = {
-${codes.map((c) => `\t${c}: [${boxes[c].join(", ")}],`).join("\n")}
-};
-export const MAP_GRID: readonly string[] = [
-${rows.map((r) => `\t\`${r}\`,`).join("\n")}
-];
+export const MAP_WIDTH = 360;
+export const MAP_HEIGHT = ${r1(HEIGHT)};
+/**
+ * Per ISO 3166-1 alpha-2 code: path, label point x and y, the main part's
+ * box (x0, y0, x1, y1), and 1 where the country is too small to see and
+ * gets a dot at its label point.
+ */
+export const COUNTRIES: Readonly<Record<string, readonly [string, number, number, number, number, number, number, number]>> =
+	{
+${lines.join("\n")}
+	};
 `;
-writeFileSync(new URL("../src/web/ui/world-map-data.ts", import.meta.url), out);
-console.log(`${COLS}×${ROWS} dots, ${codes.length} countries, ${grid.flat().filter((c) => c !== null).length} on land`);
+const target = fileURLToPath(new URL("../src/web/ui/world-map-data.ts", import.meta.url));
+writeFileSync(target, out);
+// The repository's formatter has the last word on layout, so lint passes without a second step.
+execSync(`npx biome format --write "${target}"`, { stdio: "ignore" });
+console.log(`${codes.length} countries, ${out.length} bytes`);
