@@ -2935,13 +2935,15 @@ h1:focus {
 	display: grid;
 	gap: 4px;
 	padding: 0 var(--gutter) 8px;
-	max-width: 70ch;
 	font-size: 1.0625rem;
 	font-weight: 600;
 	line-height: 1.4;
 }
 .insights p {
 	margin: 0;
+	/* The line length cap sits on the sentences, not the box: the box carries
+	   the page gutter, which grows on wide screens. */
+	max-width: 70ch;
 }
 .insights p + p {
 	color: var(--sub);
