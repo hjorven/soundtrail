@@ -624,12 +624,25 @@ function level(count: number, max: number): number {
  */
 function CalScroll({ children }: { children: ReactNode }) {
 	const ref = useRef<HTMLDivElement>(null);
+	// Stays at the newest week while the layout settles (fonts, the facts wrapping), until you scroll it.
+	const moved = useRef(false);
 	useLayoutEffect(() => {
 		const el = ref.current;
-		if (el) el.scrollLeft = el.scrollWidth;
+		if (!el) return;
+		const toEnd = () => {
+			if (!moved.current) el.scrollLeft = el.scrollWidth;
+		};
+		toEnd();
+		const ro = new ResizeObserver(toEnd);
+		ro.observe(el);
+		if (el.firstElementChild) ro.observe(el.firstElementChild);
+		return () => ro.disconnect();
 	}, []);
+	const touch = () => {
+		moved.current = true;
+	};
 	return (
-		<div className="cal-block" ref={ref} aria-hidden="true">
+		<div className="cal-block" ref={ref} aria-hidden="true" onPointerDown={touch} onWheel={touch}>
 			{children}
 		</div>
 	);
@@ -675,8 +688,10 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 						if (i === 0 || date.getDate() <= 7)
 							months.push({ col: i / 7, label: dayLabel(days[i].date, { month: "short" }) });
 					}
+					// The first month is usually cut short; drop its label when the next one follows closely.
+					if (months.length > 1 && months[1].col < 3) months.shift();
 					return (
-						<div className="cal-layout">
+						<div className="cal-layout is-weeks">
 							<CalScroll>
 								<div className="cal">
 									<div className="cal-months" aria-hidden="true">
@@ -721,34 +736,37 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 									{t("More")}
 								</span>
 							</CalScroll>
-							<dl className="cal-facts">
-								<div>
-									<dt>{t("Days with music")}</dt>
-									<dd>
-										{num(active)} <small>{t("of {total}", { total: num(days.length - unknown) })}</small>
-									</dd>
-								</div>
-								<div>
-									<dt>{t("Longest run")}</dt>
-									<dd>
-										{num(longestRun(days))} <small>{t("days")}</small>
-									</dd>
-								</div>
-								{best && best.count > 0 && (
+							<div className="cal-side">
+								<p className="cal-side-head">{t("In these 26 weeks")}</p>
+								<dl className="cal-facts">
 									<div>
-										<dt>{t("Biggest day")}</dt>
+										<dt>{t("Days with music")}</dt>
 										<dd>
-											{num(best.count)} <small>{t("plays")}</small>
-										</dd>
-										<dd className="cal-fact-sub">
-											{dayLabel(best.date, { weekday: "long", day: "numeric", month: "long" })}
+											{num(active)} <small>{t("of {total}", { total: num(days.length - unknown) })}</small>
 										</dd>
 									</div>
-								)}
+									<div>
+										<dt>{t("Longest run")}</dt>
+										<dd>
+											{num(longestRun(days))} <small>{t("days")}</small>
+										</dd>
+									</div>
+									{best && best.count > 0 && (
+										<div>
+											<dt>{t("Biggest day")}</dt>
+											<dd>
+												{num(best.count)} <small>{t("plays")}</small>
+											</dd>
+											<dd className="cal-fact-sub">
+												{dayLabel(best.date, { weekday: "long", day: "numeric", month: "long" })}
+											</dd>
+										</div>
+									)}
+								</dl>
 								{unknown > 0 && (
 									<p className="note">{t("The oldest {n} days aren't loaded from Last.fm.", { n: num(unknown) })}</p>
 								)}
-							</dl>
+							</div>
 						</div>
 					);
 				}}
@@ -764,7 +782,7 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
  */
 function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 	const q = useDaily<DayCount[]>(calendarDays(26));
-	const { window: win } = useApp();
+	const { window: win, periodId } = useApp();
 	const [weekStart] = useSetting("weekStart");
 	return (
 		<Loaded q={q} empty={isEmpty} skeleton={<div className="skeleton chart" />}>
@@ -827,7 +845,19 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 							ticks={ticks}
 							tip={(i) => `${weekLabel(i)}: ${cell(i)}`}
 						/>
-						<p className="note">{t("The line is your chosen period, dots are the weeks around it.")}</p>
+						<p className="note">
+							{weeks.length > 0 && win.start < weeks[0].start
+								? t("The last 26 weeks. {period} reaches further back, so all of them are in Mint.", {
+										period: PERIOD_LABELS[periodId],
+									})
+								: solidFrom === solidTo
+									? t("The last 26 weeks. The Mint point is the week of your chosen period ({period}).", {
+											period: PERIOD_LABELS[periodId],
+										})
+									: t("The last 26 weeks. Mint marks the weeks of your chosen period ({period}).", {
+											period: PERIOD_LABELS[periodId],
+										})}
+						</p>
 					</ChartFigure>
 				);
 			}}

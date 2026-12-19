@@ -226,6 +226,7 @@ export const DE: Record<string, string> = {
 	"Import your Spotify export": "Spotify-Export importieren",
 	"Imported plays deleted.": "Importierte Plays gelöscht.",
 	Importing: "Wird importiert",
+	"In these 26 weeks": "In diesen 26 Wochen",
 	"It holds your top 50 artists for {period} and nothing else. Whoever opens it sees how close you are.":
 		"Er enthält deine Top 50 Künstler aus „{period}“ und sonst nichts. Wer ihn öffnet, sieht, wie nah ihr euch seid.",
 	"It played to the end": "Er lief bis zum Ende",
@@ -502,8 +503,12 @@ export const DE: Record<string, string> = {
 	"The file is read in this browser and not uploaded. Soundtrail keeps totals only and cuts every IP address before saving.":
 		"Die Datei wird in diesem Browser gelesen und nicht hochgeladen. Soundtrail behält nur Summen und kürzt jede IP-Adresse vor dem Speichern.",
 	"The file isn't valid JSON or CSV.": "Die Datei ist weder gültiges JSON noch CSV.",
-	"The line is your chosen period, dots are the weeks around it.":
-		"Die Linie ist dein gewählter Zeitraum, die Punkte sind die Wochen drumherum.",
+	"The last 26 weeks. Mint marks the weeks of your chosen period ({period}).":
+		"Die letzten 26 Wochen. Mint zeigt die Wochen deines gewählten Zeitraums ({period}).",
+	"The last 26 weeks. The Mint point is the week of your chosen period ({period}).":
+		"Die letzten 26 Wochen. Der Mint-Punkt ist die Woche deines gewählten Zeitraums ({period}).",
+	"The last 26 weeks. {period} reaches further back, so all of them are in Mint.":
+		"Die letzten 26 Wochen. {period} reicht weiter zurück, darum sind alle in Mint.",
 	"The lookup didn't finish. Try again later.": "Das Nachschlagen wurde nicht fertig. Versuch es später nochmal.",
 	"The networks you used most": "Deine meistgenutzten Netze",
 	"The newer kind (IPv6)": "Die neuere Art (IPv6)",
@@ -800,4 +805,5 @@ export const DE: Record<string, string> = {
 	"{source} username": "{source}-Name",
 	"{s} s": "{s} s",
 	"{year} from {source}. Tap or use the arrow keys.": "{year} aus {source}. Tippen oder Pfeiltasten nutzen.",
+	"{year} from {source}. Tap to go through it.": "{year} aus {source}. Tippe, um weiterzublättern.",
 };
