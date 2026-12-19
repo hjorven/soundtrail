@@ -12,7 +12,7 @@ import { useApp } from "../../app/state";
 import { enrichArtists } from "../../shared/enrichment/artists";
 import { LANG, t, tn } from "../../shared/i18n/i18n";
 import { buildCsvExport, buildJsonExport, saveFile } from "../../shared/io/export";
-import { importFile } from "../../shared/io/import";
+import { importFiles, playThreshold } from "../../shared/io/import";
 import { HttpError } from "../../shared/net/http";
 import {
 	connectLastFm,
@@ -27,7 +27,7 @@ import { isConnected } from "../../shared/providers/registry";
 import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import type { ProviderId } from "../../shared/settings/registry";
 import { clearDataTrail } from "../../shared/storage/data-trail";
-import { clearPlayEvents, countPlayEvents } from "../../shared/storage/play-events";
+import { clearPlayEvents, countPlaysAndSkips } from "../../shared/storage/play-events";
 import { wipeEverything } from "../../shared/storage/wipe";
 import { Busy, Choice, Icon, num, Progress, SrOnly } from "./components";
 import { errorText, refreshAll } from "./data";
@@ -262,6 +262,7 @@ function ListenBrainzCard({ focus }: { focus?: boolean }) {
 				<form className="source-form" onSubmit={connect} noValidate>
 					<Field
 						label={t("{source} username", { source: "ListenBrainz" })}
+						name="listenbrainz-username"
 						hint={t("As in listenbrainz.org/user/your-name")}
 						error={error}
 						inputRef={field}
@@ -334,6 +335,7 @@ function StatsFmCard({ focus }: { focus?: boolean }) {
 				<form className="source-form" onSubmit={connect} noValidate>
 					<Field
 						label={t("{source} username", { source: "stats.fm" })}
+						name="statsfm-username"
 						hint={t("For example your-name, or a link like stats.fm/your-name")}
 						error={error}
 						inputRef={field}
@@ -398,7 +400,8 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 						last.fm/api
 						<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 					</a>
-					{t(". Last.fm doesn't record listening time, so lists rank by plays.")}
+					{t(". Last.fm doesn't record listening time, so lists rank by plays.")}{" "}
+					{t("Last.fm now only issues API keys to Last.fm Pro accounts.")}
 				</>
 			}
 			head={cfg && <UseButton id="lastfm" />}
@@ -418,6 +421,7 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 				<form className="source-form" onSubmit={connect} noValidate>
 					<Field
 						label={t("{source} username", { source: "Last.fm" })}
+						name="lastfm-username"
 						hint={t("As in last.fm/user/your-name")}
 						error={errors.name}
 						inputRef={nameRef}
@@ -427,7 +431,7 @@ function LastFmCard({ focus }: { focus?: boolean }) {
 					/>
 					<Field
 						label={t("API key")}
-						hint={t("32 letters and numbers")}
+						hint={t("32 characters, from last.fm/api")}
 						error={errors.key}
 						inputRef={keyRef}
 						type="password"
@@ -473,30 +477,40 @@ export function useImport(onChange?: () => void) {
 		setAdded(0);
 		setTrail(false);
 		try {
-			const r = { imported: 0, duplicates: 0, errors: 0, trail: false };
-			for (const file of files) {
-				const one = await importFile(file);
-				r.imported += one.imported;
-				r.duplicates += one.duplicates;
-				r.errors += one.errors;
-				r.trail ||= one.trail;
-			}
+			const r = await importFiles(files);
 			setTrail(r.trail);
-			if (r.imported === 0 && r.duplicates === 0 && !r.trail) {
+			const plays = r.imported - r.skips;
+			if (r.imported === 0 && r.duplicates === 0) {
+				// Podcasts or videos only: the file was read, but there is nothing to count.
 				setMsg({
 					ok: false,
-					text: t("No plays found in {file}. Pick the zip from Spotify or a backup file.", {
-						file: files.map((f) => f.name).join(", "),
-					}),
+					text:
+						r.ignored > 0
+							? t(
+									"{file} has no music plays, only podcasts or videos. Pick the Streaming_History_Audio files or the whole zip.",
+									{ file: files.map((f) => f.name).join(", ") },
+								)
+							: t("No plays found in {file}. Pick the zip from Spotify or a backup file.", {
+									file: files.map((f) => f.name).join(", "),
+								}),
 				});
 				return undefined;
 			}
-			const parts = [tn(r.imported, "Added {n} play", "Added {n} plays", num(r.imported))];
+			const parts = [tn(plays, "Added {n} play", "Added {n} plays", num(plays))];
+			if (r.skips)
+				parts.push(
+					r.skips === 1
+						? t("{n} skip under {s} s not counted", { n: num(r.skips), s: String(Math.round(playThreshold() / 1000)) })
+						: t("{n} skips under {s} s not counted", {
+								n: num(r.skips),
+								s: String(Math.round(playThreshold() / 1000)),
+							}),
+				);
 			if (r.duplicates)
 				parts.push(tn(r.duplicates, "{n} was already there", "{n} were already there", num(r.duplicates)));
 			if (r.errors) parts.push(tn(r.errors, "{n} couldn't be read", "{n} couldn't be read", num(r.errors)));
 			setMsg({ ok: true, text: `${parts.join(". ")}.` });
-			setAdded(r.imported);
+			setAdded(plays);
 			// Only switch when the current source can't show anything (sample data, or not connected).
 			if (r.imported > 0 && (providerId === "demo" || (providerId !== "local" && !isConnected(providerId))))
 				setProvider("local");
@@ -557,10 +571,25 @@ export function ImportDone({ n, trail = true }: { n: number; trail?: boolean }) 
 }
 
 /** Import: a button plus a visible drop zone (GOV.UK file upload); the label names every accepted type. */
-function ImportCard({ count, onChange, focus }: { count: number | null; onChange: () => void; focus?: boolean }) {
+function ImportCard({
+	count,
+	skips,
+	onChange,
+	focus,
+}: {
+	count: number | null;
+	skips: number;
+	onChange: () => void;
+	focus?: boolean;
+}) {
 	const input = useRef<HTMLInputElement>(null);
 	const [over, setOver] = useState(false);
 	const { busy, msg, added, trail, pick: pickFile } = useImport(onChange);
+	// On a phone the outcome lands below the fold, under the tab bar: bring it up (scroll-padding keeps it clear).
+	const outcome = useRef<HTMLParagraphElement>(null);
+	useEffect(() => {
+		if (msg) outcome.current?.scrollIntoView({ block: "nearest" });
+	}, [msg]);
 	const pick = async (files: FileList | null | undefined) => {
 		await pickFile(files);
 		if (input.current) input.current.value = "";
@@ -594,7 +623,11 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 					.
 				</li>
 				<li>{t("Wait for Spotify's email. It can take a few days.")}</li>
-				<li>{t("Import the zip here. A backup from the Listening Stats desktop app works too.")}</li>
+				<li>
+					{t(
+						"Import the zip here. A Soundtrail backup (the JSON file from Settings) or one from the Listening Stats desktop app works too.",
+					)}
+				</li>
 			</ol>
 			<div className="drop-zone">
 				<input
@@ -617,11 +650,15 @@ function ImportCard({ count, onChange, focus }: { count: number | null; onChange
 				{count === null
 					? t("Counting…")
 					: count
-						? tn(count, "{n} play in this browser.", "{n} plays in this browser.", num(count))
+						? `${tn(count, "{n} play in this browser.", "{n} plays in this browser.", num(count))}${
+								skips
+									? ` ${skips === 1 ? t("Plus {n} skip under {s} s, which no page counts.", { n: num(skips), s: String(Math.round(playThreshold() / 1000)) }) : t("Plus {n} skips under {s} s, which no page counts.", { n: num(skips), s: String(Math.round(playThreshold() / 1000)) })}`
+									: ""
+							}`
 						: t("Nothing imported yet.")}
 			</p>
 			{msg?.ok && added > 0 && <ImportDone key={msg.text} n={added} />}
-			<p className={msg ? `note ${msg.ok ? "is-ok" : "is-error"}` : "sr-only"} role="status">
+			<p ref={outcome} className={msg ? `note ${msg.ok ? "is-ok" : "is-error"}` : "sr-only"} role="status">
 				{msg?.text}
 			</p>
 			{/* The same file holds more than plays; say where to see it. */}
@@ -861,19 +898,23 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 	);
 }
 
-export function usePlayCount(): [number | null, () => void] {
-	const [count, setCount] = useState<number | null>(null);
+/**
+ * Imported plays, counted as the pages count them: skips (shorter than the
+ * play threshold) are kept but are no plays. The third value is the skips.
+ */
+export function usePlayCount(): [number | null, () => void, number] {
+	const [count, setCount] = useState<{ plays: number; skips: number } | null>(null);
 	const [tick, setTick] = useState(0);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: tick re-runs the count
 	useEffect(() => {
-		void countPlayEvents().then(setCount, () => setCount(0));
+		void countPlaysAndSkips().then(setCount, () => setCount({ plays: 0, skips: 0 }));
 	}, [tick]);
 	const recount = useCallback(() => setTick((n) => n + 1), []);
-	return [count, recount];
+	return [count?.plays ?? null, recount, count?.skips ?? 0];
 }
 
 export function SourcesView({ focus }: { focus?: string }) {
-	const [count, recount] = usePlayCount();
+	const [count, recount, skips] = usePlayCount();
 	return (
 		<>
 			<header className="page-head">
@@ -889,9 +930,24 @@ export function SourcesView({ focus }: { focus?: string }) {
 				<ListenBrainzCard focus={focus === "listenbrainz"} />
 				<StatsFmCard focus={focus === "statsfm"} />
 				<LastFmCard focus={focus === "lastfm"} />
-				<ImportCard count={count} onChange={recount} focus={focus === "import"} />
+				<ImportCard count={count} skips={skips} onChange={recount} focus={focus === "import"} />
+				<SampleData />
 			</div>
 		</>
+	);
+}
+
+/** The sample data stays one click away after a real source is in; the banner it shows leads back. */
+function SampleData() {
+	const { providerId, setProvider } = useApp();
+	if (providerId === "demo") return null;
+	return (
+		<p className="muted small sources-sample">
+			{t("Want to look around with made-up listening again?")}{" "}
+			<button type="button" className="link" onClick={() => setProvider("demo")}>
+				{t("Show sample data")}
+			</button>
+		</p>
 	);
 }
 

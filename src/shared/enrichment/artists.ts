@@ -179,13 +179,24 @@ export async function enrichArtists(
 	}
 	if (!statsFmGenresAllowed()) return saved;
 	const rest = [...uris.slice(next), ...standIns].slice(0, STATSFM_PER_RUN);
+	let failed = 0;
+	let lastError: unknown = null;
 	for (let i = 0; i < rest.length; i += 6) {
 		const batch = await Promise.all(
-			rest.slice(i, i + 6).map((u) => viaStatsFm(u, need.get(u) ?? "").catch(() => null)),
+			rest.slice(i, i + 6).map((u) =>
+				viaStatsFm(u, need.get(u) ?? "").catch((err: unknown) => {
+					failed++;
+					lastError = err;
+					return null;
+				}),
+			),
 		);
 		const ok = batch.filter((r): r is ArtistRecord => !!r);
 		await putArtistRecords(ok);
 		saved += ok.length;
 	}
+	// One artist failing is fine; every one failing means stats.fm couldn't be reached,
+	// which the caller should say instead of "no new genres".
+	if (rest.length > 0 && failed === rest.length) throw lastError ?? new Error("stats.fm lookup failed");
 	return saved;
 }

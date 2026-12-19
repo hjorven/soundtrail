@@ -2313,9 +2313,6 @@ dialog.sheet::backdrop {
 .connect-fields .field {
 	flex: 1 1 220px;
 }
-.connect-credit {
-	margin-top: 8px;
-}
 @media (max-width: 900px) {
 	.connect {
 		grid-template-columns: 1fr;
@@ -3045,6 +3042,9 @@ h1:focus {
 /* ---------- your year ---------- */
 .year-head {
 	align-items: baseline;
+}
+.year-pick {
+	flex-basis: 100%;
 }
 .year-head h1 {
 	font-size: clamp(2.25rem, 5vw, 3.5rem);
@@ -4832,4 +4832,11 @@ h1:focus {
 /* No single word left on the last line of running text. */
 p {
 	text-wrap: pretty;
+}
+
+/* Phones can't drag a file onto the page, so "or drop it here" would promise nothing. */
+@media (pointer: coarse) {
+	.drop-zone > span.muted {
+		display: none;
+	}
 }

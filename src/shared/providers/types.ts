@@ -78,7 +78,10 @@ export interface Summary {
 	activeDays?: number;
 	/** Days in the window so far (for "6 of 7 days"). */
 	windowDays: number;
+	/** Days in a row with plays, up to today or, while today has none yet, up to yesterday. */
 	streak?: number;
+	/** The streak includes today. */
+	streakToday?: boolean;
 	skipRate?: number;
 	topGenre?: { name: string; share: number };
 }

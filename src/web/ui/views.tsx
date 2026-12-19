@@ -8,7 +8,8 @@ import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { enrichArtists, statsFmGenresAllowed } from "../../shared/enrichment/artists";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
-import { PERIOD_LABELS } from "../../shared/providers/periods";
+import { playThreshold } from "../../shared/io/import";
+import { ANY_WINDOW_SOURCES, PERIOD_LABELS, yearWindow } from "../../shared/providers/periods";
 import type {
 	Buckets,
 	DayCount,
@@ -19,6 +20,7 @@ import type {
 	TopGenre,
 	TopTrack,
 } from "../../shared/providers/types";
+import { setSetting } from "../../shared/settings/registry";
 import {
 	AlbumCard,
 	Art,
@@ -107,7 +109,17 @@ function moreIf(list: unknown[] | undefined, limit: number, href: string): strin
 
 /** Offers the next step when a period is empty: jump to all time. */
 function EmptyPeriod() {
-	const { setPeriod, provider } = useApp();
+	const { setPeriod, provider, periodId } = useApp();
+	// Early in the day "Today" is empty for everyone: point to the week, which has yesterday in it.
+	if (periodId === "today" && provider.periods.includes("this-week"))
+		return (
+			<span>
+				{t("Nothing played today yet.")}{" "}
+				<button type="button" className="link" onClick={() => setPeriod("this-week")}>
+					{t("Show this week")}
+				</button>
+			</span>
+		);
 	return (
 		<span>
 			{t("No plays in this period.")}{" "}
@@ -161,7 +173,7 @@ function playsDelta(now: number, before: number | undefined, periodId: string): 
 
 /** One or two plain sentences about the period, under the hero. */
 function Insights() {
-	const { window: win } = useApp();
+	const { window: win, periodId } = useApp();
 	const summary = useStat<Summary>("summary");
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
 	// The same hours as the "Busiest hour" tile below, so the sentence can't contradict it.
@@ -172,7 +184,7 @@ function Insights() {
 	const persona = ready ? listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length) : null;
 	// One type per screen: when the listener type below is not about the hours,
 	// the hours sentence ("You're an evening listener") would read as a second one.
-	const lines = homeInsights(summary.data, artists.data?.[0], persona && !persona.fromHours ? undefined : hourly.data);
+	const lines = homeInsights(summary.data, persona && !persona.fromHours ? undefined : hourly.data, periodId);
 	if (!lines.length && !persona) return null;
 	return (
 		<div className="insights">
@@ -299,13 +311,22 @@ function StatTiles() {
 							tone={delta && !delta.flat ? (delta.up ? "up" : "down") : undefined}
 						/>,
 					);
+				// Where skips are known, a play is one that ran past the play threshold; say so
+				// when there is room (no comparison line), so the count matches the import's wording.
+				const pd = playsDelta(s.plays, s.previousPlays, periodId);
 				tiles.push(
 					<Tile
 						key="plays"
 						label={t("Plays")}
 						value={num(s.plays)}
 						main={s.durationMs === undefined}
-						{...playsDelta(s.plays, s.previousPlays, periodId)}
+						sub={
+							pd.sub ??
+							(s.skipRate !== undefined
+								? t("each {s} s or longer", { s: String(Math.round(playThreshold() / 1000)) })
+								: undefined)
+						}
+						tone={pd.tone}
 					/>,
 				);
 				if (s.uniqueArtists !== undefined)
@@ -314,7 +335,7 @@ function StatTiles() {
 							key="artists"
 							label={t("Artists")}
 							value={num(s.uniqueArtists)}
-							sub={s.newArtists ? t("{n} new to you", { n: num(s.newArtists) }) : undefined}
+							sub={s.newArtists ? t("{n} heard for the first time", { n: num(s.newArtists) }) : undefined}
 						/>,
 					);
 				if (s.uniqueTracks !== undefined)
@@ -331,9 +352,17 @@ function StatTiles() {
 					tiles.push(
 						<Tile
 							key="streak"
-							label={t("Streak")}
+							label={t("Current streak")}
 							value={tn(s.streak, "{n} day", "{n} days", num(s.streak))}
-							sub={s.streak > 1 ? t("in a row, up to today") : undefined}
+							sub={
+								s.streak > 1
+									? s.streakToday === false
+										? t("in a row, up to yesterday")
+										: t("in a row, up to today")
+									: s.streakToday === false
+										? t("yesterday")
+										: t("today")
+							}
 						/>,
 					);
 				if (peak >= 0) tiles.push(<Tile key="hour" label={t("Busiest hour")} value={formatHour(peak, h24)} />);
@@ -507,6 +536,8 @@ function GenresMissing() {
 				onClick={async () => {
 					setBusy(true);
 					try {
+						// The button names stats.fm and what is sent: pressing it is the go-ahead.
+						if (!allowed) setSetting("genresViaStatsFm", true);
 						const n = await enrichArtists();
 						setMsg(
 							n
@@ -935,9 +966,14 @@ const YEAR_KEY = "soundtrail:year-dismissed";
 
 /** December and early January: the year is (nearly) done, so offer it as a story. */
 function YearNotice() {
-	const { provider } = useApp();
+	const { provider, providerId } = useApp();
 	const now = new Date();
 	const year = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+	// In January "Your year" opens on the year just finished, where the source can show it.
+	const season = now.getMonth() === 11 || (now.getMonth() === 0 && ANY_WINDOW_SOURCES.includes(providerId));
+	const win = useMemo(() => yearWindow(year), [year]);
+	// Only when there is a year to show: not while the source fails or has no plays for it.
+	const summary = useStat<Summary>("summary", { window: win, off: !season });
 	const [dismissed, setDismissed] = useState(() => {
 		try {
 			return localStorage.getItem(YEAR_KEY);
@@ -945,8 +981,14 @@ function YearNotice() {
 			return null;
 		}
 	});
-	// In January "This year" is the new one; the story then waits for next December.
-	if (now.getMonth() !== 11 || dismissed === String(year) || !provider.periods.includes("this-year")) return null;
+	if (
+		!season ||
+		dismissed === String(year) ||
+		!provider.periods.includes("this-year") ||
+		!summary.data ||
+		summary.data.plays === 0
+	)
+		return null;
 	const close = () => {
 		try {
 			localStorage.setItem(YEAR_KEY, String(year));

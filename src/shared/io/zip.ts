@@ -77,7 +77,7 @@ async function inflate(data: Uint8Array, budget: { left: number; entryLeft: numb
 		budget.entryLeft -= value.byteLength;
 		if (budget.left < 0 || budget.entryLeft < 0) {
 			await reader.cancel();
-			throw new ZipError(t("A file in the zip unpacks to more data than Listening Stats will read."));
+			throw new ZipError(t("A file in the zip unpacks to more data than this app will read."));
 		}
 		chunks.push(value);
 	}

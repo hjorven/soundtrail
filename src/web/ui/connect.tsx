@@ -15,7 +15,6 @@ import { t } from "../../shared/i18n/i18n";
 import { HttpError } from "../../shared/net/http";
 import { connectLastFm, connectListenBrainz, connectStatsFm } from "../../shared/providers/connections";
 import type { ProviderId } from "../../shared/settings/registry";
-import { BRAND } from "../brand";
 import { Busy, Choice, Icon, Lockup, Progress, SrOnly } from "./components";
 import { errorText } from "./data";
 import { Field, ImportDone, useImport } from "./sources";
@@ -287,7 +286,12 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 								{t('"Account data" only covers the last year.')}
 							</li>
 							<li>{t("Confirm the email Spotify sends. The download link can take up to 30 days, often a few.")}</li>
-							<li>{t("Drop the zip here as it is. No need to unpack it.")}</li>
+							<li>
+								{/* Phones can't drag a file onto the page. */}
+								{matchMedia("(pointer: coarse)").matches
+									? t("Pick the zip as it is. No need to unpack it.")
+									: t("Drop the zip here as it is. No need to unpack it.")}
+							</li>
 						</ol>
 						<a
 							className="text-link"
@@ -386,19 +390,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 						</a>
 					</p>
 				)}
-				<p className="muted small connect-credit">
-					{BRAND.name} {t("is built on")}{" "}
-					<a
-						className="credit"
-						href="https://github.com/Xndr2/listening-stats"
-						target="_blank"
-						rel="noreferrer noopener"
-					>
-						{t("Listening Stats by Xndr")}
-						<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
-					</a>
-					.
-				</p>
+				{/* The credit to Listening Stats stands in the footer below, once. */}
 			</div>
 		</div>
 	);

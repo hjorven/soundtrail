@@ -11,7 +11,7 @@
  */
 import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from "react";
 import { useApp } from "../../app/state";
-import { midSentence, t, tn } from "../../shared/i18n/i18n";
+import { LANG, midSentence, t, tn } from "../../shared/i18n/i18n";
 
 import { HttpError } from "../../shared/net/http";
 import { isValidLbUsername, type LbArtistsPayload, lbGet, statsPath } from "../../shared/providers/listenbrainz/client";
@@ -154,6 +154,9 @@ export function CompareView({ connected, code }: { connected: boolean; code: str
 				{badLink && (
 					<p className="note is-error" role="alert">
 						{t("This compare link is broken or cut off. Ask for it again, and paste all of it.")}
+						{friend && connected
+							? ` ${t("Below is your last comparison, with {name}.", { name: friend.name ?? t("a friend") })}`
+							: ""}
 					</p>
 				)}
 				{!connected ? (
@@ -205,8 +208,13 @@ function NotConnected({ friend, onDemo }: { friend: Taste | null; onDemo: () => 
 
 /* ---------------- Result ---------------- */
 
+/** A period inside a sentence: "this year" in English, „Dieses Jahr“ in German, where the label keeps its capital. */
+function periodPhrase(id: PeriodId): string {
+	return LANG === "de" ? `„${PERIOD_LABELS[id]}“` : midSentence(PERIOD_LABELS[id]);
+}
+
 function Result({ friend, onForget }: { friend: Taste; onForget: () => void }) {
-	const { periodId } = useApp();
+	const { periodId, setPeriod, provider } = useApp();
 	const motion = useMotion();
 	const artists = useStat<TopArtist[]>("topArtists", { limit: 50 });
 	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
@@ -258,11 +266,16 @@ function Result({ friend, onForget }: { friend: Taste; onForget: () => void }) {
 					</p>
 					<p className="cmp-words">{matchWords(result.match)}</p>
 					<p className="muted small">
-						{t("Your {mine} next to {name}'s {theirs}", {
-							mine: midSentence(PERIOD_LABELS[periodId]),
-							name: them,
-							theirs: midSentence(PERIOD_LABELS[friend.period]),
-						})}
+						{friend.period === periodId
+							? t("Your top artists and {name}'s, both from {period}", {
+									name: them,
+									period: periodPhrase(periodId),
+								})
+							: t("Your top artists from {mine}, {name}'s from {theirs}", {
+									mine: periodPhrase(periodId),
+									name: them,
+									theirs: periodPhrase(friend.period),
+								})}
 						{result.sharedGenres.length
 							? tn(result.sharedGenres.length, ", {n} genre in common", ", {n} genres in common")
 							: ""}
@@ -270,6 +283,16 @@ function Result({ friend, onForget }: { friend: Taste; onForget: () => void }) {
 					</p>
 				</div>
 			</div>
+			{friend.period !== periodId && (
+				<p className="note">
+					{t("Two different periods, so the match says less. Compare the same period for a fair score.")}{" "}
+					{provider.periods.includes(friend.period) && (
+						<button type="button" className="link" onClick={() => setPeriod(friend.period)}>
+							{t("Switch to {period}", { period: PERIOD_LABELS[friend.period] })}
+						</button>
+					)}
+				</p>
+			)}
 
 			{result.shared.length > 0 && (
 				<div className="cmp-block">
