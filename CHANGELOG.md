@@ -10,6 +10,7 @@
 - Notices (sample data, the beta note, the year recap) are plain panels now, without the Mint stripe down the side. A form error shows as a thicker Ember border on the field instead of a bar beside it.
 
 ### Fixed
+- On wide screens (about 1900 px and up) the lines under the top artist on Home were squeezed into a narrow column, one word per line: the page margin was taken from their maximum width.
 - Share cards cut long names short ("The Lantern Cl…") although a slightly smaller size fits them. Names now shrink to about three fifths before they are cut.
 - In Settings, "Language" and "Week starts on" sat 2 px to the right of the other options.
 - The artist page said "plays" in English in the German version.
