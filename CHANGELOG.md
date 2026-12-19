@@ -6,9 +6,12 @@
 - **Data trail:** a page for what else Spotify's export keeps with every play: the device, the country, the IP address, why the play started and stopped, shuffle, offline and private session. It shows one entry line by line, then devices over time, countries, stays away from home, networks and reasons. The file is read in the browser as before. Only totals are saved, addresses are cut before saving, and "Delete Spotify export" removes them again. An export you imported earlier needs to be imported once more ([#18](https://github.com/hjorven/soundtrail/pull/18)).
 
 ### Changed
+- **Data trail, countries as a map:** the countries are a map of dots now instead of bars. The country with most plays is Mint, the others you played from are grey, and the map frames them, so a year in Europe shows Europe. Hover or tap a country for its share and plays; the first six stand beside the map with their share and light up together with it. The map is drawn from Natural Earth in the app, nothing is loaded from a map service.
 - Notices (sample data, the beta note, the year recap) are plain panels now, without the Mint stripe down the side. A form error shows as a thicker Ember border on the field instead of a bar beside it.
 
 ### Fixed
+- Share cards cut long names short ("The Lantern Cl…") although a slightly smaller size fits them. Names now shrink to about three fifths before they are cut.
+- In Settings, "Language" and "Week starts on" sat 2 px to the right of the other options.
 - The artist page said "plays" in English in the German version.
 - On phones, the "Artists" back link and the narrow number chips on Share are now big enough to tap (44 px).
 - soundtrail.jorven.de could not reach any source: its Content-Security-Policy blocked requests to stats.fm, Last.fm and ListenBrainz and hid every cover ([#5](https://github.com/hjorven/soundtrail/pull/5)).

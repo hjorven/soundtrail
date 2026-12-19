@@ -323,6 +323,7 @@ export const DE: Record<string, string> = {
 	"No one sound holds you.": "Kein Sound hält dich fest.",
 	"No plays found in {file}. Pick the zip from Spotify or a backup file.":
 		"Keine Plays in {file} gefunden. Nimm die Zip-Datei von Spotify oder eine Backup-Datei.",
+	"No plays from here": "Keine Plays von hier",
 	"No plays in this period yet. Pick a wider period above to compare.":
 		"In diesem Zeitraum noch keine Plays. Wähl oben einen längeren Zeitraum zum Vergleichen.",
 	"No plays in this period.": "Keine Plays in diesem Zeitraum.",
@@ -556,6 +557,7 @@ export const DE: Record<string, string> = {
 	Tracks: "Songs",
 	"Try it with sample data": "Mit Beispieldaten ausprobieren",
 	"Two different trails": "Zwei verschiedene Spuren",
+	"under 0.1%": "unter 0,1 %",
 	"Unexpected exits": "Unerwartet beendet",
 	"Unsupported compression in {file}.": "Nicht unterstützte Komprimierung in {file}.",
 	Updating: "Wird aktualisiert",
