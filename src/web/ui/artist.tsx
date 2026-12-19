@@ -92,7 +92,7 @@ export function ArtistView({ name }: { name: string }) {
 						<p className="hero-meta">
 							{top
 								? [
-										t("#{rank} in {period}", { rank: top.rank, period }),
+										t("#{rank} of your artists ({period})", { rank: top.rank, period }),
 										top.count !== undefined ? tn(top.count, "{n} play", "{n} plays", num(top.count)) : null,
 										top.genres?.slice(0, 3).join(", "),
 									]

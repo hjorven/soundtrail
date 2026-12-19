@@ -103,6 +103,24 @@ export function periodWindow(id: PeriodId, now: number = Date.now(), weekStart: 
 }
 
 /** Local calendar days the window spans so far (at least 1). */
+/**
+ * A whole calendar year. The current year is "this year" (up to now); an
+ * earlier one is the finished year, compared with the year before it.
+ */
+export function yearWindow(year: number, now: number = Date.now()): PeriodWindow {
+	if (year >= new Date(now).getFullYear()) return periodWindow("this-year", now);
+	const start = new Date(year, 0, 1).getTime();
+	return {
+		id: "this-year",
+		start,
+		end: new Date(year + 1, 0, 1).getTime(),
+		previous: { start: new Date(year - 1, 0, 1).getTime(), end: start },
+	};
+}
+
+/** Sources that can answer for any time span, not only their fixed periods: these can show a past year. */
+export const ANY_WINDOW_SOURCES: readonly string[] = ["local", "demo", "lastfm"];
+
 export function windowDays(w: PeriodWindow, firstDataAt?: number): number {
 	const start = w.id === "all-time" ? (firstDataAt ?? w.end) : w.start;
 	return Math.max(

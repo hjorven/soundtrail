@@ -4,6 +4,7 @@
  * there; nothing is guessed.
  */
 
+import { PREVIOUS_LABEL } from "../../app/format";
 import { LOCALE, t } from "../../shared/i18n/i18n";
 import type { Buckets, Summary, TopArtist } from "../../shared/providers/types";
 import { num } from "./components";
@@ -68,30 +69,27 @@ const pct = (a: number, b: number) => Math.round((Math.abs(a - b) / b) * 100);
 
 /**
  * One or two sentences for the top of Home. Order: the change against the
- * period before, then something about the top artist, then the rhythm.
+ * period before, then artists heard for the first time, then the rhythm.
  */
-export function homeInsights(
-	s: Summary | undefined,
-	top: TopArtist | undefined,
-	hourly: Buckets | undefined,
-): string[] {
+export function homeInsights(s: Summary | undefined, hourly: Buckets | undefined, periodId = ""): string[] {
 	const out: string[] = [];
 	if (!s || s.plays === 0) return out;
-	if (s.durationMs !== undefined && s.previousDurationMs && s.previousDurationMs > 0) {
+	// The same base as the listening time tile ("than this point last year"), named the same way.
+	const than = PREVIOUS_LABEL[periodId];
+	if (than && s.durationMs !== undefined && s.previousDurationMs && s.previousDurationMs > 0) {
 		const p = pct(s.durationMs, s.previousDurationMs);
 		if (p >= 5)
 			out.push(
 				s.durationMs > s.previousDurationMs
-					? t("You listened {p}% more than in the period before.", { p })
-					: t("You listened {p}% less than in the period before. Quieter stretches happen.", { p }),
+					? t("You listened {p}% more than {than}.", { p, than })
+					: t("You listened {p}% less than {than}. Quieter stretches happen.", { p, than }),
 			);
 	}
+	// The top artist's share already stands under its name in the hero, so it isn't repeated here.
 	if (s.newArtists && s.uniqueArtists && s.newArtists >= 3)
-		out.push(t("{a} of your {b} artists were new to you.", { a: num(s.newArtists), b: num(s.uniqueArtists) }));
-	else if (top?.count !== undefined && s.plays > 0) {
-		const share = Math.round((top.count / s.plays) * 100);
-		if (share >= 15) out.push(t("{p}% of your plays went to {name}.", { name: top.name, p: share }));
-	}
+		out.push(
+			t("You heard {a} of your {b} artists for the first time.", { a: num(s.newArtists), b: num(s.uniqueArtists) }),
+		);
 	if (out.length < 2 && hourly?.counts.some((c) => c > 0)) {
 		const lt = listenerType(hourly.counts);
 		out.push(`${lt.sentence} ${lt.line}`);
@@ -150,9 +148,9 @@ export function listenerPersona(
 				p: {
 					name: t("The Explorer"),
 					line: t("Always somewhere new."),
-					why: t("At least 40% of your artists are new to you."),
+					why: t("You heard at least 40% of your artists for the first time."),
 				},
-				fact: [t("New artists"), t("{a} of {b}", { a: num(s.newArtists), b: num(s.uniqueArtists) })],
+				fact: [t("First heard"), t("{a} of {b}", { a: num(s.newArtists), b: num(s.uniqueArtists) })],
 			});
 	}
 	if (s.uniqueTracks) {

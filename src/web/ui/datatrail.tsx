@@ -24,7 +24,7 @@ import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { DataTrail, DeviceFamily, TrailDevice, TrailEntry, TrailJourney } from "../../shared/io/data-trail";
 import { demoDataTrail } from "../../shared/providers/demo/demo-trail";
 import { loadDataTrail } from "../../shared/storage/data-trail";
-import { Busy, ChartFigure, Icon, num, Progress, SrOnly, shortDuration } from "./components";
+import { Busy, ChartFigure, duration, Icon, num, Progress, SrOnly } from "./components";
 import { DATA_CHANGED } from "./data";
 import { Enter, haptic } from "./fx";
 import { pluck } from "./sound";
@@ -41,7 +41,8 @@ const stampFmt = new Intl.DateTimeFormat(LOCALE, {
 	day: "numeric",
 	month: "short",
 	year: "numeric",
-	hour: "2-digit",
+	// "1:12:28 PM", not "01:12:28 PM"; German keeps its two digits anyway.
+	hour: "numeric",
 	minute: "2-digit",
 	second: "2-digit",
 });
@@ -501,7 +502,11 @@ function Journeys({ trail }: { trail: DataTrail }) {
 			{list.length > short && (
 				<button type="button" className="text-link chart-toggle" aria-expanded={all} onClick={() => setAll(!all)}>
 					<Icon name="chevronDown" size={16} />
-					{all ? t("Show fewer") : t("Show all {n}", { n: num(list.length) })}
+					{all
+						? t("Show fewer")
+						: list.length < trail.journeyCount
+							? t("Show the latest {n}", { n: num(list.length) })
+							: t("Show all {n}", { n: num(list.length) })}
 				</button>
 			)}
 			<p className="note">
@@ -733,7 +738,7 @@ function Habits({ trail }: { trail: DataTrail }) {
 									<span className="dt-by"> · {x.by}</span>
 								</span>
 								<span className="dt-list-value">
-									{t("{n} of {total}", { n: num(x.nexted ?? 0), total: num(x.plays) })}
+									{t("{n} of {total} plays", { n: num(x.nexted ?? 0), total: num(x.plays) })}
 								</span>
 							</li>
 						))}
@@ -984,14 +989,16 @@ export function DataTrailView() {
 								label={t("Fields per entry")}
 								value={num(trail.fields.length)}
 								sub={
-									songFields > 0 ? tn(songFields, "{n} is the song", "{n} are the song", num(songFields)) : undefined
+									songFields > 0
+										? tn(songFields, "{n} is about the song", "{n} are about the song", num(songFields))
+										: undefined
 								}
 							/>
 							{trail.private.plays > 0 && (
 								<Tile label={t("Private session")} value={num(trail.private.plays)} sub={t("plays, logged anyway")} />
 							)}
 							{trail.ms > 0 && (
-								<Tile label={t("Time logged")} value={shortDuration(trail.ms)} sub={t("counted in milliseconds")} />
+								<Tile label={t("Time logged")} value={duration(trail.ms)} sub={t("counted in milliseconds")} />
 							)}
 						</div>
 						<OnePlay trail={trail} />

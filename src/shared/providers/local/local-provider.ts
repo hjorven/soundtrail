@@ -154,9 +154,16 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 
 		async summary(a): Promise<Summary> {
 			const [agg, idx] = await Promise.all([forWindow(a), allTimeIndex()]);
-			const prev = a.window.previous
-				? await aggregateRange(a.window.previous.start, stableEnd(a.window.previous.end))
-				: undefined;
+			// Only compare with a window the history fully covers: a history that starts halfway
+			// through it would read as "740% more" when it is only "no data back then".
+			const covered =
+				a.window.previous !== undefined &&
+				idx.firstPlayAt !== undefined &&
+				idx.firstPlayAt <= a.window.previous.start + 86_400_000;
+			const prev =
+				a.window.previous && covered
+					? await aggregateRange(a.window.previous.start, stableEnd(a.window.previous.end))
+					: undefined;
 			// "New" needs history from before the period; in All time (or a period that starts
 			// before the first play) every artist would count as new.
 			const canTell = idx.firstPlayAt !== undefined && a.window.start > idx.firstPlayAt;
@@ -182,6 +189,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				activeDays: agg.days.size,
 				windowDays: windowDays(a.window, idx.firstPlayAt),
 				streak: streakFrom(new Set(idx.daily.keys()), Date.now()),
+				streakToday: idx.daily.has(dateKey(Date.now())),
 				skipRate: total ? agg.skips / total : 0,
 				topGenre: genres[0] ? { name: genres[0].name, share: genres[0].share } : undefined,
 			};
@@ -290,8 +298,8 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 					await store.forEachPlayEventChunk(0, Number.MAX_SAFE_INTEGER, (rows) => {
 						for (const e of rows) {
 							if (e.artistName.toLowerCase() !== want) continue;
-							ms += e.playedMs;
 							if (!isPlay(e)) continue;
+							ms += e.playedMs;
 							plays++;
 							if (first === undefined || e.startedAt < first) first = e.startedAt;
 							if (last === undefined || e.startedAt > last) last = e.startedAt;

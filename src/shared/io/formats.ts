@@ -45,7 +45,7 @@ async function parseCsv(text: string): Promise<Parsed> {
 				t("This CSV is a stats summary, not play history. Export your play history instead."),
 			);
 		}
-		throw new ImportFormatError(t("This CSV isn't a Listening Stats play history export."));
+		throw new ImportFormatError(t("This CSV isn't a play history export from Soundtrail."));
 	}
 	const rows: unknown[] = [];
 	for (const line of lines.slice(1)) {
@@ -135,10 +135,13 @@ export async function parseImport(
 	name: string,
 	data: ArrayBuffer,
 	skipBelowMs: number,
-	opts: { trail?: boolean } = {},
+	opts: { trail?: boolean; collector?: DataTrailCollector } = {},
 ): Promise<Parsed> {
 	const lower = name.toLowerCase();
-	const collector = opts.trail ? new DataTrailCollector() : null;
+	// With a shared collector (several files picked at once) the caller builds one trail from all of them.
+	const shared = opts.collector ?? null;
+	const collector = shared ?? (opts.trail ? new DataTrailCollector() : null);
+	const finish = () => (shared ? undefined : collector?.finish());
 	if (lower.endsWith(".zip")) {
 		const rows: unknown[] = [];
 		let ignored = 0;
@@ -168,7 +171,7 @@ export async function parseImport(
 				t('No streaming history found in the zip. Request "Extended streaming history" from Spotify.'),
 			);
 		}
-		return { format: "Spotify streaming history", rows, ignored, trail: collector?.finish() };
+		return { format: "Spotify streaming history", rows, ignored, trail: finish() };
 	}
 	const text = new TextDecoder().decode(data);
 	if (lower.endsWith(".csv")) return parseCsv(text);
@@ -198,10 +201,19 @@ export async function parseImport(
 			return {
 				format: "Spotify streaming history",
 				...(await fromSpotify(records, skipBelowMs)),
-				trail: collector?.finish(),
+				trail: finish(),
 			};
+		}
+		// "Account data" (StreamingHistory_music_0.json): only a year, and no ids to match plays by.
+		const head = json[0] as Record<string, unknown> | undefined;
+		if (head && typeof head === "object" && "endTime" in head && "msPlayed" in head) {
+			throw new ImportFormatError(
+				t(
+					'This is the short history from "Account data" (one year, no song ids). Request "Extended streaming history" from Spotify and import that zip.',
+				),
+			);
 		}
 		return { format: "Listening Stats JSON", rows: json, ignored: 0 };
 	}
-	throw new ImportFormatError(t("Listening Stats doesn't recognise this file."));
+	throw new ImportFormatError(t("Soundtrail doesn't recognise this file."));
 }

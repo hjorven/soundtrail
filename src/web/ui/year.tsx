@@ -20,13 +20,12 @@ import { formatShare } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
-import { type PeriodWindow, periodWindow } from "../../shared/providers/periods";
+import { ANY_WINDOW_SOURCES, type PeriodWindow, yearWindow } from "../../shared/providers/periods";
 import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
-import { Art, duration, formatHour, Icon, num, SrOnly } from "./components";
+import { Art, Choice, duration, formatHour, Icon, num, SrOnly } from "./components";
 import { genreTones, itemKey, sourceInSentence, toneOf, tonesFor, useDaily, useStat } from "./data";
 import { haptic, Roll, useMotion } from "./fx";
-import { listenerType } from "./insights";
 
 // Month names from Intl in the UI language ("Jan" / "Jan.", "March" / "März").
 const monthName = (m: number, month: "short" | "long") => new Date(2026, m, 1).toLocaleDateString(LOCALE, { month });
@@ -55,10 +54,10 @@ function viewportOf(main: HTMLElement | null) {
 const MIN_STAGE = 340;
 const MAX_STAGE = 760;
 
-/** Days since 1 January, including today, for the daily query. */
-function daysThisYear(): number {
+/** Days since 1 January of `year`, including today, for the daily query. */
+function daysSince(year: number): number {
 	const now = new Date();
-	const jan1 = new Date(now.getFullYear(), 0, 1);
+	const jan1 = new Date(year, 0, 1);
 	return Math.floor((now.getTime() - jan1.getTime()) / 86_400_000) + 1;
 }
 
@@ -135,18 +134,27 @@ function YearTrail({ months, year }: { months: number[]; year: number }) {
 /* ---------------- the page ---------------- */
 
 export function YearView() {
-	const { provider, periodId, setPeriod } = useApp();
+	const { provider, providerId, periodId, setPeriod } = useApp();
 	const [h24] = useSetting("use24HourTime");
 	const motion = useMotion();
-	const year = new Date().getFullYear();
+	const thisYear = new Date().getFullYear();
 	const supported = provider.periods.includes("this-year");
-	const win = useMemo<PeriodWindow>(() => periodWindow("this-year"), []);
+	// Last year stays reachable: in January the year just finished is the one people want to see
+	// and share, so it opens first then. Only sources that answer for any span can show it.
+	const pastOk = ANY_WINDOW_SOURCES.includes(providerId);
+	const lastWin = useMemo<PeriodWindow>(() => yearWindow(thisYear - 1), [thisYear]);
+	const lastSummary = useStat<Summary>("summary", { window: lastWin, off: !pastOk });
+	const lastHas = pastOk && (lastSummary.data?.plays ?? 0) > 0;
+	const [picked, setPicked] = useState<number | null>(null);
+	const year = lastHas ? (picked ?? (new Date().getMonth() === 0 ? thisYear - 1 : thisYear)) : thisYear;
+	const current = year === thisYear;
+	const win = useMemo<PeriodWindow>(() => yearWindow(year), [year]);
 	const summary = useStat<Summary>("summary", { window: win });
 	const artists = useStat<TopArtist[]>("topArtists", { window: win, limit: 5 });
 	const tracks = useStat<TopTrack[]>("topTracks", { window: win, limit: 5 });
 	const genres = useStat<TopGenre[]>("topGenres", { window: win, limit: 5 });
 	const hourly = useStat<Buckets>("hourly", { window: win });
-	const daily = useDaily<DayCount[]>(daysThisYear());
+	const daily = useDaily<DayCount[]>(daysSince(year));
 
 	const coarse = useMemo(() => matchMedia("(pointer: coarse)").matches, []);
 	const [stageH, setStageH] = useState<number>();
@@ -159,13 +167,14 @@ export function YearView() {
 	// Wait for every query, so slides don't appear (and shift the index) one by one.
 	const settled = (q: { data?: unknown; status: string; supported: boolean }) =>
 		q.data !== undefined || q.status === "error" || !q.supported;
-	const ready = [summary, artists, tracks, genres, hourly, daily].every(settled);
+	const ready = [summary, artists, tracks, genres, hourly, daily].every(settled) && (!pastOk || settled(lastSummary));
 	const loading = !ready;
 
 	const slides = useMemo<Slide[]>(() => {
 		const s = summary.data;
 		const out: Slide[] = [];
-		const soFar = new Date().getMonth() < 11;
+		// The current year isn't over until 31 December, so it is "so far" all year.
+		const soFar = current;
 		out.push({
 			id: "intro",
 			label: t("Start"),
@@ -237,8 +246,11 @@ export function YearView() {
 											plays: playsText(s.plays),
 										})
 								: t("{plays} in all.", { plays: playsText(s.plays) })
-							: t("times this year.")}
-						{s.uniqueArtists !== undefined && t(" From {n} artists.", { n: num(s.uniqueArtists) })}
+							: current
+								? t("times this year.")
+								: t("times that year.")}
+						{s.uniqueArtists !== undefined &&
+							tn(s.uniqueArtists, " From 1 artist.", " From {n} artists.", num(s.uniqueArtists))}
 					</p>
 				</div>
 			),
@@ -382,7 +394,6 @@ export function YearView() {
 
 		const counts = hourly.data?.counts;
 		if (counts?.some((c) => c > 0)) {
-			const type = listenerType(counts);
 			const peak = counts.indexOf(Math.max(...counts));
 			const most = Math.max(1, ...counts);
 			out.push({
@@ -391,10 +402,11 @@ export function YearView() {
 				tone: "panel",
 				body: (
 					<div className="st-center">
-						{/* "Your hours", not "Your type": Home and the share card name the listener type, which is another rule. */}
-						<p className="st-kicker st-in">{t("Your hours")}</p>
+						{/* The hour is the headline, not a type name: Home and the share card name the listener
+						    type, which is another rule, and two type names for one year read as a contradiction. */}
+						<p className="st-kicker st-in">{t("Your busiest hour")}</p>
 						<h2 className="st-name st-in" style={{ "--i": 1 } as CSSProperties}>
-							{type.type}
+							{formatHour(peak, h24)}
 						</h2>
 						<div className="st-hours" aria-hidden="true">
 							{counts.map((c, i) => (
@@ -406,14 +418,23 @@ export function YearView() {
 							))}
 						</div>
 						<p className="st-lead is-wide st-in" style={{ "--i": 6 } as CSSProperties}>
-							{type.line} {t("Your busiest hour was {hour}.", { hour: formatHour(peak, h24) })}
+							{t("{n}% of your plays fell in that hour.", {
+								n: Math.round(
+									(counts[peak] /
+										Math.max(
+											1,
+											counts.reduce((a, b) => a + b, 0),
+										)) *
+										100,
+								),
+							})}
 						</p>
 					</div>
 				),
 			});
 		}
 
-		const dayList = (daily.data ?? []).filter((x) => !x.unknown);
+		const dayList = (daily.data ?? []).filter((x) => !x.unknown && x.date.startsWith(`${year}-`));
 		if (dayList.some((x) => x.count > 0)) {
 			const months = Array(12).fill(0) as number[];
 			for (const x of dayList) months[Number(x.date.slice(5, 7)) - 1] += x.count;
@@ -481,7 +502,7 @@ export function YearView() {
 			tone: "mint",
 			body: (
 				<div className="st-center">
-					<p className="st-kicker st-in">{t("That was")}</p>
+					<p className="st-kicker st-in">{current ? t("Your year so far") : t("That was")}</p>
 					<h2 className="st-huge st-in" style={{ "--i": 1 } as CSSProperties}>
 						{year}
 					</h2>
@@ -493,8 +514,10 @@ export function YearView() {
 							type="button"
 							className="btn is-night"
 							onClick={() => {
-								if (periodId !== "this-year") setPeriod("this-year");
-								location.hash = "#/share";
+								if (current) {
+									if (periodId !== "this-year") setPeriod("this-year");
+									location.hash = "#/share";
+								} else location.hash = `#/share?year=${year}`;
 							}}
 						>
 							<Icon name="share" size={18} />
@@ -525,6 +548,7 @@ export function YearView() {
 		daily.data,
 		h24,
 		year,
+		current,
 		periodId,
 		setPeriod,
 	]);
@@ -639,10 +663,30 @@ export function YearView() {
 			<div className="page-head year-head">
 				<h1>{t("Your year")}</h1>
 				<p className="muted">
-					{coarse
-						? t("{year} from {source}. Tap to go through it.", { year, source: sourceInSentence(provider) })
-						: t("{year} from {source}. Tap or use the arrow keys.", { year, source: sourceInSentence(provider) })}
+					{/* "from your Spotify export": the import is yours, and needs its article. */}
+					{providerId === "local"
+						? coarse
+							? t("{year} from your Spotify export. Tap to go through it.", { year })
+							: t("{year} from your Spotify export. Tap or use the arrow keys.", { year })
+						: coarse
+							? t("{year} from {source}. Tap to go through it.", { year, source: sourceInSentence(provider) })
+							: t("{year} from {source}. Tap or use the arrow keys.", { year, source: sourceInSentence(provider) })}
 				</p>
+				{lastHas && (
+					<Choice
+						variant="chips"
+						legend={t("Which year")}
+						hideLegend
+						value={String(year)}
+						onChange={(v) => {
+							setPicked(Number(v));
+							setIndex(0);
+							setRun((r) => r + 1);
+						}}
+						options={[thisYear - 1, thisYear].map((y) => ({ value: String(y), label: String(y) }))}
+						className="year-pick"
+					/>
+				)}
 			</div>
 			<section
 				ref={story}

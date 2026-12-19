@@ -548,7 +548,12 @@ export class DataTrailCollector {
 		};
 		for (const i of order) {
 			const c = this.colCountry[i];
-			if (c < 0 || c === homeId) continue;
+			if (c < 0) continue;
+			// A play back home ends the journey, as does a long pause abroad.
+			if (c === homeId) {
+				close();
+				continue;
+			}
 			const ts = this.colTs[i];
 			if (cur && ts - cur.to > JOURNEY_GAP_MS) close();
 			if (!cur) cur = { from: ts, to: ts, plays: 0, stops: [], stopCount: 0, all: [] };

@@ -96,6 +96,23 @@ export async function countPlayEvents(): Promise<number> {
 }
 
 /**
+ * Rows split into plays and skips (shorter than the play threshold). The pages
+ * count plays only, so whatever names a number of imported plays uses `plays`
+ * from here, never the raw row count.
+ */
+export async function countPlaysAndSkips(): Promise<{ plays: number; skips: number }> {
+	const db = await getV2Db();
+	const store = db.transaction(PLAY_EVENTS).objectStore(PLAY_EVENTS);
+	// Two index counts, no row is read: fast however long the history is.
+	// Rows without a type (older ones) aren't in the index and are plays.
+	const [total, skips] = await Promise.all([
+		req(store.count()),
+		req(playIndex(store, "type").count(IDBKeyRange.only("skip"))),
+	]);
+	return { plays: total - skips, skips };
+}
+
+/**
  * Reads rows with startedAt in [start, end) in chunks, each in its own short
  * transaction, and awaits `onChunk` between them. Yielding to the event loop
  * inside a transaction would auto-commit it, so the yield happens here,

@@ -12,15 +12,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { formatShare, genreTitle } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
-import { LOCALE, midSentence, t, tn } from "../../shared/i18n/i18n";
+import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import { readLastFmConfig } from "../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../shared/providers/listenbrainz/client";
-import { PERIOD_LABELS } from "../../shared/providers/periods";
+import { ANY_WINDOW_SOURCES, PERIOD_LABELS, type PeriodWindow, yearWindow } from "../../shared/providers/periods";
 import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { Busy, Choice, duration, formatHour, num, SrOnly } from "./components";
-import { genreTones, sourceInSentence, toneOf, useStat } from "./data";
+import { genreTones, sourceInSentence, toneOf, tonesFor, useStat } from "./data";
 import { useMotion } from "./fx";
 import { listenerPersona, type Persona } from "./insights";
 import { printFrame, recordCardVideo, videoType } from "./video";
@@ -269,6 +269,8 @@ export async function draw(
 		const lineH = nameSize * 1.08;
 		const subSize = nameSize * 0.72;
 		const subH = subSize * 1.3;
+		// The same colours as the list on the page: neighbours never share one.
+		const rowTones = tonesFor(card.rows.map((row) => row.name));
 		card.rows.forEach((row, i) => {
 			// Story rows are narrow: without an artist line the play count goes under the name.
 			const stack = story && !row.sub;
@@ -283,7 +285,7 @@ export async function draw(
 			ctx.textAlign = "left";
 			x += rowH * (story ? 0.4 : 0.52);
 			if (pictures) {
-				const tone = toneOf(r.name);
+				const tone = rowTones[i];
 				ctx.save();
 				ctx.beginPath();
 				if (r.round) ctx.arc(x + img / 2, cy, img / 2, 0, Math.PI * 2);
@@ -837,17 +839,45 @@ export function ShareView() {
 	const [count, setCount] = useState<"3" | "5" | "10">("5");
 	const [pictures, setPictures] = useState(true);
 	const [showName, setShowName] = useState(true);
-	const [status, setStatus] = useState("");
+	const [status, setStatusText] = useState("");
+	// A failure must not look like a success.
+	const [statusBad, setStatusBad] = useState(false);
+	const setStatus = (text: string, bad = false) => {
+		setStatusText(text);
+		setStatusBad(bad);
+	};
 	const [recording, setRecording] = useState(false);
 	const [video, setVideo] = useState<File>();
 	const canvas = useRef<HTMLCanvasElement>(null);
 
-	const artists = useStat<TopArtist[]>("topArtists", { limit: 16 });
-	const tracks = useStat<TopTrack[]>("topTracks", { limit: 10 });
-	const albums = useStat<TopAlbum[]>("topAlbums", { limit: 10 });
-	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
-	const summary = useStat<Summary>("summary");
-	const hourly = useStat<Buckets>("hourly");
+	// #/share?year=2025 (from "Your year" on a finished year): the cards cover that whole year
+	// until a period is picked above.
+	const [year, setYear] = useState<number | null>(() => {
+		const y = Number(new URLSearchParams(location.hash.split("?")[1] ?? "").get("year"));
+		return Number.isInteger(y) && y > 1990 && y < new Date().getFullYear() ? y : null;
+	});
+	const firstPeriod = useRef(periodId);
+	useEffect(() => {
+		if (periodId !== firstPeriod.current) setYear(null);
+	}, [periodId]);
+	// Leaving the year also leaves the address, so a reload doesn't bring it back.
+	useEffect(() => {
+		if (year !== null || !/[?&]year=/.test(location.hash)) return;
+		const [path, query = ""] = location.hash.split("?");
+		const q = new URLSearchParams(query);
+		q.delete("year");
+		history.replaceState(history.state, "", `${location.pathname}${location.search}${path}${q.size ? `?${q}` : ""}`);
+	}, [year]);
+	const yearWin = useMemo<PeriodWindow | undefined>(
+		() => (year !== null && ANY_WINDOW_SOURCES.includes(providerId) ? yearWindow(year) : undefined),
+		[year, providerId],
+	);
+	const artists = useStat<TopArtist[]>("topArtists", { limit: 16, window: yearWin });
+	const tracks = useStat<TopTrack[]>("topTracks", { limit: 10, window: yearWin });
+	const albums = useStat<TopAlbum[]>("topAlbums", { limit: 10, window: yearWin });
+	const genres = useStat<TopGenre[]>("topGenres", { limit: 10, window: yearWin });
+	const summary = useStat<Summary>("summary", { window: yearWin });
+	const hourly = useStat<Buckets>("hourly", { window: yearWin });
 
 	// Only offer what this source can fill.
 	const contents = (
@@ -864,7 +894,8 @@ export function ShareView() {
 	).filter((c) => c[2]);
 	const chosen = contents.some((c) => c[0] === content) ? content : (contents[0]?.[0] ?? "numbers");
 
-	const period = PERIOD_LABELS[periodId];
+	const period = yearWin && year !== null ? String(year) : PERIOD_LABELS[periodId];
+	const periodSlug = yearWin && year !== null ? String(year) : periodId;
 	const who = showName ? accountName(providerId) : undefined;
 	const n = format === "wide" ? Math.min(Number(count), 5) : Number(count);
 
@@ -872,7 +903,11 @@ export function ShareView() {
 	const via = sourceInSentence(provider);
 	const settled = [artists, hourly, genres].every((q) => !q.supported || q.data !== undefined || q.status === "error");
 	const card = useMemo<Card | null>(() => {
-		const parts = [who ? `@${who}` : null, t("via {source}", { source: via }), "soundtrail.jorven.de"];
+		const parts = [
+			who ? `@${who}` : null,
+			providerId === "local" ? t("via your Spotify export") : t("via {source}", { source: via }),
+			"soundtrail.jorven.de",
+		];
 		const line = parts.filter(Boolean).join(" · ");
 		// The line starts like a sentence: "Über Spotify-Export · …", not "über".
 		const footer = line.charAt(0).toLocaleUpperCase(LOCALE) + line.slice(1);
@@ -905,13 +940,13 @@ export function ShareView() {
 				...base,
 				title: t("My listening receipt"),
 				receipt: {
-					items: tracks.data.slice(0, Math.max(n, 5)).map((x) => ({
+					items: tracks.data.slice(0, n).map((x) => ({
 						name: x.name,
 						sub: x.artistName,
 						value: x.count !== undefined ? num(x.count) : `#${x.rank}`,
 					})),
 					totals,
-					stamp: `${now.toLocaleDateString(LOCALE)} ${now.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })}`,
+					stamp: `${now.toLocaleDateString(LOCALE)} ${now.toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit" })}`,
 				},
 			};
 		}
@@ -939,6 +974,8 @@ export function ShareView() {
 			};
 		if (chosen === "numbers" && summary.data) {
 			const s = summary.data;
+			// "0 min of music" is nothing to share, as on every other card.
+			if (s.plays === 0) return { ...base, title: "", rows: [] };
 			const c = hourly.data?.counts;
 			const peak = c?.some((v) => v > 0) ? c.indexOf(Math.max(...c)) : -1;
 			const facts: [string, string][] = [];
@@ -965,6 +1002,7 @@ export function ShareView() {
 		period,
 		who,
 		via,
+		providerId,
 		artists.data,
 		tracks.data,
 		albums.data,
@@ -1074,7 +1112,8 @@ export function ShareView() {
 	/** A sentence to post with the picture. */
 	const caption = useMemo(() => {
 		if (!card || empty) return "";
-		const where = midSentence(period);
+		// In brackets mid-sentence the period is lower case in both languages: "(dieses Jahr)".
+		const where = period.charAt(0).toLocaleLowerCase(LOCALE) + period.slice(1);
 		// Every shared card says where it came from, so people who see it can make their own.
 		const tail = " soundtrail.jorven.de #soundtrail";
 		// "1. Mia." not "1. Mia..": a name that ends the sentence may bring its own full stop.
@@ -1089,7 +1128,8 @@ export function ShareView() {
 		if (card.lineup) return `${stop(`${card.title} (${where}): ${card.lineup.join(", ")}`)}${tail}`;
 		if (card.receipt)
 			return `${stop(`${card.title} (${where}): ${card.receipt.items.map((it, i) => item(i + 1, it.name)).join(", ")}`)}${tail}`;
-		if (card.numbers) return `${card.title} (${where}): ${card.numbers.big} ${card.numbers.bigLabel}.${tail}`;
+		// "This year: 54 days 8 hr of music." The title ("My listening", „Meine Musik“) would say music twice.
+		if (card.numbers) return `${period}: ${card.numbers.big} ${card.numbers.bigLabel}.${tail}`;
 		return "";
 	}, [card, empty, period]);
 
@@ -1100,7 +1140,7 @@ export function ShareView() {
 			canvas.current?.toBlob((b) => (b ? resolve(b) : reject(new Error("no image"))), "image/png"),
 		);
 	};
-	const fileName = `soundtrail-${chosen}-${periodId}.png`;
+	const fileName = `soundtrail-${chosen}-${periodSlug}.png`;
 	const canShare =
 		typeof navigator.canShare === "function" &&
 		navigator.canShare({ files: [new File([], "a.png", { type: "image/png" })] });
@@ -1134,14 +1174,21 @@ export function ShareView() {
 			setStatus(
 				what === "copy"
 					? t("This browser can't copy images. Use Download instead.")
-					: t("That didn't work. Try Download."),
+					: what === "caption"
+						? t("This browser can't copy text here. Select the caption and copy it by hand.")
+						: t("That didn't work. Try Download."),
+				true,
 			);
 		}
 	};
 
 	// A finished video belongs to the card it was made from; any change to the card drops it.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the dependencies are the trigger, not inputs.
-	useEffect(() => setVideo(undefined), [card, format, theme, pictures]);
+	useEffect(() => {
+		setVideo(undefined);
+		// "Saved as …" belongs to the card that was saved.
+		setStatus("");
+	}, [card, format, theme, pictures]);
 	const canVideo = videoType() !== undefined;
 	const makeVideo = async () => {
 		if (!card || recording) return;
@@ -1150,7 +1197,7 @@ export function ShareView() {
 		setStatus(t("Recording a 5-second video…"));
 		try {
 			const { blob: v, ext } = await recordCardVideo(card, format, theme, pictures);
-			const name = `soundtrail-${chosen}-${periodId}.${ext}`;
+			const name = `soundtrail-${chosen}-${periodSlug}.${ext}`;
 			const file = new File([v], name, { type: v.type });
 			// The share sheet needs a fresh tap (the one that started the recording has expired by now),
 			// so a phone gets a "Share video" button; elsewhere the file is saved right away.
@@ -1170,7 +1217,7 @@ export function ShareView() {
 			setTimeout(() => URL.revokeObjectURL(url), 10_000);
 			setStatus(t("Saved as {file}.", { file: name }));
 		} catch {
-			setStatus(t("This browser can't record the video. Use Download for a picture instead."));
+			setStatus(t("This browser can't record the video. Use Download for a picture instead."), true);
 		} finally {
 			setRecording(false);
 		}
@@ -1182,7 +1229,7 @@ export function ShareView() {
 			await navigator.share({ files: [video], text: caption });
 			setStatus("");
 		} catch (err) {
-			if ((err as Error)?.name !== "AbortError") setStatus(t("That didn't work. Try Download."));
+			if ((err as Error)?.name !== "AbortError") setStatus(t("That didn't work. Try Download."), true);
 		}
 	};
 
@@ -1196,6 +1243,14 @@ export function ShareView() {
 					</span>
 					{t("Share")}
 				</h1>
+				{yearWin && year !== null && (
+					<p className="muted">
+						{t("Cards for all of {year}.", { year: String(year) })}{" "}
+						<button type="button" className="link" onClick={() => setYear(null)}>
+							{t("Use the period above instead")}
+						</button>
+					</p>
+				)}
 			</header>
 			<div className="content share">
 				<div className="share-controls">
@@ -1309,7 +1364,7 @@ export function ShareView() {
 							</button>
 						</div>
 					)}
-					<p className={status ? "note is-ok" : "sr-only"} role="status">
+					<p className={status ? `note ${statusBad ? "is-error" : "is-ok"}` : "sr-only"} role="status">
 						{status}
 					</p>
 				</div>

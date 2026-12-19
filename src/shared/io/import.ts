@@ -11,6 +11,7 @@ import { getSetting, SETTINGS, type SettingName, setSetting } from "../settings/
 import { saveDataTrail } from "../storage/data-trail";
 import { bulkAddPlayEvents, forEachPlayEventChunk } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
+import { DataTrailCollector } from "./data-trail";
 import { type Parsed, parseImport } from "./formats";
 import { syntheticUris } from "./synthetic-uris";
 import { cleanEvent } from "./validate";
@@ -21,6 +22,8 @@ const SAME_PLAY_MS = 90_000;
 export interface ImportResult {
 	format: string;
 	imported: number;
+	/** Of `imported`, rows shorter than the play threshold: stored, but not counted as plays. */
+	skips: number;
 	duplicates: number;
 	ignored: number;
 	errors: number;
@@ -62,6 +65,7 @@ export async function importRows(parsed: Parsed): Promise<ImportResult> {
 	const res: ImportResult = {
 		format: parsed.format,
 		imported: 0,
+		skips: 0,
 		duplicates: 0,
 		ignored: parsed.ignored,
 		errors: 0,
@@ -119,6 +123,7 @@ export async function importRows(parsed: Parsed): Promise<ImportResult> {
 		fresh.push(e);
 	}
 	// Insert in slices so one huge import doesn't hold a single giant transaction.
+	res.skips = fresh.filter((e) => e.type === "skip").length;
 	for (let i = 0; i < fresh.length; i += 5000) res.imported += await bulkAddPlayEvents(fresh.slice(i, i + 5000));
 	return res;
 }
@@ -143,6 +148,66 @@ function restoreSettings(saved: Record<string, unknown> | undefined): number {
 	return n;
 }
 
+/** In percent mode there is no track length to apply it to, so 30 s stands in; a set 0 s stays 0. */
+export function playThreshold(): number {
+	return getSetting("thresholdMode") === "percent" ? 30_000 : getSetting("thresholdMs");
+}
+
+type FileLike = { name: string; size: number; arrayBuffer(): Promise<ArrayBuffer> };
+
+/**
+ * Several files at once (Safari unpacks Spotify's zip into its JSON files, or
+ * someone picks them all). Plays are imported file by file, but the data trail
+ * is built once from all of them: each file holds only part of the history.
+ */
+export async function importFiles(files: FileLike[]): Promise<ImportResult> {
+	if (files.length === 1) return importFile(files[0]);
+	const collector = IS_WEB ? new DataTrailCollector() : undefined;
+	const total: ImportResult = {
+		format: "",
+		imported: 0,
+		skips: 0,
+		duplicates: 0,
+		ignored: 0,
+		errors: 0,
+		errorDetails: [],
+		settings: 0,
+		trail: false,
+	};
+	// Safari unpacks more than the history (a ReadMe PDF, other JSON files): those are left out, and
+	// one file that can't be read doesn't lose what the others brought or the trail built from them.
+	const wanted = files.filter((f) => /\.(json|zip|csv)$/i.test(f.name));
+	let firstError: unknown = null;
+	for (const file of wanted) {
+		let parsed: Parsed;
+		try {
+			if (file.size > MAX_FILE_BYTES)
+				throw new Error(t("That file is over 300 MB. Split it or import the zip from Spotify instead."));
+			parsed = await parseImport(file.name, await file.arrayBuffer(), playThreshold(), { collector });
+		} catch (err) {
+			firstError ??= err;
+			total.errors++;
+			if (total.errorDetails.length < 5)
+				total.errorDetails.push(`${file.name}: ${err instanceof Error ? err.message : String(err)}`);
+			continue;
+		}
+		const one = await importRows(parsed);
+		total.format ||= one.format;
+		total.imported += one.imported;
+		total.skips += one.skips;
+		total.duplicates += one.duplicates;
+		total.ignored += one.ignored;
+		total.errors += one.errors;
+		total.errorDetails.push(...one.errorDetails.slice(0, 5 - total.errorDetails.length));
+		total.settings += restoreSettings(parsed.settings);
+	}
+	const trail = collector?.finish();
+	if (trail) total.trail = await saveDataTrail(trail).catch(() => false);
+	// Nothing came of any file: say why, as for a single file.
+	if (firstError && total.imported === 0 && total.duplicates === 0 && !total.trail) throw firstError;
+	return total;
+}
+
 export async function importFile(file: {
 	name: string;
 	size: number;
@@ -150,11 +215,11 @@ export async function importFile(file: {
 }): Promise<ImportResult> {
 	if (file.size > MAX_FILE_BYTES)
 		throw new Error(t("That file is over 300 MB. Split it or import the zip from Spotify instead."));
-	// Spotify exports have no "skip" flag; use the user's own play threshold.
+	// Spotify's extended export does carry a "skipped" flag, but it is often empty and means
+	// "pressed next", not "barely heard". Plays and skips follow the user's own play threshold,
+	// as for plays tracked live, so every source counts the same way.
 	// The data trail is a page of the web app; the desktop app keeps ignoring those fields.
-	// In percent mode there is no track length to apply it to, so 30 s stands in; a set 0 s stays 0.
-	const threshold = getSetting("thresholdMode") === "percent" ? 30_000 : getSetting("thresholdMs");
-	const parsed = await parseImport(file.name, await file.arrayBuffer(), threshold, {
+	const parsed = await parseImport(file.name, await file.arrayBuffer(), playThreshold(), {
 		trail: IS_WEB,
 	});
 	const res = await importRows(parsed);

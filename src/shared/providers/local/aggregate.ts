@@ -123,12 +123,14 @@ function slot<T extends Counter & { uri: string }>(
 export function addRows(agg: Aggregate, rows: PlayEvent[]): void {
 	for (const e of rows) {
 		const ms = Math.max(0, e.playedMs || 0);
-		agg.durationMs += ms;
+		// Listening time is the time of plays, as in every list and on artist pages;
+		// the seconds of a skip count toward the skip rate only.
 		if (!isPlay(e)) {
 			agg.skips++;
 			continue;
 		}
 		agg.plays++;
+		agg.durationMs += ms;
 		const d = new Date(e.startedAt);
 		agg.hourCounts[d.getHours()]++;
 		agg.hourMs[d.getHours()] += ms;

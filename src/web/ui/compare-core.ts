@@ -160,7 +160,8 @@ export function compareTastes(mine: Taste, theirs: Taste): Comparison {
 
 /** Words for the score; plain, never a verdict on anyone's taste. */
 export function matchWords(match: number): string {
-	if (match >= 0.6) return t("Practically the same playlist");
+	if (match >= 0.85) return t("Practically the same playlist");
+	if (match >= 0.6) return t("Very close");
 	if (match >= 0.35) return t("A lot in common");
 	if (match >= 0.15) return t("Some common ground");
 	if (match > 0) return t("A few crossings");

@@ -11,9 +11,11 @@
  */
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { genreTitle } from "../../app/format";
+import { useApp } from "../../app/state";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { TopArtist } from "../../shared/providers/types";
 import type { Tone } from "../brand";
+import { duration } from "./components";
 
 /* ---------------- the switch ---------------- */
 
@@ -662,8 +664,10 @@ export function ArtistOrbit({
 	const stageRef = useRef<HTMLDivElement>(null);
 	const svgRef = useRef<SVGSVGElement>(null);
 	const [sel, setSel] = useState(-1);
+	const { rank } = useApp();
+	const byTime = rank === "minutes" && artists.some((a) => a.durationMs !== undefined);
 	const list = artists.slice(0, 10);
-	const sig = list.map((a) => `${a.uri || a.name}:${a.count ?? ""}`).join("|");
+	const sig = `${byTime}|${list.map((a) => `${a.uri || a.name}:${a.count ?? ""}:${a.durationMs ?? ""}`).join("|")}`;
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: sig stands for the list's content
 	useEffect(() => {
@@ -674,7 +678,7 @@ export function ArtistOrbit({
 		const on = { signal: ac.signal };
 		const calm = () => !motionRef.current || isLite();
 		// Without play counts (stats.fm Free) the rank is the weight.
-		const weight = list.map((a, i) => a.count ?? list.length - i);
+		const weight = list.map((a, i) => (byTime ? (a.durationMs ?? 0) : (a.count ?? list.length - i)));
 		const max = Math.max(...weight);
 		const min = Math.min(...weight);
 		const base = list.map((_, i) => i * 2.39996 + 0.6);
@@ -898,14 +902,18 @@ export function ArtistOrbit({
 					{picked ? (
 						<>
 							#{sel + 1} {picked.name}
-							{picked.count !== undefined &&
-								` · ${tn(picked.count, "{n} play", "{n} plays", picked.count.toLocaleString(LOCALE))}`}{" "}
+							{byTime && picked.durationMs !== undefined
+								? ` · ${duration(picked.durationMs)}`
+								: picked.count !== undefined &&
+									` · ${tn(picked.count, "{n} play", "{n} plays", picked.count.toLocaleString(LOCALE))}`}{" "}
 							·{" "}
 							<a className="credit" href={href(picked)} target="_blank" rel="noreferrer noopener">
 								{t("Open in Spotify")}
 								<span className="sr-only">{t(" (opens in a new tab)")}</span>
 							</a>
 						</>
+					) : byTime ? (
+						t("Closer means more listening time. Drag to spin, pick an artist.")
 					) : (
 						t("Closer means more plays. Drag to spin, pick an artist.")
 					)}

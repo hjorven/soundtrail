@@ -5,6 +5,7 @@
  */
 import { Component, type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { formatDelta, formatHour, formatShare } from "../../app/format";
+import { useApp } from "../../app/state";
 import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
@@ -310,6 +311,10 @@ export function Loaded<T>({
 	children: (d: T) => ReactNode;
 }) {
 	useReportBusy(q.supported && ((q.data === undefined && q.status !== "error") || q.refreshing));
+	// Imported history only changes by an import, so a refresh there means new data is on its way;
+	// remote sources refresh every few minutes and keep their note meanwhile.
+	const { providerId } = useApp();
+	const dataLocal = providerId === "local" || providerId === "demo";
 	if (!q.supported) return null;
 	const err =
 		q.status === "error" || q.error !== undefined ? (
@@ -323,7 +328,10 @@ export function Loaded<T>({
 		) : null;
 	let body: ReactNode;
 	if (q.data === undefined) body = q.status === "error" ? null : (skeleton ?? <div className="skeleton" />);
-	else if (empty?.(q.data)) body = <p className="note">{emptyText}</p>;
+	// An old "nothing here" while fresh data loads (right after an import) would contradict
+	// the blocks that already have it: wait for the answer instead.
+	else if (empty?.(q.data))
+		body = q.refreshing && dataLocal ? (skeleton ?? <div className="skeleton" />) : <p className="note">{emptyText}</p>;
 	else
 		body = (
 			<Boundary>
@@ -363,10 +371,23 @@ function OpenBadge() {
  * Components "cards"), so a screen reader hears the name, not every word on
  * the card as one long link, and the rest of the card is read as text.
  */
+/**
+ * What a card says under its name: the measure the list is ranked by, so the
+ * order reads right ("Rank by time" shows time, not plays that seem out of order).
+ */
+export function useMeasure(): (x: { count?: number; durationMs?: number }) => string | null {
+	const { rank } = useApp();
+	return (x) =>
+		rank === "minutes" && x.durationMs !== undefined
+			? duration(x.durationMs)
+			: x.count !== undefined
+				? plays(x.count)
+				: null;
+}
+
 export function ArtistCard({ a, tone, move }: { a: TopArtist; tone?: Tone; move?: Move }) {
-	const sub = [a.count !== undefined ? plays(a.count) : null, a.genres?.slice(0, 2).join(", ")]
-		.filter(Boolean)
-		.join(" · ");
+	const measure = useMeasure();
+	const sub = [measure(a), a.genres?.slice(0, 2).join(", ")].filter(Boolean).join(" · ");
 	return (
 		<li className="card" data-key={itemKey(a)}>
 			<span className="card-art">
@@ -415,6 +436,7 @@ export function midTrim(full: string, max = 44): string {
 }
 
 export function AlbumCard({ a, tone }: { a: TopAlbum; tone?: Tone }) {
+	const measure = useMeasure();
 	return (
 		<li className="card">
 			<span className="card-art">
@@ -446,7 +468,7 @@ export function AlbumCard({ a, tone }: { a: TopAlbum; tone?: Tone }) {
 			{/* The artist gives way first, so the count is never the part that is cut. */}
 			<span className="card-sub is-split">
 				<span className="card-sub-name">{a.artistName}</span>
-				{a.count !== undefined && <span className="card-sub-count">{` · ${plays(a.count)}`}</span>}
+				{measure(a) && <span className="card-sub-count">{` · ${measure(a)}`}</span>}
 			</span>
 		</li>
 	);
@@ -483,9 +505,9 @@ function MoveMark({ move }: { move: Move }) {
 	if (move === undefined || move === 0) return null;
 	if (move === "new")
 		return (
-			<span className="move is-new">
+			<span className="move is-new" title={t("Not in this list in the period before")}>
 				{t("New")}
-				<SrOnly>{t(" this period")}</SrOnly>
+				<SrOnly>{t(" in this list, not in the period before")}</SrOnly>
 			</span>
 		);
 	return (
