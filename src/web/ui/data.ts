@@ -10,6 +10,9 @@ import { useEffect, useSyncExternalStore } from "react";
 import { invalidate } from "../../app/query/cache";
 import { type QueryResult, useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
+import { listen } from "../../shared/constants/events";
+import { ART_FOUND, setStatsFmArtistLookup } from "../../shared/enrichment/art";
+import { statsFmArtistImage } from "../../shared/enrichment/artists";
 import { midSentence, t } from "../../shared/i18n/i18n";
 import { HttpError } from "../../shared/net/http";
 import { type PeriodWindow, periodWindow } from "../../shared/providers/periods";
@@ -160,6 +163,20 @@ export function useLiveRefresh(): void {
 			REMOTE_REFRESH_MS,
 		);
 		return () => clearInterval(t);
+	}, []);
+}
+
+/** Image-bearing queries, re-asked when covers come in. */
+const ART_QUERIES = /^web:[^:]+:(topTracks|topArtists|topAlbums|recent|artist):/;
+
+/**
+ * Covers looked up in the background (enrichment/art) show up without a
+ * reload: the lists that carry pictures are asked again, the rest is left alone.
+ */
+export function useArtRefresh(): void {
+	useEffect(() => {
+		setStatsFmArtistLookup(statsFmArtistImage);
+		return listen(ART_FOUND, () => invalidate((k) => ART_QUERIES.test(k)));
 	}, []);
 }
 

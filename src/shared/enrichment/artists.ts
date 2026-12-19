@@ -16,8 +16,10 @@ import { getSetting } from "../settings/registry";
 import { allArtistRecords, putArtistRecords } from "../storage/artists";
 import { forEachPlayEventChunk } from "../storage/play-events";
 import type { ArtistRecord } from "../types/play-event";
+import { norm } from "./art";
 
 const BATCH = 50;
+const SPOTIFY_ARTIST = /^spotify:artist:[A-Za-z0-9]{22}$/;
 const STALE_MS = 30 * 86_400_000;
 let pausedUntil = 0;
 
@@ -72,8 +74,8 @@ async function artistsNeedingLookupWithNames(now = Date.now(), since = 0): Promi
 	const want = new Map<string, string>();
 	await forEachPlayEventChunk(since, now + 1, (rows) => {
 		for (const e of rows) {
-			// Imported rows can carry odd ids; one bad id fails the whole batch of 50.
-			if (!/^spotify:artist:[A-Za-z0-9]{22}$/.test(e.artistUri)) continue;
+			// Imported Spotify histories have no artist ids, only stand-ins (matched by name on stats.fm).
+			if (!SPOTIFY_ARTIST.test(e.artistUri) && !e.artistUri.startsWith("listening-stats:artist:")) continue;
 			const r = records.get(e.artistUri);
 			if (!r || now - r.updatedAt > STALE_MS) want.set(e.artistUri, e.artistName.trim());
 		}
@@ -104,14 +106,26 @@ interface SfmSearchArtist {
 	externalIds?: { spotify?: string[] };
 }
 
-/** One artist through stats.fm search, accepted only on an exact Spotify id match. */
-export async function lookupViaStatsFm(uri: string, name: string): Promise<ArtistRecord> {
-	const id = uri.slice("spotify:artist:".length);
+async function searchStatsFm(name: string): Promise<SfmSearchArtist[]> {
 	const qs = new URLSearchParams({ query: name, type: "artist", limit: "10" });
 	const body = await getJson<{ items?: { artists?: SfmSearchArtist[] } }>(
 		`https://api.stats.fm/api/v1/search/elastic?${qs}`,
 	);
-	const hit = body?.items?.artists?.find((a) => a.externalIds?.spotify?.includes(id));
+	return body?.items?.artists ?? [];
+}
+
+/** The first result with exactly this name; search lists the most popular first. */
+const byName = (hits: SfmSearchArtist[], name: string) => hits.find((a) => norm(a.name ?? "") === norm(name));
+
+/**
+ * One artist through stats.fm search, accepted only on an exact Spotify id
+ * match, or on an exact name match for imports that carry no artist id.
+ */
+export async function lookupViaStatsFm(uri: string, name: string): Promise<ArtistRecord> {
+	const hits = await searchStatsFm(name);
+	const hit = SPOTIFY_ARTIST.test(uri)
+		? hits.find((a) => a.externalIds?.spotify?.includes(uri.slice("spotify:artist:".length)))
+		: byName(hits, name);
 	// No match is saved too (empty genres), so the artist isn't searched again for a month.
 	return {
 		uri,
@@ -120,6 +134,12 @@ export async function lookupViaStatsFm(uri: string, name: string): Promise<Artis
 		imageUrl: hit?.image ?? null,
 		updatedAt: Date.now(),
 	};
+}
+
+/** An artist photo by name, for enrichment/art. undefined when stats.fm may not be asked. */
+export async function statsFmArtistImage(name: string): Promise<string | null | undefined> {
+	if (!statsFmGenresAllowed()) return undefined;
+	return byName(await searchStatsFm(name), name)?.image ?? null;
 }
 
 const STATSFM_PER_RUN = 60;
@@ -134,7 +154,8 @@ export async function enrichArtists(
 	viaStatsFm = lookupViaStatsFm,
 ): Promise<number> {
 	const need = await artistsNeedingLookupWithNames();
-	const uris = [...need.keys()];
+	const uris = [...need.keys()].filter((u) => SPOTIFY_ARTIST.test(u));
+	const standIns = [...need.keys()].filter((u) => !SPOTIFY_ARTIST.test(u));
 	let saved = 0;
 	let next = 0;
 	// The browser build has no Spotify session token; only stats.fm can answer there.
@@ -157,7 +178,7 @@ export async function enrichArtists(
 		}
 	}
 	if (!statsFmGenresAllowed()) return saved;
-	const rest = uris.slice(next, next + STATSFM_PER_RUN);
+	const rest = [...uris.slice(next), ...standIns].slice(0, STATSFM_PER_RUN);
 	for (let i = 0; i < rest.length; i += 6) {
 		const batch = await Promise.all(
 			rest.slice(i, i + 6).map((u) => viaStatsFm(u, need.get(u) ?? "").catch(() => null)),
