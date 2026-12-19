@@ -90,7 +90,7 @@ export function homeInsights(
 		out.push(t("{a} of your {b} artists were new to you.", { a: num(s.newArtists), b: num(s.uniqueArtists) }));
 	else if (top?.count !== undefined && s.plays > 0) {
 		const share = Math.round((top.count / s.plays) * 100);
-		if (share >= 15) out.push(t("{name} took {p}% of your plays. That's loyalty.", { name: top.name, p: share }));
+		if (share >= 15) out.push(t("{p}% of your plays went to {name}.", { name: top.name, p: share }));
 	}
 	if (out.length < 2 && hourly?.counts.some((c) => c > 0)) {
 		const lt = listenerType(hourly.counts);

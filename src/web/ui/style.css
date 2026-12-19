@@ -4751,7 +4751,6 @@ h1:focus {
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
 		white-space: normal;
-		overflow-wrap: anywhere;
 	}
 	/* Out of flex here, so the gap after the rank is a margin. */
 	.card-title .card-rank {
@@ -4778,13 +4777,26 @@ h1:focus {
 	}
 }
 
-/* The period row snaps to whole chips, clear of the arrow on the left. */
-.chips .choice-options {
-	scroll-snap-type: x proximity;
-	scroll-padding-inline: 44px;
+/* With a mouse there is room for a second row, so no chip is ever cut. On
+   touch widths the row scrolls, snaps to whole chips, and the arrows mark the
+   cut edges. */
+@media (min-width: 901px) {
+	.chips .choice-options {
+		flex-wrap: wrap;
+		overflow-x: visible;
+	}
+	.chips {
+		overflow: visible;
+	}
 }
-.chips .choice-opt {
-	scroll-snap-align: start;
+@media (max-width: 900px) {
+	.chips .choice-options {
+		scroll-snap-type: x mandatory;
+		scroll-padding-inline: 44px;
+	}
+	.chips .choice-opt {
+		scroll-snap-align: start;
+	}
 }
 
 /* Long values in a stat tile ("12 minutes ago", "vor 11 Stunden") wrap at a
@@ -4794,14 +4806,19 @@ h1:focus {
 	text-wrap: balance;
 }
 
-/* Card titles may take a second line on every screen, so albums with the same
-   long prefix ("Die Fantastischen Vier Album 1/2") stay apart. */
+/* Card titles may take more lines on every screen, so albums with the same
+   long prefix ("Die Fantastischen Vier Album 1/2") stay apart. Words break
+   only when one alone is wider than the card. */
 .card-title {
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	white-space: normal;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
+	text-wrap: pretty;
+}
+.grid.is-albums .card-title {
+	-webkit-line-clamp: 3;
 }
 .card-title .card-rank {
 	margin-right: 6px;

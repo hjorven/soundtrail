@@ -745,7 +745,7 @@ export const DE: Record<string, string> = {
 	"{m} min {s} s": "{m} Min. {s} s",
 	"{name} is your constant.": "{name} ist deine Konstante.",
 	"{name} sent you their listening": "{name} will Musik mit dir vergleichen",
-	"{name} took {p}% of your plays. That's loyalty.": "{name} hatte {p} % deiner Plays. Das ist Treue.",
+	"{p}% of your plays went to {name}.": "{p} % deiner Plays gingen an {name}.",
 	"{name}, {n}% of plays. Arrow keys move it towards another genre.":
 		"{name}, {n} % der Plays. Mit den Pfeiltasten bewegst du es zu einem anderen Genre.",
 	"{n} address": "{n} Adresse",

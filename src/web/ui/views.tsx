@@ -528,15 +528,18 @@ function GenresMissing() {
 	);
 }
 
-function GenreGrid({ limit }: { limit: number }) {
+function GenreGrid({ limit, shelf }: { limit: number; shelf?: boolean }) {
+	const [cols, gridRef] = useGridColumns();
 	const q = useStat<TopGenre[]>("topGenres", { limit });
 	return (
 		<Loaded q={q} empty={isEmpty} emptyText={<GenresMissing />} skeleton={<div className="genres skeleton-row" />}>
 			{(d) => {
 				const tones = genreTones(d.map((g) => g.name));
+				// On Home, whole rows only: eight tiles in seven columns left one alone.
+				const list = shelf ? d.slice(0, Math.max(cols, Math.min(d.length, cols * Math.floor(d.length / cols)))) : d;
 				return (
-					<ol className="genres">
-						{d.map((g, i) => (
+					<ol className="genres" ref={shelf ? gridRef : undefined}>
+						{list.map((g, i) => (
 							<GenreTile key={g.name} g={g} tone={tones[i]} />
 						))}
 					</ol>
@@ -1045,7 +1048,7 @@ function HomeGenres() {
 	if (!q.supported) return null;
 	return (
 		<Shelf title={t("Genres")} more={moreIf(q.data, 8, "#/genres")}>
-			<GenreGrid limit={8} />
+			<GenreGrid limit={8} shelf />
 		</Shelf>
 	);
 }
