@@ -119,6 +119,8 @@ export const SETTINGS = {
 	excludePodcasts: def({ key: v3("exclude-podcasts"), default: true, codec: json(isBool) }),
 	/** Genres for local stats via stats.fm search (sends artist names, no username). */
 	genresViaStatsFm: def({ key: v3("genres-via-statsfm"), default: false, codec: json(isBool) }),
+	/** Covers and artist photos for sources without them (names go to MusicBrainz, Wikimedia, Spotify). */
+	coverLookup: def({ key: v3("cover-lookup"), default: true, codec: json(isBool) }),
 	respectPrivateSession: def({ key: v3("respect-private-session"), default: true, codec: json(isBool) }),
 
 	// Data source (shared with v2)

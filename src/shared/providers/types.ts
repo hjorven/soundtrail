@@ -45,6 +45,8 @@ export interface TopAlbum extends Ranked {
 	name: string;
 	artistName: string;
 	image?: string;
+	/** A Spotify track on this album, so its cover can be looked up exactly. */
+	trackUri?: string;
 }
 
 export interface TopGenre extends Ranked {
@@ -57,6 +59,7 @@ export interface RecentPlay {
 	uri: string;
 	name: string;
 	artistName: string;
+	albumName?: string;
 	image?: string;
 	playedAt: number;
 }
@@ -108,7 +111,7 @@ export interface ArtistDetail {
 	lastPlayAt?: number;
 	/** Plays per calendar month, oldest first, from the first month heard to now. */
 	months: { key: string; count: number }[];
-	tracks: { uri: string; name: string; count: number; image?: string }[];
+	tracks: { uri: string; name: string; count: number; image?: string; albumName?: string }[];
 }
 
 export interface Provider {

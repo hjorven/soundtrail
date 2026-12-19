@@ -678,6 +678,7 @@ function SwitchRow({
 
 function Options() {
 	const [genres, setGenres] = useSetting("genresViaStatsFm");
+	const [covers, setCovers] = useSetting("coverLookup");
 	const [h24, setH24] = useSetting("use24HourTime");
 	const [weekStart, setWeekStart] = useSetting("weekStart");
 	const [language, setLanguage] = useSetting("language");
@@ -722,6 +723,17 @@ function Options() {
 				onChange={(v) => {
 					setGenres(v);
 					if (v) void enrichArtists().then(refreshAll, () => {});
+				}}
+			/>
+			<SwitchRow
+				label={t("Load covers and artist photos")}
+				hint={t(
+					"For sources without pictures. Sends song, album and artist names, never your account, to MusicBrainz and Wikimedia, and song ids to Spotify.",
+				)}
+				checked={covers}
+				onChange={(v) => {
+					setCovers(v);
+					if (v) refreshAll();
 				}}
 			/>
 			<SwitchRow

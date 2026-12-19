@@ -35,6 +35,8 @@ export interface AlbumRow extends Counter {
 	name: string;
 	artistName: string;
 	image?: string;
+	/** A Spotify track on the album, for looking up its cover. */
+	trackUri?: string;
 }
 
 export interface Aggregate {
@@ -168,12 +170,14 @@ export function addRows(agg: Aggregate, rows: PlayEvent[]): void {
 				b.count++;
 				b.ms += ms;
 				if (!b.image && e.albumArt) b.image = e.albumArt;
+				if (!b.trackUri && e.trackUri.startsWith("spotify:track:")) b.trackUri = e.trackUri;
 			} else {
 				agg.albums.set(bk, {
 					uri: e.albumUri,
 					name: e.albumName,
 					artistName: e.artistName,
 					image: e.albumArt,
+					trackUri: e.trackUri.startsWith("spotify:track:") ? e.trackUri : undefined,
 					count: 1,
 					ms,
 				});

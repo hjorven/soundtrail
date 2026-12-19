@@ -1,0 +1,77 @@
+/**
+ * Wraps a provider so items without a picture get one from enrichment/art:
+ * what's already known is filled in right away, the rest is looked up in the
+ * background and the UI re-asks on ART_FOUND. Pictures the source brought
+ * itself are never replaced.
+ */
+import type { Provider, RecentPlay, TopAlbum, TopArtist, TopTrack } from "../providers/types";
+import { type ArtWant, artKey, knownArt } from "./art";
+
+/** Only the first ones are looked up: they're the ones on screen. */
+const LOOKUP_LIMIT = 50;
+
+async function fill<T extends { image?: string }>(items: T[], want: (item: T, i: number) => ArtWant): Promise<T[]> {
+	const missing = items.slice(0, LOOKUP_LIMIT).flatMap((it, i) => (it.image ? [] : [{ it, w: want(it, i) }]));
+	if (!missing.length) return items;
+	const found = await knownArt(missing.map((m) => m.w)).catch(() => new Map<string, string>());
+	if (!found.size) return items;
+	const byItem = new Map(missing.map((m) => [m.it, found.get(artKey(m.w))]));
+	return items.map((it) => {
+		const url = byItem.get(it);
+		return url ? { ...it, image: url } : it;
+	});
+}
+
+const spotifyTrack = (uri: string | undefined) => (uri?.startsWith("spotify:track:") ? uri : undefined);
+
+const trackWant = (
+	t: { name: string; artistName: string; albumName?: string; uri?: string },
+	rank: number,
+): ArtWant => ({
+	kind: "track",
+	name: t.name,
+	artist: t.artistName,
+	album: t.albumName,
+	trackUri: spotifyTrack(t.uri),
+	rank,
+});
+
+export function withArt(p: Provider): Provider {
+	const out: Provider = Object.create(p);
+	if (p.topTracks) {
+		const f = p.topTracks;
+		out.topTracks = async (a) => fill<TopTrack>(await f.call(p, a), trackWant);
+	}
+	if (p.topArtists) {
+		const f = p.topArtists;
+		out.topArtists = async (a) =>
+			fill<TopArtist>(await f.call(p, a), (x, i) => ({ kind: "artist", name: x.name, rank: i }));
+	}
+	if (p.topAlbums) {
+		const f = p.topAlbums;
+		out.topAlbums = async (a) =>
+			fill<TopAlbum>(await f.call(p, a), (x, i) => ({
+				kind: "album",
+				name: x.name,
+				artist: x.artistName,
+				trackUri: spotifyTrack(x.trackUri),
+				rank: i,
+			}));
+	}
+	if (p.recent) {
+		const f = p.recent;
+		out.recent = async (a) => fill<RecentPlay>(await f.call(p, a), (x, i) => trackWant(x, i + 5));
+	}
+	if (p.artistDetail) {
+		const f = p.artistDetail;
+		out.artistDetail = async (a) => {
+			const d = await f.call(p, a);
+			if (!d) return d;
+			const tracks = await fill(d.tracks, (x, i) =>
+				trackWant({ name: x.name, artistName: a.name, albumName: x.albumName, uri: x.uri }, i),
+			);
+			return { ...d, tracks };
+		};
+	}
+	return out;
+}
