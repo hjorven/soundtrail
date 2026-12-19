@@ -365,6 +365,11 @@ function notify(): void {
 }
 
 function pump(): void {
+	// The switch went off: drop what's waiting, so no new request starts.
+	if (!coverLookupOn()) {
+		queue.length = 0;
+		return;
+	}
 	while (running < PARALLEL && queue.length) {
 		queue.sort((a, b) => (a.want.rank ?? 99) - (b.want.rank ?? 99) || a.seq - b.seq);
 		const job = queue.shift();

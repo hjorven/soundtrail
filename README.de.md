@@ -10,37 +10,68 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Deutsch</b></p>
 
-Deine Hörstatistik aus stats.fm, Last.fm, ListenBrainz oder einem Spotify-Export.
+Deine Hörstatistik aus stats.fm, Last.fm, ListenBrainz oder einem Spotify-Export, im Browser. Ohne Konto, ohne Installation.
 
-Soundtrail ist eine Beta (v0.1.0-beta.1). Es baut auf [Listening Stats](https://github.com/Xndr2/listening-stats) von Xndr auf, mit eigener Oberfläche für den Browser und ListenBrainz als zusätzlicher Quelle. Die Oberfläche gibt es auf Deutsch und Englisch: Sie folgt der Sprache des Browsers und lässt sich unter Einstellungen, Optionen, Sprache umstellen. Fehler gefunden? [Lege ein Issue an](https://github.com/hjorven/soundtrail/issues/new/choose) und schreib dazu, welche Quelle und welchen Browser du benutzt hast.
+Soundtrail ist eine Beta (v0.1.0-beta.1). Es baut auf [Listening Stats](https://github.com/Xndr2/listening-stats) von Xndr auf, mit eigener Oberfläche für den Browser und ListenBrainz als zusätzlicher Quelle. Fehler gefunden? [Lege ein Issue an](https://github.com/hjorven/soundtrail/issues/new/choose) und schreib dazu, welche Quelle und welchen Browser du benutzt hast.
+
+<p align="center">
+  <img src="docs/screenshots/home-de.webp" alt="Die Startseite von Soundtrail mit Beispieldaten: der Top-Künstler der letzten 4 Wochen, zwei Sätze zum Zeitraum und Kacheln für Hörzeit, Plays, Künstler, Songs, aktive Tage, aktuelle Serie, aktivste Stunde, Top-Genre und Übersprungen" width="100%">
+</p>
+
+## Quellen
+
+- **Spotify-Export:** Spotifys „Erweiterter Streaming-Verlauf“, im Browser gelesen, als ZIP-Datei oder als deren JSON-Dateien (Safari entpackt die ZIP-Datei von selbst). Er enthält deinen ganzen Verlauf und ist damit die vollständigste Quelle.
+- **ListenBrainz:** nur ein Benutzername, kostenlos. Verbinde Spotify einmal mit ListenBrainz, dann zeichnet es ab da jedes Play auf.
+- **stats.fm:** ein öffentliches Profil.
+- **Last.fm:** Benutzername und API-Schlüssel. Last.fm gibt API-Schlüssel nur noch an Last.fm-Pro-Konten.
+- **Beispieldaten:** erfundene Musik, um dich umzusehen, bevor du etwas verbindest. Sie bleiben später einen Klick entfernt.
+
+Soundtrails eigenes Backup (JSON) und die Tabelle (CSV) lassen sich wieder importieren, ebenso eine Sicherung aus Listening Stats. Soundtrail zeigt immer nur eine Quelle, es führt keine zusammen.
+
+## Was du siehst
+
+- **Acht Zeiträume,** von Heute bis Gesamte Zeit. ListenBrainz bietet sieben, weil es dort keinen gleitenden 6-Monats-Zeitraum gibt. Der gewählte Zeitraum bleibt im Link erhalten.
+- **Start:** dein Top-Künstler, ein paar Sätze zum Zeitraum, dein Hörstil und Kacheln für Hörzeit, Plays, Künstler, Songs, aktive Tage, aktuelle Serie, aktivste Stunde, Top-Genre und Übersprungen. Pfeile zeigen, wie sich die Plätze gegenüber dem Zeitraum davor verändert haben, und „An diesem Tag“ zeigt, was du heute vor einem, zwei und fünf Jahren gehört hast (Spotify-Export, ListenBrainz und Beispieldaten).
+- **Songs, Künstler und Alben,** sortiert nach Plays oder, wenn die Quelle sie erfasst, nach Zeit, dazu eine eigene Seite für jeden Künstler. **Genres** lassen sich mischen: Zieh zwei zusammen, um ihren gemeinsamen Anteil zu sehen.
+- **Hörzeiten** nach Stunde und Wochentag, ein Kalender der letzten 26 Wochen und dieselben Wochen als Trail-Linie, jeweils mit einer Tabelle der genauen Zahlen.
+- **Verlauf:** deine letzten Plays.
+- **Dein Jahr:** das Jahr als Geschichte in bis zu zehn Folien (Hörzeit, Top-Künstler, Top fünf, Top-Song, Genres, deine stärkste Stunde, der Year Trail mit zwölf Monaten auf einer Linie und deine stärksten Tage, zwischen einer Eröffnungs- und einer Schlussfolie). Hat die Quelle für eine Folie nichts, fällt sie weg. Hat das letzte Jahr Plays, kannst du darauf umschalten (Spotify-Export, Last.fm und Beispieldaten), und im Januar öffnet die Seite mit dem gerade beendeten Jahr.
+- **Vergleichen:** wie nah dein Musikgeschmack dem einer Freundin oder eines Freundes ist, über einen Link oder einen ListenBrainz-Namen. Sind die beiden Zeiträume verschieden, steht das dabei.
+- **Datenspur:** was Spotifys Export außerdem zu jedem Play festhält. Ein Play Feld für Feld, Geräte im Lauf der Zeit, die Länder, aus denen du gehört hast, auf einer Karte, Aufenthalte außerhalb des Heimatlandes, IP-Adressen (gekürzt angezeigt), warum Plays begonnen und geendet haben, Shuffle, Offline und Private Sessions.
+- **Teilen:** Karten für Künstler, ein Festival-Lineup, ein Kassenbon deiner Top-Songs, der Zeile für Zeile druckt, dein Hörstil, Songs, Alben, Genres oder Zahlen. Drei Formate (1080x1920, 1080x1080, 1600x900) und drei Farbthemen, als Bild oder als 5-Sekunden-Video (MP4 oder WebM, wenn der Browser es aufnehmen kann). Bild und Text lassen sich auch kopieren.
+
+<p align="center">
+  <img src="docs/screenshots/datatrail-map-de.webp" alt="Datenspur, Kasten Länder mit Beispieldaten: eine Europakarte mit den Niederlanden in Mint, den anderen Ländern, aus denen gehört wurde, in Grau und einer Liste mit den Niederlanden bei 94 Prozent" width="100%">
+</p>
+
+### So werden Plays gezählt
+
+Im Spotify-Export ist ein Play alles, was du 30 Sekunden oder länger gehört hast. stats.fm, Last.fm und ListenBrainz zählen Plays nach ihren eigenen Regeln. Kürzere Einträge werden als übersprungen gespeichert und getrennt gezählt. Ein Import mit 43.000 Einträgen kann deshalb weniger Plays zeigen als Einträge; die Meldung nach dem Import und die Seite Quellen nennen die Zahl der übersprungenen. Die Hörzeit zählt die Plays zusammen. Podcast-Folgen und andere Einträge ohne Songnamen lässt der Spotify-Import weg.
+
+## Einstellungen
+
+Animationen (schaltet auch das kurze Vibrieren am Handy ab), Ton (standardmäßig aus, wo der Browser Ton abspielen kann: Balken spielen einen leisen gezupften Ton, wenn du auf sie zeigst), Genres für den Spotify-Export nachschlagen, Cover und Künstlerfotos, 24-Stunden-Uhr, Sprache (folgt dem Browser, Deutsch oder Englisch) und erster Tag der Woche. Unter „Deine Daten“: ein Backup (JSON) oder eine Tabelle (CSV) deiner importierten Plays, das Löschen des Spotify-Exports und das Zurücksetzen von allem, was Soundtrail im Browser speichert.
+
+Bedienbar mit Tastatur und Screenreader, und die Systemeinstellung für reduzierte Bewegung wird beachtet. Nach dem ersten Besuch startet die App auch ohne Netz.
+
+## Datenschutz
+
+Soundtrail hat keinen eigenen Server und kein Konto. Deine Plays, Verbindungen und Einstellungen bleiben in deinem Browser (IndexedDB und `localStorage`). Ein Spotify-Export wird im Browser gelesen und nie hochgeladen.
+
+Der Browser spricht aber direkt mit anderen Diensten:
+
+- **Deine Quelle:** stats.fm, Last.fm oder ListenBrainz, mit dem Benutzernamen (und bei Last.fm dem API-Schlüssel), den du eingegeben hast.
+- **Cover und Künstlerfotos** (standardmäßig an): Spotify-Export, Last.fm und ListenBrainz bringen wenige oder keine Bilder mit, deshalb schlägt Soundtrail sie für die Einträge auf dem Bildschirm nach. Dafür gehen Song-, Album- und Künstlernamen an MusicBrainz und die dort gefundenen IDs an das Cover Art Archive, Wikidata und Wikimedia Commons; Spotify-Song-IDs gehen an Spotifys oEmbed-Dienst. Ist stats.fm verbunden oder die Genre-Abfrage über stats.fm an, werden Künstlerfotos zuerst dort gesucht. Nie dein Konto, nie dein Verlauf als Ganzes. Die Ergebnisse bleiben im Browser, jeder Eintrag wird höchstens einmal im Monat abgefragt. Abschalten: **Einstellungen, Optionen, Cover und Künstlerfotos laden**. Dann startet keine neue Abfrage mehr.
+- **Genres für den Spotify-Export** (aus, außer stats.fm ist verbunden): Künstlernamen gehen an die öffentliche Suche von stats.fm. Schalter: **Einstellungen, Optionen, Genres für deinen Spotify-Export nachschlagen**.
+- **Vergleichen:** Der Link, den du teilst, enthält deine Top-50-Künstler und Top-10-Genres mit ihren Zahlen, den Zeitraum und den Namen, den du eingetragen hast. Beim Vergleich mit einem ListenBrainz-Namen fragt der Browser ListenBrainz nach dessen Statistik. Wer den Link hat, kann sie lesen.
+
+Die Datenspur speichert im Browser Summen, dazu bis zu 12 Beispiel-Einträge für den Kasten, der ein einzelnes Play zeigt, bis zu fünf Songs, die du in Private Sessions am häufigsten gehört hast, und bis zu fünf, die du am häufigsten übersprungen hast. IP-Adressen werden gekürzt, bevor etwas gespeichert wird. Wenn du in den Einstellungen den Spotify-Export löschst, ist alles davon weg.
+
+## Das Schwierige
 
 <p align="center">
   <img src="docs/hero.webp" alt="Zeichnung: Vier Quellen schicken Punkte über Linien in eine Schallplatte, um die 24 Balken für die Stunden des Tages stehen" width="100%">
 </p>
-
-<p align="center">
-  <img src="docs/screenshots/home-de.webp" alt="Die Startseite von Soundtrail mit Beispieldaten: der Top-Künstler der letzten 4 Wochen, drei Sätze zum Zeitraum und Kacheln für Hörzeit, Plays, Künstler, Songs, aktive Tage, Serie, aktivste Stunde, Top-Genre und Übersprungen" width="100%">
-</p>
-
-## Was die App kann
-
-- Vier Quellen: ListenBrainz (nur Benutzername), stats.fm (öffentliches Profil), Last.fm (Benutzername und API-Schlüssel; Last.fm gibt API-Schlüssel nur noch an Last.fm-Pro-Konten) und Spotifys „Erweiterter Streaming-Verlauf“, der im Browser gelesen wird, als ZIP-Datei oder als deren JSON-Dateien. Soundtrails eigenes Backup (JSON) und die Tabelle (CSV) lassen sich wieder importieren, ebenso eine Sicherung aus Listening Stats. Mit Beispieldaten kannst du dich umsehen, bevor du etwas verbindest.
-- Acht Zeiträume, von Heute bis Gesamte Zeit. ListenBrainz bietet sieben, weil es dort keinen gleitenden 6-Monats-Zeitraum gibt.
-- Dreizehn Seiten: Start, Dein Jahr, Songs, Künstler, Alben, Genres, Hörzeiten, Verlauf, Vergleichen, Teilen, Quellen, Datenspur und Einstellungen, dazu eine eigene Seite für jeden Künstler.
-- Dein Jahr: das laufende Jahr als Geschichte in bis zu zehn Folien (Hörzeit, Top-Künstler, Top fünf, Top-Song, Genres, deine Stunden, der Year Trail mit zwölf Monaten auf einer Linie und deine stärksten Tage, zwischen einer Eröffnungs- und einer Schlussfolie). Hat die Quelle für eine Folie nichts, fällt sie weg; ein Spotify-Export ohne Genres hat deshalb nur neun.
-- Datenspur: was Spotifys Export außerdem zu jeder Wiedergabe festhält. Geräte im Lauf der Zeit, Länder auf einer Karte und Aufenthalte außerhalb des Heimatlandes, IP-Adressen (gekürzt angezeigt), warum Wiedergaben begonnen und geendet haben, Shuffle, Offline und Private Sessions. Im Browser gespeichert werden Summen, bis zu 12 Beispiel-Einträge für den Kasten, der ein einzelnes Play zeigt, bis zu fünf Songs, die du in Private Sessions am häufigsten gehört hast, und bis zu fünf, die du am häufigsten übersprungen hast.
-- Vergleichen: wie nah dein Musikgeschmack dem einer Freundin oder eines Freundes ist, über einen Link mit deinen Top-Künstlern oder einen ListenBrainz-Namen. Nichts läuft über einen Server.
-- Platzierungsänderungen gegenüber dem Zeitraum davor, „An diesem Tag“ und dein Hörstil mit kurzen Sätzen auf der Startseite.
-- Hörzeiten nach Stunde und Wochentag, ein Kalender der letzten 26 Wochen und dieselben Wochen als Trail-Linie (Punkte vor dem gewählten Zeitraum, eine durchgezogene Linie für ihn), jeweils mit einer Tabelle der genauen Zahlen.
-- Karten zum Teilen für Künstler, ein Festival-Lineup, einen Kassenbon deiner Top-Songs, der Zeile für Zeile druckt, deinen Hörstil, Songs, Alben, Genres oder Gesamtwerte in drei Formaten (1080x1920, 1080x1080, 1600x900) und drei Farbthemen, als Bild oder als 5-Sekunden-Video (MP4 oder WebM, wenn der Browser es aufnehmen kann). Bild und Text lassen sich auch kopieren.
-- Cover und Künstlerfotos, die die Quelle nicht mitbringt (Spotify-Export, Last.fm, ListenBrainz), nachgeschlagen über den Namen. In den Einstellungen gibt es dafür einen Schalter.
-- Startet nach dem ersten Laden auch ohne Netz, und der gewählte Zeitraum bleibt im Link erhalten.
-- Kein Konto und kein eigener Server. Verbindungen liegen im `localStorage`, importierte Wiedergaben in IndexedDB, und Anfragen gehen direkt vom Browser an die Quelle.
-- Einstellungen: Animationen, Ton, Genres für den Spotify-Export nachschlagen, Cover und Künstlerfotos, 24-Stunden-Uhr, Sprache und erster Tag der Woche. Darunter ein Backup (JSON) oder eine Tabelle (CSV) deiner importierten Wiedergaben, das Löschen des Spotify-Exports und das Zurücksetzen von allem, was Soundtrail im Browser speichert.
-- Bedienbar mit Tastatur und Screenreader, dazu ein Schalter „Animationen“, der jede Bewegung abstellt.
-- Ein optionaler Schalter „Ton“ (standardmäßig aus): Balken spielen einen leisen gezupften Ton, wenn du auf sie zeigst, höhere Balken klingen höher.
-
-## Das Schwierige
 
 Vier APIs dazu zu bringen, dasselbe Dashboard zu füllen. Jede scheitert anders. Last.fm meldet Rate-Limits als HTTP 200 mit Fehlercode 29. Früher zählten sie deshalb als Erfolg, während die Widgets für Stunde, Wochentag und Kalender rund 45 Anfragen gleichzeitig abschickten. Jetzt laufen höchstens 4 Last.fm-Anfragen zugleich, und die Widgets für Stunde und Wochentag teilen sich einen Durchlauf durch die Scrobbles ([`lastfm/client.ts`](src/shared/providers/lastfm/client.ts)). ListenBrainz antwortet mit 204, solange es die Statistik einer Person noch nicht berechnet hat, und seine Statistik für „diese Woche“ kann noch etwa einen Tag lang die Vorwoche beschreiben. Deshalb prüft [`listenbrainz-provider.ts`](src/shared/providers/listenbrainz/listenbrainz-provider.ts), wo jeder Statistik-Zeitraum beginnt. Passt er nicht zum gewählten Zeitraum, zählt es die Wiedergaben stattdessen aus den rohen Listens (bis zu 10 Seiten mit je 1.000, darüber als unvollständig markiert). Jede Quelle setzt dieselbe kleine Schnittstelle in [`types.ts`](src/shared/providers/types.ts) um, eine Methode pro Widget. Kann eine Quelle eine Frage nicht beantworten, lässt sie die Methode weg, und die Seite zeigt an dieser Stelle ein anderes Widget.
 
