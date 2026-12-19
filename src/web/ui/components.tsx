@@ -402,6 +402,18 @@ function nameArtForFlight(e: React.MouseEvent<HTMLAnchorElement>): void {
 	flying = art;
 }
 
+/**
+ * Very long titles lose their middle, not their end: albums of one artist
+ * differ at the end ("… Album 2"), which a plain "…" at the end would hide.
+ */
+export function midTrim(full: string, max = 44): string {
+	// A short last word ("Album 2", "Vol. 2") never sits alone on its own line.
+	const name = full.replace(/ (\S{1,3})$/, "\u00a0$1");
+	if (name.length <= max) return name;
+	const tail = name.slice(-14).replace(/^\S*\s/, "");
+	return `${name.slice(0, max - tail.length - 2).trimEnd()} … ${tail}`;
+}
+
 export function AlbumCard({ a, tone }: { a: TopAlbum; tone?: Tone }) {
 	return (
 		<li className="card">
@@ -418,8 +430,16 @@ export function AlbumCard({ a, tone }: { a: TopAlbum; tone?: Tone }) {
 					href={spotifyHref(a.uri, `${a.name} ${a.artistName}`)}
 					target="_blank"
 					rel="noreferrer noopener"
+					title={a.name}
 				>
-					{a.name}
+					{a.name.length <= 44 ? (
+						midTrim(a.name)
+					) : (
+						<>
+							<span aria-hidden="true">{midTrim(a.name)}</span>
+							<SrOnly>{a.name}</SrOnly>
+						</>
+					)}
 					<SrOnly>{NEW_TAB}</SrOnly>
 				</a>
 			</span>

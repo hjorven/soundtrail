@@ -4797,6 +4797,10 @@ h1:focus {
 	.chips .choice-opt {
 		scroll-snap-align: start;
 	}
+	/* A chip only partly in view is hidden (see TopBar); it keeps its place. */
+	.chips .choice-opt.is-clipped {
+		visibility: hidden;
+	}
 }
 
 /* Long values in a stat tile ("12 minutes ago", "vor 11 Stunden") wrap at a
@@ -4815,6 +4819,9 @@ h1:focus {
 	-webkit-line-clamp: 2;
 	white-space: normal;
 	overflow-wrap: break-word;
+	/* A single name wider than the card ("AnnenMayKantereit") breaks at a
+	   syllable with a hyphen, not at a random letter. */
+	hyphens: auto;
 	text-wrap: pretty;
 }
 .grid.is-albums .card-title {

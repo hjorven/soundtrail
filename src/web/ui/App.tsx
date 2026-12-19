@@ -356,16 +356,26 @@ function TopBar({ count }: { count: number | null }) {
 	// When the row is wider than the bar, a solid arrow at each cut edge says
 	// there is more, and moves the row along by a few chips.
 	const [edges, setEdges] = useState({ left: false, right: false });
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a new source can bring other periods
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new source can bring other periods, a new period another chosen chip
 	useEffect(() => {
 		const row = bar.current?.querySelector<HTMLElement>(".chips .choice-options");
 		if (!row) return;
-		const measure = () =>
-			setEdges((was) => {
-				const left = row.scrollLeft > 2;
-				const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 2;
-				return was.left === left && was.right === right ? was : { left, right };
-			});
+		const measure = () => {
+			const left = row.scrollLeft > 2;
+			const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 2;
+			setEdges((was) => (was.left === left && was.right === right ? was : { left, right }));
+			// Only whole chips are shown: one cut by an edge or sitting under an
+			// arrow is hidden until the row moves, so no half word is ever visible.
+			const box = row.getBoundingClientRect();
+			const from = box.left + (left ? 36 : 0) - 1;
+			const to = box.right - (right ? 36 : 0) + 1;
+			for (const chip of row.querySelectorAll<HTMLElement>(".choice-opt")) {
+				const r = chip.getBoundingClientRect();
+				// The chosen period always stays, even where the row is narrower than it.
+				const chosen = chip.querySelector("input:checked") !== null;
+				chip.classList.toggle("is-clipped", !chosen && (r.left < from || r.right > to));
+			}
+		};
 		measure();
 		const ro = new ResizeObserver(measure);
 		ro.observe(row);
@@ -374,7 +384,7 @@ function TopBar({ count }: { count: number | null }) {
 			ro.disconnect();
 			row.removeEventListener("scroll", measure);
 		};
-	}, [provider.id]);
+	}, [provider.id, periodId]);
 	const nudge = (dir: 1 | -1) => {
 		const row = bar.current?.querySelector<HTMLElement>(".chips .choice-options");
 		row?.scrollBy({ left: dir * row.clientWidth * 0.6, behavior: "smooth" });
