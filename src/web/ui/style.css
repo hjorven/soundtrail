@@ -4755,6 +4755,10 @@ h1:focus {
 		white-space: normal;
 		overflow-wrap: anywhere;
 	}
+	/* Out of flex here, so the gap after the rank is a margin. */
+	.card-title .card-rank {
+		margin-right: 6px;
+	}
 }
 
 /* ---------- home tiles: no lone tile in the last row ---------- */
