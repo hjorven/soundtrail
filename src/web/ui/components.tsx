@@ -30,10 +30,12 @@ export function duration(ms: number): string {
 export function shortDuration(ms: number): string {
 	const min = ms / 60_000;
 	if (min < 60) return t("{m} min", { m: Math.round(min) });
+	// Decide the decimals on the rounded value, so 599 min is "10 hr", not "10.0 hr".
+	const one = Math.round(min / 6) / 10 < 10;
 	return t("{h} hr", {
 		h: (min / 60).toLocaleString(LOCALE, {
-			minimumFractionDigits: min < 600 ? 1 : 0,
-			maximumFractionDigits: min < 600 ? 1 : 0,
+			minimumFractionDigits: one ? 1 : 0,
+			maximumFractionDigits: one ? 1 : 0,
 		}),
 	});
 }

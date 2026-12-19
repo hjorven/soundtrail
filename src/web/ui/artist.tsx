@@ -159,7 +159,7 @@ function AllTime({ d }: { d: ArtistDetail }) {
 				<Tile label={t("Plays, all time")} value={num(d.plays)} />
 				<Tile label={t("Listening time")} value={duration(d.durationMs)} />
 				{d.firstPlayAt !== undefined && <Tile label={t("First heard")} value={dayLabel(d.firstPlayAt)} />}
-				{d.lastPlayAt !== undefined && <Tile label={t("Last played")} value={ago(d.lastPlayAt)} />}
+				{d.lastPlayAt !== undefined && <Tile label={t("Last played")} value={<span>{ago(d.lastPlayAt)}</span>} />}
 			</div>
 			<section className="shelf">
 				<ChartFigure

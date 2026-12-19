@@ -19,7 +19,6 @@ import type {
 	TopGenre,
 	TopTrack,
 } from "../../shared/providers/types";
-import { TONES, type Tone } from "../brand";
 import {
 	AlbumCard,
 	Art,
@@ -47,6 +46,7 @@ import {
 } from "./components";
 import {
 	calendarDays,
+	genreTones,
 	itemKey,
 	refreshAll,
 	rhythmWindow,
@@ -167,10 +167,12 @@ function Insights() {
 	// The same hours as the "Busiest hour" tile below, so the sentence can't contradict it.
 	const hourly = useStat<Buckets>("hourly", { window: win });
 	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
-	const lines = homeInsights(summary.data, artists.data?.[0], hourly.data);
 	// Only once every input is in, so the type doesn't flip while the page loads.
 	const ready = [artists, hourly, genres].every((q) => !q.supported || q.data !== undefined || q.status === "error");
 	const persona = ready ? listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length) : null;
+	// One type per screen: when the listener type below is not about the hours,
+	// the hours sentence ("You're an evening listener") would read as a second one.
+	const lines = homeInsights(summary.data, artists.data?.[0], persona && !persona.fromHours ? undefined : hourly.data);
 	if (!lines.length && !persona) return null;
 	return (
 		<div className="insights">
@@ -531,7 +533,7 @@ function GenreGrid({ limit }: { limit: number }) {
 	return (
 		<Loaded q={q} empty={isEmpty} emptyText={<GenresMissing />} skeleton={<div className="genres skeleton-row" />}>
 			{(d) => {
-				const tones = tonesFor(d.map((g) => g.name));
+				const tones = genreTones(d.map((g) => g.name));
 				return (
 					<ol className="genres">
 						{d.map((g, i) => (
@@ -1135,14 +1137,8 @@ function InkPanel() {
 	const q = useStat<TopGenre[]>("topGenres", { limit: 50 });
 	const list = q.data?.slice(0, 6) ?? [];
 	if (list.length < 2) return null;
-	// Six drops, eight colours: each drop gets its own, so a merged shape always shows two colours.
-	const start = tonesFor((q.data ?? []).map((g) => g.name));
-	const used = new Set<Tone>();
-	const tones = list.map((_, i) => {
-		const tone = used.has(start[i]) ? (TONES.find((x) => !used.has(x)) ?? start[i]) : start[i];
-		used.add(tone);
-		return tone;
-	});
+	// Six drops, eight colours: each drop gets its own, and the same one as its tile below.
+	const tones = genreTones(list.map((g) => g.name));
 	return <InkGenres items={list.map((g, i) => ({ name: g.name, share: g.share, tone: tones[i] }))} />;
 }
 

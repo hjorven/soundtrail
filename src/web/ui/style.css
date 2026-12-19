@@ -925,7 +925,8 @@ fieldset {
 	gap: 24px 40px;
 }
 .cal-layout.is-weeks {
-	justify-content: space-between;
+	/* The facts sit next to the grid they describe, not at the far edge. */
+	justify-content: flex-start;
 }
 .cal-block {
 	display: grid;
@@ -3643,9 +3644,6 @@ h1:focus {
 .compare {
 	display: grid;
 	gap: 24px;
-	/* The box carries the page gutter as padding, so the cap adds it back:
-	   without it the cards shrink as the gutter grows on wide screens. */
-	max-width: calc(1000px + 2 * var(--gutter));
 }
 .cmp-lead {
 	margin: 8px 0 0;
@@ -4778,4 +4776,38 @@ h1:focus {
 	.stats.fill2-1 > .stat:last-child {
 		grid-column: span 2;
 	}
+}
+
+/* The period row snaps to whole chips, clear of the arrow on the left. */
+.chips .choice-options {
+	scroll-snap-type: x proximity;
+	scroll-padding-inline: 44px;
+}
+.chips .choice-opt {
+	scroll-snap-align: start;
+}
+
+/* Long values in a stat tile ("12 minutes ago", "vor 11 Stunden") wrap at a
+   space instead of being cut at the tile edge. */
+.stat-value {
+	white-space: normal;
+	text-wrap: balance;
+}
+
+/* Card titles may take a second line on every screen, so albums with the same
+   long prefix ("Die Fantastischen Vier Album 1/2") stay apart. */
+.card-title {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.card-title .card-rank {
+	margin-right: 6px;
+}
+
+/* No single word left on the last line of running text. */
+p {
+	text-wrap: pretty;
 }

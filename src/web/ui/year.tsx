@@ -24,7 +24,7 @@ import { type PeriodWindow, periodWindow } from "../../shared/providers/periods"
 import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { Art, duration, formatHour, Icon, num, SrOnly } from "./components";
-import { itemKey, sourceInSentence, toneOf, tonesFor, useDaily, useStat } from "./data";
+import { genreTones, itemKey, sourceInSentence, toneOf, tonesFor, useDaily, useStat } from "./data";
 import { haptic, Roll, useMotion } from "./fx";
 import { listenerType } from "./insights";
 
@@ -348,7 +348,7 @@ export function YearView() {
 
 		const g = genres.data ?? [];
 		if (g.length >= 2) {
-			const tones = tonesFor(g.map((x) => x.name));
+			const tones = genreTones(g.map((x) => x.name));
 			out.push({
 				id: "genres",
 				label: t("Genres"),

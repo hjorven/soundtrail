@@ -20,7 +20,7 @@ import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { Busy, Choice, duration, formatHour, num, SrOnly } from "./components";
-import { sourceInSentence, toneOf, tonesFor, useStat } from "./data";
+import { genreTones, sourceInSentence, toneOf, useStat } from "./data";
 import { useMotion } from "./fx";
 import { listenerPersona, type Persona } from "./insights";
 import { printFrame, recordCardVideo, videoType } from "./video";
@@ -346,7 +346,7 @@ export async function draw(
 		const oy = wide ? (bh - rowH * n) / 2 : 0;
 		box.bands = Array.from({ length: n }, (_, i) => [by + oy + rowH * i, by + oy + rowH * (i + 1)] as [number, number]);
 		const max = Math.max(...card.genres.map((g) => g.share));
-		const tones = tonesFor(card.genres.map((g) => g.name));
+		const tones = genreTones(card.genres.map((g) => g.name));
 		// Name and share on their own line, the bar under them: a small genre keeps its whole name.
 		const size = Math.min(rowH * 0.3, 40 * u * k);
 		const barH = rowH * 0.3;
