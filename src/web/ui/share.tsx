@@ -304,14 +304,21 @@ export async function draw(
 				right -= ctx.measureText(r.value).width + rowH * 0.2;
 				ctx.textAlign = "left";
 			}
-			const nameSize = Math.min(rowH * 0.32, 46 * u * k);
+			// A long name gets smaller, down to about three fifths, before it is cut: "The Lantern Club" fits whole.
+			const fullSize = Math.min(rowH * 0.32, 46 * u * k);
+			ctx.font = font(800, fullSize);
+			// Whole pixels, rounded down, with a little room: a size that fits on paper must fit once rounded.
+			const nameSize = Math.max(
+				fullSize * 0.62,
+				Math.min(fullSize, Math.floor((fullSize * (right - x) * 0.97) / ctx.measureText(r.name).width)),
+			);
 			ctx.fillStyle = p.fg;
 			ctx.font = font(800, nameSize);
-			ctx.fillText(fit(ctx, r.name, right - x), x, r.sub ? cy - nameSize * 0.42 : cy);
+			ctx.fillText(fit(ctx, r.name, right - x), x, r.sub ? cy - fullSize * 0.42 : cy);
 			if (r.sub) {
 				ctx.fillStyle = p.sub;
-				ctx.font = font(500, nameSize * 0.68);
-				ctx.fillText(fit(ctx, r.sub, right - x), x, cy + nameSize * 0.62);
+				ctx.font = font(500, fullSize * 0.68);
+				ctx.fillText(fit(ctx, r.sub, right - x), x, cy + fullSize * 0.62);
 			}
 		});
 	} else if (card.genres?.length) {

@@ -18,7 +18,7 @@
  *   when you ask for another entry. Everything else is a short entrance.
  * - The page doesn't follow the period chips: the point is the whole file.
  */
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../../app/state";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { DataTrail, DeviceFamily, TrailDevice, TrailEntry, TrailJourney } from "../../shared/io/data-trail";
@@ -30,6 +30,7 @@ import { Enter, haptic } from "./fx";
 import { pluck } from "./sound";
 import { useImport, usePlayCount } from "./sources";
 import { Tile } from "./views";
+import { WorldMap } from "./worldmap";
 
 /* ---------------- words ---------------- */
 
@@ -357,10 +358,36 @@ function NamedBars({
 
 const plays = (n: number) => tn(n, "1 play", "{n} plays", num(n));
 
+/** A share with one decimal below ten percent, where 2.4% and 0.6% tell two trips apart. */
+const shareFmt = new Intl.NumberFormat(LOCALE, { style: "percent", maximumFractionDigits: 1 });
+const shareBigFmt = new Intl.NumberFormat(LOCALE, { style: "percent", maximumFractionDigits: 0 });
+function share(part: number, whole: number): string {
+	const p = whole > 0 ? part / whole : 0;
+	if (p > 0 && p < 0.0005) return t("under 0.1%");
+	return (p >= 0.1 ? shareBigFmt : shareFmt).format(p);
+}
+
+/**
+ * The countries on a map of dots, the one with most plays in Mint, and the
+ * first few beside it with their share. Hovering either lifts the country
+ * in both.
+ */
 function Countries({ trail }: { trail: DataTrail }) {
+	const [active, setActive] = useState<string | null>(null);
 	const list = trail.countries;
+	const total = list.reduce((sum, c) => sum + c.plays, 0);
+	const items = useMemo(
+		() =>
+			list.map((c) => ({
+				code: c.code,
+				plays: c.plays,
+				label: countryName(c.code),
+				detail: `${share(c.plays, total)} · ${plays(c.plays)}`,
+			})),
+		[list, total],
+	);
 	if (list.length === 0) return null;
-	const top = list.slice(0, 8);
+	const top = items.slice(0, 6);
 	return (
 		<ChartFigure
 			level={2}
@@ -369,31 +396,57 @@ function Countries({ trail }: { trail: DataTrail }) {
 			head={[t("Country"), t("Plays")]}
 			rows={list.map((c) => [
 				countryName(c.code),
-				`${num(c.plays)} · ${tn(c.days, "{n} day", "{n} days", num(c.days))}`,
+				`${share(c.plays, total)} · ${num(c.plays)} · ${tn(c.days, "{n} day", "{n} days", num(c.days))} · ${days(c.first, c.last)}`,
 			])}
 		>
-			<NamedBars
-				items={top.map((c) => ({
-					key: c.code,
-					label: countryName(c.code),
-					value: c.plays,
-					text: num(c.plays),
-					tip: `${countryName(c.code)}: ${plays(c.plays)}, ${tn(c.days, "{n} day", "{n} days", num(c.days))}, ${days(c.first, c.last)}`,
-				}))}
-			/>
-			{list.length > top.length && (
-				<p className="note">
-					{tn(
-						list.length - top.length,
-						"{n} more is in the table.",
-						"{n} more are in the table.",
-						num(list.length - top.length),
+			<div className="cal-layout">
+				<div className="dt-chart">
+					<Enter className="dt-map" hold={1400}>
+						<WorldMap
+							countries={items}
+							name={countryName}
+							none={t("No plays from here")}
+							active={active}
+							onActive={(code) => {
+								setActive(code);
+								const c = code ? list.find((x) => x.code === code) : undefined;
+								if (c) pluck(c.plays / Math.max(1, list[0].plays));
+							}}
+						/>
+					</Enter>
+					<p className="note">
+						{t(
+							"Spotify takes the country from your connection. A VPN or roaming shows up as the country it runs through.",
+						)}
+					</p>
+				</div>
+				<div className="dt-places-wrap">
+					<ol className="dt-places">
+						{top.map((c, i) => (
+							<li
+								key={c.code}
+								className={`dt-place${i === 0 ? " is-top" : ""}${active === c.code ? " is-on" : ""}`}
+								onPointerEnter={(e) => e.pointerType === "mouse" && setActive(c.code)}
+								onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
+							>
+								<span className="dt-place-dot" aria-hidden="true" />
+								<span className="dt-place-name">{c.label}</span>
+								<span className="dt-place-share">{share(c.plays, total)}</span>
+							</li>
+						))}
+					</ol>
+					{list.length > top.length && (
+						<p className="note">
+							{tn(
+								list.length - top.length,
+								"{n} more is in the table.",
+								"{n} more are in the table.",
+								num(list.length - top.length),
+							)}
+						</p>
 					)}
-				</p>
-			)}
-			<p className="note">
-				{t("Spotify takes the country from your connection. A VPN or roaming shows up as the country it runs through.")}
-			</p>
+				</div>
+			</div>
 		</ChartFigure>
 	);
 }
@@ -940,10 +993,8 @@ export function DataTrailView() {
 							)}
 						</div>
 						<OnePlay trail={trail} />
-						<div className="two-col dt-two">
-							<Countries trail={trail} />
-							<Journeys trail={trail} />
-						</div>
+						<Countries trail={trail} />
+						<Journeys trail={trail} />
 						<Addresses trail={trail} />
 						<Devices trail={trail} />
 						<div className="two-col dt-two">

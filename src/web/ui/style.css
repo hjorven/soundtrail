@@ -1571,6 +1571,8 @@ h1 .kicker {
 }
 .choice-legend {
 	float: left;
+	/* Browsers pad a legend by 2px each side, which pulled it off the labels above. */
+	padding: 0;
 	color: var(--sub);
 	font-size: 0.8125rem;
 	font-weight: 700;
@@ -4125,6 +4127,121 @@ h1:focus {
 	margin: 12px 0 0;
 }
 
+/* Countries: a map of dots. Each dot is a path of "h0" with round caps, so a
+   country is one path and takes its colour like a bar: Raised for land you
+   didn't play from, the bar grey for countries you did, Mint for the one with
+   most plays, Mist while lifted. */
+.wm {
+	position: relative;
+	width: 100%;
+}
+.wm-svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	touch-action: manipulation;
+}
+.wm-svg path {
+	fill: none;
+	stroke-width: 0.68;
+	stroke-linecap: round;
+}
+.wm-land {
+	stroke: var(--hover);
+}
+.wm-c {
+	stroke: var(--bar);
+}
+.wm-c.is-top {
+	stroke: var(--accent);
+}
+.wm-c.is-on {
+	stroke: var(--sub);
+}
+.wm-c.is-top.is-on {
+	stroke: var(--accent-press);
+}
+.wm-tip {
+	position: absolute;
+	z-index: 2;
+	display: grid;
+	gap: 2px;
+	padding: 8px 12px;
+	border-radius: var(--radius);
+	background: var(--elev);
+	color: var(--text);
+	font-size: 0.8125rem;
+	white-space: nowrap;
+	pointer-events: none;
+	transform: translate(-50%, calc(-100% - 6px));
+}
+.wm-tip.is-below {
+	transform: translate(-50%, 6px);
+}
+.wm-tip.is-left {
+	transform: translate(-12px, calc(-100% - 6px));
+}
+.wm-tip.is-right {
+	transform: translate(calc(-100% + 12px), calc(-100% - 6px));
+}
+.wm-tip.is-left.is-below {
+	transform: translate(-12px, 6px);
+}
+.wm-tip.is-right.is-below {
+	transform: translate(calc(-100% + 12px), 6px);
+}
+.wm-tip span {
+	color: var(--sub);
+}
+/* The first countries beside the map, each with its dot and share. */
+.dt-places-wrap {
+	flex: 0 1 240px;
+	min-width: 200px;
+}
+.dt-places {
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.dt-place {
+	display: grid;
+	grid-template-columns: 10px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 8px;
+	margin: 0 -8px;
+	border-radius: var(--radius);
+}
+.dt-place.is-on {
+	background: var(--hover);
+}
+.dt-place-dot {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--bar);
+}
+.dt-place.is-top .dt-place-dot {
+	background: var(--accent);
+}
+.dt-place-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.dt-place.is-top .dt-place-name {
+	font-weight: 700;
+}
+.dt-place-share {
+	color: var(--sub);
+	font-variant-numeric: tabular-nums;
+}
+.dt-places-wrap .note {
+	margin: 12px 0 0;
+}
+
 /* Devices: one lane per device on a shared time axis. */
 .dt-lanes {
 	display: grid;
@@ -4357,6 +4474,14 @@ h1:focus {
 		animation: fx-grow 0.6s cubic-bezier(0.3, 1.2, 0.5, 1) both;
 		animation-delay: calc(var(--i) * 45ms);
 	}
+	/* Countries ink in from the one with most plays, the rest of the land is already there. */
+	.fx-wait .wm-c {
+		stroke: var(--hover);
+	}
+	.fx-in .wm-c {
+		animation: wm-ink 0.5s ease-out both;
+		animation-delay: calc(var(--i) * 80ms);
+	}
 	/* Journeys: country after country rises in, in the order of the trip. */
 	.fx-wait .dt-stop {
 		opacity: 0;
@@ -4364,6 +4489,11 @@ h1:focus {
 	.fx-in .dt-stop {
 		animation: dt-print 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 		animation-delay: calc(var(--i) * 70ms);
+	}
+}
+@keyframes wm-ink {
+	from {
+		stroke: var(--hover);
 	}
 }
 @keyframes dt-print {
