@@ -434,7 +434,7 @@ function AlbumGrid({ limit, shelf }: { limit: number; shelf?: boolean }) {
 				const list = shelf ? d.slice(0, shelfCount(cols)) : d;
 				const tones = tonesFor(list.map((a) => a.name));
 				return (
-					<ol className="grid" ref={shelf ? gridRef : undefined}>
+					<ol className="grid is-albums" ref={shelf ? gridRef : undefined}>
 						{list.map((a, i) => (
 							<AlbumCard key={a.uri + a.rank} a={a} tone={tones[i]} />
 						))}
