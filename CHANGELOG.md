@@ -6,7 +6,7 @@
 - **Data trail:** a page for what else Spotify's export keeps with every play: the device, the country, the IP address, why the play started and stopped, shuffle, offline and private session. It shows one entry line by line, then devices over time, countries, stays away from home, networks and reasons. The file is read in the browser as before. Only totals are saved, addresses are cut before saving, and "Delete Spotify export" removes them again. An export you imported earlier needs to be imported once more ([#18](https://github.com/hjorven/soundtrail/pull/18)).
 
 ### Changed
-- **Data trail, countries as a map:** the countries are a map of dots now instead of bars. The country with most plays is Mint, the others you played from are grey, and the map frames them, so a year in Europe shows Europe. Hover or tap a country for its share and plays; the first six stand beside the map with their share and light up together with it. The map is drawn from Natural Earth in the app, nothing is loaded from a map service.
+- **Data trail, countries as a map:** the countries are a map now instead of bars, with each country as a flat shape. The country with most plays is Mint, the others you played from are grey, and the map frames them, so a year in Europe shows Europe. Hover or tap a country for its share and plays; the first six stand beside the map with their share and light up together with it. Countries too small to see, such as Malta or Monaco, get a dot. The map is drawn from Natural Earth in the app, nothing is loaded from a map service.
 - Notices (sample data, the beta note, the year recap) are plain panels now, without the Mint stripe down the side. A form error shows as a thicker Ember border on the field instead of a bar beside it.
 
 ### Fixed
