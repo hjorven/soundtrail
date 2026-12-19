@@ -353,19 +353,54 @@ function TopBar({ count }: { count: number | null }) {
 			?.closest("label")
 			?.scrollIntoView({ inline: "center", block: "nearest" });
 	}, [periodId]);
+	// When the row is wider than the bar, a solid arrow at each cut edge says
+	// there is more, and moves the row along by a few chips.
+	const [edges, setEdges] = useState({ left: false, right: false });
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new source can bring other periods
+	useEffect(() => {
+		const row = bar.current?.querySelector<HTMLElement>(".chips .choice-options");
+		if (!row) return;
+		const measure = () =>
+			setEdges((was) => {
+				const left = row.scrollLeft > 2;
+				const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 2;
+				return was.left === left && was.right === right ? was : { left, right };
+			});
+		measure();
+		const ro = new ResizeObserver(measure);
+		ro.observe(row);
+		row.addEventListener("scroll", measure, { passive: true });
+		return () => {
+			ro.disconnect();
+			row.removeEventListener("scroll", measure);
+		};
+	}, [provider.id]);
+	const nudge = (dir: 1 | -1) => {
+		const row = bar.current?.querySelector<HTMLElement>(".chips .choice-options");
+		row?.scrollBy({ left: dir * row.clientWidth * 0.6, behavior: "smooth" });
+	};
 	return (
-		<div className="topbar" ref={bar}>
-			<Choice
-				variant="chips"
-				legend={t("Period")}
-				hideLegend
-				className="chips"
-				value={periodId}
-				onChange={(p) => {
-					setPeriod(p);
-				}}
-				options={provider.periods.map((p) => ({ value: p, label: CHIP[p] }))}
-			/>
+		<div className={`topbar${edges.left ? " is-cut-left" : ""}${edges.right ? " is-cut-right" : ""}`} ref={bar}>
+			<div className="chips-wrap">
+				{/* Pointer helpers only: keyboard users move through the chips with the arrow keys. */}
+				<button type="button" className="chips-edge is-left" tabIndex={-1} aria-hidden="true" onClick={() => nudge(-1)}>
+					<Icon name="back" size={16} />
+				</button>
+				<button type="button" className="chips-edge is-right" tabIndex={-1} aria-hidden="true" onClick={() => nudge(1)}>
+					<Icon name="chevron" size={16} />
+				</button>
+				<Choice
+					variant="chips"
+					legend={t("Period")}
+					hideLegend
+					className="chips"
+					value={periodId}
+					onChange={(p) => {
+						setPeriod(p);
+					}}
+					options={provider.periods.map((p) => ({ value: p, label: CHIP[p] }))}
+				/>
+			</div>
 			{/* Share sits with the period it will show, left of the source. */}
 			<a className="btn-outline is-small topbar-share" href="#/share">
 				<Icon name="share" size={16} />
@@ -476,7 +511,9 @@ function ScrollHint({ reset }: { reset: string }) {
 	// biome-ignore lint/correctness/useExhaustiveDependencies: re-arm the cue on navigation
 	useEffect(() => {
 		const main = document.getElementById("main");
+		let over = false;
 		const measure = () => {
+			if (over) return;
 			const top = Math.max(window.scrollY, main?.scrollTop ?? 0);
 			const more =
 				document.documentElement.scrollHeight > window.innerHeight + 80 ||
@@ -485,11 +522,17 @@ function ScrollHint({ reset }: { reset: string }) {
 		};
 		setShow(true);
 		measure();
+		// A cue, not a fixture: it would otherwise sit on top of content until the first scroll.
+		const done = window.setTimeout(() => {
+			over = true;
+			setShow(false);
+		}, 4000);
 		const ro = new ResizeObserver(measure);
 		if (main) ro.observe(main);
 		window.addEventListener("scroll", measure, { passive: true });
 		main?.addEventListener("scroll", measure, { passive: true });
 		return () => {
+			window.clearTimeout(done);
 			ro.disconnect();
 			window.removeEventListener("scroll", measure);
 			main?.removeEventListener("scroll", measure);

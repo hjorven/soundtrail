@@ -9,7 +9,7 @@
  * Colours are the brand's solid ones; covers come from the source.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { genreTitle } from "../../app/format";
+import { formatShare, genreTitle } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { LOCALE, midSentence, t, tn } from "../../shared/i18n/i18n";
@@ -354,7 +354,7 @@ export async function draw(
 		card.genres.forEach((g, i) => {
 			const base = by + oy + rowH * i + size * 0.95;
 			ctx.font = font(800, size);
-			const pct = t("{n}%", { n: Math.round(g.share * 100) });
+			const pct = formatShare(g.share);
 			ctx.fillStyle = p.sub;
 			ctx.textAlign = "right";
 			ctx.fillText(pct, bx + bw, base);
@@ -1084,7 +1084,7 @@ export function ShareView() {
 		if (card.rows)
 			return `${stop(`${card.title} (${where}): ${card.rows.map((r) => item(r.rank, r.name)).join(", ")}`)}${tail}`;
 		if (card.genres)
-			return `${card.title} (${where}): ${card.genres.map((g) => `${genreTitle(g.name)} ${t("{n}%", { n: Math.round(g.share * 100) })}`).join(", ")}.${tail}`;
+			return `${card.title} (${where}): ${card.genres.map((g) => `${genreTitle(g.name)} ${formatShare(g.share)}`).join(", ")}.${tail}`;
 		if (card.persona) return `${card.title} (${where}): ${stop(card.persona.name)} ${card.persona.line}${tail}`;
 		if (card.lineup) return `${stop(`${card.title} (${where}): ${card.lineup.join(", ")}`)}${tail}`;
 		if (card.receipt)

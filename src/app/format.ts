@@ -49,15 +49,21 @@ export const WEEKDAYS_LONG = weekdays("long");
 export const genreTitle = (name: string) =>
 	name.replace(/(^|[^\p{L}\p{N}'’])(\p{Ll})/gu, (_, a, b) => a + b.toUpperCase());
 
+/** A share of a whole: one that is there but rounds to nothing says "under 1%" instead of "0%". */
+export function formatShare(fraction: number): string {
+	const n = Math.round(fraction * 100);
+	return n === 0 && fraction > 0 ? t("under 1%") : t("{n}%", { n });
+}
+
 export function formatPercent(fraction: number): string {
 	return t("{n}%", { n: Math.round(fraction * 100) });
 }
 
 const rtf = new Intl.RelativeTimeFormat(FORMAT_LOCALE, { numeric: "auto", style: "short" });
 
-/** "2 min ago", "3 hr. ago", "yesterday" */
+/** "2 min ago", "3 hr. ago", "yesterday"; a time ahead of the clock reads "just now". */
 export function formatAgo(ms: number, now = Date.now()): string {
-	const s = Math.round((ms - now) / 1000);
+	const s = Math.min(0, Math.round((ms - now) / 1000));
 	const abs = Math.abs(s);
 	if (abs < 60) return t("just now");
 	if (abs < 3600) return rtf.format(Math.round(s / 60), "minute");
@@ -81,12 +87,12 @@ export function formatDelta(
 	current: number,
 	previous: number | undefined,
 	periodId: string,
-): { text: string; up: boolean } | null {
+): { text: string; up: boolean; flat?: boolean } | null {
 	const than = PREVIOUS_LABEL[periodId];
 	if (previous === undefined || !than) return null;
 	if (previous <= 0) return current > 0 ? { text: t("up from nothing at {than}", { than }), up: true } : null;
 	const change = (current - previous) / previous;
-	if (Math.abs(change) < 0.01) return { text: t("about the same as {than}", { than }), up: true };
+	if (Math.abs(change) < 0.01) return { text: t("about the same as {than}", { than }), up: true, flat: true };
 	const p = formatPercent(Math.abs(change));
 	return {
 		text: change > 0 ? t("{p} more than {than}", { p, than }) : t("{p} less than {than}", { p, than }),

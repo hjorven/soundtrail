@@ -4,7 +4,7 @@
  * Comments say which, where it isn't obvious.
  */
 import { Component, type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
-import { formatDelta, formatHour } from "../../app/format";
+import { formatDelta, formatHour, formatShare } from "../../app/format";
 import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
@@ -22,7 +22,8 @@ export function duration(ms: number): string {
 	if (min < 60) return t("{m} min", { m: min });
 	const h = Math.floor(min / 60);
 	if (h < 48) return min % 60 ? t("{h} hr {m} min", { h, m: min % 60 }) : t("{h} hr", { h });
-	return t("{d} days {h} hr", { d: num(Math.floor(h / 24)), h: h % 24 });
+	const d = Math.floor(h / 24);
+	return h % 24 ? t("{d} days {h} hr", { d: num(d), h: h % 24 }) : tn(d, "{n} day", "{n} days", num(d));
 }
 
 /** Table cells need one short unit so the column stays narrow: "45 min", "12.8 hr". */
@@ -37,10 +38,12 @@ export function shortDuration(ms: number): string {
 	});
 }
 
-const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto", style: "short" });
+// Long form: the short English one writes "hr." while every other duration here says "hr".
+const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto", style: "long" });
 
 export function ago(time: number): string {
-	const s = Math.round((time - Date.now()) / 1000);
+	// A play stamped ahead of this device's clock still happened: never "in 14 min".
+	const s = Math.min(0, Math.round((time - Date.now()) / 1000));
 	const abs = Math.abs(s);
 	if (abs < 60) return t("just now");
 	if (abs < 3600) return rtf.format(Math.round(s / 60), "minute");
@@ -421,9 +424,10 @@ export function AlbumCard({ a, tone }: { a: TopAlbum; tone?: Tone }) {
 					<SrOnly>{NEW_TAB}</SrOnly>
 				</a>
 			</span>
-			<span className="card-sub">
-				{a.artistName}
-				{a.count !== undefined && ` · ${plays(a.count)}`}
+			{/* The artist gives way first, so the count is never the part that is cut. */}
+			<span className="card-sub is-split">
+				<span className="card-sub-name">{a.artistName}</span>
+				{a.count !== undefined && <span className="card-sub-count">{` · ${plays(a.count)}`}</span>}
 			</span>
 		</li>
 	);
@@ -568,7 +572,7 @@ export function GenreTile({ g, tone }: { g: TopGenre; tone: Tone }) {
 			>
 				<span className="genre-name">{g.name}</span>
 				<span className="genre-share">
-					{t("{n}%", { n: Math.round(g.share * 100) })}
+					{formatShare(g.share)}
 					<SrOnly>{t(" of plays. Show its artists")}</SrOnly>
 				</span>
 			</a>

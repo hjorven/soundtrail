@@ -155,14 +155,17 @@ export function RankSwitch() {
 function playsDelta(now: number, before: number | undefined, periodId: string): { sub?: string; tone?: "up" | "down" } {
 	const d = formatDelta(now, before, periodId);
 	if (!d) return {};
+	if (d.flat) return { sub: d.text };
 	return { sub: `${d.up ? "↑" : "↓"} ${d.text}`, tone: d.up ? "up" : "down" };
 }
 
 /** One or two plain sentences about the period, under the hero. */
 function Insights() {
+	const { window: win } = useApp();
 	const summary = useStat<Summary>("summary");
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
-	const hourly = useStat<Buckets>("hourly");
+	// The same hours as the "Busiest hour" tile below, so the sentence can't contradict it.
+	const hourly = useStat<Buckets>("hourly", { window: win });
 	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
 	const lines = homeInsights(summary.data, artists.data?.[0], hourly.data);
 	// Only once every input is in, so the type doesn't flip while the page loads.
@@ -280,61 +283,80 @@ function StatTiles() {
 				const delta = s.durationMs !== undefined ? formatDelta(s.durationMs, s.previousDurationMs, periodId) : null;
 				const counts = hourly.data?.counts;
 				const peak = counts?.some((c) => c > 0) ? counts.indexOf(Math.max(...counts)) : -1;
-				return (
-					<div className="stats">
-						{s.durationMs !== undefined && (
-							<Tile
-								main
-								label={t("Listening time")}
-								value={duration(s.durationMs)}
-								sub={delta && `${delta.up ? "↑" : "↓"} ${delta.text}`}
-								tone={delta ? (delta.up ? "up" : "down") : undefined}
-							/>
-						)}
+				// Every tile is built first, so the last one can stretch over the
+				// columns its row would leave empty (4 across, 2 on phones).
+				const tiles: React.ReactElement[] = [];
+				if (s.durationMs !== undefined)
+					tiles.push(
 						<Tile
-							label={t("Plays")}
-							value={num(s.plays)}
-							main={s.durationMs === undefined}
-							{...playsDelta(s.plays, s.previousPlays, periodId)}
-						/>
-						{s.uniqueArtists !== undefined && (
-							<Tile
-								label={t("Artists")}
-								value={num(s.uniqueArtists)}
-								sub={s.newArtists ? t("{n} new to you", { n: num(s.newArtists) }) : undefined}
-							/>
-						)}
-						{s.uniqueTracks !== undefined && <Tile label={t("Tracks")} value={num(s.uniqueTracks)} />}
-						{s.activeDays !== undefined && s.windowDays > 1 && (
-							<Tile
-								label={t("Active days")}
-								value={t("{n} of {total}", { n: num(s.activeDays), total: num(s.windowDays) })}
-							/>
-						)}
-						{s.streak !== undefined && s.streak >= 1 && (
-							<Tile
-								label={t("Streak")}
-								value={tn(s.streak, "{n} day", "{n} days", num(s.streak))}
-								sub={s.streak > 1 ? t("in a row, up to today") : undefined}
-							/>
-						)}
-						{peak >= 0 && <Tile label={t("Busiest hour")} value={formatHour(peak, h24)} />}
-						{s.topGenre && (
-							<Tile
-								label={t("Top genre")}
-								value={genreTitle(s.topGenre.name)}
-								sub={t("{n}% of plays", { n: Math.round(s.topGenre.share * 100) })}
-							/>
-						)}
-						{s.skipRate !== undefined && s.plays > 0 && (
-							<Tile
-								label={t("Skipped")}
-								value={t("{n}%", { n: Math.round(s.skipRate * 100) })}
-								sub={t("of everything started")}
-							/>
-						)}
-					</div>
+							key="time"
+							main
+							label={t("Listening time")}
+							value={duration(s.durationMs)}
+							sub={delta && (delta.flat ? delta.text : `${delta.up ? "↑" : "↓"} ${delta.text}`)}
+							tone={delta && !delta.flat ? (delta.up ? "up" : "down") : undefined}
+						/>,
+					);
+				tiles.push(
+					<Tile
+						key="plays"
+						label={t("Plays")}
+						value={num(s.plays)}
+						main={s.durationMs === undefined}
+						{...playsDelta(s.plays, s.previousPlays, periodId)}
+					/>,
 				);
+				if (s.uniqueArtists !== undefined)
+					tiles.push(
+						<Tile
+							key="artists"
+							label={t("Artists")}
+							value={num(s.uniqueArtists)}
+							sub={s.newArtists ? t("{n} new to you", { n: num(s.newArtists) }) : undefined}
+						/>,
+					);
+				if (s.uniqueTracks !== undefined)
+					tiles.push(<Tile key="tracks" label={t("Tracks")} value={num(s.uniqueTracks)} />);
+				if (s.activeDays !== undefined && s.windowDays > 1)
+					tiles.push(
+						<Tile
+							key="days"
+							label={t("Active days")}
+							value={t("{n} of {total}", { n: num(s.activeDays), total: num(s.windowDays) })}
+						/>,
+					);
+				if (s.streak !== undefined && s.streak >= 1)
+					tiles.push(
+						<Tile
+							key="streak"
+							label={t("Streak")}
+							value={tn(s.streak, "{n} day", "{n} days", num(s.streak))}
+							sub={s.streak > 1 ? t("in a row, up to today") : undefined}
+						/>,
+					);
+				if (peak >= 0) tiles.push(<Tile key="hour" label={t("Busiest hour")} value={formatHour(peak, h24)} />);
+				if (s.topGenre)
+					tiles.push(
+						<Tile
+							key="genre"
+							label={t("Top genre")}
+							value={genreTitle(s.topGenre.name)}
+							sub={t("{n}% of plays", { n: Math.round(s.topGenre.share * 100) })}
+						/>,
+					);
+				if (s.skipRate !== undefined && s.plays > 0)
+					tiles.push(
+						<Tile
+							key="skipped"
+							label={t("Skipped")}
+							value={t("{n}%", { n: Math.round(s.skipRate * 100) })}
+							sub={t("of everything started")}
+						/>,
+					);
+				const slots = tiles.length + 1; // the main tile spans two columns
+				const fill4 = (4 - (slots % 4)) % 4;
+				const fill2 = slots % 2;
+				return <div className={`stats fill4-${fill4} fill2-${fill2}`}>{tiles}</div>;
 			}}
 		</Loaded>
 	);

@@ -1069,7 +1069,9 @@ fieldset {
 /* Cards side by side as soon as two fit, so wide screens don't leave half the page empty. */
 .sources {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
+	/* Two columns at most, and the cards always fill the row: three across
+	   left a lone card under them, or an empty third beside them. */
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, max(460px, calc(50% - 4px))), 1fr));
 	gap: 8px;
 }
 .source-card {
@@ -2890,10 +2892,16 @@ h1:focus {
 	}
 }
 
-/* The source menu is a sheet on small screens; it has to sit above the tab bar. */
+/* The source menu is a sheet on small screens; it has to sit above the tab bar.
+   The sheet lives inside the sticky top bar, whose own layer would otherwise
+   keep it under the tab bar whatever its z-index, so the bar is lifted while
+   a menu is open. */
 @media (max-width: 900px) {
 	.menu {
 		z-index: 40;
+	}
+	.topbar:has(.menu) {
+		z-index: 30;
 	}
 }
 
@@ -3635,7 +3643,9 @@ h1:focus {
 .compare {
 	display: grid;
 	gap: 24px;
-	max-width: 1000px;
+	/* The box carries the page gutter as padding, so the cap adds it back:
+	   without it the cards shrink as the gutter grows on wide screens. */
+	max-width: calc(1000px + 2 * var(--gutter));
 }
 .cmp-lead {
 	margin: 8px 0 0;
@@ -4664,5 +4674,104 @@ h1:focus {
 	}
 	.dt-lane.is-axis > span:not(.dt-lane-ticks) {
 		display: none;
+	}
+}
+
+/* ---------- period row: arrows at a cut edge ---------- */
+/* The chip row scrolls when the bar is too narrow for all eight periods. A
+   solid arrow sits on each edge that hides chips, so a half-cut chip never
+   looks like a rendering error. Solid panel colour, no fade (brand book). */
+.chips-wrap {
+	position: relative;
+	display: flex;
+	flex: 1;
+	min-width: 0;
+}
+.chips-wrap .chips {
+	width: 100%;
+}
+.chips-edge {
+	display: none;
+	position: absolute;
+	z-index: 1;
+	top: 50%;
+	width: 36px;
+	height: 40px;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	padding: 0;
+	background: var(--panel);
+	color: var(--text);
+	cursor: pointer;
+	transform: translateY(-50%);
+}
+.chips-edge.is-left {
+	left: 0;
+	justify-content: flex-start;
+}
+.chips-edge.is-right {
+	right: 0;
+	justify-content: flex-end;
+}
+.chips-edge svg {
+	width: 28px;
+	height: 28px;
+	padding: 6px;
+	border: 1px solid var(--line);
+	border-radius: 50%;
+	background: var(--elev);
+}
+.topbar.is-cut-left .chips-edge.is-left,
+.topbar.is-cut-right .chips-edge.is-right {
+	display: inline-flex;
+}
+
+/* ---------- card captions ---------- */
+.card-sub.is-split {
+	display: flex;
+	min-width: 0;
+}
+.card-sub-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.card-sub-count {
+	flex: none;
+	white-space: pre;
+}
+/* Phones: three columns leave about ten letters per name, so album titles
+   (which run longer than artist names) get two columns, and every card title
+   may take a second line before it is cut. */
+@media (max-width: 560px) {
+	.grid.is-albums {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.card-title {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+}
+
+/* ---------- home tiles: no lone tile in the last row ---------- */
+.stats.fill4-1 > .stat:last-child {
+	grid-column: span 2;
+}
+.stats.fill4-2 > .stat:last-child {
+	grid-column: span 3;
+}
+.stats.fill4-3 > .stat:last-child {
+	grid-column: span 4;
+}
+@media (max-width: 560px) {
+	.stats > .stat:last-child:not(.is-main) {
+		grid-column: auto;
+	}
+	.stats.fill2-1 > .stat:last-child {
+		grid-column: span 2;
 	}
 }

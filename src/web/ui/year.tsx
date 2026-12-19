@@ -16,6 +16,7 @@
  *   the last one), like the share cards. No gradients.
  */
 import { type CSSProperties, type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { formatShare } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
@@ -368,7 +369,7 @@ export function YearView() {
 												color: tones[i].ink,
 											}}
 										>
-											{t("{n}%", { n: Math.round(x.share * 100) })}
+											{formatShare(x.share)}
 										</span>
 									</span>
 								</div>
@@ -390,7 +391,8 @@ export function YearView() {
 				tone: "panel",
 				body: (
 					<div className="st-center">
-						<p className="st-kicker st-in">{t("Your type")}</p>
+						{/* "Your hours", not "Your type": Home and the share card name the listener type, which is another rule. */}
+						<p className="st-kicker st-in">{t("Your hours")}</p>
 						<h2 className="st-name st-in" style={{ "--i": 1 } as CSSProperties}>
 							{type.type}
 						</h2>
