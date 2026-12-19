@@ -826,8 +826,10 @@ export const DE: Record<string, string> = {
 	"{n} skips under {s} s not counted": "{n} Skips unter {s} s nicht gezählt",
 	"Import the zip here. A Soundtrail backup (the JSON file from Settings) or one from the Listening Stats desktop app works too.":
 		"Importier die Zip hier. Ein Soundtrail-Backup (die JSON-Datei aus den Einstellungen) oder eins aus der Listening-Stats-Desktop-App geht auch.",
-	"Plus {n} skip under {s} s, which no page counts.": "Dazu {n} Skip unter {s} s, den keine Seite zählt.",
-	"Plus {n} skips under {s} s, which no page counts.": "Dazu {n} Skips unter {s} s, die keine Seite zählt.",
+	"Plus {n} skip under {s} s, counted as a skip, not a play.":
+		"Dazu {n} Skip unter {s} s, gezählt als Skip, nicht als Play.",
+	"Plus {n} skips under {s} s, counted as skips, not plays.":
+		"Dazu {n} Skips unter {s} s, gezählt als Skips, nicht als Plays.",
 	"Want to look around with made-up listening again?": "Willst du dich wieder mit erfundener Musik umsehen?",
 	"Show sample data": "Beispieldaten zeigen",
 	"Nothing played today yet.": "Heute lief noch nichts.",
@@ -847,4 +849,10 @@ export const DE: Record<string, string> = {
 		"{year} aus deinem Spotify-Export. Tippen oder Pfeiltasten nutzen.",
 	"Which year": "Welches Jahr",
 	" From 1 artist.": " Von 1 Künstler.",
+	"Your top artists and theirs, both from {period}":
+		"Deine Top-Künstler und die der anderen Person, beide aus {period}",
+	"Your top artists from {mine}, theirs from {theirs}":
+		"Deine Top-Künstler aus {mine}, die der anderen Person aus {theirs}",
+	"Cards for all of {year}.": "Karten für das ganze Jahr {year}.",
+	"Use the period above instead": "Stattdessen den Zeitraum oben nutzen",
 };

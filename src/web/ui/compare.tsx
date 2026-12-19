@@ -267,15 +267,22 @@ function Result({ friend, onForget }: { friend: Taste; onForget: () => void }) {
 					<p className="cmp-words">{matchWords(result.match)}</p>
 					<p className="muted small">
 						{friend.period === periodId
-							? t("Your top artists and {name}'s, both from {period}", {
-									name: them,
-									period: periodPhrase(periodId),
-								})
-							: t("Your top artists from {mine}, {name}'s from {theirs}", {
-									mine: periodPhrase(periodId),
-									name: them,
-									theirs: periodPhrase(friend.period),
-								})}
+							? friend.name
+								? t("Your top artists and {name}'s, both from {period}", {
+										name: friend.name,
+										period: periodPhrase(periodId),
+									})
+								: t("Your top artists and theirs, both from {period}", { period: periodPhrase(periodId) })
+							: friend.name
+								? t("Your top artists from {mine}, {name}'s from {theirs}", {
+										mine: periodPhrase(periodId),
+										name: friend.name,
+										theirs: periodPhrase(friend.period),
+									})
+								: t("Your top artists from {mine}, theirs from {theirs}", {
+										mine: periodPhrase(periodId),
+										theirs: periodPhrase(friend.period),
+									})}
 						{result.sharedGenres.length
 							? tn(result.sharedGenres.length, ", {n} genre in common", ", {n} genres in common")
 							: ""}

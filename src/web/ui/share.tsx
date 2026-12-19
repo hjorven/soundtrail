@@ -1228,6 +1228,14 @@ export function ShareView() {
 					</span>
 					{t("Share")}
 				</h1>
+				{yearWin && year !== null && (
+					<p className="muted">
+						{t("Cards for all of {year}.", { year: String(year) })}{" "}
+						<button type="button" className="link" onClick={() => setYear(null)}>
+							{t("Use the period above instead")}
+						</button>
+					</p>
+				)}
 			</header>
 			<div className="content share">
 				<div className="share-controls">

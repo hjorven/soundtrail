@@ -965,7 +965,7 @@ const RECAP_KEY = "soundtrail:recap-dismissed";
 const YEAR_KEY = "soundtrail:year-dismissed";
 
 /** December and early January: the year is (nearly) done, so offer it as a story. */
-function YearNotice() {
+function YearNotice({ fallback = null }: { fallback?: ReactNode }) {
 	const { provider, providerId } = useApp();
 	const now = new Date();
 	const year = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
@@ -981,14 +981,10 @@ function YearNotice() {
 			return null;
 		}
 	});
-	if (
-		!season ||
-		dismissed === String(year) ||
-		!provider.periods.includes("this-year") ||
-		!summary.data ||
-		summary.data.plays === 0
-	)
-		return null;
+	if (!season || dismissed === String(year) || !provider.periods.includes("this-year")) return fallback;
+	// Still asking: nothing yet, so the slot doesn't flip from one notice to the other.
+	if (summary.data === undefined && summary.status !== "error") return null;
+	if (!summary.data || summary.data.plays === 0) return fallback;
 	const close = () => {
 		try {
 			localStorage.setItem(YEAR_KEY, String(year));
@@ -1097,18 +1093,30 @@ function HomeGenres() {
 
 export function HomeView() {
 	const hasRhythm = useSupports("hourly");
+	const summary = useStat<Summary>("summary");
+	const nothing = summary.data?.plays === 0 && !summary.refreshing;
 	return (
 		<>
-			<div className="notice-slot">{new Date().getMonth() === 11 ? <YearNotice /> : <MonthNotice />}</div>
+			<div className="notice-slot">
+				{/* December: the year. January: the year just finished, else "December is done". */}
+				{new Date().getMonth() === 11 ? (
+					<YearNotice />
+				) : new Date().getMonth() === 0 ? (
+					<YearNotice fallback={<MonthNotice />} />
+				) : (
+					<MonthNotice />
+				)}
+			</div>
 			<Hero />
 			<Insights />
 			<div className="content">
 				<StatTiles />
-				<HomeArtists />
-				<HomeTracks />
+				{/* A period without plays says so once (in the tiles), not again in every list. */}
+				{!nothing && <HomeArtists />}
+				{!nothing && <HomeTracks />}
 				<OnThisDay />
-				<HomeAlbums />
-				<HomeGenres />
+				{!nothing && <HomeAlbums />}
+				{!nothing && <HomeGenres />}
 				{hasRhythm && (
 					// "Show all" here leads to the page that adds the 26-week calendar.
 					<Shelf title={t("Listening times")} more="#/times">

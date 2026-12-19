@@ -652,7 +652,7 @@ function ImportCard({
 					: count
 						? `${tn(count, "{n} play in this browser.", "{n} plays in this browser.", num(count))}${
 								skips
-									? ` ${skips === 1 ? t("Plus {n} skip under {s} s, which no page counts.", { n: num(skips), s: String(Math.round(playThreshold() / 1000)) }) : t("Plus {n} skips under {s} s, which no page counts.", { n: num(skips), s: String(Math.round(playThreshold() / 1000)) })}`
+									? ` ${skips === 1 ? t("Plus {n} skip under {s} s, counted as a skip, not a play.", { n: num(skips), s: String(Math.round(playThreshold() / 1000)) }) : t("Plus {n} skips under {s} s, counted as skips, not plays.", { n: num(skips), s: String(Math.round(playThreshold() / 1000)) })}`
 									: ""
 							}`
 						: t("Nothing imported yet.")}
