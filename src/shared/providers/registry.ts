@@ -1,4 +1,6 @@
 /** All providers, and which ones the user has connected. */
+import { IS_WEB } from "../constants/env";
+import { withArt } from "../enrichment/with-art";
 import type { ProviderId } from "../settings/registry";
 import { getSetting } from "../settings/registry";
 import { demoProvider, isDemoOn } from "./demo/demo-provider";
@@ -12,10 +14,11 @@ import { statsFmProvider } from "./statsfm/statsfm-provider";
 import type { Provider } from "./types";
 
 export const PROVIDERS: Record<ProviderId, Provider> = {
-	local: localProvider,
+	// The web app looks up covers the source didn't bring (see enrichment/art).
+	local: IS_WEB ? withArt(localProvider) : localProvider,
 	statsfm: statsFmProvider,
-	lastfm: lastFmProvider,
-	listenbrainz: listenBrainzProvider,
+	lastfm: IS_WEB ? withArt(lastFmProvider) : lastFmProvider,
+	listenbrainz: IS_WEB ? withArt(listenBrainzProvider) : listenBrainzProvider,
 	demo: demoProvider,
 };
 

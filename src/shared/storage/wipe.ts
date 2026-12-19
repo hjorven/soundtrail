@@ -10,6 +10,7 @@
  * state and the tracker would otherwise carry on with the old data.
  */
 import { V3_PREFIX } from "../constants/storage-keys";
+import { ART_DB_NAME } from "../enrichment/art";
 import { MIRROR_DB_NAME } from "./credential-mirror";
 import { BACKUP_DB_NAME } from "./snapshot";
 import { V2_DB_NAME } from "./v2-db";
@@ -32,7 +33,7 @@ function deleteDb(name: string): Promise<void> {
 const WEB_PREFIX = "soundtrail:";
 
 export async function wipeEverything(): Promise<void> {
-	await Promise.all(LS_DATABASES.map(deleteDb));
+	await Promise.all([...LS_DATABASES, ART_DB_NAME].map(deleteDb));
 	for (const k of Object.keys(localStorage))
 		if (k.startsWith(KEY_PREFIX) || k.startsWith(WEB_PREFIX)) localStorage.removeItem(k);
 	for (const k of Object.keys(sessionStorage)) if (k.startsWith(WEB_PREFIX)) sessionStorage.removeItem(k);

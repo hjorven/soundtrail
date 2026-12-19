@@ -412,6 +412,9 @@ export const DE: Record<string, string> = {
 	"See what else Spotify kept with every play": "Sieh nach, was Spotify sonst noch zu jedem Play festgehalten hat",
 	"See what you played most.": "Sieh, was du am meisten gehört hast.",
 	"Send your link": "Schick deinen Link",
+	"For sources without pictures. Sends song, album and artist names, never your account, to MusicBrainz and Wikimedia, and song ids to Spotify.":
+		"Für Quellen ohne Bilder. Schickt Song-, Album- und Künstlernamen, nie dein Konto, an MusicBrainz und Wikimedia und Song-IDs an Spotify.",
+	"Load covers and artist photos": "Cover und Künstlerfotos laden",
 	"Sends artist names, never your account, to stats.fm's public search.":
 		"Schickt Künstlernamen, nie dein Konto, an die öffentliche Suche von stats.fm.",
 	Settings: "Einstellungen",

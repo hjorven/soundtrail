@@ -225,6 +225,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				name: r.name,
 				artistName: r.artistName,
 				image: r.image,
+				trackUri: r.trackUri,
 				count: r.count,
 				durationMs: r.ms,
 			}));
@@ -243,6 +244,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 					uri: e.trackUri,
 					name: e.trackName,
 					artistName: e.artistName,
+					albumName: e.albumName || undefined,
 					image: e.albumArt,
 					playedAt: e.startedAt,
 				}));
@@ -281,7 +283,10 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 					let first: number | undefined;
 					let last: number | undefined;
 					const months = new Map<string, number>();
-					const tracks = new Map<string, { uri: string; name: string; count: number; image?: string }>();
+					const tracks = new Map<
+						string,
+						{ uri: string; name: string; count: number; image?: string; albumName?: string }
+					>();
 					await store.forEachPlayEventChunk(0, Number.MAX_SAFE_INTEGER, (rows) => {
 						for (const e of rows) {
 							if (e.artistName.toLowerCase() !== want) continue;
@@ -295,7 +300,14 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 							const tk = e.trackName.toLowerCase();
 							const t = tracks.get(tk);
 							if (t) t.count++;
-							else tracks.set(tk, { uri: e.trackUri, name: e.trackName, count: 1, image: e.albumArt });
+							else
+								tracks.set(tk, {
+									uri: e.trackUri,
+									name: e.trackName,
+									count: 1,
+									image: e.albumArt,
+									albumName: e.albumName || undefined,
+								});
 						}
 					});
 					if (!plays || first === undefined) return null;

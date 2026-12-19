@@ -21,7 +21,7 @@ import { ArtistView } from "./artist";
 import { CompareView } from "./compare";
 import { Choice, Icon, type IconName, Lockup, SrOnly } from "./components";
 import { Connect } from "./connect";
-import { DATA_CHANGED, useAnyBusy, useLiveRefresh } from "./data";
+import { DATA_CHANGED, useAnyBusy, useArtRefresh, useLiveRefresh } from "./data";
 import { DataTrailView } from "./datatrail";
 import { haptic, isLite, probeFrames, useMotion } from "./fx";
 import { ShareView } from "./share";
@@ -670,6 +670,7 @@ function Shell() {
 	const { periodId } = useApp();
 	const [count, recount] = usePlayCount();
 	useLiveRefresh();
+	useArtRefresh();
 	// CSS-only motion (the "Updating" dots) follows the same switch.
 	const motion = useMotion();
 	useEffect(() => {
