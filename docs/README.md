@@ -96,13 +96,15 @@ Keep a whole entrance at about 2 seconds or less (the year trail's ring, the lon
 | `pnpm dev:web` | Same, unminified |
 | `pnpm lint` | Biome on `src/` |
 | `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm check:i18n` | Every `t()`/`tn()` text has a German line in `src/shared/i18n/de.ts`, and no German line is unused |
+| `pnpm check` | Lint, type check, `check:i18n` and `pnpm build` in one go; run it before a pull request |
 | `pnpm build` | The Listening Stats Spicetify app in `dist/` (checked by CI, not deployed) |
 
 `build.mjs --web` bundles `src/web/main.tsx` to `assets/app-[hash].js` and `assets/app-[hash].css` (the font also goes to `assets/` with a hashed name), writes those names into `index.html` and the service worker's precache list, copies [`src/web/_headers`](../src/web/_headers), and writes `.nojekyll` for GitHub Pages. A new release has new file names, so no cache can mix old and new files; only `index.html` is revalidated on every visit.
 
 The version shown in the app and used for release tags is `BRAND.version` in [`src/web/brand.ts`](../src/web/brand.ts) (`0.1.0-beta.1`). `package.json` still says `3.2`, the Listening Stats version, which is why the build prints "Built web v3.2"; that number is also written into exported backups, so it was left alone.
 
-There are no automated tests yet. CI ([`ci.yml`](../.github/workflows/ci.yml)) runs lint, type check and the Spicetify build.
+There are no automated tests yet. CI ([`ci.yml`](../.github/workflows/ci.yml)) runs lint, type check, `check:i18n`, the Spicetify build and the web build, and checks that the built files exist.
 
 Two places serve the app:
 
@@ -118,5 +120,5 @@ Publishing a GitHub release runs [`release.yml`](../.github/workflows/release.ym
 ## Other files in docs/
 
 - [`brand/brand-book.html`](brand/brand-book.html): logo, colours, type and voice for Soundtrail. [`brand/ux-concepts.html`](brand/ux-concepts.html): the UX concepts the pages are built from.
-- `screenshots/`: images of the original Listening Stats desktop app, not of Soundtrail.
-- `banner.svg`, `hero.webp`: README images.
+- `screenshots/`: `home-en.webp` and `home-de.webp` are Soundtrail's Home page with sample data (1600 x 1000, used in the READMEs). The other images show the original Listening Stats desktop app, not Soundtrail.
+- `banner.svg`, `hero.webp`: README images, in the app's colours (Night, Paper, Mint).
