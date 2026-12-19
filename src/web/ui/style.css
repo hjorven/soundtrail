@@ -823,13 +823,14 @@ fieldset {
 	margin: 12px 0 0;
 }
 
-/* Standing bars (24 hours): slots are one mark wide with the mark gap between,
-   so the chart keeps its width; on narrow screens the bars thin, the gap stays. */
+/* Standing bars (24 hours, months): the slots share the card's width, so the
+   chart fills its card; a bar grows up to 40 px and sits in the middle of its
+   slot. On narrow screens the bars thin, the gap stays. */
 .bars {
 	display: grid;
 	gap: var(--mark-gap);
-	justify-content: start;
 	height: 168px;
+	container-type: inline-size;
 }
 .bar-col {
 	display: flex;
@@ -840,9 +841,11 @@ fieldset {
 	flex: 1;
 	display: flex;
 	align-items: flex-end;
+	justify-content: center;
 }
 .bar {
 	width: 100%;
+	max-width: 40px;
 	min-height: 4px;
 	border-radius: var(--mark-r) var(--mark-r) 0 0;
 	background: var(--bar);
@@ -855,12 +858,24 @@ fieldset {
 	background: var(--accent);
 }
 .bar-tick {
+	display: flex;
+	justify-content: center;
 	height: 1.2em;
 	margin-top: 6px;
 	overflow: visible;
 	color: var(--sub);
 	font-size: 0.75rem;
 	white-space: nowrap;
+}
+
+/* The first label starts at its bar, so it never runs out of the card. */
+.bar-col:first-child .bar-tick {
+	justify-content: flex-start;
+}
+@container (max-width: 520px) {
+	.bar-tick.is-minor {
+		visibility: hidden;
+	}
 }
 
 /* Lying bars (7 weekdays): same thickness and gap, rounded at the free end. */
@@ -900,18 +915,29 @@ fieldset {
 	font-variant-numeric: tabular-nums;
 }
 
-/* Calendar: fixed cells on the mark grid, facts beside it. */
+/* Calendar: square cells that grow with the card from the 14 px mark up to
+   26 px, facts beside it. Too narrow for the mark (a phone) and it scrolls,
+   opened at the newest week. */
 .cal-layout {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-start;
 	gap: 24px 40px;
 }
+.cal-layout.is-weeks {
+	justify-content: space-between;
+}
 .cal-block {
 	display: grid;
+	flex: 1 1 480px;
 	gap: 12px;
-	max-width: 100%;
+	min-width: 0;
+	max-width: calc(26 * (26px + var(--mark-gap)) + 56px);
 	overflow-x: auto;
+	container-type: inline-size;
+}
+.cal-block > * {
+	--cell: clamp(var(--mark), (100cqi - 52px) / 26 - var(--mark-gap), 26px);
 }
 .cal {
 	display: grid;
@@ -923,7 +949,7 @@ fieldset {
 	grid-column: 2;
 	display: grid;
 	grid-auto-flow: column;
-	grid-auto-columns: var(--mark);
+	grid-auto-columns: var(--cell);
 	gap: var(--mark-gap);
 	color: var(--sub);
 	font-size: 0.75rem;
@@ -934,7 +960,7 @@ fieldset {
 .cal-days {
 	grid-column: 1;
 	display: grid;
-	grid-template-rows: repeat(7, var(--mark));
+	grid-template-rows: repeat(7, var(--cell));
 	align-items: center;
 	gap: var(--mark-gap);
 	color: var(--sub);
@@ -945,15 +971,15 @@ fieldset {
 .cal-grid {
 	grid-column: 2;
 	display: grid;
-	grid-template-rows: repeat(7, var(--mark));
+	grid-template-rows: repeat(7, var(--cell));
 	grid-auto-flow: column;
-	grid-auto-columns: var(--mark);
+	grid-auto-columns: var(--cell);
 	gap: var(--mark-gap);
 }
 .cal-cell {
 	display: block;
-	width: var(--mark);
-	height: var(--mark);
+	width: var(--cell, var(--mark));
+	height: var(--cell, var(--mark));
 	border-radius: var(--mark-r);
 	background: var(--hover);
 }
@@ -986,6 +1012,22 @@ fieldset {
 }
 .cal-legend .cal-cell:last-of-type {
 	margin-right: 4px;
+}
+.cal-side {
+	display: grid;
+	gap: 12px;
+	min-width: 180px;
+}
+.cal-side-head {
+	margin: 0;
+	color: var(--sub);
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+.cal-side .note {
+	margin: 0;
 }
 .cal-facts {
 	display: grid;
@@ -3030,9 +3072,12 @@ h1:focus {
 	position: relative;
 	display: grid;
 	place-items: center;
-	min-height: min(72dvh, 680px);
-	padding: 40px 24px;
+	/* The script sets the height from the room on screen; this is the first paint. */
+	height: min(72dvh, 680px);
+	padding: clamp(20px, 4dvh, 40px) 24px;
 	overflow: hidden;
+	/* Slides size their art to the stage height (cqh), so every slide fits the same box. */
+	container-type: size;
 	border-radius: var(--radius-tile);
 	background: var(--st-bg);
 	color: var(--st-ink);
@@ -3061,6 +3106,13 @@ h1:focus {
 	width: 100%;
 	max-width: 720px;
 }
+.story-slide:has(.st-facts) {
+	max-width: 960px;
+}
+/* The story fits the screen, so there is nothing to scroll to. */
+.main:has(.story) .scroll-hint {
+	display: none;
+}
 .story-wait {
 	position: absolute;
 	bottom: 16px;
@@ -3087,7 +3139,7 @@ h1:focus {
 }
 .st-huge {
 	margin: 0;
-	font-size: clamp(5rem, 22vw, 11rem);
+	font-size: min(clamp(5rem, 22vw, 11rem), 24cqh);
 	font-weight: 900;
 	letter-spacing: -0.06em;
 	line-height: 0.9;
@@ -3095,20 +3147,36 @@ h1:focus {
 }
 .st-number {
 	margin: 0;
-	font-size: clamp(3rem, 11vw, 6.5rem);
+	font-size: min(clamp(3rem, 11vw, 6.5rem), 18cqh);
 	font-weight: 900;
 	letter-spacing: -0.05em;
 	line-height: 1;
 	font-variant-numeric: tabular-nums;
 }
 .st-name {
+	display: -webkit-box;
 	margin: 0;
-	font-size: clamp(2.25rem, 7vw, 4.5rem);
+	overflow: hidden;
+	font-size: min(clamp(2.25rem, 7vw, 4.5rem), 12cqh);
 	font-weight: 900;
 	letter-spacing: -0.045em;
-	line-height: 1;
+	line-height: 1.05;
 	overflow-wrap: anywhere;
 	text-wrap: balance;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+.st-name.is-mid {
+	font-size: min(clamp(1.75rem, 5vw, 3.25rem), 9cqh);
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+}
+.st-name.is-long {
+	font-size: min(clamp(1.375rem, 3.4vw, 2.25rem), 6.5cqh);
+	letter-spacing: -0.03em;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
 }
 .st-lead {
 	margin: 0;
@@ -3117,6 +3185,10 @@ h1:focus {
 	font-weight: 600;
 	line-height: 1.35;
 	text-wrap: balance;
+}
+.st-lead.is-wide {
+	max-width: min(100%, 28em);
+	text-wrap: pretty;
 }
 .st-small {
 	margin: 0;
@@ -3130,7 +3202,7 @@ h1:focus {
 	text-align: center;
 }
 .st-mark {
-	width: clamp(96px, 18vw, 150px);
+	width: min(clamp(96px, 18vw, 150px), 20cqh);
 	height: auto;
 	overflow: visible;
 }
@@ -3147,7 +3219,7 @@ h1:focus {
 .st-portrait,
 .st-cover {
 	display: block;
-	width: clamp(150px, 28vw, 240px);
+	width: min(clamp(150px, 28vw, 240px), 30cqh);
 	aspect-ratio: 1;
 }
 .st-portrait .art,
@@ -3169,14 +3241,14 @@ h1:focus {
 }
 .st-list ol {
 	display: grid;
-	gap: 10px;
+	gap: min(10px, 1.6cqh);
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 .st-row {
 	display: grid;
-	grid-template-columns: 2.25rem 56px minmax(0, 1fr) auto;
+	grid-template-columns: 2.25rem 56px minmax(0, 1fr) var(--st-val, auto);
 	align-items: center;
 	gap: 14px;
 }
@@ -3223,31 +3295,47 @@ h1:focus {
 	background: var(--accent);
 }
 .st-row-value {
+	text-align: right;
 	font-weight: 800;
 	font-variant-numeric: tabular-nums;
 	color: var(--sub);
 }
+/* Names in their own column, so a short bar never cuts its name; the bar carries the share. */
 .st-genres {
 	display: grid;
-	gap: 10px;
+	grid-template-columns: fit-content(45%) minmax(0, 1fr);
+	align-items: center;
+	gap: min(10px, 1.6cqh) 16px;
+	font-size: clamp(1rem, 2.6vw, 1.375rem);
+	font-weight: 800;
+}
+.st-genre {
+	display: contents;
+}
+.st-genre-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	text-transform: capitalize;
+	white-space: nowrap;
+}
+.st-genre-track {
+	display: block;
+	min-width: 0;
 }
 .st-genre-bar {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	min-height: 52px;
-	padding: 0 18px;
+	justify-content: flex-end;
+	box-sizing: border-box;
+	min-width: max-content;
+	max-width: 100%;
+	height: min(52px, 9cqh);
+	min-height: 36px;
+	padding: 0 14px;
 	border-radius: var(--radius-tile);
-	font-size: clamp(1rem, 2.6vw, 1.375rem);
-	font-weight: 800;
+	font-variant-numeric: tabular-nums;
 	transform-origin: left;
-}
-.st-genre-name {
-	text-transform: capitalize;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 .st-hours {
 	display: grid;
@@ -3255,7 +3343,7 @@ h1:focus {
 	align-items: end;
 	gap: 3px;
 	width: min(100%, 520px);
-	height: 140px;
+	height: min(140px, 22cqh);
 }
 .st-hour {
 	display: block;
@@ -3268,13 +3356,16 @@ h1:focus {
 }
 .st-facts {
 	display: grid;
+	justify-items: center;
 	gap: 22px;
 	width: 100%;
+	text-align: center;
 }
 .st-facts dl {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-	gap: 24px;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: min(24px, 3cqh) 56px;
 	margin: 0;
 }
 .st-facts dt {
@@ -3288,6 +3379,9 @@ h1:focus {
 	font-weight: 900;
 	letter-spacing: -0.03em;
 	line-height: 1.1;
+}
+.st-facts dd.st-date {
+	white-space: nowrap;
 }
 .st-facts dd.st-sub {
 	margin-top: 4px;
@@ -3324,7 +3418,8 @@ h1:focus {
 	width: 100%;
 }
 .year-trail svg {
-	width: min(100%, 560px);
+	/* 420 x 240: at most half the stage high. */
+	width: min(100%, 560px, 88cqh);
 	height: auto;
 	overflow: visible;
 }
@@ -3404,7 +3499,7 @@ h1:focus {
 		animation: fx-grow-x 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 		animation-delay: calc(var(--i, 0) * 120ms + 400ms);
 	}
-	:root[data-motion="on"] .st-genre-bar {
+	:root[data-motion="on"] .st-genre-track .st-genre-bar {
 		animation: fx-grow-x 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 		animation-delay: calc(var(--i, 0) * 130ms + 200ms);
 	}
@@ -3488,11 +3583,11 @@ h1:focus {
 		padding: 0 16px 16px;
 	}
 	.story-stage {
-		min-height: min(70dvh, 620px);
-		padding: 28px 16px;
+		height: min(70dvh, 620px);
+		padding: clamp(16px, 3dvh, 28px) 16px;
 	}
 	.st-row {
-		grid-template-columns: 1.75rem 44px minmax(0, 1fr) auto;
+		grid-template-columns: 1.75rem 44px minmax(0, 1fr) var(--st-val, auto);
 		gap: 10px;
 	}
 	.st-row .art {
@@ -3735,7 +3830,6 @@ h1:focus {
 	letter-spacing: -0.02em;
 }
 .artist-chart {
-	overflow-x: auto;
 	padding-bottom: 4px;
 }
 .artist-tracks {
@@ -3903,6 +3997,9 @@ h1:focus {
 .tl-dot {
 	fill: var(--bar);
 }
+.tl-on {
+	fill: var(--accent);
+}
 .tl-solid {
 	fill: none;
 	stroke: var(--accent);
@@ -3938,6 +4035,7 @@ h1:focus {
 @media (prefers-reduced-motion: no-preference) {
 	/* Dots step in from the left, then the line draws once, then the ring lands. */
 	.fx-wait .tl-dot,
+	.fx-wait .tl-on,
 	.fx-wait .tl-end {
 		opacity: 0;
 	}
@@ -3945,7 +4043,8 @@ h1:focus {
 		stroke-dasharray: 1;
 		stroke-dashoffset: 1;
 	}
-	.fx-in .tl-dot {
+	.fx-in .tl-dot,
+	.fx-in .tl-on {
 		animation: import-light 0.3s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
 		animation-delay: calc(var(--i) * 30ms);
 		transform-box: fill-box;

@@ -647,6 +647,7 @@ export function Bars({
 	values,
 	labels,
 	ticks,
+	minor,
 	tip,
 }: {
 	values: number[];
@@ -654,6 +655,8 @@ export function Bars({
 	labels: string[];
 	/** Axis text per bar; empty string = no tick. */
 	ticks: string[];
+	/** Ticks that give way when the chart is narrow. */
+	minor?: boolean[];
 	tip: (i: number) => string;
 }) {
 	const max = Math.max(1, ...values);
@@ -662,7 +665,7 @@ export function Bars({
 		<Enter
 			className="bars"
 			aria-hidden="true"
-			style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, var(--mark)))` }}
+			style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}
 		>
 			{values.map((v, i) => (
 				<div
@@ -677,7 +680,7 @@ export function Bars({
 							style={{ height: `${(v / max) * 100}%`, "--i": i } as React.CSSProperties}
 						/>
 					</div>
-					<span className="bar-tick">{ticks[i]}</span>
+					<span className={`bar-tick${minor?.[i] ? " is-minor" : ""}`}>{ticks[i]}</span>
 				</div>
 			))}
 		</Enter>
@@ -685,9 +688,9 @@ export function Bars({
 }
 
 /**
- * A trend as a trail, the brand's own picture of time: points before the
- * chosen period are dots, the chosen stretch is one solid line, and the Mint
- * ring sits on the latest value. Read through the data table, like the bars.
+ * A trend as a trail, the brand's own picture of time: points outside the
+ * chosen period are grey dots, the chosen stretch is one solid Mint line with
+ * a Mint dot on each point, and the Mint ring sits on the latest value. Read through the data table, like the bars.
  */
 export function TrailLine({
 	values,
@@ -762,6 +765,12 @@ export function TrailLine({
 						),
 					)}
 					{d && <path d={d} pathLength={1} className="tl-solid" style={{ "--i": from } as CSSProperties} />}
+					{/* The chosen weeks also get a Mint dot each, so a period of one week still shows. */}
+					{values.map((v, i) =>
+						v === undefined || !solid(i) ? null : (
+							<circle key={`s${i}`} cx={x(i)} cy={y(v)} r={5} className="tl-on" style={{ "--i": i } as CSSProperties} />
+						),
+					)}
 					{values.map((v, i) =>
 						v === undefined || !solid(i) ? null : (
 							<circle key={`h${i}`} cx={x(i)} cy={y(v)} r={10} className="tl-hit">
