@@ -220,7 +220,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 				<Lockup size={28} />
 				<h1 tabIndex={-1}>{t("Bring your listening.")}</h1>
 				<p className="muted">
-					{t("Pick where your plays are. Soundtrail only reads them, and everything stays in your browser.")}
+					{t("Pick where your plays are. Soundtrail only reads them and keeps them in your browser.")}
 				</p>
 				<ul className="connect-promises">
 					<li>
@@ -236,6 +236,11 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 						{t("Four sources, one place")}
 					</li>
 				</ul>
+				<p className="muted small connect-note">
+					{t(
+						"For covers and artist photos, Soundtrail sends song, album and artist names to MusicBrainz and song ids to Spotify, then loads the pictures from the Cover Art Archive and Wikimedia. You can turn that off in Settings.",
+					)}
+				</p>
 				<p className="connect-demo">
 					<button type="button" className="btn-outline" onClick={() => setProvider("demo")}>
 						{t("Look around with sample data")}

@@ -363,8 +363,10 @@ export const DE: Record<string, string> = {
 	"Paused after a few failed tries. Retrying shortly.": "Nach ein paar Fehlversuchen pausiert. Gleich geht es weiter.",
 	Period: "Zeitraum",
 	"Pick a genre to see its artists.": "Wähl ein Genre, um seine Künstler zu sehen.",
-	"Pick where your plays are. Soundtrail only reads them, and everything stays in your browser.":
-		"Wähl, wo deine Plays sind. Soundtrail liest sie nur, und alles bleibt in deinem Browser.",
+	"Pick where your plays are. Soundtrail only reads them and keeps them in your browser.":
+		"Wähl, wo deine Plays sind. Soundtrail liest sie nur und behält sie in deinem Browser.",
+	"For covers and artist photos, Soundtrail sends song, album and artist names to MusicBrainz and song ids to Spotify, then loads the pictures from the Cover Art Archive and Wikimedia. You can turn that off in Settings.":
+		"Für Cover und Künstlerfotos schickt Soundtrail Song-, Album- und Künstlernamen an MusicBrainz und Song-IDs an Spotify und lädt die Bilder dann vom Cover Art Archive und von Wikimedia. Du kannst das in den Einstellungen abschalten.",
 	Pictures: "Bilder",
 	"Playback failed": "Die Wiedergabe schlug fehl",
 	"Playback stopped": "Die Wiedergabe wurde gestoppt",
