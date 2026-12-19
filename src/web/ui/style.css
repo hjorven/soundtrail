@@ -823,13 +823,14 @@ fieldset {
 	margin: 12px 0 0;
 }
 
-/* Standing bars (24 hours): slots are one mark wide with the mark gap between,
-   so the chart keeps its width; on narrow screens the bars thin, the gap stays. */
+/* Standing bars (24 hours, months): the slots share the card's width, so the
+   chart fills its card; a bar grows up to 40 px and sits in the middle of its
+   slot. On narrow screens the bars thin, the gap stays. */
 .bars {
 	display: grid;
 	gap: var(--mark-gap);
-	justify-content: start;
 	height: 168px;
+	container-type: inline-size;
 }
 .bar-col {
 	display: flex;
@@ -840,9 +841,11 @@ fieldset {
 	flex: 1;
 	display: flex;
 	align-items: flex-end;
+	justify-content: center;
 }
 .bar {
 	width: 100%;
+	max-width: 40px;
 	min-height: 4px;
 	border-radius: var(--mark-r) var(--mark-r) 0 0;
 	background: var(--bar);
@@ -855,12 +858,24 @@ fieldset {
 	background: var(--accent);
 }
 .bar-tick {
+	display: flex;
+	justify-content: center;
 	height: 1.2em;
 	margin-top: 6px;
 	overflow: visible;
 	color: var(--sub);
 	font-size: 0.75rem;
 	white-space: nowrap;
+}
+
+/* The first label starts at its bar, so it never runs out of the card. */
+.bar-col:first-child .bar-tick {
+	justify-content: flex-start;
+}
+@container (max-width: 520px) {
+	.bar-tick.is-minor {
+		visibility: hidden;
+	}
 }
 
 /* Lying bars (7 weekdays): same thickness and gap, rounded at the free end. */
@@ -900,18 +915,30 @@ fieldset {
 	font-variant-numeric: tabular-nums;
 }
 
-/* Calendar: fixed cells on the mark grid, facts beside it. */
+/* Calendar: square cells that grow with the card from the 14 px mark up to
+   26 px, facts beside it. Too narrow for the mark (a phone) and it scrolls,
+   opened at the newest week. */
 .cal-layout {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: flex-start;
 	gap: 24px 40px;
 }
+.cal-layout.is-weeks {
+	/* The facts sit next to the grid they describe, not at the far edge. */
+	justify-content: flex-start;
+}
 .cal-block {
 	display: grid;
+	flex: 1 1 480px;
 	gap: 12px;
-	max-width: 100%;
+	min-width: 0;
+	max-width: calc(26 * (26px + var(--mark-gap)) + 56px);
 	overflow-x: auto;
+	container-type: inline-size;
+}
+.cal-block > * {
+	--cell: clamp(var(--mark), (100cqi - 52px) / 26 - var(--mark-gap), 26px);
 }
 .cal {
 	display: grid;
@@ -923,7 +950,7 @@ fieldset {
 	grid-column: 2;
 	display: grid;
 	grid-auto-flow: column;
-	grid-auto-columns: var(--mark);
+	grid-auto-columns: var(--cell);
 	gap: var(--mark-gap);
 	color: var(--sub);
 	font-size: 0.75rem;
@@ -934,7 +961,7 @@ fieldset {
 .cal-days {
 	grid-column: 1;
 	display: grid;
-	grid-template-rows: repeat(7, var(--mark));
+	grid-template-rows: repeat(7, var(--cell));
 	align-items: center;
 	gap: var(--mark-gap);
 	color: var(--sub);
@@ -945,15 +972,15 @@ fieldset {
 .cal-grid {
 	grid-column: 2;
 	display: grid;
-	grid-template-rows: repeat(7, var(--mark));
+	grid-template-rows: repeat(7, var(--cell));
 	grid-auto-flow: column;
-	grid-auto-columns: var(--mark);
+	grid-auto-columns: var(--cell);
 	gap: var(--mark-gap);
 }
 .cal-cell {
 	display: block;
-	width: var(--mark);
-	height: var(--mark);
+	width: var(--cell, var(--mark));
+	height: var(--cell, var(--mark));
 	border-radius: var(--mark-r);
 	background: var(--hover);
 }
@@ -986,6 +1013,22 @@ fieldset {
 }
 .cal-legend .cal-cell:last-of-type {
 	margin-right: 4px;
+}
+.cal-side {
+	display: grid;
+	gap: 12px;
+	min-width: 180px;
+}
+.cal-side-head {
+	margin: 0;
+	color: var(--sub);
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+.cal-side .note {
+	margin: 0;
 }
 .cal-facts {
 	display: grid;
@@ -1027,7 +1070,9 @@ fieldset {
 /* Cards side by side as soon as two fit, so wide screens don't leave half the page empty. */
 .sources {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
+	/* Two columns at most, and the cards always fill the row: three across
+	   left a lone card under them, or an empty third beside them. */
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, max(460px, calc(50% - 4px))), 1fr));
 	gap: 8px;
 }
 .source-card {
@@ -2527,9 +2572,10 @@ dialog.sheet::backdrop {
 .topbar-share {
 	gap: 6px;
 }
+/* The controls column is wide enough for the three action buttons and the "What" chips in two rows. */
 .share {
 	display: grid;
-	grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+	grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
 	align-items: start;
 	gap: 32px;
 }
@@ -2618,8 +2664,14 @@ dialog.sheet::backdrop {
 	width: auto;
 	max-width: 100%;
 	height: auto;
-	max-height: 70vh;
+	/* Below the page head: the whole card stays in view, also a square one on a wide screen. */
+	max-height: max(320px, min(70vh, calc(100vh - 320px)));
 	border-radius: 12px;
+}
+.share-empty {
+	display: grid;
+	justify-items: start;
+	gap: 4px;
 }
 @media (max-width: 900px) {
 	.share {
@@ -2841,10 +2893,16 @@ h1:focus {
 	}
 }
 
-/* The source menu is a sheet on small screens; it has to sit above the tab bar. */
+/* The source menu is a sheet on small screens; it has to sit above the tab bar.
+   The sheet lives inside the sticky top bar, whose own layer would otherwise
+   keep it under the tab bar whatever its z-index, so the bar is lifted while
+   a menu is open. */
 @media (max-width: 900px) {
 	.menu {
 		z-index: 40;
+	}
+	.topbar:has(.menu) {
+		z-index: 30;
 	}
 }
 
@@ -2935,14 +2993,15 @@ h1:focus {
 	display: grid;
 	gap: 4px;
 	padding: 0 var(--gutter) 8px;
-	/* The line stays readable; the gutter comes on top, or a wide screen's gutter eats the line. */
-	max-width: calc(70ch + 2 * var(--gutter));
 	font-size: 1.0625rem;
 	font-weight: 600;
 	line-height: 1.4;
 }
 .insights p {
 	margin: 0;
+	/* The line length cap sits on the sentences, not the box: the box carries
+	   the page gutter, which grows on wide screens. */
+	max-width: 70ch;
 }
 .insights p + p {
 	color: var(--sub);
@@ -3029,9 +3088,12 @@ h1:focus {
 	position: relative;
 	display: grid;
 	place-items: center;
-	min-height: min(72dvh, 680px);
-	padding: 40px 24px;
+	/* The script sets the height from the room on screen; this is the first paint. */
+	height: min(72dvh, 680px);
+	padding: clamp(20px, 4dvh, 40px) 24px;
 	overflow: hidden;
+	/* Slides size their art to the stage height (cqh), so every slide fits the same box. */
+	container-type: size;
 	border-radius: var(--radius-tile);
 	background: var(--st-bg);
 	color: var(--st-ink);
@@ -3060,6 +3122,13 @@ h1:focus {
 	width: 100%;
 	max-width: 720px;
 }
+.story-slide:has(.st-facts) {
+	max-width: 960px;
+}
+/* The story fits the screen, so there is nothing to scroll to. */
+.main:has(.story) .scroll-hint {
+	display: none;
+}
 .story-wait {
 	position: absolute;
 	bottom: 16px;
@@ -3086,7 +3155,7 @@ h1:focus {
 }
 .st-huge {
 	margin: 0;
-	font-size: clamp(5rem, 22vw, 11rem);
+	font-size: min(clamp(5rem, 22vw, 11rem), 24cqh);
 	font-weight: 900;
 	letter-spacing: -0.06em;
 	line-height: 0.9;
@@ -3094,20 +3163,36 @@ h1:focus {
 }
 .st-number {
 	margin: 0;
-	font-size: clamp(3rem, 11vw, 6.5rem);
+	font-size: min(clamp(3rem, 11vw, 6.5rem), 18cqh);
 	font-weight: 900;
 	letter-spacing: -0.05em;
 	line-height: 1;
 	font-variant-numeric: tabular-nums;
 }
 .st-name {
+	display: -webkit-box;
 	margin: 0;
-	font-size: clamp(2.25rem, 7vw, 4.5rem);
+	overflow: hidden;
+	font-size: min(clamp(2.25rem, 7vw, 4.5rem), 12cqh);
 	font-weight: 900;
 	letter-spacing: -0.045em;
-	line-height: 1;
+	line-height: 1.05;
 	overflow-wrap: anywhere;
 	text-wrap: balance;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+.st-name.is-mid {
+	font-size: min(clamp(1.75rem, 5vw, 3.25rem), 9cqh);
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+}
+.st-name.is-long {
+	font-size: min(clamp(1.375rem, 3.4vw, 2.25rem), 6.5cqh);
+	letter-spacing: -0.03em;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
 }
 .st-lead {
 	margin: 0;
@@ -3116,6 +3201,10 @@ h1:focus {
 	font-weight: 600;
 	line-height: 1.35;
 	text-wrap: balance;
+}
+.st-lead.is-wide {
+	max-width: min(100%, 28em);
+	text-wrap: pretty;
 }
 .st-small {
 	margin: 0;
@@ -3129,7 +3218,7 @@ h1:focus {
 	text-align: center;
 }
 .st-mark {
-	width: clamp(96px, 18vw, 150px);
+	width: min(clamp(96px, 18vw, 150px), 20cqh);
 	height: auto;
 	overflow: visible;
 }
@@ -3146,7 +3235,7 @@ h1:focus {
 .st-portrait,
 .st-cover {
 	display: block;
-	width: clamp(150px, 28vw, 240px);
+	width: min(clamp(150px, 28vw, 240px), 30cqh);
 	aspect-ratio: 1;
 }
 .st-portrait .art,
@@ -3168,14 +3257,14 @@ h1:focus {
 }
 .st-list ol {
 	display: grid;
-	gap: 10px;
+	gap: min(10px, 1.6cqh);
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 .st-row {
 	display: grid;
-	grid-template-columns: 2.25rem 56px minmax(0, 1fr) auto;
+	grid-template-columns: 2.25rem 56px minmax(0, 1fr) var(--st-val, auto);
 	align-items: center;
 	gap: 14px;
 }
@@ -3222,31 +3311,47 @@ h1:focus {
 	background: var(--accent);
 }
 .st-row-value {
+	text-align: right;
 	font-weight: 800;
 	font-variant-numeric: tabular-nums;
 	color: var(--sub);
 }
+/* Names in their own column, so a short bar never cuts its name; the bar carries the share. */
 .st-genres {
 	display: grid;
-	gap: 10px;
+	grid-template-columns: fit-content(45%) minmax(0, 1fr);
+	align-items: center;
+	gap: min(10px, 1.6cqh) 16px;
+	font-size: clamp(1rem, 2.6vw, 1.375rem);
+	font-weight: 800;
+}
+.st-genre {
+	display: contents;
+}
+.st-genre-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	text-transform: capitalize;
+	white-space: nowrap;
+}
+.st-genre-track {
+	display: block;
+	min-width: 0;
 }
 .st-genre-bar {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	min-height: 52px;
-	padding: 0 18px;
+	justify-content: flex-end;
+	box-sizing: border-box;
+	min-width: max-content;
+	max-width: 100%;
+	height: min(52px, 9cqh);
+	min-height: 36px;
+	padding: 0 14px;
 	border-radius: var(--radius-tile);
-	font-size: clamp(1rem, 2.6vw, 1.375rem);
-	font-weight: 800;
+	font-variant-numeric: tabular-nums;
 	transform-origin: left;
-}
-.st-genre-name {
-	text-transform: capitalize;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 .st-hours {
 	display: grid;
@@ -3254,7 +3359,7 @@ h1:focus {
 	align-items: end;
 	gap: 3px;
 	width: min(100%, 520px);
-	height: 140px;
+	height: min(140px, 22cqh);
 }
 .st-hour {
 	display: block;
@@ -3267,13 +3372,16 @@ h1:focus {
 }
 .st-facts {
 	display: grid;
+	justify-items: center;
 	gap: 22px;
 	width: 100%;
+	text-align: center;
 }
 .st-facts dl {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-	gap: 24px;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: min(24px, 3cqh) 56px;
 	margin: 0;
 }
 .st-facts dt {
@@ -3287,6 +3395,9 @@ h1:focus {
 	font-weight: 900;
 	letter-spacing: -0.03em;
 	line-height: 1.1;
+}
+.st-facts dd.st-date {
+	white-space: nowrap;
 }
 .st-facts dd.st-sub {
 	margin-top: 4px;
@@ -3323,7 +3434,8 @@ h1:focus {
 	width: 100%;
 }
 .year-trail svg {
-	width: min(100%, 560px);
+	/* 420 x 240: at most half the stage high. */
+	width: min(100%, 560px, 88cqh);
 	height: auto;
 	overflow: visible;
 }
@@ -3403,7 +3515,7 @@ h1:focus {
 		animation: fx-grow-x 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 		animation-delay: calc(var(--i, 0) * 120ms + 400ms);
 	}
-	:root[data-motion="on"] .st-genre-bar {
+	:root[data-motion="on"] .st-genre-track .st-genre-bar {
 		animation: fx-grow-x 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 		animation-delay: calc(var(--i, 0) * 130ms + 200ms);
 	}
@@ -3487,11 +3599,11 @@ h1:focus {
 		padding: 0 16px 16px;
 	}
 	.story-stage {
-		min-height: min(70dvh, 620px);
-		padding: 28px 16px;
+		height: min(70dvh, 620px);
+		padding: clamp(16px, 3dvh, 28px) 16px;
 	}
 	.st-row {
-		grid-template-columns: 1.75rem 44px minmax(0, 1fr) auto;
+		grid-template-columns: 1.75rem 44px minmax(0, 1fr) var(--st-val, auto);
 		gap: 10px;
 	}
 	.st-row .art {
@@ -3532,7 +3644,6 @@ h1:focus {
 .compare {
 	display: grid;
 	gap: 24px;
-	max-width: 1000px;
 }
 .cmp-lead {
 	margin: 8px 0 0;
@@ -3734,7 +3845,6 @@ h1:focus {
 	letter-spacing: -0.02em;
 }
 .artist-chart {
-	overflow-x: auto;
 	padding-bottom: 4px;
 }
 .artist-tracks {
@@ -3902,6 +4012,9 @@ h1:focus {
 .tl-dot {
 	fill: var(--bar);
 }
+.tl-on {
+	fill: var(--accent);
+}
 .tl-solid {
 	fill: none;
 	stroke: var(--accent);
@@ -3937,6 +4050,7 @@ h1:focus {
 @media (prefers-reduced-motion: no-preference) {
 	/* Dots step in from the left, then the line draws once, then the ring lands. */
 	.fx-wait .tl-dot,
+	.fx-wait .tl-on,
 	.fx-wait .tl-end {
 		opacity: 0;
 	}
@@ -3944,7 +4058,8 @@ h1:focus {
 		stroke-dasharray: 1;
 		stroke-dashoffset: 1;
 	}
-	.fx-in .tl-dot {
+	.fx-in .tl-dot,
+	.fx-in .tl-on {
 		animation: import-light 0.3s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
 		animation-delay: calc(var(--i) * 30ms);
 		transform-box: fill-box;
@@ -4556,4 +4671,165 @@ h1:focus {
 	.dt-lane.is-axis > span:not(.dt-lane-ticks) {
 		display: none;
 	}
+}
+
+/* ---------- period row: arrows at a cut edge ---------- */
+/* The chip row scrolls when the bar is too narrow for all eight periods. A
+   solid arrow sits on each edge that hides chips, so a half-cut chip never
+   looks like a rendering error. Solid panel colour, no fade (brand book). */
+.chips-wrap {
+	position: relative;
+	display: flex;
+	flex: 1;
+	min-width: 0;
+}
+.chips-wrap .chips {
+	width: 100%;
+}
+.chips-edge {
+	display: none;
+	position: absolute;
+	z-index: 1;
+	top: 50%;
+	width: 36px;
+	height: 40px;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	padding: 0;
+	background: var(--panel);
+	color: var(--text);
+	cursor: pointer;
+	transform: translateY(-50%);
+}
+.chips-edge.is-left {
+	left: 0;
+	justify-content: flex-start;
+}
+.chips-edge.is-right {
+	right: 0;
+	justify-content: flex-end;
+}
+.chips-edge svg {
+	width: 28px;
+	height: 28px;
+	padding: 6px;
+	border: 1px solid var(--line);
+	border-radius: 50%;
+	background: var(--elev);
+}
+.topbar.is-cut-left .chips-edge.is-left,
+.topbar.is-cut-right .chips-edge.is-right {
+	display: inline-flex;
+}
+
+/* ---------- card captions ---------- */
+.card-sub.is-split {
+	display: flex;
+	min-width: 0;
+}
+.card-sub-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.card-sub-count {
+	flex: none;
+	white-space: pre;
+}
+/* Phones: three columns leave about ten letters per name, so album titles
+   (which run longer than artist names) get two columns, and every card title
+   may take a second line before it is cut. */
+@media (max-width: 560px) {
+	.grid.is-albums {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.card-title {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		white-space: normal;
+	}
+	/* Out of flex here, so the gap after the rank is a margin. */
+	.card-title .card-rank {
+		margin-right: 6px;
+	}
+}
+
+/* ---------- home tiles: no lone tile in the last row ---------- */
+.stats.fill4-1 > .stat:last-child {
+	grid-column: span 2;
+}
+.stats.fill4-2 > .stat:last-child {
+	grid-column: span 3;
+}
+.stats.fill4-3 > .stat:last-child {
+	grid-column: span 4;
+}
+@media (max-width: 560px) {
+	.stats > .stat:last-child:not(.is-main) {
+		grid-column: auto;
+	}
+	.stats.fill2-1 > .stat:last-child {
+		grid-column: span 2;
+	}
+}
+
+/* With a mouse there is room for a second row, so no chip is ever cut. On
+   touch widths the row scrolls, snaps to whole chips, and the arrows mark the
+   cut edges. */
+@media (min-width: 901px) {
+	.chips .choice-options {
+		flex-wrap: wrap;
+		overflow-x: visible;
+	}
+	.chips {
+		overflow: visible;
+	}
+}
+@media (max-width: 900px) {
+	.chips .choice-options {
+		scroll-snap-type: x mandatory;
+		scroll-padding-inline: 44px;
+	}
+	.chips .choice-opt {
+		scroll-snap-align: start;
+	}
+	/* A chip only partly in view is hidden (see TopBar); it keeps its place. */
+	.chips .choice-opt.is-clipped {
+		visibility: hidden;
+	}
+}
+
+/* Long values in a stat tile ("12 minutes ago", "vor 11 Stunden") wrap at a
+   space instead of being cut at the tile edge. */
+.stat-value {
+	white-space: normal;
+	text-wrap: balance;
+}
+
+/* Card titles may take more lines on every screen, so albums with the same
+   long prefix ("Die Fantastischen Vier Album 1/2") stay apart. Words break
+   only when one alone is wider than the card. */
+.card-title {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	white-space: normal;
+	overflow-wrap: break-word;
+	/* A single name wider than the card ("AnnenMayKantereit") breaks at a
+	   syllable with a hyphen, not at a random letter. */
+	hyphens: auto;
+	text-wrap: pretty;
+}
+.grid.is-albums .card-title {
+	-webkit-line-clamp: 3;
+}
+.card-title .card-rank {
+	margin-right: 6px;
+}
+
+/* No single word left on the last line of running text. */
+p {
+	text-wrap: pretty;
 }

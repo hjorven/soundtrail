@@ -15,7 +15,8 @@
  * - The slides are solid colour fields (Night, Panel, a data tone, Mint for
  *   the last one), like the share cards. No gradients.
  */
-import { type CSSProperties, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { formatShare } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
@@ -23,7 +24,7 @@ import { type PeriodWindow, periodWindow } from "../../shared/providers/periods"
 import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { Art, duration, formatHour, Icon, num, SrOnly } from "./components";
-import { itemKey, sourceInSentence, toneOf, tonesFor, useDaily, useStat } from "./data";
+import { genreTones, itemKey, sourceInSentence, toneOf, tonesFor, useDaily, useStat } from "./data";
 import { haptic, Roll, useMotion } from "./fx";
 import { listenerType } from "./insights";
 
@@ -33,6 +34,26 @@ const MONTHS = Array.from({ length: 12 }, (_, m) => monthName(m, "short"));
 const MONTHS_LONG = Array.from({ length: 12 }, (_, m) => monthName(m, "long"));
 
 const playsText = (n: number) => tn(n, "1 play", "{n} plays", num(n));
+
+/** Big names step down in size as they get longer, so a long title keeps the slide's height. */
+const nameSize = (name: string) => (name.length > 48 ? " is-long" : name.length > 22 ? " is-mid" : "");
+
+/** The visible part of the page: the main panel where it scrolls, else the window above the tab bar. */
+function viewportOf(main: HTMLElement | null) {
+	const scrolls =
+		main !== null && /auto|scroll/.test(getComputedStyle(main).overflowY) && main.clientHeight < innerHeight;
+	if (scrolls && main) {
+		const r = main.getBoundingClientRect();
+		return { top: r.top, bottom: r.top + main.clientHeight, scroll: main.scrollTop, el: main as HTMLElement | Window };
+	}
+	const tabs = document.querySelector<HTMLElement>(".bottom-nav");
+	const tabTop = tabs && getComputedStyle(tabs).display !== "none" ? tabs.getBoundingClientRect().top : innerHeight;
+	return { top: 0, bottom: Math.min(innerHeight, tabTop), scroll: window.scrollY, el: window as HTMLElement | Window };
+}
+
+/** Lowest slide height before the story may run past the screen; the slides scale their art down to it. */
+const MIN_STAGE = 340;
+const MAX_STAGE = 760;
 
 /** Days since 1 January, including today, for the daily query. */
 function daysThisYear(): number {
@@ -127,10 +148,13 @@ export function YearView() {
 	const hourly = useStat<Buckets>("hourly", { window: win });
 	const daily = useDaily<DayCount[]>(daysThisYear());
 
+	const coarse = useMemo(() => matchMedia("(pointer: coarse)").matches, []);
+	const [stageH, setStageH] = useState<number>();
 	const [index, setIndex] = useState(0);
 	const [run, setRun] = useState(0);
 	const stage = useRef<HTMLElement>(null);
 	const story = useRef<HTMLElement>(null);
+	const nav = useRef<HTMLDivElement>(null);
 
 	// Wait for every query, so slides don't appear (and shift the index) one by one.
 	const settled = (q: { data?: unknown; status: string; supported: boolean }) =>
@@ -235,7 +259,7 @@ export function YearView() {
 						<span className="st-portrait st-pop" style={{ "--i": 1 } as CSSProperties}>
 							<Art src={top.image} name={top.name} round tone={tone} />
 						</span>
-						<h2 className="st-name st-in" style={{ "--i": 3 } as CSSProperties}>
+						<h2 className={`st-name st-in${nameSize(top.name)}`} style={{ "--i": 3 } as CSSProperties}>
 							{top.name}
 						</h2>
 						<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
@@ -258,7 +282,13 @@ export function YearView() {
 				body: (
 					<div className="st-list">
 						<p className="st-kicker st-in">{t("The ones you kept coming back to")}</p>
-						<ol>
+						<ol
+							style={
+								{
+									"--st-val": `calc(${Math.max(...five.map((a) => num(a.count ?? 0).length))}ch + 0.5ch)`,
+								} as CSSProperties
+							}
+						>
 							{five.map((a, i) => (
 								<li key={itemKey(a)} className="st-row st-slide" style={{ "--i": i + 1 } as CSSProperties}>
 									<span className="st-rank">{i + 1}</span>
@@ -295,7 +325,7 @@ export function YearView() {
 						<span className="st-cover st-pop" style={{ "--i": 1 } as CSSProperties}>
 							<Art src={song.image} name={song.name} />
 						</span>
-						<h2 className="st-name st-in" style={{ "--i": 3 } as CSSProperties}>
+						<h2 className={`st-name st-in${nameSize(song.name)}`} style={{ "--i": 3 } as CSSProperties}>
 							{song.name}
 						</h2>
 						<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
@@ -318,7 +348,7 @@ export function YearView() {
 
 		const g = genres.data ?? [];
 		if (g.length >= 2) {
-			const tones = tonesFor(g.map((x) => x.name));
+			const tones = genreTones(g.map((x) => x.name));
 			out.push({
 				id: "genres",
 				label: t("Genres"),
@@ -329,16 +359,18 @@ export function YearView() {
 						<div className="st-genres">
 							{g.map((x, i) => (
 								<div key={x.name} className="st-genre" style={{ "--i": i + 1 } as CSSProperties}>
-									<span
-										className="st-genre-bar"
-										style={{
-											width: `${Math.max(14, x.share * 100 * (100 / Math.max(1, g[0].share * 100)))}%`,
-											background: tones[i].bg,
-											color: tones[i].ink,
-										}}
-									>
-										<span className="st-genre-name">{x.name}</span>
-										<span>{t("{n}%", { n: Math.round(x.share * 100) })}</span>
+									<span className="st-genre-name">{x.name}</span>
+									<span className="st-genre-track">
+										<span
+											className="st-genre-bar"
+											style={{
+												width: `${Math.max(10, x.share * 100 * (100 / Math.max(1, g[0].share * 100)))}%`,
+												background: tones[i].bg,
+												color: tones[i].ink,
+											}}
+										>
+											{formatShare(x.share)}
+										</span>
 									</span>
 								</div>
 							))}
@@ -359,7 +391,8 @@ export function YearView() {
 				tone: "panel",
 				body: (
 					<div className="st-center">
-						<p className="st-kicker st-in">{t("Your type")}</p>
+						{/* "Your hours", not "Your type": Home and the share card name the listener type, which is another rule. */}
+						<p className="st-kicker st-in">{t("Your hours")}</p>
 						<h2 className="st-name st-in" style={{ "--i": 1 } as CSSProperties}>
 							{type.type}
 						</h2>
@@ -372,7 +405,7 @@ export function YearView() {
 								/>
 							))}
 						</div>
-						<p className="st-lead st-in" style={{ "--i": 6 } as CSSProperties}>
+						<p className="st-lead is-wide st-in" style={{ "--i": 6 } as CSSProperties}>
 							{type.line} {t("Your busiest hour was {hour}.", { hour: formatHour(peak, h24) })}
 						</p>
 					</div>
@@ -419,7 +452,7 @@ export function YearView() {
 						<dl>
 							<div className="st-in" style={{ "--i": 1 } as CSSProperties}>
 								<dt>{t("Your biggest day")}</dt>
-								<dd>{bestLabel}</dd>
+								<dd className="st-date">{bestLabel}</dd>
 								<dd className="st-sub">{playsText(best.count)}</dd>
 							</div>
 							<div className="st-in" style={{ "--i": 2 } as CSSProperties}>
@@ -504,8 +537,36 @@ export function YearView() {
 		setIndex(next);
 	};
 
+	// Every slide gets the same height: what's left of the screen under the heading, above
+	// Back and Next (and the tab bar on a phone). So the controls stay in view and don't jump.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: measured again once the story is there
+	useLayoutEffect(() => {
+		const measure = () => {
+			const el = stage.current;
+			const bottom = nav.current;
+			if (!el || !bottom || !story.current) return;
+			const v = viewportOf(document.getElementById("main"));
+			const top = el.getBoundingClientRect().top + v.scroll;
+			const below =
+				bottom.getBoundingClientRect().bottom -
+				el.getBoundingClientRect().bottom +
+				Number.parseFloat(getComputedStyle(story.current).paddingBottom);
+			setStageH(Math.max(MIN_STAGE, Math.min(MAX_STAGE, Math.floor(v.bottom - top - below))));
+		};
+		measure();
+		const ro = new ResizeObserver(measure);
+		const head = story.current?.previousElementSibling;
+		if (head) ro.observe(head);
+		window.addEventListener("resize", measure);
+		return () => {
+			ro.disconnect();
+			window.removeEventListener("resize", measure);
+		};
+	}, [supported]);
+
 	// Keep keyboard focus on the stage so arrow keys keep working after a tap.
-	// On a phone the Next button sits below the slide; bring the whole slide back into view.
+	// Where the story is taller than the screen, scroll just far enough that Back and Next
+	// show, and no further, so the heading stays in view whenever it fits.
 	// Not on first mount: opening the page shouldn't grab focus. Also after "Watch again",
 	// whose button disappears with the old slide.
 	const mounted = useRef(false);
@@ -516,9 +577,11 @@ export function YearView() {
 			return;
 		}
 		stage.current?.focus({ preventScroll: true });
-		const top = stage.current?.getBoundingClientRect().top ?? 0;
-		if (top < 0 || top > window.innerHeight / 3)
-			story.current?.scrollIntoView({ block: "start", behavior: motion ? "smooth" : "auto" });
+		const bottom = nav.current?.getBoundingClientRect().bottom;
+		if (bottom === undefined) return;
+		const v = viewportOf(document.getElementById("main"));
+		const target = Math.max(0, Math.round(v.scroll + bottom + 8 - v.bottom));
+		if (Math.abs(target - v.scroll) > 2) v.el.scrollTo({ top: target, behavior: motion ? "smooth" : "auto" });
 	}, [index, run]);
 
 	// The hint says "use the arrow keys", so they also work before the slide has focus
@@ -576,7 +639,9 @@ export function YearView() {
 			<div className="page-head year-head">
 				<h1>{t("Your year")}</h1>
 				<p className="muted">
-					{t("{year} from {source}. Tap or use the arrow keys.", { year, source: sourceInSentence(provider) })}
+					{coarse
+						? t("{year} from {source}. Tap to go through it.", { year, source: sourceInSentence(provider) })
+						: t("{year} from {source}. Tap or use the arrow keys.", { year, source: sourceInSentence(provider) })}
 				</p>
 			</div>
 			<section
@@ -600,7 +665,12 @@ export function YearView() {
 				<section
 					ref={stage}
 					className={`story-stage tone-${slide.tone}${motion ? " is-moving" : ""}`}
-					style={slide.data ? ({ "--st-bg": slide.data.bg, "--st-ink": slide.data.ink } as CSSProperties) : undefined}
+					style={
+						{
+							height: stageH,
+							...(slide.data && { "--st-bg": slide.data.bg, "--st-ink": slide.data.ink }),
+						} as CSSProperties
+					}
 					// biome-ignore lint/a11y/noNoninteractiveTabindex: the slide takes arrow keys, so it must be focusable
 					tabIndex={0}
 					aria-roledescription={t("slide")}
@@ -616,7 +686,7 @@ export function YearView() {
 				<p className="sr-only" aria-live="polite">
 					{mounted.current ? t("{label}, slide {n} of {m}", { label: slide.label, n: i + 1, m: slides.length }) : ""}
 				</p>
-				<div className="story-nav">
+				<div className="story-nav" ref={nav}>
 					<button type="button" className="btn-outline" disabled={i === 0} onClick={() => go(i - 1)}>
 						{t("Back")}
 					</button>

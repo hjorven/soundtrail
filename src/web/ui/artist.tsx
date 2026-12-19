@@ -17,16 +17,33 @@ import { Art, ago, Bars, ChartFigure, duration, Icon, Loaded, num, SrOnly } from
 import { itemKey, spotifyHref, useArtistDetail, useStat } from "./data";
 import { Tile } from "./views";
 
-const MONTHS = Array.from({ length: 12 }, (_, i) =>
-	new Date(2024, i, 1).toLocaleDateString(LOCALE, { month: "short" }),
-);
 const CHART_MONTHS = 24;
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-function monthLabel(key: string): string {
+/** "2025-03" as the UI language writes a month: "Mar 2025", "März 2025". */
+function monthLabel(key: string, opts: Intl.DateTimeFormatOptions = { month: "short", year: "numeric" }): string {
 	const [y, m] = key.split("-").map(Number);
-	return `${MONTHS[m - 1]} ${y}`;
+	return new Date(y, m - 1, 1).toLocaleDateString(LOCALE, opts);
+}
+
+/**
+ * Axis text for the month bars: every quarter (Jan, Apr, Jul, Oct), with the year on
+ * January and on the first bar. Short charts name every month or every other one.
+ */
+function monthTicks(keys: string[]): { ticks: string[]; minor: boolean[] } {
+	const step = keys.length <= 8 ? 1 : keys.length <= 14 ? 2 : 3;
+	const ticks = keys.map((key, i) => {
+		const m = Number(key.slice(5)) - 1;
+		if (i !== 0 && m % step !== 0) return "";
+		return i === 0 || m === 0 ? monthLabel(key) : monthLabel(key, { month: "short" });
+	});
+	// The first bar's label gives way when the next one follows closely.
+	const next = ticks.findIndex((x, i) => i > 0 && x);
+	if (next > 0 && next < step) ticks[0] = "";
+	// On a narrow card only the half years keep a label.
+	const minor = keys.map((key, i) => step === 3 && ticks[i] !== "" && (Number(key.slice(5)) - 1) % 6 !== 0);
+	return { ticks, minor };
 }
 
 function dayLabel(ms: number): string {
@@ -142,7 +159,7 @@ function AllTime({ d }: { d: ArtistDetail }) {
 				<Tile label={t("Plays, all time")} value={num(d.plays)} />
 				<Tile label={t("Listening time")} value={duration(d.durationMs)} />
 				{d.firstPlayAt !== undefined && <Tile label={t("First heard")} value={dayLabel(d.firstPlayAt)} />}
-				{d.lastPlayAt !== undefined && <Tile label={t("Last played")} value={ago(d.lastPlayAt)} />}
+				{d.lastPlayAt !== undefined && <Tile label={t("Last played")} value={<span>{ago(d.lastPlayAt)}</span>} />}
 			</div>
 			<section className="shelf">
 				<ChartFigure
@@ -161,9 +178,7 @@ function AllTime({ d }: { d: ArtistDetail }) {
 						<Bars
 							values={months.map((m) => m.count)}
 							labels={months.map((m) => m.key)}
-							ticks={months.map((m, i) =>
-								m.key.endsWith("-01") || i === 0 ? `${MONTHS[Number(m.key.slice(5)) - 1]} ’${m.key.slice(2, 4)}` : "",
-							)}
+							{...monthTicks(months.map((m) => m.key))}
 							tip={(i) =>
 								`${monthLabel(months[i].key)}: ${tn(months[i].count, "{n} play", "{n} plays", num(months[i].count))}`
 							}

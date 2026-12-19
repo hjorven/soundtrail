@@ -252,4 +252,28 @@ export function tonesFor(names: string[]): Tone[] {
 	return out;
 }
 
+/**
+ * Genre colours: one rule for the ink drops and the tiles on the same page,
+ * so a genre never has one colour in a drop and another on its tile. The top
+ * genres each get their own colour as long as the palette lasts; the rest
+ * never repeat one of the three before them.
+ */
+export function genreTones(names: string[]): Tone[] {
+	const out: Tone[] = [];
+	const used = new Set<Tone>();
+	names.forEach((n, k) => {
+		let i = hash(n) % TONES.length;
+		const prev = out[k - 1];
+		const prev2 = out[k - 2];
+		// Unique while the palette lasts (the drops and the first tile rows), then
+		// never the same as the three before.
+		const prev3 = out[k - 3];
+		if (k < TONES.length) while (used.has(TONES[i])) i = (i + 1) % TONES.length;
+		else while (TONES[i] === prev || TONES[i] === prev2 || TONES[i] === prev3) i = (i + 1) % TONES.length;
+		used.add(TONES[i]);
+		out.push(TONES[i]);
+	});
+	return out;
+}
+
 export type { Provider };

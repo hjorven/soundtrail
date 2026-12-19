@@ -297,7 +297,9 @@ function OnePlay({ trail }: { trail: DataTrail }) {
 					{/* The sum of the card, said once the last line is there. */}
 					<p className="dt-sum" style={{ "--i": rows.length + 1 } as CSSProperties}>
 						<span className="dt-sum-n">{rows.length}</span>
-						<span className="dt-sum-text">{t("details kept for one play of {time}", { time: clock(e.ms) })}</span>
+						<span className="dt-sum-text">
+							{t("details kept for one play of {time}", { time: clock(e.ms).replace(/ /g, "\u00a0") })}
+						</span>
 					</p>
 				</div>
 			</div>

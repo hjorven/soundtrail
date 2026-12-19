@@ -19,7 +19,6 @@ import type {
 	TopGenre,
 	TopTrack,
 } from "../../shared/providers/types";
-import { TONES, type Tone } from "../brand";
 import {
 	AlbumCard,
 	Art,
@@ -47,6 +46,7 @@ import {
 } from "./components";
 import {
 	calendarDays,
+	genreTones,
 	itemKey,
 	refreshAll,
 	rhythmWindow,
@@ -155,19 +155,24 @@ export function RankSwitch() {
 function playsDelta(now: number, before: number | undefined, periodId: string): { sub?: string; tone?: "up" | "down" } {
 	const d = formatDelta(now, before, periodId);
 	if (!d) return {};
+	if (d.flat) return { sub: d.text };
 	return { sub: `${d.up ? "↑" : "↓"} ${d.text}`, tone: d.up ? "up" : "down" };
 }
 
 /** One or two plain sentences about the period, under the hero. */
 function Insights() {
+	const { window: win } = useApp();
 	const summary = useStat<Summary>("summary");
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
-	const hourly = useStat<Buckets>("hourly");
+	// The same hours as the "Busiest hour" tile below, so the sentence can't contradict it.
+	const hourly = useStat<Buckets>("hourly", { window: win });
 	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
-	const lines = homeInsights(summary.data, artists.data?.[0], hourly.data);
 	// Only once every input is in, so the type doesn't flip while the page loads.
 	const ready = [artists, hourly, genres].every((q) => !q.supported || q.data !== undefined || q.status === "error");
 	const persona = ready ? listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length) : null;
+	// One type per screen: when the listener type below is not about the hours,
+	// the hours sentence ("You're an evening listener") would read as a second one.
+	const lines = homeInsights(summary.data, artists.data?.[0], persona && !persona.fromHours ? undefined : hourly.data);
 	if (!lines.length && !persona) return null;
 	return (
 		<div className="insights">
@@ -280,61 +285,80 @@ function StatTiles() {
 				const delta = s.durationMs !== undefined ? formatDelta(s.durationMs, s.previousDurationMs, periodId) : null;
 				const counts = hourly.data?.counts;
 				const peak = counts?.some((c) => c > 0) ? counts.indexOf(Math.max(...counts)) : -1;
-				return (
-					<div className="stats">
-						{s.durationMs !== undefined && (
-							<Tile
-								main
-								label={t("Listening time")}
-								value={duration(s.durationMs)}
-								sub={delta && `${delta.up ? "↑" : "↓"} ${delta.text}`}
-								tone={delta ? (delta.up ? "up" : "down") : undefined}
-							/>
-						)}
+				// Every tile is built first, so the last one can stretch over the
+				// columns its row would leave empty (4 across, 2 on phones).
+				const tiles: React.ReactElement[] = [];
+				if (s.durationMs !== undefined)
+					tiles.push(
 						<Tile
-							label={t("Plays")}
-							value={num(s.plays)}
-							main={s.durationMs === undefined}
-							{...playsDelta(s.plays, s.previousPlays, periodId)}
-						/>
-						{s.uniqueArtists !== undefined && (
-							<Tile
-								label={t("Artists")}
-								value={num(s.uniqueArtists)}
-								sub={s.newArtists ? t("{n} new to you", { n: num(s.newArtists) }) : undefined}
-							/>
-						)}
-						{s.uniqueTracks !== undefined && <Tile label={t("Tracks")} value={num(s.uniqueTracks)} />}
-						{s.activeDays !== undefined && s.windowDays > 1 && (
-							<Tile
-								label={t("Active days")}
-								value={t("{n} of {total}", { n: num(s.activeDays), total: num(s.windowDays) })}
-							/>
-						)}
-						{s.streak !== undefined && s.streak >= 1 && (
-							<Tile
-								label={t("Streak")}
-								value={tn(s.streak, "{n} day", "{n} days", num(s.streak))}
-								sub={s.streak > 1 ? t("in a row, up to today") : undefined}
-							/>
-						)}
-						{peak >= 0 && <Tile label={t("Busiest hour")} value={formatHour(peak, h24)} />}
-						{s.topGenre && (
-							<Tile
-								label={t("Top genre")}
-								value={genreTitle(s.topGenre.name)}
-								sub={t("{n}% of plays", { n: Math.round(s.topGenre.share * 100) })}
-							/>
-						)}
-						{s.skipRate !== undefined && s.plays > 0 && (
-							<Tile
-								label={t("Skipped")}
-								value={t("{n}%", { n: Math.round(s.skipRate * 100) })}
-								sub={t("of everything started")}
-							/>
-						)}
-					</div>
+							key="time"
+							main
+							label={t("Listening time")}
+							value={duration(s.durationMs)}
+							sub={delta && (delta.flat ? delta.text : `${delta.up ? "↑" : "↓"} ${delta.text}`)}
+							tone={delta && !delta.flat ? (delta.up ? "up" : "down") : undefined}
+						/>,
+					);
+				tiles.push(
+					<Tile
+						key="plays"
+						label={t("Plays")}
+						value={num(s.plays)}
+						main={s.durationMs === undefined}
+						{...playsDelta(s.plays, s.previousPlays, periodId)}
+					/>,
 				);
+				if (s.uniqueArtists !== undefined)
+					tiles.push(
+						<Tile
+							key="artists"
+							label={t("Artists")}
+							value={num(s.uniqueArtists)}
+							sub={s.newArtists ? t("{n} new to you", { n: num(s.newArtists) }) : undefined}
+						/>,
+					);
+				if (s.uniqueTracks !== undefined)
+					tiles.push(<Tile key="tracks" label={t("Tracks")} value={num(s.uniqueTracks)} />);
+				if (s.activeDays !== undefined && s.windowDays > 1)
+					tiles.push(
+						<Tile
+							key="days"
+							label={t("Active days")}
+							value={t("{n} of {total}", { n: num(s.activeDays), total: num(s.windowDays) })}
+						/>,
+					);
+				if (s.streak !== undefined && s.streak >= 1)
+					tiles.push(
+						<Tile
+							key="streak"
+							label={t("Streak")}
+							value={tn(s.streak, "{n} day", "{n} days", num(s.streak))}
+							sub={s.streak > 1 ? t("in a row, up to today") : undefined}
+						/>,
+					);
+				if (peak >= 0) tiles.push(<Tile key="hour" label={t("Busiest hour")} value={formatHour(peak, h24)} />);
+				if (s.topGenre)
+					tiles.push(
+						<Tile
+							key="genre"
+							label={t("Top genre")}
+							value={genreTitle(s.topGenre.name)}
+							sub={t("{n}% of plays", { n: Math.round(s.topGenre.share * 100) })}
+						/>,
+					);
+				if (s.skipRate !== undefined && s.plays > 0)
+					tiles.push(
+						<Tile
+							key="skipped"
+							label={t("Skipped")}
+							value={t("{n}%", { n: Math.round(s.skipRate * 100) })}
+							sub={t("of everything started")}
+						/>,
+					);
+				const slots = tiles.length + 1; // the main tile spans two columns
+				const fill4 = (4 - (slots % 4)) % 4;
+				const fill2 = slots % 2;
+				return <div className={`stats fill4-${fill4} fill2-${fill2}`}>{tiles}</div>;
 			}}
 		</Loaded>
 	);
@@ -412,7 +436,7 @@ function AlbumGrid({ limit, shelf }: { limit: number; shelf?: boolean }) {
 				const list = shelf ? d.slice(0, shelfCount(cols)) : d;
 				const tones = tonesFor(list.map((a) => a.name));
 				return (
-					<ol className="grid" ref={shelf ? gridRef : undefined}>
+					<ol className="grid is-albums" ref={shelf ? gridRef : undefined}>
 						{list.map((a, i) => (
 							<AlbumCard key={a.uri + a.rank} a={a} tone={tones[i]} />
 						))}
@@ -504,15 +528,18 @@ function GenresMissing() {
 	);
 }
 
-function GenreGrid({ limit }: { limit: number }) {
+function GenreGrid({ limit, shelf }: { limit: number; shelf?: boolean }) {
+	const [cols, gridRef] = useGridColumns();
 	const q = useStat<TopGenre[]>("topGenres", { limit });
 	return (
 		<Loaded q={q} empty={isEmpty} emptyText={<GenresMissing />} skeleton={<div className="genres skeleton-row" />}>
 			{(d) => {
-				const tones = tonesFor(d.map((g) => g.name));
+				const tones = genreTones(d.map((g) => g.name));
+				// On Home, whole rows only: eight tiles in seven columns left one alone.
+				const list = shelf ? d.slice(0, Math.max(cols, Math.min(d.length, cols * Math.floor(d.length / cols)))) : d;
 				return (
-					<ol className="genres">
-						{d.map((g, i) => (
+					<ol className="genres" ref={shelf ? gridRef : undefined}>
+						{list.map((g, i) => (
 							<GenreTile key={g.name} g={g} tone={tones[i]} />
 						))}
 					</ol>
@@ -624,12 +651,25 @@ function level(count: number, max: number): number {
  */
 function CalScroll({ children }: { children: ReactNode }) {
 	const ref = useRef<HTMLDivElement>(null);
+	// Stays at the newest week while the layout settles (fonts, the facts wrapping), until you scroll it.
+	const moved = useRef(false);
 	useLayoutEffect(() => {
 		const el = ref.current;
-		if (el) el.scrollLeft = el.scrollWidth;
+		if (!el) return;
+		const toEnd = () => {
+			if (!moved.current) el.scrollLeft = el.scrollWidth;
+		};
+		toEnd();
+		const ro = new ResizeObserver(toEnd);
+		ro.observe(el);
+		if (el.firstElementChild) ro.observe(el.firstElementChild);
+		return () => ro.disconnect();
 	}, []);
+	const touch = () => {
+		moved.current = true;
+	};
 	return (
-		<div className="cal-block" ref={ref} aria-hidden="true">
+		<div className="cal-block" ref={ref} aria-hidden="true" onPointerDown={touch} onWheel={touch}>
 			{children}
 		</div>
 	);
@@ -675,8 +715,10 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 						if (i === 0 || date.getDate() <= 7)
 							months.push({ col: i / 7, label: dayLabel(days[i].date, { month: "short" }) });
 					}
+					// The first month is usually cut short; drop its label when the next one follows closely.
+					if (months.length > 1 && months[1].col < 3) months.shift();
 					return (
-						<div className="cal-layout">
+						<div className="cal-layout is-weeks">
 							<CalScroll>
 								<div className="cal">
 									<div className="cal-months" aria-hidden="true">
@@ -721,34 +763,37 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 									{t("More")}
 								</span>
 							</CalScroll>
-							<dl className="cal-facts">
-								<div>
-									<dt>{t("Days with music")}</dt>
-									<dd>
-										{num(active)} <small>{t("of {total}", { total: num(days.length - unknown) })}</small>
-									</dd>
-								</div>
-								<div>
-									<dt>{t("Longest run")}</dt>
-									<dd>
-										{num(longestRun(days))} <small>{t("days")}</small>
-									</dd>
-								</div>
-								{best && best.count > 0 && (
+							<div className="cal-side">
+								<p className="cal-side-head">{t("In these 26 weeks")}</p>
+								<dl className="cal-facts">
 									<div>
-										<dt>{t("Biggest day")}</dt>
+										<dt>{t("Days with music")}</dt>
 										<dd>
-											{num(best.count)} <small>{t("plays")}</small>
-										</dd>
-										<dd className="cal-fact-sub">
-											{dayLabel(best.date, { weekday: "long", day: "numeric", month: "long" })}
+											{num(active)} <small>{t("of {total}", { total: num(days.length - unknown) })}</small>
 										</dd>
 									</div>
-								)}
+									<div>
+										<dt>{t("Longest run")}</dt>
+										<dd>
+											{num(longestRun(days))} <small>{t("days")}</small>
+										</dd>
+									</div>
+									{best && best.count > 0 && (
+										<div>
+											<dt>{t("Biggest day")}</dt>
+											<dd>
+												{num(best.count)} <small>{t("plays")}</small>
+											</dd>
+											<dd className="cal-fact-sub">
+												{dayLabel(best.date, { weekday: "long", day: "numeric", month: "long" })}
+											</dd>
+										</div>
+									)}
+								</dl>
 								{unknown > 0 && (
 									<p className="note">{t("The oldest {n} days aren't loaded from Last.fm.", { n: num(unknown) })}</p>
 								)}
-							</dl>
+							</div>
 						</div>
 					);
 				}}
@@ -764,7 +809,7 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
  */
 function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 	const q = useDaily<DayCount[]>(calendarDays(26));
-	const { window: win } = useApp();
+	const { window: win, periodId } = useApp();
 	const [weekStart] = useSetting("weekStart");
 	return (
 		<Loaded q={q} empty={isEmpty} skeleton={<div className="skeleton chart" />}>
@@ -827,7 +872,19 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 							ticks={ticks}
 							tip={(i) => `${weekLabel(i)}: ${cell(i)}`}
 						/>
-						<p className="note">{t("The line is your chosen period, dots are the weeks around it.")}</p>
+						<p className="note">
+							{weeks.length > 0 && win.start < weeks[0].start
+								? t("The last 26 weeks. {period} reaches further back, so all of them are in Mint.", {
+										period: PERIOD_LABELS[periodId],
+									})
+								: solidFrom === solidTo
+									? t("The last 26 weeks. The Mint point is the week of your chosen period ({period}).", {
+											period: PERIOD_LABELS[periodId],
+										})
+									: t("The last 26 weeks. Mint marks the weeks of your chosen period ({period}).", {
+											period: PERIOD_LABELS[periodId],
+										})}
+						</p>
 					</ChartFigure>
 				);
 			}}
@@ -991,7 +1048,7 @@ function HomeGenres() {
 	if (!q.supported) return null;
 	return (
 		<Shelf title={t("Genres")} more={moreIf(q.data, 8, "#/genres")}>
-			<GenreGrid limit={8} />
+			<GenreGrid limit={8} shelf />
 		</Shelf>
 	);
 }
@@ -1083,14 +1140,8 @@ function InkPanel() {
 	const q = useStat<TopGenre[]>("topGenres", { limit: 50 });
 	const list = q.data?.slice(0, 6) ?? [];
 	if (list.length < 2) return null;
-	// Six drops, eight colours: each drop gets its own, so a merged shape always shows two colours.
-	const start = tonesFor((q.data ?? []).map((g) => g.name));
-	const used = new Set<Tone>();
-	const tones = list.map((_, i) => {
-		const tone = used.has(start[i]) ? (TONES.find((x) => !used.has(x)) ?? start[i]) : start[i];
-		used.add(tone);
-		return tone;
-	});
+	// Six drops, eight colours: each drop gets its own, and the same one as its tile below.
+	const tones = genreTones(list.map((g) => g.name));
 	return <InkGenres items={list.map((g, i) => ({ name: g.name, share: g.share, tone: tones[i] }))} />;
 }
 

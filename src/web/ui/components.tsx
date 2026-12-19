@@ -4,7 +4,7 @@
  * Comments say which, where it isn't obvious.
  */
 import { Component, type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
-import { formatDelta, formatHour } from "../../app/format";
+import { formatDelta, formatHour, formatShare } from "../../app/format";
 import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
@@ -22,25 +22,27 @@ export function duration(ms: number): string {
 	if (min < 60) return t("{m} min", { m: min });
 	const h = Math.floor(min / 60);
 	if (h < 48) return min % 60 ? t("{h} hr {m} min", { h, m: min % 60 }) : t("{h} hr", { h });
-	return t("{d} days {h} hr", { d: num(Math.floor(h / 24)), h: h % 24 });
+	const d = Math.floor(h / 24);
+	return h % 24 ? t("{d} days {h} hr", { d: num(d), h: h % 24 }) : tn(d, "{n} day", "{n} days", num(d));
 }
 
 /** Table cells need one short unit so the column stays narrow: "45 min", "12.8 hr". */
 export function shortDuration(ms: number): string {
 	const min = ms / 60_000;
 	if (min < 60) return t("{m} min", { m: Math.round(min) });
+	// One decimal under ten hours, and none when it is zero: "2.3 hr", "2 hr", "14 hr".
+	const one = Math.round(min / 6) / 10 < 10;
 	return t("{h} hr", {
-		h: (min / 60).toLocaleString(LOCALE, {
-			minimumFractionDigits: min < 600 ? 1 : 0,
-			maximumFractionDigits: min < 600 ? 1 : 0,
-		}),
+		h: (min / 60).toLocaleString(LOCALE, { maximumFractionDigits: one ? 1 : 0 }),
 	});
 }
 
-const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto", style: "short" });
+// Long form: the short English one writes "hr." while every other duration here says "hr".
+const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto", style: "long" });
 
 export function ago(time: number): string {
-	const s = Math.round((time - Date.now()) / 1000);
+	// A play stamped ahead of this device's clock still happened: never "in 14 min".
+	const s = Math.min(0, Math.round((time - Date.now()) / 1000));
 	const abs = Math.abs(s);
 	if (abs < 60) return t("just now");
 	if (abs < 3600) return rtf.format(Math.round(s / 60), "minute");
@@ -400,6 +402,18 @@ function nameArtForFlight(e: React.MouseEvent<HTMLAnchorElement>): void {
 	flying = art;
 }
 
+/**
+ * Very long titles lose their middle, not their end: albums of one artist
+ * differ at the end ("… Album 2"), which a plain "…" at the end would hide.
+ */
+export function midTrim(full: string, max = 44): string {
+	// A short last word ("Album 2", "Vol. 2") never sits alone on its own line.
+	const name = full.replace(/ (\S{1,3})$/, "\u00a0$1");
+	if (name.length <= max) return name;
+	const tail = name.slice(-14).replace(/^\S*\s/, "");
+	return `${name.slice(0, max - tail.length - 2).trimEnd()} … ${tail}`;
+}
+
 export function AlbumCard({ a, tone }: { a: TopAlbum; tone?: Tone }) {
 	return (
 		<li className="card">
@@ -416,14 +430,23 @@ export function AlbumCard({ a, tone }: { a: TopAlbum; tone?: Tone }) {
 					href={spotifyHref(a.uri, `${a.name} ${a.artistName}`)}
 					target="_blank"
 					rel="noreferrer noopener"
+					title={a.name}
 				>
-					{a.name}
+					{a.name.length <= 44 ? (
+						midTrim(a.name)
+					) : (
+						<>
+							<span aria-hidden="true">{midTrim(a.name)}</span>
+							<SrOnly>{a.name}</SrOnly>
+						</>
+					)}
 					<SrOnly>{NEW_TAB}</SrOnly>
 				</a>
 			</span>
-			<span className="card-sub">
-				{a.artistName}
-				{a.count !== undefined && ` · ${plays(a.count)}`}
+			{/* The artist gives way first, so the count is never the part that is cut. */}
+			<span className="card-sub is-split">
+				<span className="card-sub-name">{a.artistName}</span>
+				{a.count !== undefined && <span className="card-sub-count">{` · ${plays(a.count)}`}</span>}
 			</span>
 		</li>
 	);
@@ -568,7 +591,7 @@ export function GenreTile({ g, tone }: { g: TopGenre; tone: Tone }) {
 			>
 				<span className="genre-name">{g.name}</span>
 				<span className="genre-share">
-					{t("{n}%", { n: Math.round(g.share * 100) })}
+					{formatShare(g.share)}
 					<SrOnly>{t(" of plays. Show its artists")}</SrOnly>
 				</span>
 			</a>
@@ -647,6 +670,7 @@ export function Bars({
 	values,
 	labels,
 	ticks,
+	minor,
 	tip,
 }: {
 	values: number[];
@@ -654,6 +678,8 @@ export function Bars({
 	labels: string[];
 	/** Axis text per bar; empty string = no tick. */
 	ticks: string[];
+	/** Ticks that give way when the chart is narrow. */
+	minor?: boolean[];
 	tip: (i: number) => string;
 }) {
 	const max = Math.max(1, ...values);
@@ -662,7 +688,7 @@ export function Bars({
 		<Enter
 			className="bars"
 			aria-hidden="true"
-			style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, var(--mark)))` }}
+			style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}
 		>
 			{values.map((v, i) => (
 				<div
@@ -677,7 +703,7 @@ export function Bars({
 							style={{ height: `${(v / max) * 100}%`, "--i": i } as React.CSSProperties}
 						/>
 					</div>
-					<span className="bar-tick">{ticks[i]}</span>
+					<span className={`bar-tick${minor?.[i] ? " is-minor" : ""}`}>{ticks[i]}</span>
 				</div>
 			))}
 		</Enter>
@@ -685,9 +711,9 @@ export function Bars({
 }
 
 /**
- * A trend as a trail, the brand's own picture of time: points before the
- * chosen period are dots, the chosen stretch is one solid line, and the Mint
- * ring sits on the latest value. Read through the data table, like the bars.
+ * A trend as a trail, the brand's own picture of time: points outside the
+ * chosen period are grey dots, the chosen stretch is one solid Mint line with
+ * a Mint dot on each point, and the Mint ring sits on the latest value. Read through the data table, like the bars.
  */
 export function TrailLine({
 	values,
@@ -762,6 +788,12 @@ export function TrailLine({
 						),
 					)}
 					{d && <path d={d} pathLength={1} className="tl-solid" style={{ "--i": from } as CSSProperties} />}
+					{/* The chosen weeks also get a Mint dot each, so a period of one week still shows. */}
+					{values.map((v, i) =>
+						v === undefined || !solid(i) ? null : (
+							<circle key={`s${i}`} cx={x(i)} cy={y(v)} r={5} className="tl-on" style={{ "--i": i } as CSSProperties} />
+						),
+					)}
 					{values.map((v, i) =>
 						v === undefined || !solid(i) ? null : (
 							<circle key={`h${i}`} cx={x(i)} cy={y(v)} r={10} className="tl-hit">
