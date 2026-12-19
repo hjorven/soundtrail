@@ -2527,9 +2527,10 @@ dialog.sheet::backdrop {
 .topbar-share {
 	gap: 6px;
 }
+/* The controls column is wide enough for the three action buttons and the "What" chips in two rows. */
 .share {
 	display: grid;
-	grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+	grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
 	align-items: start;
 	gap: 32px;
 }
@@ -2618,8 +2619,14 @@ dialog.sheet::backdrop {
 	width: auto;
 	max-width: 100%;
 	height: auto;
-	max-height: 70vh;
+	/* Below the page head: the whole card stays in view, also a square one on a wide screen. */
+	max-height: max(320px, min(70vh, calc(100vh - 320px)));
 	border-radius: 12px;
+}
+.share-empty {
+	display: grid;
+	justify-items: start;
+	gap: 4px;
 }
 @media (max-width: 900px) {
 	.share {

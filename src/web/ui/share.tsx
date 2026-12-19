@@ -224,6 +224,9 @@ export async function draw(
 	}
 	ctx.fillText(line, P, y);
 
+	// The numbers card's total belongs to the title in the wide format: it fills the column under it.
+	if (wide && card.numbers) drawTotal(ctx, card.numbers, P, y + 96 * u, colW, 150 * u, u, 1.3, p);
+
 	// Footer.
 	ctx.font = font(700, 28 * u);
 	ctx.fillStyle = p.sub;
@@ -255,23 +258,30 @@ export async function draw(
 	if (card.rows?.length) {
 		const n = card.rows.length;
 		const rowH = Math.min(bh / n, 168 * u * k);
-		const img = rowH * 0.74;
+		// The story card is narrow for its height: smaller pictures and type leave the names more of the line.
+		const story = format === "story";
+		const img = rowH * (story ? 0.64 : 0.74);
 		// In the wide format the list is centred beside the title.
 		const oy = wide ? (bh - rowH * n) / 2 : 0;
 		box.bands = Array.from({ length: n }, (_, i) => [by + oy + rowH * i, by + oy + rowH * (i + 1)] as [number, number]);
+		// One size for every name on the card: a long name takes a second line instead of shrinking or being cut.
+		const nameSize = Math.min(rowH * 0.3, 46 * u * (story ? Math.min(k, 1.25) : k));
+		const lineH = nameSize * 1.08;
+		const subSize = nameSize * 0.72;
+		const subH = subSize * 1.3;
 		card.rows.forEach((row, i) => {
-			// Story rows are narrow: the play count goes under the name instead of beside it.
-			const stack = format === "story" && !row.sub;
+			// Story rows are narrow: without an artist line the play count goes under the name.
+			const stack = story && !row.sub;
 			const r = stack ? { ...row, sub: row.value, value: undefined } : row;
 			const cy = by + oy + rowH * i + rowH / 2;
 			let x = bx;
 			ctx.textBaseline = "middle";
 			ctx.fillStyle = p.sub;
-			ctx.font = font(800, Math.min(rowH * 0.3, 40 * u * k));
+			ctx.font = font(800, Math.min(rowH * (story ? 0.24 : 0.3), 40 * u * k));
 			ctx.textAlign = "right";
-			ctx.fillText(String(r.rank), x + rowH * 0.34, cy);
+			ctx.fillText(String(r.rank), x + rowH * (story ? 0.26 : 0.34), cy);
 			ctx.textAlign = "left";
-			x += rowH * 0.52;
+			x += rowH * (story ? 0.4 : 0.52);
 			if (pictures) {
 				const tone = toneOf(r.name);
 				ctx.save();
@@ -293,103 +303,180 @@ export async function draw(
 					ctx.textAlign = "left";
 				}
 				ctx.restore();
-				x += img + rowH * 0.2;
+				x += img + rowH * (story ? 0.14 : 0.2);
 			}
-			let right = bx + bw;
-			if (r.value) {
-				ctx.font = font(700, Math.min(rowH * 0.24, 32 * u * k));
+			const end = bx + bw;
+			let right = end;
+			// Without an artist line the count stands right of the name; with one it ends that line,
+			// so the name gets the whole width.
+			if (r.value && !r.sub) {
+				ctx.font = font(700, subSize);
 				ctx.fillStyle = p.sub;
 				ctx.textAlign = "right";
-				ctx.fillText(r.value, right, cy);
+				ctx.fillText(r.value, end, cy);
 				right -= ctx.measureText(r.value).width + rowH * 0.2;
 				ctx.textAlign = "left";
 			}
-			// A long name gets smaller, down to about three fifths, before it is cut: "The Lantern Club" fits whole.
-			const fullSize = Math.min(rowH * 0.32, 46 * u * k);
-			ctx.font = font(800, fullSize);
-			// Whole pixels, rounded down, with a little room: a size that fits on paper must fit once rounded.
-			const nameSize = Math.max(
-				fullSize * 0.62,
-				Math.min(fullSize, Math.floor((fullSize * (right - x) * 0.97) / ctx.measureText(r.name).width)),
-			);
-			ctx.fillStyle = p.fg;
 			ctx.font = font(800, nameSize);
-			ctx.fillText(fit(ctx, r.name, right - x), x, r.sub ? cy - fullSize * 0.42 : cy);
+			const lines = clamp(ctx, r.name, right - x, 2);
+			const top = cy - (lines.length * lineH + (r.sub ? subH : 0)) / 2;
+			ctx.fillStyle = p.fg;
+			lines.forEach((l, j) => {
+				ctx.fillText(l, x, top + lineH * (j + 0.5));
+			});
 			if (r.sub) {
+				const sy = top + lines.length * lineH + subH / 2;
+				let room = end - x;
+				if (r.value) {
+					ctx.font = font(700, subSize);
+					ctx.fillStyle = p.sub;
+					ctx.textAlign = "right";
+					ctx.fillText(r.value, end, sy);
+					ctx.textAlign = "left";
+					room -= ctx.measureText(r.value).width + subSize;
+				}
 				ctx.fillStyle = p.sub;
-				ctx.font = font(500, fullSize * 0.68);
-				ctx.fillText(fit(ctx, r.sub, right - x), x, cy + fullSize * 0.62);
+				ctx.font = font(500, subSize);
+				ctx.fillText(fit(ctx, r.sub, room), x, sy);
 			}
 		});
 	} else if (card.genres?.length) {
 		const n = card.genres.length;
 		const rowH = Math.min(bh / n, 150 * u * k);
-		const barH = rowH * 0.74;
 		const oy = wide ? (bh - rowH * n) / 2 : 0;
 		box.bands = Array.from({ length: n }, (_, i) => [by + oy + rowH * i, by + oy + rowH * (i + 1)] as [number, number]);
 		const max = Math.max(...card.genres.map((g) => g.share));
 		const tones = tonesFor(card.genres.map((g) => g.name));
+		// Name and share on their own line, the bar under them: a small genre keeps its whole name.
+		const size = Math.min(rowH * 0.3, 40 * u * k);
+		const barH = rowH * 0.3;
+		ctx.textBaseline = "alphabetic";
 		card.genres.forEach((g, i) => {
-			const top = by + oy + rowH * i;
-			// Never shorter than 45%, so a small genre's name still fits in its bar.
-			const w = Math.max(bw * 0.45, bw * (g.share / max));
+			const base = by + oy + rowH * i + size * 0.95;
+			ctx.font = font(800, size);
+			const pct = t("{n}%", { n: Math.round(g.share * 100) });
+			ctx.fillStyle = p.sub;
+			ctx.textAlign = "right";
+			ctx.fillText(pct, bx + bw, base);
+			ctx.textAlign = "left";
+			ctx.fillStyle = p.fg;
+			ctx.fillText(fit(ctx, genreTitle(g.name), bw - ctx.measureText(pct).width - size), bx, base);
 			ctx.fillStyle = theme === "night" ? tones[i].bg : p.accent;
 			ctx.beginPath();
-			ctx.roundRect(bx, top, w, barH, barH / 2);
+			ctx.roundRect(bx, base + size * 0.4, Math.max(barH, bw * (g.share / max)), barH, barH / 2);
 			ctx.fill();
-			ctx.fillStyle = theme === "night" ? tones[i].ink : p.onAccent;
-			ctx.textBaseline = "middle";
-			ctx.font = font(800, Math.min(barH * 0.42, 40 * u * k));
-			const pct = t("{n}%", { n: Math.round(g.share * 100) });
-			ctx.textAlign = "right";
-			ctx.fillText(pct, bx + w - barH * 0.36, top + barH / 2);
-			ctx.textAlign = "left";
-			ctx.fillText(
-				fit(ctx, genreTitle(g.name), w - barH * 0.8 - ctx.measureText(pct).width),
-				bx + barH * 0.36,
-				top + barH / 2,
-			);
 		});
 	} else if (card.persona) {
-		drawPersona(ctx, card.persona, bx, by, bw, bh, u, k, p);
+		drawPersona(ctx, card.persona, bx, by, bw, bh, u, k, p, format === "story");
 	} else if (card.lineup?.length) {
 		drawLineup(ctx, card.lineup, bx, by, bw, bh, u * k, p);
 	} else if (card.receipt?.items.length) {
 		box.print = drawReceipt(ctx, card.receipt, bx, by, bw, bh, u);
 	} else if (card.numbers) {
-		const nb = card.numbers;
-		ctx.textBaseline = "alphabetic";
-		ctx.fillStyle = p.accent;
-		let size = (format === "story" ? 190 : 150) * u;
-		ctx.font = font(900, size);
-		while (ctx.measureText(nb.big).width > bw && size > 40) {
-			size -= 6;
-			ctx.font = font(900, size);
-		}
-		let ny = by + size * 0.9;
-		ctx.fillText(nb.big, bx, ny);
-		ny += 56 * u;
-		ctx.fillStyle = p.sub;
-		ctx.font = font(700, 36 * u);
-		ctx.fillText(nb.bigLabel, bx, ny);
-		ny += 96 * u;
-		const cols = 2;
-		const cw = bw / cols;
-		const rh = Math.min(150 * u * k, (by + bh - ny) / Math.ceil(nb.facts.length / cols));
-		nb.facts.forEach(([label, value], i) => {
-			const fx = bx + (i % cols) * cw;
-			const fy = ny + Math.floor(i / cols) * rh;
-			ctx.fillStyle = p.sub;
-			ctx.font = font(700, 28 * u * k);
-			ctx.fillText(label, fx, fy);
-			ctx.fillStyle = p.fg;
-			ctx.font = font(800, 50 * u * k);
-			ctx.fillText(fit(ctx, value, cw - 24 * u), fx, fy + 60 * u * k);
-		});
+		box.bands = drawFacts(ctx, card.numbers, format, bx, by, bw, bh, u, k, p);
 	}
 	ctx.textBaseline = "alphabetic";
 	ctx.textAlign = "left";
 	return box;
+}
+
+/** The big total and what it counts; returns where the label's baseline ends up. */
+function drawTotal(
+	ctx: CanvasRenderingContext2D,
+	nb: NonNullable<Card["numbers"]>,
+	x: number,
+	top: number,
+	w: number,
+	size: number,
+	u: number,
+	s: number,
+	p: Palette,
+	paint = true,
+): number {
+	ctx.textBaseline = "alphabetic";
+	ctx.textAlign = "left";
+	let big = size;
+	ctx.font = font(900, big);
+	while (ctx.measureText(nb.big).width > w && big > 40 * u) {
+		big -= 4 * u;
+		ctx.font = font(900, big);
+	}
+	const y = top + big * 0.9;
+	const label = y + 60 * u * s;
+	if (paint) {
+		ctx.fillStyle = p.accent;
+		ctx.fillText(nb.big, x, y);
+		ctx.fillStyle = p.sub;
+		ctx.font = font(700, 40 * u * s);
+		ctx.fillText(fit(ctx, nb.bigLabel, w), x, label);
+	}
+	return label;
+}
+
+/**
+ * The numbers card: the total on top (in the wide format it stands under the title instead),
+ * then the facts in a grid. Facts and total scale together until they fit the box, and the
+ * story card centres them so its lower half isn't left empty. Returns each row's strip.
+ */
+function drawFacts(
+	ctx: CanvasRenderingContext2D,
+	nb: NonNullable<Card["numbers"]>,
+	format: Format,
+	bx: number,
+	by: number,
+	bw: number,
+	bh: number,
+	u: number,
+	k: number,
+	p: Palette,
+): [number, number][] {
+	const wide = format === "wide";
+	const cols = format === "square" && nb.facts.length > 4 ? 3 : 2;
+	const rows = Math.ceil(nb.facts.length / cols);
+	const rowH = (s: number) => 150 * u * s;
+	const factsH = (s: number) => (rows ? rows * rowH(s) - 50 * u * s : 0);
+	const bigSize = (format === "story" ? 190 : 150) * u;
+	const total = (s: number) =>
+		wide ? factsH(s) : drawTotal(ctx, nb, bx, by, bw, bigSize, u, s, p, false) - by + 96 * u * s + factsH(s);
+	let s = wide ? 1.5 : k;
+	while (total(s) > bh && s > 0.6) s -= 0.05;
+	const top = by + (format === "square" ? 0 : Math.max(0, (bh - total(s)) / 2));
+	const bands: [number, number][] = [];
+	let y = top;
+	if (!wide) {
+		y = drawTotal(ctx, nb, bx, top, bw, bigSize, u, s, p) + 96 * u * s;
+		bands.push([by, y - 40 * u * s]);
+	}
+	const cw = bw / cols;
+	const room = cw - 24 * u;
+	for (let r = 0; r < rows; r++) bands.push([y + rowH(s) * r - 20 * u * s, y + rowH(s) * (r + 1) - 20 * u * s]);
+	ctx.textBaseline = "alphabetic";
+	ctx.textAlign = "left";
+	nb.facts.forEach(([label, value], i) => {
+		const fx = bx + (i % cols) * cw;
+		const fy = y + Math.floor(i / cols) * rowH(s) + 28 * u * s;
+		ctx.fillStyle = p.sub;
+		ctx.font = font(700, 28 * u * s);
+		ctx.fillText(fit(ctx, label, room), fx, fy);
+		// A long value (an artist's name) gets a little smaller before it is cut.
+		let vs = 50 * u * s;
+		ctx.font = font(800, vs);
+		while (ctx.measureText(value).width > room && vs > 38 * u * s) {
+			vs -= 2 * u;
+			ctx.font = font(800, vs);
+		}
+		ctx.fillStyle = p.fg;
+		ctx.fillText(fit(ctx, value, room), fx, fy + 60 * u * s);
+	});
+	if (bands.length) bands[bands.length - 1][1] = Math.max(bands[bands.length - 1][1], by + bh);
+	return bands;
+}
+
+/** Text in at most `lines` lines of `max` px; whatever is left over is cut at the end of the last one. */
+function clamp(ctx: CanvasRenderingContext2D, text: string, max: number, lines: number): string[] {
+	const all = wrap(ctx, text, max);
+	if (all.length <= lines) return all;
+	return [...all.slice(0, lines - 1), fit(ctx, all.slice(lines - 1).join(" "), max)];
 }
 
 /** Words to lines of at most `max` px. */
@@ -420,6 +507,7 @@ function drawPersona(
 	u: number,
 	k: number,
 	p: Palette,
+	centre: boolean,
 ) {
 	ctx.textBaseline = "alphabetic";
 	ctx.textAlign = "left";
@@ -429,42 +517,54 @@ function drawPersona(
 		size -= 4 * u;
 		ctx.font = font(900, size);
 	}
-	let y = by + size * 0.9;
-	ctx.fillStyle = p.accent;
-	ctx.fillText(fit(ctx, per.name, bw), bx, y);
-	y += 40 * u * k;
-	ctx.fillStyle = p.fg;
-	ctx.font = font(800, 48 * u * k);
-	for (const l of wrap(ctx, per.line, bw)) {
-		y += 56 * u * k;
-		ctx.fillText(l, bx, y);
-	}
-	ctx.fillStyle = p.sub;
-	ctx.font = font(600, 28 * u * k);
-	y += 16 * u * k;
-	for (const l of wrap(ctx, per.why, bw)) {
-		y += 38 * u * k;
-		ctx.fillText(l, bx, y);
-	}
 	const facts = per.facts.slice(0, 3);
-	y += 64 * u * k;
-	const rh = Math.min(120 * u * k, (by + bh - y) / Math.max(1, facts.length));
-	for (const [label, value] of facts) {
-		if (y + 52 * u * k > by + bh) break;
-		ctx.fillStyle = p.sub;
-		ctx.font = font(700, 26 * u * k);
-		ctx.fillText(fit(ctx, label, bw), bx, y);
+	// Laid out twice: once to measure, then (on the tall card, centred in the box) to draw.
+	const run = (top: number, paint: boolean) => {
+		let y = top + size * 0.9;
+		ctx.fillStyle = p.accent;
+		ctx.font = font(900, size);
+		if (paint) ctx.fillText(fit(ctx, per.name, bw), bx, y);
+		y += 40 * u * k;
 		ctx.fillStyle = p.fg;
-		ctx.font = font(800, 44 * u * k);
-		ctx.fillText(fit(ctx, value, bw), bx, y + 52 * u * k);
-		y += Math.max(rh, 100 * u);
-	}
+		ctx.font = font(800, 48 * u * k);
+		for (const l of wrap(ctx, per.line, bw)) {
+			y += 56 * u * k;
+			if (paint) ctx.fillText(l, bx, y);
+		}
+		ctx.fillStyle = p.sub;
+		ctx.font = font(600, 28 * u * k);
+		y += 16 * u * k;
+		for (const l of wrap(ctx, per.why, bw)) {
+			y += 38 * u * k;
+			if (paint) ctx.fillText(l, bx, y);
+		}
+		y += 64 * u * k;
+		const rh = Math.min(120 * u * k, (by + bh - y) / Math.max(1, facts.length));
+		let end = y;
+		for (const [label, value] of facts) {
+			if (y + 52 * u * k > by + bh) break;
+			if (paint) {
+				ctx.fillStyle = p.sub;
+				ctx.font = font(700, 26 * u * k);
+				ctx.fillText(fit(ctx, label, bw), bx, y);
+				ctx.fillStyle = p.fg;
+				ctx.font = font(800, 44 * u * k);
+				ctx.fillText(fit(ctx, value, bw), bx, y + 52 * u * k);
+			}
+			end = y + 64 * u * k;
+			y += Math.max(rh, 100 * u);
+		}
+		return end - top;
+	};
+	run(centre ? by + Math.max(0, (bh - run(by, false)) / 2) : by, true);
 }
 
 /**
  * The lineup: names in three tiers, centred like a festival bill. Each tier
- * is one size; names never break, the trail's dots sit between them in the
- * accent. Everything shrinks together until the bill fits the box.
+ * is one size, small enough for its longest word; the trail's dots sit
+ * between names in the accent. A name wider than the line breaks between
+ * its words instead of being cut (the headliner first gets smaller, down to
+ * half). Everything shrinks together until the bill fits the box.
  */
 function drawLineup(
 	ctx: CanvasRenderingContext2D,
@@ -487,19 +587,29 @@ function drawLineup(
 		let height = 0;
 		tiers.forEach((names, t) => {
 			let size = base[t] * u * scale;
-			ctx.font = font(weights[t], size);
-			// The headliner alone on its line: shrink it until it fits.
-			if (t === 0) {
-				while (ctx.measureText(names[0]).width > bw && size > 24 * u) {
-					size -= 4 * u;
+			const shrinkUntil = (fits: () => boolean, min: number) => {
+				ctx.font = font(weights[t], size);
+				while (!fits() && size > min) {
+					size -= 2 * u;
 					ctx.font = font(weights[t], size);
 				}
-			}
+			};
+			const words = names.flatMap((n) => n.split(" "));
+			shrinkUntil(() => words.every((w) => ctx.measureText(w).width <= bw), 12 * u);
+			if (t === 0) shrinkUntil(() => ctx.measureText(names[0]).width <= bw, base[0] * u * scale * 0.5);
 			const lines: string[][] = [];
 			let line: string[] = [];
 			let w = 0;
 			for (const n of names) {
-				const nw = Math.min(ctx.measureText(n).width, bw);
+				const nw = ctx.measureText(n).width;
+				if (nw > bw) {
+					// Its own lines, word by word.
+					if (line.length) lines.push(line);
+					line = [];
+					w = 0;
+					for (const part of wrap(ctx, n, bw)) lines.push([part]);
+					continue;
+				}
 				const add = line.length ? sepGap(size) + nw : nw;
 				if (line.length && w + add > bw) {
 					lines.push(line);
@@ -762,9 +872,10 @@ export function ShareView() {
 	const via = sourceInSentence(provider);
 	const settled = [artists, hourly, genres].every((q) => !q.supported || q.data !== undefined || q.status === "error");
 	const card = useMemo<Card | null>(() => {
-		const footer = [who ? `@${who}` : null, t("via {source}", { source: via }), "soundtrail.jorven.de"]
-			.filter(Boolean)
-			.join(" · ");
+		const parts = [who ? `@${who}` : null, t("via {source}", { source: via }), "soundtrail.jorven.de"];
+		const line = parts.filter(Boolean).join(" · ");
+		// The line starts like a sentence: "Über Spotify-Export · …", not "über".
+		const footer = line.charAt(0).toLocaleUpperCase(LOCALE) + line.slice(1);
 		const base = { kicker: period, footer };
 		if (chosen === "artists" && artists.data)
 			return {
@@ -876,6 +987,28 @@ export function ShareView() {
 						: false
 		: false;
 
+	// Why there is no card, honestly: no longer period to pick after "All time", and imported
+	// history has no genres until its artists are looked up.
+	const emptyNote =
+		chosen === "genres" && providerId === "local" ? (
+			<>
+				<p className="note">
+					{t("No genres for this period. Imported listening gets its genres when its artists are looked up.")}
+				</p>
+				<a className="btn-outline is-small" href="#/genres">
+					{t("Look them up on the Genres page")}
+				</a>
+			</>
+		) : (
+			<p className="note">
+				{chosen === "genres"
+					? t("No genres for this period.")
+					: periodId === "all-time"
+						? t("Nothing to share here yet.")
+						: t("Nothing to share for this period yet. Pick a longer period above.")}
+			</p>
+		);
+
 	const motion = useMotion();
 	// While the receipt prints, this jumps to the finished card (Share, Copy and Download read the canvas).
 	const finishPrint = useRef<() => void>(() => {});
@@ -940,21 +1073,25 @@ export function ShareView() {
 
 	/** A sentence to post with the picture. */
 	const caption = useMemo(() => {
-		if (!card) return "";
+		if (!card || empty) return "";
 		const where = midSentence(period);
 		// Every shared card says where it came from, so people who see it can make their own.
 		const tail = " soundtrail.jorven.de #soundtrail";
+		// "1. Mia." not "1. Mia..": a name that ends the sentence may bring its own full stop.
+		const stop = (x: string) => (/[.!?…]$/.test(x) ? x : `${x}.`);
+		// The number stays with its name when the caption wraps.
+		const item = (rank: number, name: string) => `${rank}.\u00a0${name}`;
 		if (card.rows)
-			return `${card.title} (${where}): ${card.rows.map((r) => `${r.rank}. ${r.name}`).join(", ")}.${tail}`;
+			return `${stop(`${card.title} (${where}): ${card.rows.map((r) => item(r.rank, r.name)).join(", ")}`)}${tail}`;
 		if (card.genres)
 			return `${card.title} (${where}): ${card.genres.map((g) => `${genreTitle(g.name)} ${t("{n}%", { n: Math.round(g.share * 100) })}`).join(", ")}.${tail}`;
-		if (card.persona) return `${card.title} (${where}): ${card.persona.name}. ${card.persona.line}${tail}`;
-		if (card.lineup) return `${card.title} (${where}): ${card.lineup.join(", ")}.${tail}`;
+		if (card.persona) return `${card.title} (${where}): ${stop(card.persona.name)} ${card.persona.line}${tail}`;
+		if (card.lineup) return `${stop(`${card.title} (${where}): ${card.lineup.join(", ")}`)}${tail}`;
 		if (card.receipt)
-			return `${card.title} (${where}): ${card.receipt.items.map((it, i) => `${i + 1}. ${it.name}`).join(", ")}.${tail}`;
+			return `${stop(`${card.title} (${where}): ${card.receipt.items.map((it, i) => item(i + 1, it.name)).join(", ")}`)}${tail}`;
 		if (card.numbers) return `${card.title} (${where}): ${card.numbers.big} ${card.numbers.bigLabel}.${tail}`;
 		return "";
-	}, [card, period]);
+	}, [card, empty, period]);
 
 	const blob = async () => {
 		await ready.current;
@@ -1094,7 +1231,7 @@ export function ShareView() {
 						]}
 						className="share-choice"
 					/>
-					{chosen !== "numbers" && chosen !== "lineup" && chosen !== "persona" && (
+					{chosen !== "numbers" && chosen !== "lineup" && chosen !== "persona" && !empty && (
 						<Choice
 							variant="chips"
 							legend={t("How many")}
@@ -1127,39 +1264,42 @@ export function ShareView() {
 							)}
 						</fieldset>
 					)}
-					<div className="share-actions">
-						{canShare && (
-							<button type="button" className="btn" disabled={!card || empty} onClick={() => void act("share")}>
-								{t("Share")}
-							</button>
-						)}
-						<button
-							type="button"
-							className={canShare ? "btn-outline" : "btn"}
-							disabled={!card || empty}
-							onClick={() => void act("download")}
-						>
-							{t("Download")}
-						</button>
-						<button type="button" className="btn-outline" disabled={!card || empty} onClick={() => void act("copy")}>
-							{t("Copy image")}
-						</button>
-						{canVideo && (
+					{/* Nothing to share: no buttons that can't do anything. */}
+					{!empty && (
+						<div className="share-actions">
+							{canShare && (
+								<button type="button" className="btn" disabled={!card || empty} onClick={() => void act("share")}>
+									{t("Share")}
+								</button>
+							)}
 							<button
 								type="button"
-								className="btn-outline"
-								disabled={!card || empty || recording}
-								onClick={() => void makeVideo()}
+								className={canShare ? "btn-outline" : "btn"}
+								disabled={!card || empty}
+								onClick={() => void act("download")}
 							>
-								{recording ? <Busy text={t("Recording")} /> : t("Video (5 s)")}
+								{t("Download")}
 							</button>
-						)}
-						{video && !recording && (
-							<button type="button" className="btn" onClick={() => void shareVideo()}>
-								{t("Share video")}
+							<button type="button" className="btn-outline" disabled={!card || empty} onClick={() => void act("copy")}>
+								{t("Copy image")}
 							</button>
-						)}
-					</div>
+							{canVideo && (
+								<button
+									type="button"
+									className="btn-outline"
+									disabled={!card || empty || recording}
+									onClick={() => void makeVideo()}
+								>
+									{recording ? <Busy text={t("Recording")} /> : t("Video (5 s)")}
+								</button>
+							)}
+							{video && !recording && (
+								<button type="button" className="btn" onClick={() => void shareVideo()}>
+									{t("Share video")}
+								</button>
+							)}
+						</div>
+					)}
 					{caption && (
 						<div className="share-caption">
 							<span className="choice-legend">{t("Caption")}</span>
@@ -1177,7 +1317,7 @@ export function ShareView() {
 					{!card ? (
 						<div className="skeleton tall" />
 					) : empty ? (
-						<p className="note">{t("Nothing to share for this period yet. Pick a longer period above.")}</p>
+						<div className="share-empty">{emptyNote}</div>
 					) : (
 						<canvas ref={canvas} className={`share-canvas is-${format}`} role="img" aria-label={caption} />
 					)}

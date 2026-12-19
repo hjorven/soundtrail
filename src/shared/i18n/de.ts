@@ -270,6 +270,7 @@ export const DE: Record<string, string> = {
 	"Look around with sample data": "Mit Beispieldaten umsehen",
 	"Look up genres for your Spotify export": "Genres für deinen Spotify-Export nachschlagen",
 	"Look up genres now": "Genres jetzt nachschlagen",
+	"Look them up on the Genres page": "Auf der Seite Genres nachschlagen",
 	"Look up with stats.fm": "Mit stats.fm nachschlagen",
 	"Looking up…": "Wird nachgeschlagen…",
 	Mac: "Mac",
@@ -318,6 +319,8 @@ export const DE: Record<string, string> = {
 	"No artists in this period yet. Pick a wider period above.":
 		"In diesem Zeitraum noch keine Künstler. Wähl oben einen längeren Zeitraum.",
 	"No genres for this period.": "Keine Genres für diesen Zeitraum.",
+	"No genres for this period. Imported listening gets its genres when its artists are looked up.":
+		"Keine Genres für diesen Zeitraum. Ein Import bekommt Genres erst, wenn seine Künstler nachgeschlagen sind.",
 	"No hour owns your music. It's always on.": "Keine Stunde gehört deiner Musik allein. Sie läuft einfach immer.",
 	"No new genres found.": "Keine neuen Genres gefunden.",
 	"No one sound holds you.": "Kein Sound hält dich fest.",
@@ -341,6 +344,7 @@ export const DE: Record<string, string> = {
 	"Nothing here for this period yet.": "Für diesen Zeitraum gibt es hier noch nichts.",
 	"Nothing imported yet.": "Noch nichts importiert.",
 	"Nothing played yet.": "Noch nichts gehört.",
+	"Nothing to share here yet.": "Hier gibt es noch nichts zu teilen.",
 	"Nothing to share for this period yet. Pick a longer period above.":
 		"Für diesen Zeitraum gibt es noch nichts zu teilen. Wähl oben einen längeren Zeitraum.",
 	"Number one, all year": "Platz eins des Jahres",
