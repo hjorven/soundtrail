@@ -120,5 +120,5 @@ Publishing a GitHub release runs [`release.yml`](../.github/workflows/release.ym
 ## Other files in docs/
 
 - [`brand/brand-book.html`](brand/brand-book.html): logo, colours, type and voice for Soundtrail. [`brand/ux-concepts.html`](brand/ux-concepts.html): the UX concepts the pages are built from.
-- `screenshots/`: `home-en.webp` and `home-de.webp` are Soundtrail's Home page with sample data (1600 x 1000, used in the READMEs). The other images show the original Listening Stats desktop app, not Soundtrail.
+- `screenshots/`: `home-en.webp`, `home-de.webp` (Home, 1600 x 1000) and `datatrail-map-en.webp`, `datatrail-map-de.webp` (the Data trail's country map) show Soundtrail with sample data and are used in the READMEs. The other images show the original Listening Stats desktop app, not Soundtrail.
 - `banner.svg`, `hero.webp`: README images, in the app's colours (Night, Paper, Mint).
