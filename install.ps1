@@ -1,3 +1,6 @@
+# Left over from Listening Stats: this installs the Listening Stats Spicetify app from
+# Xndr2/listening-stats, not Soundtrail. Soundtrail runs in the browser and needs no install.
+#
 # Listening Stats  -  install or update for Spicetify (Windows).
 # Usage:
 #   irm https://raw.githubusercontent.com/Xndr2/listening-stats/main/install.ps1 | iex

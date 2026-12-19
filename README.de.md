@@ -12,25 +12,31 @@
 
 Deine Hörstatistik aus stats.fm, Last.fm, ListenBrainz oder einem Spotify-Export.
 
-Soundtrail ist eine Beta (v0.1.0-beta.1). Es baut auf [Listening Stats](https://github.com/Xndr2/listening-stats) von Xndr auf, mit eigener Oberfläche für den Browser und ListenBrainz als zusätzlicher Quelle. Die Oberfläche gibt es auf Deutsch und Englisch: Sie folgt der Sprache des Browsers und lässt sich unter Quellen, Optionen, Sprache umstellen. Fehler gefunden? [Lege ein Issue an](https://github.com/hjorven/soundtrail/issues/new/choose) und schreib dazu, welche Quelle und welchen Browser du benutzt hast.
+Soundtrail ist eine Beta (v0.1.0-beta.1). Es baut auf [Listening Stats](https://github.com/Xndr2/listening-stats) von Xndr auf, mit eigener Oberfläche für den Browser und ListenBrainz als zusätzlicher Quelle. Die Oberfläche gibt es auf Deutsch und Englisch: Sie folgt der Sprache des Browsers und lässt sich unter Einstellungen, Optionen, Sprache umstellen. Fehler gefunden? [Lege ein Issue an](https://github.com/hjorven/soundtrail/issues/new/choose) und schreib dazu, welche Quelle und welchen Browser du benutzt hast.
 
 <p align="center">
   <img src="docs/hero.webp" alt="Zeichnung: Vier Quellen schicken Punkte über Linien in eine Schallplatte, um die 24 Balken für die Stunden des Tages stehen" width="100%">
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/home-de.webp" alt="Die Startseite von Soundtrail mit Beispieldaten: der Top-Künstler der letzten 4 Wochen, drei Sätze zum Zeitraum und Kacheln für Hörzeit, Plays, Künstler, Songs, aktive Tage, Serie, aktivste Stunde, Top-Genre und Übersprungen" width="100%">
+</p>
+
 ## Was die App kann
 
-- Vier Quellen: ListenBrainz (nur Benutzername), stats.fm (öffentliches Profil), Last.fm (Benutzername und API-Schlüssel) und die ZIP-Datei von Spotifys „Erweitertem Streaming-Verlauf“, die im Browser gelesen wird. Auch eine JSON-Sicherung aus Listening Stats lässt sich importieren. Mit Beispieldaten kannst du dich umsehen, bevor du etwas verbindest.
+- Vier Quellen: ListenBrainz (nur Benutzername), stats.fm (öffentliches Profil), Last.fm (Benutzername und API-Schlüssel; Last.fm gibt API-Schlüssel nur noch an Last.fm-Pro-Konten) und Spotifys „Erweiterter Streaming-Verlauf“, der im Browser gelesen wird, als ZIP-Datei oder als deren JSON-Dateien. Soundtrails eigenes Backup (JSON) und die Tabelle (CSV) lassen sich wieder importieren, ebenso eine Sicherung aus Listening Stats. Mit Beispieldaten kannst du dich umsehen, bevor du etwas verbindest.
 - Acht Zeiträume, von Heute bis Gesamte Zeit. ListenBrainz bietet sieben, weil es dort keinen gleitenden 6-Monats-Zeitraum gibt.
-- Zwölf Seiten: Start, Dein Jahr, Songs, Künstler, Alben, Genres, Hörzeiten, Verlauf, Vergleichen, Teilen, Quellen und Datenspur, dazu eine eigene Seite für jeden Künstler.
-- Dein Jahr: das laufende Jahr als Geschichte in zehn Folien, am Ende der Year Trail, zwölf Monate auf einer Linie.
-- Datenspur: was Spotifys Export außerdem zu jeder Wiedergabe festhält. Geräte im Lauf der Zeit, Länder und Aufenthalte außerhalb des Heimatlandes, IP-Adressen (gekürzt angezeigt), warum Wiedergaben begonnen und geendet haben, Shuffle, Offline und Private Sessions. Gespeichert werden nur Summen, im Browser.
+- Dreizehn Seiten: Start, Dein Jahr, Songs, Künstler, Alben, Genres, Hörzeiten, Verlauf, Vergleichen, Teilen, Quellen, Datenspur und Einstellungen, dazu eine eigene Seite für jeden Künstler.
+- Dein Jahr: das laufende Jahr als Geschichte in bis zu zehn Folien (Hörzeit, Top-Künstler, Top fünf, Top-Song, Genres, deine Stunden, der Year Trail mit zwölf Monaten auf einer Linie und deine stärksten Tage, zwischen einer Eröffnungs- und einer Schlussfolie). Hat die Quelle für eine Folie nichts, fällt sie weg; ein Spotify-Export ohne Genres hat deshalb nur neun.
+- Datenspur: was Spotifys Export außerdem zu jeder Wiedergabe festhält. Geräte im Lauf der Zeit, Länder auf einer Karte und Aufenthalte außerhalb des Heimatlandes, IP-Adressen (gekürzt angezeigt), warum Wiedergaben begonnen und geendet haben, Shuffle, Offline und Private Sessions. Im Browser gespeichert werden Summen, bis zu 12 Beispiel-Einträge für den Kasten, der ein einzelnes Play zeigt, bis zu fünf Songs, die du in Private Sessions am häufigsten gehört hast, und bis zu fünf, die du am häufigsten übersprungen hast.
 - Vergleichen: wie nah dein Musikgeschmack dem einer Freundin oder eines Freundes ist, über einen Link mit deinen Top-Künstlern oder einen ListenBrainz-Namen. Nichts läuft über einen Server.
-- Platzierungsänderungen gegenüber dem Zeitraum davor, „An diesem Tag“ und dein Hörertyp mit kurzen Sätzen auf der Startseite.
-- Hörzeiten nach Stunde und Wochentag ein Kalender der letzten 26 Wochen und dieselben Wochen als Trail-Linie (Punkte vor dem gewählten Zeitraum, eine durchgezogene Linie für ihn), jeweils mit einer Tabelle der genauen Zahlen.
-- Karten zum Teilen für Künstler, ein Festival-Lineup, einen Kassenbon deiner Top-Songs, der Zeile für Zeile druckt, deinen Hörstil, Songs, Alben, Genres oder Gesamtwerte in drei Formaten (1080x1920, 1080x1080, 1600x900) und drei Farbthemen, als Bild oder als 5-Sekunden-Video (MP4 oder WebM, wenn der Browser es aufnehmen kann).
-- Als App installierbar, startet nach dem ersten Laden auch ohne Netz, und der gewählte Zeitraum bleibt im Link erhalten.
+- Platzierungsänderungen gegenüber dem Zeitraum davor, „An diesem Tag“ und dein Hörstil mit kurzen Sätzen auf der Startseite.
+- Hörzeiten nach Stunde und Wochentag, ein Kalender der letzten 26 Wochen und dieselben Wochen als Trail-Linie (Punkte vor dem gewählten Zeitraum, eine durchgezogene Linie für ihn), jeweils mit einer Tabelle der genauen Zahlen.
+- Karten zum Teilen für Künstler, ein Festival-Lineup, einen Kassenbon deiner Top-Songs, der Zeile für Zeile druckt, deinen Hörstil, Songs, Alben, Genres oder Gesamtwerte in drei Formaten (1080x1920, 1080x1080, 1600x900) und drei Farbthemen, als Bild oder als 5-Sekunden-Video (MP4 oder WebM, wenn der Browser es aufnehmen kann). Bild und Text lassen sich auch kopieren.
+- Cover und Künstlerfotos, die die Quelle nicht mitbringt (Spotify-Export, Last.fm, ListenBrainz), nachgeschlagen über den Namen. In den Einstellungen gibt es dafür einen Schalter.
+- Startet nach dem ersten Laden auch ohne Netz, und der gewählte Zeitraum bleibt im Link erhalten.
 - Kein Konto und kein eigener Server. Verbindungen liegen im `localStorage`, importierte Wiedergaben in IndexedDB, und Anfragen gehen direkt vom Browser an die Quelle.
+- Einstellungen: Animationen, Ton, Genres für den Spotify-Export nachschlagen, Cover und Künstlerfotos, 24-Stunden-Uhr, Sprache und erster Tag der Woche. Darunter ein Backup (JSON) oder eine Tabelle (CSV) deiner importierten Wiedergaben, das Löschen des Spotify-Exports und das Zurücksetzen von allem, was Soundtrail im Browser speichert.
 - Bedienbar mit Tastatur und Screenreader, dazu ein Schalter „Animationen“, der jede Bewegung abstellt.
 - Ein optionaler Schalter „Ton“ (standardmäßig aus): Balken spielen einen leisen gezupften Ton, wenn du auf sie zeigst, höhere Balken klingen höher.
 
@@ -61,9 +67,11 @@ python3 -m http.server 8000 -d dist-web
 Dann http://localhost:8000 öffnen. `pnpm dev:web` erzeugt einen Entwicklungs-Build ohne Minifizierung. Vor einem Pull Request die Prüfungen laufen lassen:
 
 ```bash
-pnpm lint
-pnpm typecheck
+pnpm check
+pnpm build:web
 ```
+
+`pnpm check` führt Linting, Typprüfung, die Prüfung der deutschen Texte (`pnpm check:i18n`, jeder Text der Oberfläche braucht eine Zeile in `src/shared/i18n/de.ts`) und den Spicetify-Build aus. Die CI macht dieselben Schritte und baut danach die Web-App.
 
 ## Aufbau
 
@@ -74,8 +82,10 @@ soundtrail/
 ├── src/shared/          Datenschicht aus Listening Stats: Provider, Speicher, Import, Zeiträume
 ├── src/app/             Das Desktop-Dashboard von Listening Stats; die Web-Oberfläche nutzt dessen State und Query-Cache
 ├── src/extension/       Spicetify-Wiedergabe-Tracker aus Listening Stats, nicht Teil des Web-Builds
-├── docs/                Entwicklernotizen, Brand Book, Banner
-└── build.mjs            esbuild-Skript; --web schreibt die Seite nach dist-web/
+├── scripts/             i18n-Prüfung und der Generator für die Daten der Weltkarte
+├── docs/                Entwicklernotizen, Brand Book, Bilder für die README
+├── build.mjs            esbuild-Skript; --web schreibt die Seite nach dist-web/
+└── install.sh, .ps1     Altlast aus Listening Stats: sie installieren die Spicetify-App Listening Stats, nicht Soundtrail
 ```
 
 Mehr zum Datenfluss und zu jeder Quelle steht in [docs/README.md](docs/README.md) (englisch).
