@@ -588,6 +588,15 @@ function Main({ route, count }: { route: Route; count: number | null }) {
 		route.page !== "compare" &&
 		count !== null &&
 		(!hasAnySource(count) || holding);
+	// Leaving the connect screen (after an import far down on a phone) starts the stats at the top.
+	const wasWelcome = useRef(welcome);
+	useEffect(() => {
+		if (wasWelcome.current && !welcome) {
+			ref.current?.scrollTo({ top: 0 });
+			window.scrollTo({ top: 0 });
+		}
+		wasWelcome.current = welcome;
+	}, [welcome]);
 	// Pages that don't depend on the period (Sources, History) hide the period bar.
 	const showBar = !welcome && !NO_PERIOD.has(route.page);
 	return (

@@ -762,8 +762,6 @@ export const DE: Record<string, string> = {
 	"{n} time away from home": "{n} Mal nicht zu Hause",
 	"{n} times": "{n} Mal",
 	"{n} times away from home": "{n} Mal nicht zu Hause",
-	"{n} was already there": "{n} war schon da",
-	"{n} were already there": "{n} waren schon da",
 	"{n} years ago": "Vor {n} Jahren",
 	"{n}%": "{n}\u00a0%",
 	"{n}% of everything you played": "{n} % von allem, was du gehört hast",
@@ -800,7 +798,7 @@ export const DE: Record<string, string> = {
 	"Your top artists from {mine}, {name}'s from {theirs}": "Deine Top-Künstler aus {mine}, die von {name} aus {theirs}",
 	"Two different periods, so the match says less. Compare the same period for a fair score.":
 		"Zwei verschiedene Zeiträume, daher sagt die Übereinstimmung weniger. Vergleich denselben Zeitraum für einen fairen Wert.",
-	"Switch to {period}": "Zu „{period}“ wechseln",
+	"Switch to {period}": "Zu {period} wechseln",
 	"Not in this list in the period before": "Im Zeitraum davor nicht in dieser Liste",
 	" in this list, not in the period before": " in dieser Liste, im Zeitraum davor nicht",
 	"Pick the zip as it is. No need to unpack it.": "Wähl die Zip-Datei einfach so aus. Entpacken ist nicht nötig.",
@@ -840,7 +838,7 @@ export const DE: Record<string, string> = {
 	"in a row, up to yesterday": "am Stück, bis gestern",
 	yesterday: "gestern",
 	today: "heute",
-	"times that year.": "Mal in diesem Jahr.",
+	"times that year.": "Mal in dem Jahr.",
 	"Your busiest hour": "Deine stärkste Stunde",
 	"Your year so far": "Dein Jahr bis jetzt",
 	"{year} from your Spotify export. Tap to go through it.":
@@ -855,4 +853,10 @@ export const DE: Record<string, string> = {
 		"Deine Top-Künstler aus {mine}, die der anderen Person aus {theirs}",
 	"Cards for all of {year}.": "Karten für das ganze Jahr {year}.",
 	"Use the period above instead": "Stattdessen den Zeitraum oben nutzen",
+	"{file} only has entries under {s} s. Those count as skips, so there are no plays to show.":
+		"{file} enthält nur Einträge unter {s} s. Die zählen als Skips, daher gibt es keine Plays zu zeigen.",
+	"{n} entry was already there": "{n} Eintrag war schon da",
+	"{n} entries were already there": "{n} Einträge waren schon da",
+	"{n}% of your plays fell in that hour.": "{n} % deiner Plays fielen in diese Stunde.",
+	"Show the latest {n}": "Die letzten {n} zeigen",
 };

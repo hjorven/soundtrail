@@ -311,6 +311,10 @@ export function Loaded<T>({
 	children: (d: T) => ReactNode;
 }) {
 	useReportBusy(q.supported && ((q.data === undefined && q.status !== "error") || q.refreshing));
+	// Imported history only changes by an import, so a refresh there means new data is on its way;
+	// remote sources refresh every few minutes and keep their note meanwhile.
+	const { providerId } = useApp();
+	const dataLocal = providerId === "local" || providerId === "demo";
 	if (!q.supported) return null;
 	const err =
 		q.status === "error" || q.error !== undefined ? (
@@ -327,7 +331,7 @@ export function Loaded<T>({
 	// An old "nothing here" while fresh data loads (right after an import) would contradict
 	// the blocks that already have it: wait for the answer instead.
 	else if (empty?.(q.data))
-		body = q.refreshing ? (skeleton ?? <div className="skeleton" />) : <p className="note">{emptyText}</p>;
+		body = q.refreshing && dataLocal ? (skeleton ?? <div className="skeleton" />) : <p className="note">{emptyText}</p>;
 	else
 		body = (
 			<Boundary>

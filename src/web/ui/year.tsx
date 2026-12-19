@@ -26,7 +26,6 @@ import type { Tone } from "../brand";
 import { Art, Choice, duration, formatHour, Icon, num, SrOnly } from "./components";
 import { genreTones, itemKey, sourceInSentence, toneOf, tonesFor, useDaily, useStat } from "./data";
 import { haptic, Roll, useMotion } from "./fx";
-import { listenerType } from "./insights";
 
 // Month names from Intl in the UI language ("Jan" / "Jan.", "March" / "März").
 const monthName = (m: number, month: "short" | "long") => new Date(2026, m, 1).toLocaleDateString(LOCALE, { month });
@@ -395,7 +394,6 @@ export function YearView() {
 
 		const counts = hourly.data?.counts;
 		if (counts?.some((c) => c > 0)) {
-			const type = listenerType(counts);
 			const peak = counts.indexOf(Math.max(...counts));
 			const most = Math.max(1, ...counts);
 			out.push({
@@ -420,7 +418,16 @@ export function YearView() {
 							))}
 						</div>
 						<p className="st-lead is-wide st-in" style={{ "--i": 6 } as CSSProperties}>
-							{type.sentence} {type.line}
+							{t("{n}% of your plays fell in that hour.", {
+								n: Math.round(
+									(counts[peak] /
+										Math.max(
+											1,
+											counts.reduce((a, b) => a + b, 0),
+										)) *
+										100,
+								),
+							})}
 						</p>
 					</div>
 				),

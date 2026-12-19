@@ -174,10 +174,23 @@ export async function importFiles(files: FileLike[]): Promise<ImportResult> {
 		settings: 0,
 		trail: false,
 	};
-	for (const file of files) {
-		if (file.size > MAX_FILE_BYTES)
-			throw new Error(t("That file is over 300 MB. Split it or import the zip from Spotify instead."));
-		const parsed = await parseImport(file.name, await file.arrayBuffer(), playThreshold(), { collector });
+	// Safari unpacks more than the history (a ReadMe PDF, other JSON files): those are left out, and
+	// one file that can't be read doesn't lose what the others brought or the trail built from them.
+	const wanted = files.filter((f) => /\.(json|zip|csv)$/i.test(f.name));
+	let firstError: unknown = null;
+	for (const file of wanted) {
+		let parsed: Parsed;
+		try {
+			if (file.size > MAX_FILE_BYTES)
+				throw new Error(t("That file is over 300 MB. Split it or import the zip from Spotify instead."));
+			parsed = await parseImport(file.name, await file.arrayBuffer(), playThreshold(), { collector });
+		} catch (err) {
+			firstError ??= err;
+			total.errors++;
+			if (total.errorDetails.length < 5)
+				total.errorDetails.push(`${file.name}: ${err instanceof Error ? err.message : String(err)}`);
+			continue;
+		}
 		const one = await importRows(parsed);
 		total.format ||= one.format;
 		total.imported += one.imported;
@@ -190,6 +203,8 @@ export async function importFiles(files: FileLike[]): Promise<ImportResult> {
 	}
 	const trail = collector?.finish();
 	if (trail) total.trail = await saveDataTrail(trail).catch(() => false);
+	// Nothing came of any file: say why, as for a single file.
+	if (firstError && total.imported === 0 && total.duplicates === 0 && !total.trail) throw firstError;
 	return total;
 }
 

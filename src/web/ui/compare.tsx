@@ -295,7 +295,7 @@ function Result({ friend, onForget }: { friend: Taste; onForget: () => void }) {
 					{t("Two different periods, so the match says less. Compare the same period for a fair score.")}{" "}
 					{provider.periods.includes(friend.period) && (
 						<button type="button" className="link" onClick={() => setPeriod(friend.period)}>
-							{t("Switch to {period}", { period: PERIOD_LABELS[friend.period] })}
+							{t("Switch to {period}", { period: periodPhrase(friend.period) })}
 						</button>
 					)}
 				</p>

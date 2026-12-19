@@ -103,19 +103,13 @@ export async function countPlayEvents(): Promise<number> {
 export async function countPlaysAndSkips(): Promise<{ plays: number; skips: number }> {
 	const db = await getV2Db();
 	const store = db.transaction(PLAY_EVENTS).objectStore(PLAY_EVENTS);
-	const out = { plays: 0, skips: 0 };
-	await new Promise<void>((resolve, reject) => {
-		const cur = store.openCursor();
-		cur.onerror = () => reject(cur.error);
-		cur.onsuccess = () => {
-			const c = cur.result;
-			if (!c) return resolve();
-			if ((c.value as PlayEvent).type === "skip") out.skips++;
-			else out.plays++;
-			c.continue();
-		};
-	});
-	return out;
+	// Two index counts, no row is read: fast however long the history is.
+	// Rows without a type (older ones) aren't in the index and are plays.
+	const [total, skips] = await Promise.all([
+		req(store.count()),
+		req(playIndex(store, "type").count(IDBKeyRange.only("skip"))),
+	]);
+	return { plays: total - skips, skips };
 }
 
 /**

@@ -502,7 +502,11 @@ function Journeys({ trail }: { trail: DataTrail }) {
 			{list.length > short && (
 				<button type="button" className="text-link chart-toggle" aria-expanded={all} onClick={() => setAll(!all)}>
 					<Icon name="chevronDown" size={16} />
-					{all ? t("Show fewer") : t("Show all {n}", { n: num(list.length) })}
+					{all
+						? t("Show fewer")
+						: list.length < trail.journeyCount
+							? t("Show the latest {n}", { n: num(list.length) })
+							: t("Show all {n}", { n: num(list.length) })}
 				</button>
 			)}
 			<p className="note">

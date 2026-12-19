@@ -152,6 +152,8 @@ export async function enrichArtists(
 	maxBatches = 4,
 	lookup = fetchArtists,
 	viaStatsFm = lookupViaStatsFm,
+	/** A person pressed a button and waits for an answer: say when stats.fm couldn't be reached at all. */
+	opts: { failLoudly?: boolean } = {},
 ): Promise<number> {
 	const need = await artistsNeedingLookupWithNames();
 	const uris = [...need.keys()].filter((u) => SPOTIFY_ARTIST.test(u));
@@ -197,6 +199,7 @@ export async function enrichArtists(
 	}
 	// One artist failing is fine; every one failing means stats.fm couldn't be reached,
 	// which the caller should say instead of "no new genres".
-	if (rest.length > 0 && failed === rest.length) throw lastError ?? new Error("stats.fm lookup failed");
+	if (opts.failLoudly && rest.length > 0 && failed === rest.length)
+		throw lastError ?? new Error("stats.fm lookup failed");
 	return saved;
 }

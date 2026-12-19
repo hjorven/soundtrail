@@ -275,7 +275,7 @@ export function Tile({
  * value: a made-up zero would be wrong, not empty.
  */
 function StatTiles() {
-	const { periodId, window: win } = useApp();
+	const { periodId, window: win, providerId } = useApp();
 	const [h24] = useSetting("use24HourTime");
 	const summary = useStat<Summary>("summary");
 	// Busiest hour uses the real period, unlike the rhythm charts.
@@ -322,7 +322,7 @@ function StatTiles() {
 						main={s.durationMs === undefined}
 						sub={
 							pd.sub ??
-							(s.skipRate !== undefined
+							(s.skipRate !== undefined && providerId !== "demo" && playThreshold() > 0
 								? t("each {s} s or longer", { s: String(Math.round(playThreshold() / 1000)) })
 								: undefined)
 						}
@@ -538,7 +538,7 @@ function GenresMissing() {
 					try {
 						// The button names stats.fm and what is sent: pressing it is the go-ahead.
 						if (!allowed) setSetting("genresViaStatsFm", true);
-						const n = await enrichArtists();
+						const n = await enrichArtists(undefined, undefined, undefined, { failLoudly: true });
 						setMsg(
 							n
 								? tn(n, "Found genres for {n} artist.", "Found genres for {n} artists.", num(n))

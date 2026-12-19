@@ -667,7 +667,7 @@ export function ArtistOrbit({
 	const { rank } = useApp();
 	const byTime = rank === "minutes" && artists.some((a) => a.durationMs !== undefined);
 	const list = artists.slice(0, 10);
-	const sig = `${byTime}|${list.map((a) => `${a.uri || a.name}:${a.count ?? ""}`).join("|")}`;
+	const sig = `${byTime}|${list.map((a) => `${a.uri || a.name}:${a.count ?? ""}:${a.durationMs ?? ""}`).join("|")}`;
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: sig stands for the list's content
 	useEffect(() => {
@@ -678,7 +678,7 @@ export function ArtistOrbit({
 		const on = { signal: ac.signal };
 		const calm = () => !motionRef.current || isLite();
 		// Without play counts (stats.fm Free) the rank is the weight.
-		const weight = list.map((a, i) => (byTime ? a.durationMs : a.count) ?? list.length - i);
+		const weight = list.map((a, i) => (byTime ? (a.durationMs ?? 0) : (a.count ?? list.length - i)));
 		const max = Math.max(...weight);
 		const min = Math.min(...weight);
 		const base = list.map((_, i) => i * 2.39996 + 0.6);

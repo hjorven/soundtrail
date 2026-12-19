@@ -480,6 +480,20 @@ export function useImport(onChange?: () => void) {
 			const r = await importFiles(files);
 			setTrail(r.trail);
 			const plays = r.imported - r.skips;
+			const secs = String(Math.round(playThreshold() / 1000));
+			if (plays === 0 && r.duplicates === 0 && r.skips > 0) {
+				// Only very short entries: stored as skips, but there is nothing to show.
+				setMsg({
+					ok: false,
+					text: t("{file} only has entries under {s} s. Those count as skips, so there are no plays to show.", {
+						file: files.map((f) => f.name).join(", "),
+						s: secs,
+					}),
+				});
+				refreshAll();
+				onChange?.();
+				return undefined;
+			}
 			if (r.imported === 0 && r.duplicates === 0) {
 				// Podcasts or videos only: the file was read, but there is nothing to count.
 				setMsg({
@@ -500,14 +514,13 @@ export function useImport(onChange?: () => void) {
 			if (r.skips)
 				parts.push(
 					r.skips === 1
-						? t("{n} skip under {s} s not counted", { n: num(r.skips), s: String(Math.round(playThreshold() / 1000)) })
-						: t("{n} skips under {s} s not counted", {
-								n: num(r.skips),
-								s: String(Math.round(playThreshold() / 1000)),
-							}),
+						? t("{n} skip under {s} s not counted", { n: num(r.skips), s: secs })
+						: t("{n} skips under {s} s not counted", { n: num(r.skips), s: secs }),
 				);
 			if (r.duplicates)
-				parts.push(tn(r.duplicates, "{n} was already there", "{n} were already there", num(r.duplicates)));
+				parts.push(
+					tn(r.duplicates, "{n} entry was already there", "{n} entries were already there", num(r.duplicates)),
+				);
 			if (r.errors) parts.push(tn(r.errors, "{n} couldn't be read", "{n} couldn't be read", num(r.errors)));
 			setMsg({ ok: true, text: `${parts.join(". ")}.` });
 			setAdded(plays);
@@ -517,7 +530,7 @@ export function useImport(onChange?: () => void) {
 			refreshAll();
 			onChange?.();
 			if (genres || isConnected("statsfm")) void enrichArtists().then(refreshAll, () => {});
-			return r.imported;
+			return plays;
 		} catch (err) {
 			setMsg({ ok: false, text: errorText(err) });
 			return undefined;
@@ -655,7 +668,17 @@ function ImportCard({
 									? ` ${skips === 1 ? t("Plus {n} skip under {s} s, counted as a skip, not a play.", { n: num(skips), s: String(Math.round(playThreshold() / 1000)) }) : t("Plus {n} skips under {s} s, counted as skips, not plays.", { n: num(skips), s: String(Math.round(playThreshold() / 1000)) })}`
 									: ""
 							}`
-						: t("Nothing imported yet.")}
+						: skips
+							? skips === 1
+								? t("Plus {n} skip under {s} s, counted as a skip, not a play.", {
+										n: num(skips),
+										s: String(Math.round(playThreshold() / 1000)),
+									})
+								: t("Plus {n} skips under {s} s, counted as skips, not plays.", {
+										n: num(skips),
+										s: String(Math.round(playThreshold() / 1000)),
+									})
+							: t("Nothing imported yet.")}
 			</p>
 			{msg?.ok && added > 0 && <ImportDone key={msg.text} n={added} />}
 			<p ref={outcome} className={msg ? `note ${msg.ok ? "is-ok" : "is-error"}` : "sr-only"} role="status">

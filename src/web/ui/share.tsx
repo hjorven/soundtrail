@@ -839,7 +839,13 @@ export function ShareView() {
 	const [count, setCount] = useState<"3" | "5" | "10">("5");
 	const [pictures, setPictures] = useState(true);
 	const [showName, setShowName] = useState(true);
-	const [status, setStatus] = useState("");
+	const [status, setStatusText] = useState("");
+	// A failure must not look like a success.
+	const [statusBad, setStatusBad] = useState(false);
+	const setStatus = (text: string, bad = false) => {
+		setStatusText(text);
+		setStatusBad(bad);
+	};
 	const [recording, setRecording] = useState(false);
 	const [video, setVideo] = useState<File>();
 	const canvas = useRef<HTMLCanvasElement>(null);
@@ -854,6 +860,14 @@ export function ShareView() {
 	useEffect(() => {
 		if (periodId !== firstPeriod.current) setYear(null);
 	}, [periodId]);
+	// Leaving the year also leaves the address, so a reload doesn't bring it back.
+	useEffect(() => {
+		if (year !== null || !/[?&]year=/.test(location.hash)) return;
+		const [path, query = ""] = location.hash.split("?");
+		const q = new URLSearchParams(query);
+		q.delete("year");
+		history.replaceState(history.state, "", `${location.pathname}${location.search}${path}${q.size ? `?${q}` : ""}`);
+	}, [year]);
 	const yearWin = useMemo<PeriodWindow | undefined>(
 		() => (year !== null && ANY_WINDOW_SOURCES.includes(providerId) ? yearWindow(year) : undefined),
 		[year, providerId],
@@ -932,7 +946,7 @@ export function ShareView() {
 						value: x.count !== undefined ? num(x.count) : `#${x.rank}`,
 					})),
 					totals,
-					stamp: `${now.toLocaleDateString(LOCALE)} ${now.toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" })}`,
+					stamp: `${now.toLocaleDateString(LOCALE)} ${now.toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit" })}`,
 				},
 			};
 		}
@@ -1163,6 +1177,7 @@ export function ShareView() {
 					: what === "caption"
 						? t("This browser can't copy text here. Select the caption and copy it by hand.")
 						: t("That didn't work. Try Download."),
+				true,
 			);
 		}
 	};
@@ -1202,7 +1217,7 @@ export function ShareView() {
 			setTimeout(() => URL.revokeObjectURL(url), 10_000);
 			setStatus(t("Saved as {file}.", { file: name }));
 		} catch {
-			setStatus(t("This browser can't record the video. Use Download for a picture instead."));
+			setStatus(t("This browser can't record the video. Use Download for a picture instead."), true);
 		} finally {
 			setRecording(false);
 		}
@@ -1214,7 +1229,7 @@ export function ShareView() {
 			await navigator.share({ files: [video], text: caption });
 			setStatus("");
 		} catch (err) {
-			if ((err as Error)?.name !== "AbortError") setStatus(t("That didn't work. Try Download."));
+			if ((err as Error)?.name !== "AbortError") setStatus(t("That didn't work. Try Download."), true);
 		}
 	};
 
@@ -1349,7 +1364,7 @@ export function ShareView() {
 							</button>
 						</div>
 					)}
-					<p className={status ? "note is-ok" : "sr-only"} role="status">
+					<p className={status ? `note ${statusBad ? "is-error" : "is-ok"}` : "sr-only"} role="status">
 						{status}
 					</p>
 				</div>
