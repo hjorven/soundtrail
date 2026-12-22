@@ -7,14 +7,13 @@ import type { TopGenre } from "../../../shared/providers/types";
 import { Loaded } from "../components/basics";
 import { GenreTile } from "../components/cards";
 import { num } from "../components/format";
+import { ALL_GENRES } from "../components/genre-artists";
 import { GenreLookup, useGenresDuringLookup, useLookup } from "../components/genre-lookup";
 import { GenreShapes, StageShapes } from "../components/shapes";
 import { genreTones, useStat, useSupports } from "../data";
 import { INK_HINT, InkGenres } from "../fx/ink-genres";
 import { isEmpty, Page, RankSwitch, Unavailable, useGridColumns, useShownKey } from "./shared";
 
-/** Every genre there is, in one request for the whole page. */
-const ALL = 1000;
 /** So many show at first. */
 const FIRST = 50;
 
@@ -85,7 +84,7 @@ const DROPS: [number, number, number][] = [
 
 /** The Genres page's one showpiece: the top six as ink you can pour together. */
 function InkPanel() {
-	const q = useStat<TopGenre[]>("topGenres", { limit: ALL });
+	const q = useStat<TopGenre[]>("topGenres", { limit: ALL_GENRES });
 	const { window, rank, provider } = useApp();
 	const byTime = useShownKey(q, rank) === "minutes";
 	const { running } = useLookup();
@@ -105,12 +104,12 @@ function InkPanel() {
 
 /** Only points at the tiles when there are tiles to pick. */
 function GenreHint() {
-	const q = useStat<TopGenre[]>("topGenres", { limit: ALL });
+	const q = useStat<TopGenre[]>("topGenres", { limit: ALL_GENRES });
 	const waiting = q.data === undefined && q.status === "loading";
 	if (!q.data?.length && !waiting) return null;
 	return (
 		<p className={`note genre-hint${waiting ? " is-waiting" : ""}`} aria-hidden={waiting}>
-			{t("Pick a genre to see its artists.")}
+			{t("Pick a genre to see its songs and artists.")}
 			{q.data?.[0]?.share === undefined && !waiting && ` ${t("stats.fm gives only the order here, no play counts.")}`}
 		</p>
 	);
@@ -128,7 +127,7 @@ export function GenresView() {
 					{/* Under the drops: how many artists are looked up is known last and would push them down. */}
 					<GenreLookup />
 					<GenreHint />
-					<GenreGrid limit={ALL} />
+					<GenreGrid limit={ALL_GENRES} />
 				</>
 			) : (
 				<Unavailable what={t("genres")} />

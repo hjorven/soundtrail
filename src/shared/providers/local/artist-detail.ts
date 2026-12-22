@@ -65,7 +65,7 @@ export function readArtist(read: ReadAll, name: string): Promise<ArtistPlays> {
 }
 
 /** Every month from one moment to another, so quiet months show as gaps. */
-function monthKeys(from: number, to: number): string[] {
+export function monthKeys(from: number, to: number): string[] {
 	const keys: string[] = [];
 	const last = dateKey(to).slice(0, 7);
 	const d = new Date(from);
@@ -75,6 +75,13 @@ function monthKeys(from: number, to: number): string[] {
 		keys.push(key);
 	}
 }
+
+/**
+ * An export ends somewhere; the months after it are unknown, not quiet. The desktop app records
+ * plays as they happen, so there they were quiet.
+ */
+export const dataEnd = (lastEntryAt: number | undefined, now: number): number | undefined =>
+	IS_WEB && lastEntryAt !== undefined && now - lastEntryAt > DAY ? lastEntryAt : undefined;
 
 export function artistDetailOf(h: ArtistPlays, now = Date.now()): ArtistDetail | null {
 	const { plays } = h;
@@ -123,9 +130,7 @@ export function artistDetailOf(h: ArtistPlays, now = Date.now()): ArtistDetail |
 				image: e.albumArt,
 			});
 	}
-	// An export ends somewhere; the months after it are unknown, not quiet. The desktop app records
-	// plays as they happen, so there they were quiet.
-	const dataUntil = IS_WEB && h.lastEntryAt !== undefined && now - h.lastEntryAt > DAY ? h.lastEntryAt : undefined;
+	const dataUntil = dataEnd(h.lastEntryAt, now);
 	const byCount = (a: { count: number }, b: { count: number }) => b.count - a.count;
 	return {
 		plays: plays.length,

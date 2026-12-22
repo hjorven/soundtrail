@@ -1,23 +1,19 @@
 /** Artists page and grid, and the artists of one genre. */
 import { useRef } from "react";
-import { genreTitle } from "../../../app/format";
 import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
-import { distinctDemoArt } from "../../../shared/providers/demo/demo-art";
-import { periodLabel } from "../../../shared/providers/periods";
 import type { TopArtist } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
 import { Loaded, Shelf } from "../components/basics";
-import { Art, ArtistCard, artistHref, type Move } from "../components/cards";
+import { Art, ArtistCard, artistHref } from "../components/cards";
 import { num } from "../components/format";
-import { hasGenre, useGenreArtists } from "../components/genre-artists";
-import { Icon } from "../components/icons";
 import { GONE_FROM, gone, type Movement, movement } from "../components/moves";
 import { rowKeys } from "../components/row-keys";
 import { CardShapes, StageShapes } from "../components/shapes";
 import { itemKey, tonesFor, useStat } from "../data";
 import { ArtistOrbit, orbitHint } from "../fx/artist-orbit";
-import { Enter, useFlip, useMotion } from "../fx/motion";
+import { useFlip, useMotion } from "../fx/motion";
+import { apart, RankedCards } from "./ranked-artists";
 import {
 	EmptyPeriod,
 	isEmpty,
@@ -31,49 +27,6 @@ import {
 } from "./shared";
 
 const LIMIT = 50;
-
-/** Sample portraits next to each other differ in colour, as `tonesFor` does it for missing pictures. */
-function apart(list: TopArtist[]): TopArtist[] {
-	const images = distinctDemoArt(list.map((a) => a.image));
-	return list.map((a, i) => (images[i] === a.image ? a : { ...a, image: images[i] }));
-}
-
-/** The whole list with a bar under each artist: how close they come to the first. */
-function RankedCards({
-	list,
-	rank,
-	moves,
-	most,
-}: {
-	list: TopArtist[];
-	/** The order the list is in. */
-	rank: RankMode;
-	moves?: Move[];
-	/** Place in the list of the one mark in Mint. */
-	most?: number;
-}) {
-	// Neighbours never share a colour (brand book), so tones are assigned per list.
-	const tones = tonesFor(list.map((a) => a.name));
-	const keys = rowKeys(list);
-	const measure = (a: TopArtist) => (rank === "minutes" ? a.durationMs : a.count) ?? 0;
-	const top = Math.max(...list.map(measure));
-	return (
-		<Enter as="ol" className="grid is-artists" hold={1100}>
-			{apart(list).map((a, i) => (
-				<ArtistCard
-					key={keys[i]}
-					a={a}
-					tone={tones[i]}
-					rank={rank}
-					move={moves?.[i]}
-					most={i === most}
-					// Without counts (stats.fm Free) the rank is all we know: bars step down by position.
-					share={top > 0 ? measure(a) / top : 1 - i / list.length}
-				/>
-			))}
-		</Enter>
-	);
-}
 
 /** What the marks add up to. The name leads to the card with the one Mint mark. */
 function MovesLine({
@@ -244,73 +197,13 @@ function OrbitPanel() {
 	return <ArtistOrbit artists={apart(list)} tones={tonesFor(list.map((a) => a.name))} />;
 }
 
-export function ArtistsView({ genre }: { genre?: string }) {
-	return genre ? <GenreArtists key={genre} genre={genre} /> : <AllArtists />;
-}
-
-function AllArtists() {
+export function ArtistsView() {
 	// The same request as the grid's: with nothing in it there is nothing to rank.
 	const none = useStat<TopArtist[]>("topArtists", { limit: LIMIT }).data?.length === 0;
 	return (
 		<Page title={t("Artists")} aside={!none && <RankSwitch />}>
 			<OrbitPanel />
 			<ArtistGrid limit={LIMIT} />
-		</Page>
-	);
-}
-
-/** Every artist with this genre, ranked among themselves. */
-function GenreArtists({ genre }: { genre: string }) {
-	const { periodId, rank: selected } = useApp();
-	const { q, whole } = useGenreArtists();
-	const rank = useShownKey(q, selected) as RankMode;
-	const flip = useFlip<HTMLDivElement>(q.data);
-	const tagged = hasGenre(genre);
-	const title = genreTitle(genre);
-	const none = !!q.data && !q.data.some(tagged);
-	return (
-		<Page
-			title={title}
-			kicker={`${t("Artists tagged")} · ${periodLabel(periodId)}`}
-			titleIsName
-			aside={!none && <RankSwitch />}
-		>
-			<a className="back-link" href="#/genres">
-				<Icon name="back" size={16} />
-				{t("All genres")}
-			</a>
-			<Loaded
-				q={q}
-				empty={(d) => !d.some(tagged)}
-				emptyText={
-					q.data?.length === 0 ? (
-						<EmptyPeriod />
-					) : whole ? (
-						t("None of your artists in this period are tagged {genre}.", { genre: title })
-					) : (
-						t("None of your top artists in this period are tagged {genre}.", { genre: title })
-					)
-				}
-				skeleton={<CardShapes n={LIMIT} round bar />}
-			>
-				{(d) => {
-					const all = d.filter(tagged);
-					const list = all.slice(0, LIMIT).map((a, i) => ({ ...a, rank: i + 1 }));
-					return (
-						<>
-							{!whole && <p className="note gone-note">{t("From your top {n} artists.", { n: num(d.length) })}</p>}
-							{whole && all.length > LIMIT && (
-								<p className="note gone-note">
-									{t("The first {n} of {total} artists.", { n: LIMIT, total: num(all.length) })}
-								</p>
-							)}
-							<div ref={flip}>
-								<RankedCards list={list} rank={rank} />
-							</div>
-						</>
-					);
-				}}
-			</Loaded>
 		</Page>
 	);
 }
