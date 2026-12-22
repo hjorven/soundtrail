@@ -157,7 +157,10 @@ export function DeleteDone({ n }: { n: number }) {
 	const [left, setLeft] = useState(motion ? n : 0);
 	const box = useRef<HTMLDivElement>(null);
 	// It stands below the button that was pressed, on a phone often off screen.
-	useEffect(() => box.current?.scrollIntoView({ block: "center" }), []);
+	// In braces: newer browsers return a promise here, and React would take it for the cleanup.
+	useEffect(() => {
+		box.current?.nextElementSibling?.scrollIntoView({ block: "nearest" });
+	}, []);
 	useEffect(() => {
 		if (!motion) return setLeft(0);
 		let raf = 0;
