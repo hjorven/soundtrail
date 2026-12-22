@@ -1,0 +1,229 @@
+/* ---------- Listening times: the day as a dial (hour-ring.tsx) ---------- */
+
+.hour-ring {
+	position: relative;
+	width: min(100%, 360px);
+	aspect-ratio: 1;
+	margin: 0 auto;
+	border-radius: 50%;
+	container-type: inline-size;
+	touch-action: pan-y;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+.hr-dial {
+	position: absolute;
+	inset: 0;
+}
+.hr-dial svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+.hr-line {
+	fill: none;
+	stroke: var(--line);
+	stroke-width: 2;
+}
+.hr-dot {
+	fill: var(--bar);
+	transform: scale(var(--size));
+	transform-box: fill-box;
+	transform-origin: center;
+}
+.hr-dot.is-on {
+	fill: var(--accent);
+}
+/* The hand turns around the middle and carries the ring at its end. No width, so its corners never leave the card. */
+.hr-hand {
+	position: absolute;
+	inset: 0 auto 0 50%;
+	width: 0;
+	transform: rotate(var(--turn));
+	pointer-events: none;
+}
+/* 44 px to hold on to; the ring in it stays inside its hour. */
+.hr-grip {
+	position: absolute;
+	top: 10%;
+	left: 0;
+	width: 44px;
+	height: 44px;
+	margin: -22px 0 0 -22px;
+	border-radius: 50%;
+	cursor: grab;
+	pointer-events: auto;
+	touch-action: none;
+}
+.hr-grip::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	box-sizing: border-box;
+	width: 11.8cqi;
+	height: 11.8cqi;
+	border: 1.3cqi solid var(--accent);
+	border-radius: 50%;
+	pointer-events: none;
+	transform: translate(-50%, -50%);
+}
+.hour-ring.is-held,
+.hour-ring.is-held .hr-grip {
+	cursor: grabbing;
+}
+.hr-tick {
+	position: absolute;
+	color: var(--sub);
+	font-size: 0.75rem;
+	line-height: 1;
+	white-space: nowrap;
+	transform: translate(-50%, -50%);
+}
+.hr-tick.is-0 {
+	top: 21.5%;
+	left: 50%;
+}
+.hr-tick.is-12 {
+	top: 78.5%;
+	left: 50%;
+}
+.hr-tick.is-6 {
+	top: 50%;
+	right: 17%;
+	transform: translateY(-50%);
+}
+.hr-tick.is-18 {
+	top: 50%;
+	left: 17%;
+	transform: translateY(-50%);
+}
+.hr-mid {
+	position: absolute;
+	inset: 28%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+}
+.hr-mid strong {
+	font-size: clamp(1.25rem, 10cqi, 2.25rem);
+	font-weight: 800;
+	line-height: 1.1;
+	letter-spacing: -0.02em;
+	white-space: nowrap;
+}
+.hr-mid span {
+	margin-top: 4px;
+	font-size: 0.9375rem;
+	font-weight: 700;
+	line-height: 1.25;
+}
+.hr-mid small {
+	color: var(--sub);
+	font-size: 0.75rem;
+	line-height: 1.25;
+	text-wrap: balance;
+}
+
+/* Beside the dial the seven days share its height. */
+@media (min-width: 720px) {
+	.two-col.has-ring .chart:has(.hbars) {
+		display: flex;
+		flex-direction: column;
+	}
+	.two-col.has-ring .chart:has(.hbars) > .loaded,
+	.two-col.has-ring .chart:has(.hbars) > .loaded > .readout {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+	}
+	.two-col.has-ring .hbars {
+		flex: 1;
+		align-content: space-evenly;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-motion="on"] .hr-hand {
+		transition: transform var(--time-short) var(--ease-glide);
+	}
+	:root[data-motion="on"] .hour-ring.is-held .hr-hand {
+		transition: none;
+	}
+	:root[data-motion="on"] .hr-dot {
+		transition: transform var(--time-mid) var(--ease-glide);
+	}
+	/* Once round the day, an hour at a time, then on to the strongest one. */
+	.fx-wait .hr-dot {
+		transform: scale(0);
+	}
+	.hour-ring:not(.is-touched) .fx-wait .hr-hand {
+		transform: rotate(0deg);
+	}
+	.fx-in .hr-dot {
+		animation: hr-dot 0.3s var(--ease-pop) backwards;
+		animation-delay: calc(var(--i) * 46ms);
+	}
+	.hour-ring:not(.is-touched) .fx-in .hr-dot.is-on {
+		animation:
+			hr-dot 0.3s var(--ease-pop) calc(var(--i) * 46ms) backwards,
+			hr-on 0.15s ease-out 1.5s backwards;
+	}
+	.hour-ring:not(.is-touched) .fx-in .hr-hand {
+		animation: hr-round 1.7s backwards;
+	}
+	.fx-wait + .hr-mid {
+		opacity: 0;
+	}
+	.hour-ring:not(.is-touched) .fx-in + .hr-mid {
+		animation: bar-top 0.2s ease-out 1.45s backwards;
+	}
+}
+@keyframes hr-dot {
+	from {
+		transform: scale(0);
+	}
+}
+@keyframes hr-on {
+	from {
+		fill: var(--bar);
+	}
+}
+@keyframes hr-round {
+	0% {
+		transform: rotate(0deg);
+		animation-timing-function: linear;
+	}
+	65% {
+		transform: rotate(360deg);
+		animation-timing-function: var(--ease-glide);
+	}
+	100% {
+		transform: rotate(var(--land));
+	}
+}
+
+@media (forced-colors: active) {
+	.hr-line,
+	.hr-dot {
+		forced-color-adjust: none;
+	}
+	.hr-line {
+		stroke: GrayText;
+	}
+	.hr-dot {
+		fill: CanvasText;
+	}
+	.hr-dot.is-on {
+		fill: Highlight;
+	}
+	.hr-grip::before {
+		border-color: Highlight;
+	}
+}

@@ -16,11 +16,13 @@ const DATA_START_DAYS = 30;
 const MAX_TRACKS = 10;
 const MAX_ALBUMS = 8;
 
-type ReadAll = (start: number, end: number, onChunk: (rows: PlayEvent[]) => void) => Promise<void>;
+export type ReadAll = (start: number, end: number, onChunk: (rows: PlayEvent[]) => void) => Promise<void>;
 
 export interface ArtistPlays {
 	/** The artist's plays, oldest first. */
 	plays: PlayEvent[];
+	/** How often theirs was skipped. */
+	skips: number;
 	/** Of the whole history, skips included. */
 	firstEntryAt?: number;
 	lastEntryAt?: number;
@@ -28,24 +30,32 @@ export interface ArtistPlays {
 	totalMs: number;
 }
 
-const nameKey = (name: string) => name.trim().toLowerCase();
+export const nameKey = (name: string) => name.trim().toLowerCase();
 const listened = (e: PlayEvent) => Math.max(0, e.playedMs || 0);
 
-/** One pass over the history. Case and spaces around the name don't matter. */
-export async function readArtist(read: ReadAll, name: string): Promise<ArtistPlays> {
-	const want = nameKey(name);
-	const out: ArtistPlays = { plays: [], totalMs: 0 };
+/** One pass over the history, keeping the plays that `isTheirs` picks. */
+export async function readPlays(read: ReadAll, isTheirs: (e: PlayEvent) => boolean): Promise<ArtistPlays> {
+	const out: ArtistPlays = { plays: [], skips: 0, totalMs: 0 };
 	await read(0, Number.MAX_SAFE_INTEGER, (rows) => {
 		for (const e of rows) {
 			out.firstEntryAt = Math.min(out.firstEntryAt ?? e.startedAt, e.startedAt);
 			out.lastEntryAt = Math.max(out.lastEntryAt ?? e.startedAt, e.startedAt);
-			if (!isPlay(e)) continue;
+			if (!isPlay(e)) {
+				if (isTheirs(e)) out.skips++;
+				continue;
+			}
 			out.totalMs += listened(e);
-			if (nameKey(e.artistName) === want) out.plays.push(e);
+			if (isTheirs(e)) out.plays.push(e);
 		}
 	});
 	out.plays.sort((a, b) => a.startedAt - b.startedAt);
 	return out;
+}
+
+/** Case and spaces around the name don't matter. */
+export function readArtist(read: ReadAll, name: string): Promise<ArtistPlays> {
+	const want = nameKey(name);
+	return readPlays(read, (e) => nameKey(e.artistName) === want);
 }
 
 /** Every month from one moment to another, so quiet months show as gaps. */

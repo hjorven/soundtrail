@@ -13,6 +13,7 @@ import { IS_WEB } from "../constants/env";
 import { EVENTS, listen } from "../constants/events";
 import { getJson, HttpError } from "../net/http";
 import { isPlay } from "../providers/local/aggregate";
+import { counted, privateStamp } from "../providers/local/private-plays";
 import { isConnected } from "../providers/registry";
 import { getSetting, onSettingChange } from "../settings/registry";
 import { allArtistRecords, putArtistRecords } from "../storage/artists";
@@ -81,7 +82,7 @@ type Range = { start: number; end: number };
 async function tallyArtists(start: number, end: number): Promise<Map<string, Tally>> {
 	const out = new Map<string, Tally>();
 	await forEachPlayEventChunk(start, end, (rows) => {
-		for (const e of rows) {
+		for (const e of counted(rows)) {
 			if (!isPlay(e)) continue;
 			const seen = out.get(e.artistUri);
 			if (seen) {
@@ -97,7 +98,7 @@ async function tallyArtists(start: number, end: number): Promise<Map<string, Tal
 	return out;
 }
 
-let allTime: { stamp: number; tally: Promise<Map<string, Tally>> } | null = null;
+let allTime: { stamp: string; tally: Promise<Map<string, Tally>> } | null = null;
 // The stamp shows writes from other tabs, but only to the millisecond; writes from this page say so themselves.
 listen(EVENTS.PLAY_RECORDED, () => {
 	allTime = null;
@@ -105,7 +106,7 @@ listen(EVENTS.PLAY_RECORDED, () => {
 
 /** Every artist in the history. Reading all plays takes a moment, so it's kept until the plays change. */
 function allArtists(): Promise<Map<string, Tally>> {
-	const stamp = lastWriteAt();
+	const stamp = `${lastWriteAt()}|${privateStamp()}`;
 	if (allTime?.stamp !== stamp) {
 		const tally = tallyArtists(0, Number.MAX_SAFE_INTEGER);
 		allTime = { stamp, tally };

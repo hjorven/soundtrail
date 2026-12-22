@@ -16,7 +16,8 @@ dialog.sheet {
 	max-width: none;
 	max-height: calc(100dvh - 24px);
 	margin: 0;
-	padding: 0 8px calc(12px + env(safe-area-inset-bottom));
+	padding: 0 max(8px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom))
+		max(8px, env(safe-area-inset-left));
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	scrollbar-width: none;
@@ -35,7 +36,7 @@ dialog.sheet::backdrop {
 html:has(dialog.sheet[open]) {
 	overflow: hidden;
 }
-@media (min-width: 901px) {
+@media (min-width: 601px) and (min-height: 501px), (min-width: 1200px) {
 	html:has(dialog.sheet[open]) .main {
 		overflow: hidden;
 	}

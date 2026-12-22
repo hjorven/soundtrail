@@ -1,0 +1,114 @@
+/* ---------- History as a trail (views/history.tsx) ----------
+ * A line down the left edge through every play: solid while the music went on,
+ * dots where it paused, the Mint ring on the newest play.
+ */
+
+.ht {
+	max-width: 1400px; /* on very wide screens the time stays near its song */
+	--rail: 28px;
+	--pad: 12px; /* of a row, see rows.css and phones-pages.css */
+	--rail-x: 7px; /* middle of the line, so the ring starts at the page's own edge */
+}
+@media (max-width: 560px) {
+	.ht {
+		--pad: 8px;
+	}
+}
+.ht-date {
+	position: relative;
+	padding: 14px 0 10px var(--rail);
+	font-size: 1.0625rem;
+	font-weight: 800;
+	line-height: 1.25;
+}
+.ht-day:first-child .ht-date {
+	padding-top: 0;
+}
+.ht .rows {
+	margin-inline: 0 calc(-1 * var(--pad));
+}
+.ht-play {
+	position: relative;
+	padding-left: calc(var(--rail) - var(--pad));
+}
+.ht-gap {
+	position: relative;
+	padding: 8px 0 8px var(--rail);
+	color: var(--sub);
+	font-size: 0.8125rem;
+	line-height: 1.25;
+}
+.ht-line {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: calc(var(--rail-x) - 2px);
+	border-left: 4px solid var(--bar);
+	pointer-events: none;
+}
+.ht-line.is-dots {
+	border-left-style: dotted;
+}
+.ht-play > .ht-line.is-up {
+	bottom: 50%;
+}
+.ht-play > .ht-line.is-down {
+	top: 50%;
+}
+.ht-dot {
+	position: absolute;
+	top: 50%;
+	left: calc(var(--rail-x) - 5px);
+	width: 10px;
+	height: 10px;
+	margin-top: -5px;
+	border-radius: 50%;
+	background: var(--bar);
+	pointer-events: none;
+}
+.ht-dot.is-now {
+	left: calc(var(--rail-x) - 9px);
+	width: 18px;
+	height: 18px;
+	margin-top: -9px;
+	border: 5px solid var(--accent);
+	background: var(--panel);
+}
+.ht-more {
+	margin: 16px 0 0 var(--rail);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	/* From the past up to now: the line draws, the ring lands on the newest play. */
+	.ht.fx-wait .is-drawn .ht-line {
+		clip-path: inset(100% 0 0 0);
+	}
+	.ht.fx-wait .is-drawn .ht-dot {
+		transform: scale(0);
+	}
+	.ht.fx-in .is-drawn .ht-line {
+		animation: ht-draw var(--step) linear var(--d) backwards;
+	}
+	.ht.fx-in .is-drawn .ht-dot {
+		animation: hr-dot 0.26s var(--ease-pop) var(--d) backwards;
+	}
+	.ht.fx-in .is-drawn .ht-dot.is-now {
+		animation-duration: 0.45s;
+	}
+}
+@keyframes ht-draw {
+	from {
+		clip-path: inset(100% 0 0 0);
+	}
+}
+
+@media (forced-colors: active) {
+	.ht-dot {
+		forced-color-adjust: none;
+		background: CanvasText;
+	}
+	.ht-dot.is-now {
+		border-color: Highlight;
+		background: Canvas;
+	}
+}

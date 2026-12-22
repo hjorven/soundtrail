@@ -23,7 +23,16 @@ import { isPlayableUri, type MonthCount, type Provider, type QueryArgs, supports
 import { getSetting } from "../../shared/settings/registry";
 import { TONES, type Tone } from "../brand";
 
-type PeriodQuery = "topTracks" | "topArtists" | "topAlbums" | "topGenres" | "summary" | "hourly" | "weekday" | "habits";
+type PeriodQuery =
+	| "topTracks"
+	| "topArtists"
+	| "topAlbums"
+	| "topGenres"
+	| "summary"
+	| "hourly"
+	| "weekday"
+	| "habits"
+	| "playDots";
 
 export interface Query<T> extends QueryResult<T> {
 	/** False when the current source can't answer this query at all. */
@@ -101,15 +110,6 @@ export function useRecent<T>(limit: number): Query<T> {
 	);
 }
 
-/**
- * Whole Monday-to-Sunday weeks ending today, so the calendar's last column is
- * the current week. The date is in the key so the grid rolls over at midnight.
- */
-export function calendarDays(weeks = 26): number {
-	const todayIdx = (new Date().getDay() + 6) % 7;
-	return (weeks - 1) * 7 + todayIdx + 1;
-}
-
 export function useDaily<T>(days: number, opts: { end?: number; off?: boolean } = {}): Query<T> {
 	const { provider, source } = useApp();
 	const { end } = opts;
@@ -148,6 +148,21 @@ export function useArtistDetail<T>(name: string): Query<T> {
 		`web:${source}:artist:${name.trim().toLowerCase()}`,
 		fn && name.trim() ? (signal) => fn.call(provider, { name, signal }) as Promise<T> : null,
 		`${source}:artist:${name.trim().toLowerCase()}`,
+	);
+}
+
+/** One song or album, all time (the same sources). */
+export function useDetail<T>(kind: "track" | "album", name: string, artist: string): Query<T | null> {
+	const { provider, source } = useApp();
+	const fn = (kind === "track" ? provider.trackDetail : provider.albumDetail) as
+		| ((a: { name: string; artist: string; signal?: AbortSignal }) => Promise<T | null>)
+		| undefined;
+	const id = `${kind}:${JSON.stringify([name.trim().toLowerCase(), artist.trim().toLowerCase()])}`;
+	return useSourceQuery<T | null>(
+		`${kind}Detail`,
+		`web:${source}:${id}`,
+		fn && name.trim() ? (signal) => fn.call(provider, { name, artist, signal }) : null,
+		`${source}:${id}`,
 	);
 }
 
@@ -219,7 +234,7 @@ export function useLiveRefresh(): void {
 }
 
 /** Image-bearing queries, re-asked when covers come in. */
-const ART_QUERIES = /^web:[^:]+:(topTracks|topArtists|topAlbums|recent|artist):/;
+const ART_QUERIES = /^web:[^:]+:(topTracks|topArtists|topAlbums|recent|artist|track|album):/;
 
 /**
  * Covers looked up in the background (enrichment/art) show up without a

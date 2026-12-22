@@ -48,7 +48,7 @@ export function YearNotice({ fallback = null }: { fallback?: ReactNode }) {
 				{t("Walk your year as a trail, one slide at a time.")}
 			</span>
 			<span className="notice-actions">
-				<a className="btn" href="#/year">
+				<a className="btn-outline" href="#/year">
 					{t("Show my year")}
 				</a>
 				<button type="button" className="icon-btn" aria-label={t("Dismiss")} onClick={close}>

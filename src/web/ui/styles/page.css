@@ -35,6 +35,123 @@
 	font-size: 0.9375rem;
 }
 
+/* Home: the text comes first for screen readers, the picture stands before it. */
+.hero.is-home .hero-art {
+	position: relative;
+	order: -1;
+	overflow: hidden;
+}
+.hero-link {
+	display: contents;
+}
+.hero-name {
+	display: block;
+	text-decoration-thickness: 0.06em;
+	text-underline-offset: 0.12em;
+}
+.hero-name:hover {
+	text-decoration-line: underline;
+}
+.hero-title.is-long {
+	font-size: clamp(1.75rem, 3.6vw, 3rem);
+	letter-spacing: -0.035em;
+	line-height: 1.05;
+}
+.hero-title.is-longest {
+	font-size: clamp(1.375rem, 2.4vw, 2rem);
+	letter-spacing: -0.025em;
+	line-height: 1.1;
+}
+.hero-gone {
+	position: absolute;
+	inset: 0;
+	transform: translateX(-101%);
+}
+/* On a phone the picture stands beside the name, so the first numbers fit on the first screen. */
+@media (max-width: 560px) {
+	.hero.is-home {
+		flex-direction: row;
+		align-items: center;
+		gap: 16px;
+	}
+	.hero.is-home .hero-art {
+		width: 96px;
+		height: 96px;
+	}
+	.hero.is-home .hero-art .art {
+		font-size: 2.25rem;
+	}
+	.hero.is-home .hero-text {
+		flex: 1;
+		padding-bottom: 0;
+	}
+	.hero.is-home .hero-title {
+		font-size: 1.75rem;
+		letter-spacing: -0.035em;
+		line-height: 1.05;
+	}
+	.hero.is-home .hero-title.is-long {
+		font-size: 1.375rem;
+	}
+	.hero.is-home .hero-title.is-longest {
+		font-size: 1.125rem;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	/* Another period, another number one: the old picture leaves, the new one follows. */
+	:root[data-motion="on"] .is-changing .hero-gone {
+		animation: hero-out var(--time-short) var(--ease-glide);
+	}
+	:root[data-motion="on"] .is-changing .hero-art > .art {
+		animation: hero-in var(--time-short) var(--ease-glide);
+	}
+	:root[data-motion="on"] .is-changing .hero-name {
+		animation: hero-rise var(--time-short) var(--ease-glide);
+	}
+}
+@keyframes hero-out {
+	from {
+		transform: none;
+	}
+}
+@keyframes hero-in {
+	from {
+		transform: translateX(101%);
+	}
+}
+@keyframes hero-rise {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+
+/* An account without plays: what to do, in three steps. */
+.empty-account {
+	padding: 20px 24px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+}
+.empty-account h2 {
+	font-size: 1.25rem;
+	font-weight: 800;
+}
+.empty-account ol {
+	display: grid;
+	gap: 20px;
+	margin: 16px 0 0;
+	padding-left: 1.5rem;
+}
+.empty-account li > p {
+	margin-bottom: 8px;
+	max-width: 52ch;
+}
+.empty-account li > .empty-answer {
+	margin: 8px 0 0;
+	min-height: 1.4em;
+	color: var(--sub);
+}
+
 .page-head {
 	display: flex;
 	align-items: flex-end;

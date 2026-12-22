@@ -1,0 +1,81 @@
+/* ---------- home: every play a dot (dots.tsx) ---------- */
+.dots {
+	position: relative;
+	margin-top: 4px;
+	border-radius: var(--mark-r);
+	outline-offset: 6px;
+	cursor: pointer;
+	touch-action: pan-y;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+/* The dots keep their colours on their own ground in contrast themes. */
+.dots canvas {
+	display: block;
+	width: 100%;
+	background: var(--elev);
+	forced-color-adjust: none;
+}
+/* Always two lines tall, so reading a long title moves nothing. */
+.dots-line {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	height: 2.8em;
+	margin-top: 12px;
+	font-size: 0.875rem;
+	font-weight: 600;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+	font-variant-numeric: tabular-nums;
+}
+/* Paper, not Mint: here Mint is the followed artist. */
+.choice.is-segmented.dots-order .choice-options {
+	background: var(--panel);
+}
+.choice.is-segmented.dots-order .choice-opt input:checked + .choice-face {
+	background: var(--text);
+	color: var(--bg);
+}
+.dots-artists {
+	margin-top: 12px;
+}
+.dots-artists .choice-options {
+	flex-wrap: wrap;
+}
+.dots-artists .choice-opt {
+	max-width: min(100%, 16rem);
+}
+.dots-artists .choice-face {
+	display: block;
+	max-width: 100%;
+	overflow: hidden;
+	background: var(--panel);
+	line-height: 32px;
+	text-overflow: ellipsis;
+}
+.dots-artists .choice-face .icon {
+	margin-right: 6px;
+	vertical-align: -3px;
+}
+@media (pointer: coarse) {
+	.dots-artists .choice-face {
+		line-height: 44px;
+	}
+}
+/* As tall as the finished card, so nothing below it moves. */
+.skeleton.dots-skeleton {
+	min-height: 490px;
+	margin-top: 8px;
+}
+/* The three orders stay on one line down to 320 px. */
+@media (max-width: 560px) {
+	.choice.is-segmented.dots-order .choice-face {
+		padding: 0 9px;
+	}
+	.choice.is-segmented.dots-order .choice-opt input:checked + .choice-face {
+		padding-left: 8px;
+	}
+}

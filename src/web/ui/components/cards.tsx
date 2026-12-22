@@ -3,16 +3,16 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { formatShare, genreTitle } from "../../../app/format";
 import { useApp } from "../../../app/state";
 import { forgetArt } from "../../../shared/enrichment/art";
+import { mainArtist } from "../../../shared/enrichment/art-match";
 import { t, tn } from "../../../shared/i18n/i18n";
 import { hash } from "../../../shared/providers/demo/demo-art";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
 import type { Tone } from "../../brand";
-import { itemKey, spotifyHref, toneOf } from "../data";
-import { NEW_TAB, SrOnly } from "./basics";
+import { itemKey, toneOf, useSupports } from "../data";
+import { SrOnly } from "./basics";
 import { duration, num, plays, shortDuration } from "./format";
 import { useHasArtists } from "./genre-artists";
-import { Icon } from "./icons";
 import { initial } from "./initial";
 import { softName } from "./soft-name";
 
@@ -76,15 +76,6 @@ export function Art({ src, name, round, tone }: { src?: string; name: string; ro
 	);
 }
 
-/** Corner marker on cards: "opens elsewhere", instead of a play button the app can't honour. */
-function OpenBadge() {
-	return (
-		<span className="open-badge" aria-hidden="true">
-			<Icon name="external" size={18} />
-		</span>
-	);
-}
-
 /**
  * Cards: the title is the link and stretches over the card (Inclusive
  * Components "cards"), so a screen reader hears the name, not every word on
@@ -106,7 +97,37 @@ export function useMeasure(shown?: RankMode): (x: { count?: number; durationMs?:
 				: null;
 }
 
+/** Links into the app. With `data-fly` on such a link the picture beside it flies into the page (shell/page-change.ts). */
 export const artistHref = (name: string): string => `#/artist?name=${encodeURIComponent(name)}`;
+export const trackHref = (x: { name: string; artistName: string }): string =>
+	`#/track?name=${encodeURIComponent(x.name)}&artist=${encodeURIComponent(x.artistName)}`;
+export const albumHref = (name: string, artistName: string): string =>
+	`#/album?name=${encodeURIComponent(name)}&artist=${encodeURIComponent(artistName)}`;
+
+/**
+ * The artist a song's or album's credit leads to. An export names one artist; elsewhere guests can
+ * be part of the credit. stats.fm joins several with a comma, which can also be part of one name.
+ */
+export function useCredited(credit: string): string | undefined {
+	const { providerId } = useApp();
+	if (providerId === "local" || providerId === "demo") return credit.trim() || undefined;
+	if (providerId === "statsfm" && credit.includes(", ")) return undefined;
+	return mainArtist(credit) || undefined;
+}
+
+/** The artist under a title. A link of its own, above the one that covers the whole card or row. */
+export function ArtistName({ of: name, className = "row-sub" }: { of: string; className?: string }) {
+	const artist = useCredited(name);
+	return artist ? (
+		<a className={`${className} name-link`} href={artistHref(artist)} title={name}>
+			{name}
+		</a>
+	) : (
+		<span className={className} title={name}>
+			{name}
+		</span>
+	);
+}
 
 export function ArtistCard({
 	a,
@@ -144,7 +165,7 @@ export function ArtistCard({
 				<a
 					className="card-link"
 					href={artistHref(a.name)}
-					onClick={nameArtForFlight}
+					data-fly=""
 					// Spoken without the places where it may break.
 					aria-label={name === a.name ? undefined : a.name}
 				>
@@ -160,22 +181,6 @@ export function ArtistCard({
 			{share !== undefined && <RowBar share={share} rank={a.rank} plain />}
 		</li>
 	);
-}
-
-/**
- * The portrait flies from the card to the artist page (View Transitions):
- * only the clicked card gets the shared name, and only for a plain click,
- * so a link opened in a new tab leaves no name behind.
- */
-let flying: HTMLElement | null = null;
-function nameArtForFlight(e: React.MouseEvent<HTMLAnchorElement>): void {
-	if (flying) flying.style.viewTransitionName = "";
-	flying = null;
-	if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-	const art = e.currentTarget.closest(".card")?.querySelector<HTMLElement>(".card-art");
-	if (!art) return;
-	art.style.viewTransitionName = "artist-art";
-	flying = art;
 }
 
 /**
@@ -221,19 +226,12 @@ export function AlbumCard({
 			<span className="card-art">
 				<Art src={a.image} name={a.name} tone={tone} />
 				<MoveMark move={move} />
-				<OpenBadge />
 			</span>
 			<span className="card-title">
 				<span className="card-rank" aria-hidden="true">
 					{a.rank}
 				</span>
-				<a
-					className="card-link"
-					href={spotifyHref(a.uri, `${a.name} ${a.artistName}`)}
-					target="_blank"
-					rel="noreferrer noopener"
-					title={a.name}
-				>
+				<a className="card-link" href={albumHref(a.name, a.artistName)} data-fly="" title={a.name}>
 					{cut ? (
 						<>
 							<span aria-hidden="true">{title}</span>
@@ -242,12 +240,11 @@ export function AlbumCard({
 					) : (
 						title
 					)}
-					<SrOnly>{NEW_TAB}</SrOnly>
 				</a>
 			</span>
 			{/* The artist gives way first, so the count is never the part that is cut. */}
 			<span className="card-sub is-split">
-				<span className="card-sub-name">{a.artistName}</span>
+				<ArtistName of={a.artistName} className="card-sub-name" />
 				{measure && <span className="card-sub-count">{` · ${measure}`}</span>}
 			</span>
 		</li>
@@ -368,6 +365,8 @@ export function TrackRow({
 	tone?: Tone;
 	move?: Move;
 }) {
+	const albums = useSupports("topAlbums");
+	const artist = useCredited(track.artistName) ?? track.artistName;
 	return (
 		<li className="row" style={{ gridTemplateColumns: gridFor(cols) }} data-key={itemKey(track)}>
 			<span className="row-rank">
@@ -376,25 +375,22 @@ export function TrackRow({
 			</span>
 			<Art src={track.image} name={track.name} tone={tone} />
 			<span className="row-main">
-				<a
-					className="row-title row-link"
-					href={spotifyHref(track.uri, `${track.name} ${track.artistName}`)}
-					target="_blank"
-					rel="noreferrer noopener"
-					title={track.name}
-				>
+				<a className="row-title row-link" href={trackHref(track)} data-fly="" title={track.name}>
 					{track.name}
-					<SrOnly>{NEW_TAB}</SrOnly>
 				</a>
-				<span className="row-sub" title={track.artistName}>
-					{track.artistName}
-				</span>
+				<ArtistName of={track.artistName} />
 				<RowBar share={share} rank={track.rank} />
 			</span>
 			{cols.album && (
 				<span className="row-cell is-text" title={track.albumName}>
 					<SrOnly>{t("Album: ")}</SrOnly>
-					{track.albumName ?? ""}
+					{track.albumName && albums ? (
+						<a className="name-link" href={albumHref(track.albumName, artist)}>
+							{track.albumName}
+						</a>
+					) : (
+						track.albumName
+					)}
 				</span>
 			)}
 			{cols.plays && (
