@@ -70,7 +70,7 @@ export const DE: Record<string, string> = {
 	"Backup (JSON)": "Backup (JSON)",
 	"Bars play a soft plucked note when you point at them. Taller bars sound higher.":
 		"Balken spielen einen leisen gezupften Ton, wenn du auf sie zeigst. Höhere Balken klingen höher.",
-	"Based on your most recent scrobbles only.": "Nur aus deinen neuesten Scrobbles.",
+	"Based on your most recent plays only.": "Nur aus deinen neuesten Plays.",
 	"Biggest day": "Stärkster Tag",
 	"Biggest week: {date}": "Stärkste Woche: {date}",
 	"Bring in older Spotify or Last.fm history": "Älteren Spotify- oder Last.fm-Verlauf holen",
@@ -235,7 +235,10 @@ export const DE: Record<string, string> = {
 	"Last.fm didn't accept the API key. Since 1 December, keys only work if the account that owns them has Last.fm Pro.":
 		"Last.fm hat den API-Key nicht angenommen. Seit dem 1. Dezember funktionieren Keys nur, wenn das Konto dazu Last.fm Pro hat.",
 	"Last.fm doesn't know that user": "Last.fm kennt diesen Namen nicht",
-	"Last.fm error {code}": "Last.fm-Fehler {code}",
+	"Last.fm isn't answering properly right now. Try again later.":
+		"Last.fm antwortet gerade nicht richtig. Versuch es später nochmal.",
+	"This Last.fm profile hides its recent listening. Turn that off in your Last.fm privacy settings.":
+		"Dieses Last.fm-Profil verbirgt, was zuletzt lief. Schalte das in deinen Last.fm-Einstellungen zur Privatsphäre aus.",
 	"Last.fm isn't connected": "Last.fm ist nicht verbunden",
 	"Latest first": "Neueste zuerst",
 	Less: "Weniger",
@@ -248,6 +251,8 @@ export const DE: Record<string, string> = {
 		"ListenBrainz ist gerade ausgelastet. Versuch es in einer Minute nochmal.",
 	"ListenBrainz isn't answering properly right now. Try again later.":
 		"ListenBrainz antwortet gerade nicht richtig. Versuch es später nochmal.",
+	"ListenBrainz is still counting your plays for this period. Shorter periods already work.":
+		"ListenBrainz zählt deine Plays für diesen Zeitraum noch. Kürzere Zeiträume klappen schon.",
 	"ListenBrainz isn't connected": "ListenBrainz ist nicht verbunden",
 	"ListenBrainz refused access": "ListenBrainz hat den Zugriff verweigert",
 	"ListenBrainz sent something unreadable": "ListenBrainz hat etwas Unlesbares geschickt",
@@ -255,6 +260,10 @@ export const DE: Record<string, string> = {
 	Listened: "Hörzeit",
 	"Listening time": "Hörzeit",
 	"Listening times": "Hörzeiten",
+	"Loading your plays, back to {date} so far": "Deine Plays laden, bisher zurück bis {date}",
+	"Only your newest {n} plays, back to {date}.": "Nur deine neuesten {n} Plays, zurück bis {date}.",
+	"Only your newest {n} of {total} plays, back to {date}.":
+		"Nur deine neuesten {n} von {total} Plays, zurück bis {date}.",
 	Loading: "Wird geladen",
 	"Loading…": "Wird geladen…",
 	"Loading your stats": "Deine Stats werden geladen",
@@ -513,7 +522,7 @@ export const DE: Record<string, string> = {
 		"Die letzten 26 Wochen. {period} reicht weiter zurück, darum sind alle in Mint.",
 	"The networks you used most": "Deine meistgenutzten Netze",
 	"The newer kind (IPv6)": "Die neuere Art (IPv6)",
-	"The oldest {n} days aren't loaded from Last.fm.": "Die ältesten {n} Tage sind nicht von Last.fm geladen.",
+	"The oldest {n} days aren't loaded.": "Die ältesten {n} Tage sind nicht geladen.",
 	"The ones you kept coming back to": "Zu denen du immer wieder zurückkamst",
 	"The server took too long to answer.": "Der Server hat zu lange gebraucht.",
 	"The session ended": "Die Sitzung endete",
