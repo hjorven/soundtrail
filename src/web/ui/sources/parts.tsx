@@ -9,7 +9,8 @@ import { SrOnly } from "../components/basics";
  * [Cancel]" in place. Focus goes to Cancel (the safe choice), Escape
  * cancels, and focus returns to the button that started it. Once it's done
  * that button may be gone or switched off, so the card's heading takes over.
- * `first` is a safe step offered next to the question (a backup).
+ * `first` is a safe step offered next to the question (a backup); while it runs, `wait` keeps the
+ * action off.
  */
 export function ConfirmButton({
 	label,
@@ -17,12 +18,14 @@ export function ConfirmButton({
 	onConfirm,
 	disabled,
 	first,
+	wait,
 }: {
 	label: string;
 	confirm: string;
 	onConfirm: () => void | Promise<void>;
 	disabled?: boolean;
 	first?: ReactNode;
+	wait?: boolean;
 }) {
 	const [asking, setAsking] = useState(false);
 	const start = useRef<HTMLButtonElement>(null);
@@ -66,6 +69,7 @@ export function ConfirmButton({
 			<button
 				type="button"
 				className="btn-danger is-small"
+				disabled={wait}
 				onClick={async (e) => {
 					const card = e.currentTarget.closest("section");
 					setAsking(false);

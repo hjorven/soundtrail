@@ -811,6 +811,10 @@ function Journeys({
 	);
 }
 
+/** "12 addresses", or "up to 12 addresses" where a backup's can't be told from this browser's. */
+const addressCount = (n: number, atMost?: boolean): string =>
+	atMost ? tn(n, "up to {n} address", "up to {n} addresses", num(n)) : tn(n, "{n} address", "{n} addresses", num(n));
+
 function Addresses({ trail }: { trail: DataTrail }) {
 	const ip = trail.ips;
 	if (ip.distinct === 0) return null;
@@ -818,11 +822,15 @@ function Addresses({ trail }: { trail: DataTrail }) {
 		<ChartFigure
 			level={2}
 			title={t("IP addresses")}
-			summary={tn(ip.distinct, "{n} address", "{n} different addresses", num(ip.distinct))}
+			summary={
+				ip.atMost
+					? addressCount(ip.distinct, true)
+					: tn(ip.distinct, "{n} address", "{n} different addresses", num(ip.distinct))
+			}
 			head={[t("Network"), t("Plays")]}
 			rows={ip.networks.map((n) => [
 				maskIp(n.prefix, n.v6),
-				`${num(n.plays)} · ${tn(n.addresses, "{n} address", "{n} addresses", num(n.addresses))} · ${months(n.first, n.last)}`,
+				`${num(n.plays)} · ${addressCount(n.addresses, n.atMost)} · ${months(n.first, n.last)}`,
 			])}
 		>
 			{/* The chart with its facts beside it, as on the calendar. */}
@@ -835,10 +843,17 @@ function Addresses({ trail }: { trail: DataTrail }) {
 							label: maskIp(n.prefix, n.v6),
 							value: n.plays,
 							text: num(n.plays),
-							tip: `${maskIp(n.prefix, n.v6)}: ${plays(n.plays)}, ${tn(n.addresses, "{n} address", "{n} addresses", num(n.addresses))}, ${months(n.first, n.last)}`,
+							tip: `${maskIp(n.prefix, n.v6)}: ${plays(n.plays)}, ${addressCount(n.addresses, n.atMost)}, ${months(n.first, n.last)}`,
 						}))}
 					/>
 					<MoreInTable n={ip.networks.length - 8} />
+					{ip.atMost && (
+						<p className="note">
+							{t(
+								"Some addresses come from a backup, where they can't be compared with newer ones. Import the whole zip from Spotify once more for the exact number.",
+							)}
+						</p>
+					)}
 					<p className="note">
 						{t(
 							"An IP address tells a service which provider you are with and roughly where you are. The network you used most is probably home. Soundtrail never looks an address up.",
@@ -1320,7 +1335,7 @@ export function DataTrailView() {
 							{trail.ips.distinct > 0 && (
 								<Tile
 									label={t("IP addresses")}
-									value={num(trail.ips.distinct)}
+									value={trail.ips.atMost ? t("up to {n}", { n: num(trail.ips.distinct) }) : num(trail.ips.distinct)}
 									sub={tn(trail.ips.changes, "changed {n} time", "changed {n} times", num(trail.ips.changes))}
 								/>
 							)}

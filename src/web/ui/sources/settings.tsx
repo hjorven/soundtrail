@@ -1,9 +1,9 @@
 /** Settings page: options and your data. */
 import { useEffect, useState } from "react";
 import { t, tn } from "../../../shared/i18n/i18n";
-import { buildCsvExport, buildJsonExport, saveFile } from "../../../shared/io/export";
 import type { TrailInBackup } from "../../../shared/storage/data-trail";
-import { SrOnly } from "../components/basics";
+import { type BackupKind, saveBackup, useBackupState } from "../backup";
+import { Busy, SrOnly } from "../components/basics";
 import { num } from "../components/format";
 import { errorText } from "../data";
 import { useImportState } from "../import-store";
@@ -15,16 +15,29 @@ import { usePlayCount } from "./play-count";
 import { DeleteDone, type Stored, StoredFacts, useStored } from "./stored";
 import { deleteImport, resetAll } from "./upkeep";
 
-/** Offered next to the question: what is deleted can't be brought back without it. */
+/**
+ * Offered next to the question: what is deleted can't be brought back without it. The button keeps
+ * the focus while it works, so Escape still closes the question.
+ */
 function BackupFirst({ save }: { save: () => Promise<boolean> }) {
 	const [done, setDone] = useState(false);
+	const making = useBackupState() !== null;
 	return (
 		<>
-			<button type="button" className="btn-outline is-small" onClick={async () => setDone(await save())}>
-				{t("Back up first")}
+			<button
+				type="button"
+				className="btn-outline is-small"
+				aria-disabled={making}
+				onClick={async () => {
+					if (making) return;
+					setDone(false);
+					setDone(await save());
+				}}
+			>
+				{making ? <Busy text={t("Making the backup")} /> : t("Back up first")}
 			</button>
-			<span className={done ? "confirm-note" : "sr-only"} role="status">
-				{done && t("The backup is in your downloads.")}
+			<span className={making || done ? "confirm-note" : "sr-only"} role="status">
+				{making ? t("You can delete once the backup is done.") : done && t("The backup is in your downloads.")}
 			</span>
 		</>
 	);
@@ -60,7 +73,7 @@ function DataCard({
 	const { busy: importing } = useImportState();
 	const entries = plays + skips;
 	const trail = stored?.trail ?? "none";
-	const date = new Date().toISOString().slice(0, 10);
+	const making = useBackupState();
 	const attempt = async (run: () => Promise<unknown>): Promise<boolean> => {
 		setMsg(undefined);
 		try {
@@ -71,11 +84,14 @@ function DataCard({
 			return false;
 		}
 	};
-	const backup = () =>
-		attempt(async () =>
-			saveFile(JSON.stringify(await buildJsonExport()), `soundtrail-backup-${date}.json`, "application/json"),
-		);
-	const first = entries > 0 && <BackupFirst save={backup} />;
+	const backup = async (kind: BackupKind) => {
+		let saved = false;
+		await attempt(async () => {
+			saved = await saveBackup(kind);
+		});
+		return saved;
+	};
+	const first = entries > 0 && <BackupFirst save={() => backup("json")} />;
 	const span = stored?.span;
 	const question =
 		plays > 0 && span
@@ -97,19 +113,24 @@ function DataCard({
 					{entries > 0 ? backupText(trail) : t("Download your imported plays.")}
 				</span>
 				<span className="button-row">
-					<button type="button" className="btn-outline is-small" disabled={!entries} onClick={backup}>
-						{t("Backup (JSON)")}
-					</button>
-					<button
-						type="button"
-						className="btn-outline is-small"
-						disabled={!entries}
-						onClick={() =>
-							attempt(async () => saveFile(await buildCsvExport(), `soundtrail-plays-${date}.csv`, "text/csv"))
-						}
-					>
-						{t("Spreadsheet (CSV)")}
-					</button>
+					{(["json", "csv"] as const).map((kind) => (
+						<button
+							key={kind}
+							type="button"
+							className="btn-outline is-small"
+							disabled={!entries}
+							aria-disabled={making !== null}
+							onClick={() => making === null && backup(kind)}
+						>
+							{making === kind ? (
+								<Busy text={t("Making the file")} />
+							) : kind === "json" ? (
+								t("Backup (JSON)")
+							) : (
+								t("Spreadsheet (CSV)")
+							)}
+						</button>
+					))}
 				</span>
 			</div>
 			<div className="danger-zone">
@@ -126,6 +147,7 @@ function DataCard({
 						label={t("Delete")}
 						confirm={question}
 						first={first}
+						wait={making !== null}
 						disabled={!entries && trail === "none" && !importing}
 						onConfirm={async () => {
 							if (!(await attempt(deleteImport))) return;
@@ -145,6 +167,7 @@ function DataCard({
 						label={t("Reset")}
 						confirm={t("Delete all plays, accounts and settings in this browser?")}
 						first={first}
+						wait={making !== null}
 						onConfirm={async () => {
 							await attempt(resetAll);
 						}}

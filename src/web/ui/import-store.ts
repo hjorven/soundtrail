@@ -19,6 +19,7 @@ import { isDemoOn, setDemo } from "../../shared/providers/demo/demo-provider";
 import { markPrivatePlays } from "../../shared/providers/local/private-plays";
 import { activeProviderId, isConnected } from "../../shared/providers/registry";
 import { getSetting, setSetting } from "../../shared/settings/registry";
+import { afterBackup } from "./backup";
 import { num } from "./components/format";
 import { refreshAll } from "./data";
 import { importErrorText, StopRequest } from "./import-errors";
@@ -203,9 +204,10 @@ export function stopImport(): void {
 
 /**
  * Stops a running import, in whichever tab, and runs `fn` once nothing is being written any
- * more: for deleting the plays. No import starts until `fn` is done.
+ * more: for deleting the plays. A backup under way is finished first. No import starts until `fn` is done.
  */
-export async function withoutImport(fn: () => Promise<void>): Promise<void> {
+export async function withoutImport(work: () => Promise<void>): Promise<void> {
+	const fn = () => afterBackup(work);
 	running?.abort(new StopRequest("delete"));
 	const others = channel();
 	others?.postMessage("stop");

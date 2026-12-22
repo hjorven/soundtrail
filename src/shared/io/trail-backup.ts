@@ -9,6 +9,9 @@ import { MAX_ENTRIES } from "./formats";
 /** Marks an address that is a code already, so storage doesn't make a code of the code. */
 export const CODE = "code:";
 
+/** The key of codes in a backup from before keys had names. */
+const UNNAMED = "backup";
+
 const COLUMNS = ["item", "platform", "country", "address", "start", "end", "shape", "flags"] as const;
 
 export function writeTrail(l: TrailLedger): Record<string, unknown> {
@@ -54,6 +57,8 @@ export function readTrail(v: unknown): TrailLedger | null {
 				id: `${CODE}${text(a.id, 64) || i}`,
 				prefix: PREFIX.test(prefix) ? prefix : "",
 				v6: a.v6 === true,
+				// Never without a name: these codes are not this browser's own.
+				key: text(a.key, 40) || UNNAMED,
 			};
 		}),
 		reasons: texts(o.reasons, 40, /^[a-z0-9][a-z0-9_-]*$/),

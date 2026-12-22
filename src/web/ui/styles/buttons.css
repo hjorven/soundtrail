@@ -56,6 +56,12 @@
 	color: var(--bar);
 	cursor: not-allowed;
 }
+/* At work: it keeps the focus, so it is not switched off. */
+.btn-outline[aria-disabled="true"] {
+	border-color: var(--bar);
+	color: var(--sub);
+	cursor: progress;
+}
 .link {
 	padding: 0;
 	border: 0;

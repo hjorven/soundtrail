@@ -28,29 +28,37 @@ async function codeKey(): Promise<CryptoKey> {
 	return key;
 }
 
+const text = new TextEncoder();
+async function codeOf(key: CryptoKey, value: string): Promise<string> {
+	const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, text.encode(value)));
+	return btoa(String.fromCharCode(...mac.subarray(0, 12)));
+}
+
 /**
  * Puts a code in place of every whole address: the same address gives the
  * same code, so the next file's addresses can be compared with this one's.
- * Where the browser can't do that, each import gets codes of its own and an
- * address found in two imports counts twice. Whole addresses are never kept.
+ * Where the browser can't do that, each import gets codes of its own. Whole
+ * addresses are never kept. `own` names the key: a code too, which says nothing
+ * about the key itself. Codes from a backup keep the name of theirs; the
+ * collector finds out which of them mean an address of this browser.
  */
-async function withCodes(ledger: TrailLedger): Promise<TrailLedger> {
+async function withCodes(ledger: TrailLedger): Promise<{ added: TrailLedger; own: string }> {
 	const key = await codeKey().catch(() => null);
-	const own = `${Date.now()}-${Math.random()}`;
-	const text = new TextEncoder();
+	const once = `${Date.now()}-${Math.random()}`;
+	const own = key ? await codeOf(key, "name of this key") : once;
 	const code = async (id: string, i: number) => {
 		// From a backup: a code already.
 		if (id.startsWith(CODE)) return id.slice(CODE.length);
-		if (!key) return `${own}-${i}`;
-		const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, text.encode(id)));
-		return btoa(String.fromCharCode(...mac.subarray(0, 12)));
+		return key ? codeOf(key, id) : `${once}-${i}`;
 	};
 	const addresses: TrailLedger["addresses"] = [];
 	for (let i = 0; i < ledger.addresses.length; i += 500) {
 		const part = ledger.addresses.slice(i, i + 500);
-		addresses.push(...(await Promise.all(part.map(async (a, n) => ({ ...a, id: await code(a.id, i + n) })))));
+		addresses.push(
+			...(await Promise.all(part.map(async (a, n) => ({ ...a, id: await code(a.id, i + n), key: a.key ?? own })))),
+		);
 	}
-	return { ...ledger, addresses };
+	return { added: { ...ledger, addresses }, own };
 }
 
 /** Days with plays, by country, in UTC: how trails saved before the ledger counted them. */
@@ -85,9 +93,9 @@ export function saveDataTrail(entries: TrailLedger): Promise<boolean> {
 
 async function merge(entries: TrailLedger): Promise<boolean> {
 	const old = await loadDataTrail();
-	const added = await withCodes(entries);
+	const { added, own } = await withCodes(entries);
 	const kept = await v3Get<unknown>("meta", LEDGER).catch(() => undefined);
-	const all = new DataTrailCollector();
+	const all = new DataTrailCollector(own);
 	const pause = pacer();
 	for (const part of isTrailLedger(kept) ? [kept, added] : [added])
 		for (let i = 0; i < part.ts.length; i += 1000) {
