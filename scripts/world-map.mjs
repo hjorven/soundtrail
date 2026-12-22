@@ -16,8 +16,12 @@
  *   the whole world is a small file and still sharp when the map frames
  *   one region.
  * - Spotify writes conn_country as ISO 3166-1 alpha-2, so that is the key.
- *   Countries too small to see (Monaco, Singapore, Malta) are flagged; the
- *   map draws a dot at their label point that you can point at.
+ *   Which countries are too small to see depends on the frame, so the map
+ *   decides that (map-camera.ts), from the box written here.
+ * - Natural Earth files overseas parts with their country (Réunion with
+ *   France, Bonaire with the Netherlands), but they have codes of their
+ *   own, so they are cut out and stand under those codes (PARTS). A place
+ *   the file leaves out (Gibraltar) is a point without a shape (POINTS).
  */
 import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -30,11 +34,27 @@ const TOLERANCE = 0.15;
 const GRID = 0.1;
 /** Parts smaller than this (square degrees) are dropped, unless they are a country's largest. */
 const MIN_PART = 0.08;
-/** A country whose main part is narrower than this (degrees) gets a dot. */
-const DOT_BELOW = 0.8;
 
 // Natural Earth leaves these without a code; Spotify would report the country they belong to.
 const FIX = { Somaliland: "SO", "Northern Cyprus": "CY", "Siachen Glacier": "" };
+
+/** Parts with an ISO code of their own: [code, the country the file puts them in, west, south, east, north]. */
+const PARTS = [
+	["GF", "FR", -55, 2, -51, 6],
+	["GP", "FR", -62, 15.8, -61, 16.6],
+	["MQ", "FR", -61.3, 14.3, -60.7, 15],
+	["RE", "FR", 55, -21.5, 56, -20.8],
+	["YT", "FR", 45, -13.1, 45.4, -12.6],
+	["SJ", "NO", 10, 74, 34, 81],
+	["BQ", "NL", -69, 12, -62.9, 17.7],
+	["CX", "AU", 105, -11, 106, -10],
+	["CC", "AU", 96, -13, 97, -11],
+];
+/** Places the file doesn't have at all: [code, longitude, latitude]. */
+const POINTS = [
+	["GI", -5.35, 36.14],
+	["TK", -171.8, -9.2],
+];
 
 const RAD = Math.PI / 180;
 const millerY = (lat) => (1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * lat * RAD))) / RAD;
@@ -107,17 +127,33 @@ function inside(ring, x, y) {
 	return hit;
 }
 
+/** The box around a ring: [x0, y0, x1, y1]. */
+function boxOf(ring) {
+	const xs = ring.map((pt) => pt[0]);
+	const ys = ring.map((pt) => pt[1]);
+	return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+/** The code a polygon belongs to: its country's, or its own where it is one of PARTS. */
+function codeOf(rings, country) {
+	const [w, s, e, n] = boxOf(rings[0]);
+	const part = PARTS.find((p) => p[1] === country && w >= p[2] && s >= p[3] && e <= p[4] && n <= p[5]);
+	return part ? part[0] : country;
+}
+
 /** Per code: polygons (projected), the main part's box, the label point. */
 const countries = new Map();
+const cut = new Map(PARTS.map(([code]) => [code, []]));
 for (const f of geo.features) {
 	const p = f.properties;
 	// ISO_A2_EH: "TW" where ISO_A2 says "CN-TW", "FR" and "NO" where it says -99.
 	const code = /^[A-Z]{2}$/.test(p.ISO_A2_EH) ? p.ISO_A2_EH : FIX[p.ADMIN];
 	if (code === undefined) throw new Error(`no code for ${p.ADMIN}`);
 	if (!code || code === "AQ") continue;
-	const polys = (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).map((rings) =>
-		rings.map((r) => r.map(project)),
-	);
+	const polys = [];
+	for (const rings of f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates)
+		(cut.get(codeOf(rings, code)) ?? polys).push(rings.map((r) => r.map(project)));
+	if (polys.length === 0) continue;
 	const total = polys.reduce((n, rings) => n + area(rings[0]), 0);
 	const label = project([p.LABEL_X, p.LABEL_Y]);
 	const c = countries.get(code) ?? { polys: [], total: 0 };
@@ -129,11 +165,19 @@ for (const f of geo.features) {
 		const main =
 			polys.find((rings) => inside(rings[0], label[0], label[1])) ??
 			polys.reduce((a, b) => (area(b[0]) > area(a[0]) ? b : a));
-		const xs = main[0].map((pt) => pt[0]);
-		const ys = main[0].map((pt) => pt[1]);
-		c.box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+		c.box = boxOf(main[0]);
 	}
 	countries.set(code, c);
+}
+for (const [code, polys] of cut) {
+	if (polys.length === 0) throw new Error(`no part found for ${code}`);
+	const main = polys.reduce((a, b) => (area(b[0]) > area(a[0]) ? b : a));
+	const box = boxOf(main[0]);
+	countries.set(code, { polys, box, label: [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] });
+}
+for (const [code, lon, lat] of POINTS) {
+	const label = project([lon, lat]);
+	countries.set(code, { polys: [], box: [...label, ...label], label });
 }
 
 const q = (v) => Math.round(v / GRID);
@@ -163,9 +207,8 @@ const r1 = (v) => Math.round(v * 10) / 10;
 const lines = codes.map((code) => {
 	const c = countries.get(code);
 	const [x0, y0, x1, y1] = c.box;
-	const dot = Math.max(x1 - x0, y1 - y0) < DOT_BELOW ? 1 : 0;
 	const nums = [c.label[0], c.label[1], x0, y0, x1, y1].map(r1).join(", ");
-	return `\t${code}: [\n\t\t${JSON.stringify(pathOf(c.polys))},\n\t\t${nums.replace(/, /g, ",\n\t\t")},\n\t\t${dot},\n\t],`;
+	return `\t${code}: [\n\t\t${JSON.stringify(pathOf(c.polys))},\n\t\t${nums.replace(/, /g, ",\n\t\t")},\n\t],`;
 });
 
 const out = `/**
@@ -177,11 +220,10 @@ const out = `/**
 export const MAP_WIDTH = 360;
 export const MAP_HEIGHT = ${r1(HEIGHT)};
 /**
- * Per ISO 3166-1 alpha-2 code: path, label point x and y, the main part's
- * box (x0, y0, x1, y1), and 1 where the country is too small to see and
- * gets a dot at its label point.
+ * Per ISO 3166-1 alpha-2 code: path (empty for a place without a shape),
+ * label point x and y, and the main part's box (x0, y0, x1, y1).
  */
-export const COUNTRIES: Readonly<Record<string, readonly [string, number, number, number, number, number, number, number]>> =
+export const COUNTRIES: Readonly<Record<string, readonly [string, number, number, number, number, number, number]>> =
 	{
 ${lines.join("\n")}
 	};
