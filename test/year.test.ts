@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dateKey } from "../src/shared/providers/periods";
+import { importFile } from "../src/shared/io/import";
+import { localProvider } from "../src/shared/providers/local/local-provider";
+import { dateKey, periodWindow } from "../src/shared/providers/periods";
 import type { DayCount } from "../src/shared/providers/types";
+import { clearPlayEvents } from "../src/shared/storage/play-events";
 import { daysIn, daysSince, openingYear, yearDays, yearMonths, yearsWithPlays } from "../src/web/ui/year-core";
+import { at, entry, file } from "./helpers";
 
 const day = (date: string, count: number, unknown = false): DayCount => ({
 	date,
@@ -69,4 +73,27 @@ test("your year: a month with a day that wasn't loaded has no number", () => {
 		).slice(0, 3),
 		[7, undefined, 0],
 	);
+});
+
+test("your year: days after the end of an export don't count as days without music", () => {
+	const days = [day("2026-12-03", 1), day("2026-12-04", 2), day("2026-12-05", 0)];
+	assert.equal(yearDays(days, 2026, at(2026, 12, 4, 18)).days.length, 2);
+	assert.equal(yearDays(days, 2026).days.length, 3);
+});
+
+test("your year: an old export says when it begins, so its years can be offered", async () => {
+	await clearPlayEvents();
+	const first = at(2019, 3, 1, 12);
+	await importFile(
+		file("Streaming_History_Audio_0.json", [
+			entry(first, "One"),
+			entry(at(2021, 12, 30, 12), "Two"),
+		]) as unknown as File,
+	);
+	const args = { rank: "streams" as const, limit: 5 };
+	const all = await localProvider.summary?.({ ...args, window: periodWindow("all-time") });
+	assert.equal(all?.firstPlayAt, first);
+	const days = await localProvider.daily?.({ days: daysSince(2019) });
+	assert.deepEqual(yearsWithPlays(days ?? []), [2021, 2019]);
+	await clearPlayEvents();
 });

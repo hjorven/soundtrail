@@ -1,4 +1,5 @@
 /** The calendar arithmetic behind "Your year", kept apart from the page so it can be tested. */
+import { dateKey } from "../../shared/providers/periods";
 import type { DayCount, MonthCount } from "../../shared/providers/types";
 
 /**
@@ -39,8 +40,10 @@ export interface YearDays {
 	complete: boolean;
 }
 
-export function yearDays(all: DayCount[], year: number): YearDays {
-	const inYear = all.filter((d) => d.date.startsWith(`${year}-`));
+/** `dataUntil` (ms): an export that ends earlier says nothing about the days after it, so they don't count. */
+export function yearDays(all: DayCount[], year: number, dataUntil?: number): YearDays {
+	const lastDay = dataUntil === undefined ? "9999" : dateKey(dataUntil);
+	const inYear = all.filter((d) => d.date.startsWith(`${year}-`) && d.date <= lastDay);
 	const months: (number | undefined)[] = Array(12).fill(0);
 	const unknown = new Set<number>();
 	for (const d of inYear) {

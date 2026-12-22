@@ -204,14 +204,8 @@ export function YearView() {
 	const allTime = useStat<Summary>("summary", { window: allTimeWin, off: !pastOk });
 	const lastWin = useMemo<PeriodWindow>(() => yearWindow(thisYear - 1), [thisYear]);
 	const lastSummary = useStat<Summary>("summary", { window: lastWin, off: !pastOk || ownHistory });
-	const firstYear = useMemo(() => {
-		const s = allTime.data;
-		if (s?.firstPlayAt !== undefined) return new Date(s.firstPlayAt).getFullYear();
-		if (!s || !ownHistory) return thisYear;
-		const now = new Date();
-		return new Date(now.getFullYear(), now.getMonth(), now.getDate() - (s.windowDays - 1)).getFullYear();
-	}, [allTime.data, ownHistory, thisYear]);
-
+	const firstPlayAt = allTime.data?.firstPlayAt;
+	const firstYear = firstPlayAt === undefined ? thisYear : new Date(firstPlayAt).getFullYear();
 	const history = useDaily<DayCount[]>(daysSince(firstYear), { off: !ownHistory || !answered(allTime) });
 
 	const [picked, setPicked] = useState<number | null>(null);
@@ -563,7 +557,7 @@ export function YearView() {
 			});
 		}
 
-		const { days: dayList, months: fromDays, complete } = yearDays(daily.data ?? [], year);
+		const { days: dayList, months: fromDays, complete } = yearDays(daily.data ?? [], year, s.dataUntil);
 		const months = monthly.data ? yearMonths(monthly.data, year) : fromDays;
 		const allMonths = months.every((m) => m !== undefined);
 		if (!complete || !allMonths || dayList.some((x) => x.count > 0)) {
