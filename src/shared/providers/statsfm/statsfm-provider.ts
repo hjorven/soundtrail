@@ -10,6 +10,7 @@
 import { t } from "../../i18n/i18n";
 import { getJson } from "../../net/http";
 import { withSpotify } from "../../spotify/resolve";
+import { LIST_DEPTH, mergeSame, mergeTracks } from "../merge-same";
 import { once } from "../once";
 import { dateKey, PERIOD_IDS, windowDays } from "../periods";
 import type { Buckets, DayCount, Provider, QueryArgs, Summary, TopTrack } from "../types";
@@ -147,6 +148,14 @@ async function dateStats(a: { after: number; before: number }, signal?: AbortSig
 	return sfmItems<SfmDateStats>(username(), "/streams/stats/dates", { ...a, timeZone: timeZone() }, "object", signal);
 }
 
+/** A top list, longer than asked for, so songs listed twice can be added up. */
+function topList<T>(kind: "tracks" | "artists" | "albums", a: QueryArgs): Promise<T[]> {
+	const u = username();
+	const r = { ...range(a), limit: Math.max(a.limit, LIST_DEPTH), orderBy: orderBy(a) };
+	const make = () => sfmItems<T[]>(u, `/top/${kind}`, r, "array");
+	return once(`statsfm:${u}:${kind}:${r.after}:${r.before}:${r.limit}:${r.orderBy}`, make, a.signal);
+}
+
 export const statsFmProvider: Provider = {
 	id: "statsfm",
 	name: "stats.fm",
@@ -194,64 +203,55 @@ export const statsFmProvider: Provider = {
 	},
 
 	async topTracks(a): Promise<TopTrack[]> {
-		const items = await sfmItems<SfmTopTrack[]>(
-			username(),
-			"/top/tracks",
-			{ ...range(a), limit: a.limit, orderBy: orderBy(a) },
-			"array",
-			a.signal,
-		);
+		const items = await topList<SfmTopTrack>("tracks", a);
 		return withSpotify(
 			"track",
-			items.map((it, i) => {
-				const row = trackRow(it.track);
-				return { rank: i + 1, ...row, count: num(it.streams), durationMs: num(it.playedMs) };
-			}),
+			mergeTracks(
+				items.map((it, i) => {
+					const row = trackRow(it.track);
+					return { rank: i + 1, ...row, count: num(it.streams), durationMs: num(it.playedMs) };
+				}),
+				a,
+			),
 			firstArtist,
 		);
 	},
 
 	async topArtists(a) {
-		const items = await sfmItems<SfmTopArtist[]>(
-			username(),
-			"/top/artists",
-			{ ...range(a), limit: a.limit, orderBy: orderBy(a) },
-			"array",
-			a.signal,
-		);
+		const items = await topList<SfmTopArtist>("artists", a);
 		return withSpotify(
 			"artist",
-			items.map((it, i) => ({
-				rank: i + 1,
-				uri: spotifyUri("artist", it.artist.externalIds?.spotify),
-				name: it.artist.name,
-				image: it.artist.image ?? undefined,
-				genres: it.artist.genres,
-				count: num(it.streams),
-				durationMs: num(it.playedMs),
-			})),
+			mergeSame(
+				items.map((it, i) => ({
+					rank: i + 1,
+					uri: spotifyUri("artist", it.artist.externalIds?.spotify),
+					name: it.artist.name,
+					image: it.artist.image ?? undefined,
+					genres: it.artist.genres,
+					count: num(it.streams),
+					durationMs: num(it.playedMs),
+				})),
+				a,
+			),
 		);
 	},
 
 	async topAlbums(a) {
-		const items = await sfmItems<SfmTopAlbum[]>(
-			username(),
-			"/top/albums",
-			{ ...range(a), limit: a.limit, orderBy: orderBy(a) },
-			"array",
-			a.signal,
-		);
+		const items = await topList<SfmTopAlbum>("albums", a);
 		return withSpotify(
 			"album",
-			items.map((it, i) => ({
-				rank: i + 1,
-				uri: spotifyUri("album", it.album.externalIds?.spotify),
-				name: it.album.name,
-				artistName: it.album.artists?.map((x) => x.name).join(", ") ?? "",
-				image: it.album.image ?? undefined,
-				count: num(it.streams),
-				durationMs: num(it.playedMs),
-			})),
+			mergeSame(
+				items.map((it, i) => ({
+					rank: i + 1,
+					uri: spotifyUri("album", it.album.externalIds?.spotify),
+					name: it.album.name,
+					artistName: it.album.artists?.map((x) => x.name).join(", ") ?? "",
+					image: it.album.image ?? undefined,
+					count: num(it.streams),
+					durationMs: num(it.playedMs),
+				})),
+				a,
+			),
 			firstArtist,
 		);
 	},

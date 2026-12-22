@@ -12,6 +12,7 @@
 import { t } from "../../i18n/i18n";
 import { withSpotify } from "../../spotify/resolve";
 import { dayInYear } from "../local/memories";
+import { mergeSame, mergeTracks } from "../merge-same";
 import { once } from "../once";
 import { PERIOD_IDS } from "../periods";
 import { bucketCounts, dayCounts, monthsOf } from "../play-days";
@@ -187,14 +188,17 @@ export const lastFmProvider: Provider = {
 				);
 		return withSpotify(
 			"track",
-			items.slice(0, a.limit).map((t, i) => ({
-				rank: i + 1,
-				uri: "",
-				name: t.name,
-				artistName: lfmArtistName(t.artist),
-				image: lfmImage(t.image),
-				count: count(t.playcount),
-			})),
+			mergeTracks(
+				items.map((t, i) => ({
+					rank: i + 1,
+					uri: "",
+					name: t.name,
+					artistName: lfmArtistName(t.artist),
+					image: lfmImage(t.image),
+					count: count(t.playcount),
+				})),
+				a,
+			),
 		);
 	},
 
@@ -223,9 +227,16 @@ export const lastFmProvider: Provider = {
 				);
 		return withSpotify(
 			"artist",
-			items
-				.slice(0, a.limit)
-				.map((r, i) => ({ rank: i + 1, uri: "", name: r.name, image: lfmImage(r.image), count: count(r.playcount) })),
+			mergeSame(
+				items.map((r, i) => ({
+					rank: i + 1,
+					uri: "",
+					name: r.name,
+					image: lfmImage(r.image),
+					count: count(r.playcount),
+				})),
+				a,
+			),
 		);
 	},
 
@@ -248,14 +259,17 @@ export const lastFmProvider: Provider = {
 				);
 		return withSpotify(
 			"album",
-			items.slice(0, a.limit).map((r, i) => ({
-				rank: i + 1,
-				uri: "",
-				name: r.name,
-				artistName: lfmArtistName(r.artist),
-				image: lfmImage(r.image),
-				count: count(r.playcount),
-			})),
+			mergeSame(
+				items.map((r, i) => ({
+					rank: i + 1,
+					uri: "",
+					name: r.name,
+					artistName: lfmArtistName(r.artist),
+					image: lfmImage(r.image),
+					count: count(r.playcount),
+				})),
+				a,
+			),
 		);
 	},
 
