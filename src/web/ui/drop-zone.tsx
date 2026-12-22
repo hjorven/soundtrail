@@ -35,16 +35,18 @@ export function holdDrops(on: boolean): void {
 	if (on) setOver(false);
 }
 
-const DATA_FILE = /\.(json|csv|zip)$/i;
-const HISTORY_FILE = /^(Streaming_?History|endsong_)[^/]*\.json$/i;
+const DATA_FILE = /\.(json|csv|zip)(\.txt)?$/i;
+/** Some programs save it as ".json.txt"; the import reads that, too. */
+const HISTORY_FILE = /^(Streaming_?History|endsong_)[^/]*\.json[^/]*$/i;
 /** A folder that was dropped by mistake can hold a whole disk. */
 const MAX_ENTRIES = 5000;
 
 /** What a folder has to offer: Spotify's history files, or else everything that could be a history. */
 export function historyIn(files: File[]): File[] {
 	// macOS puts a "._name.json" beside files on foreign disks.
-	const data = files.filter((f) => DATA_FILE.test(f.name) && !f.name.startsWith("."));
-	const history = data.filter((f) => HISTORY_FILE.test(f.name));
+	const seen = files.filter((f) => !f.name.startsWith("."));
+	const data = seen.filter((f) => DATA_FILE.test(f.name));
+	const history = seen.filter((f) => HISTORY_FILE.test(f.name));
 	return (history.length > 0 ? history : data).sort((a, b) => a.name.localeCompare(b.name));
 }
 

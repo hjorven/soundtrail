@@ -105,6 +105,8 @@ test("from a folder only the history is taken, or else whatever could be one", (
 	);
 	assert.deepEqual(names(historyIn(["backup.json", "photo.png", "a.zip"].map(named))), ["a.zip", "backup.json"]);
 	assert.deepEqual(historyIn([named("photo.png")]), []);
+	const saved = "Streaming_History_Audio_2022_1.json.txt";
+	assert.deepEqual(names(historyIn([saved, audio, "ReadMe.txt"].map(named))), [audio, saved]);
 });
 
 test("a folder is read to the end, with the folders inside it", async () => {
