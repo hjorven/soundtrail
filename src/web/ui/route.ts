@@ -33,6 +33,8 @@ export interface Place {
 	top: number;
 	/** The link that was opened from there; the focus returns to it. */
 	link?: string;
+	/** `Route.from` of that entry. */
+	from?: string;
 }
 
 export interface Route {
@@ -43,6 +45,8 @@ export interface Route {
 	/** Set on Back, Forward and a reload: where this entry was left. */
 	place: Place | null;
 	note: LinkNote | null;
+	/** The page this one was opened from, for its way back. Going on from artist to artist keeps it. */
+	from?: string;
 }
 
 /* ---------------- reading and writing an address ---------------- */
@@ -157,7 +161,7 @@ function writeAddress(): void {
 function rememberPlace(): void {
 	places.delete(route.visit);
 	// Left by Forward, the entry keeps the link that was opened from it before.
-	places.set(route.visit, { top: placeTop(), link: opened ?? route.place?.link });
+	places.set(route.visit, { top: placeTop(), link: opened ?? route.place?.link, from: route.from });
 	for (const old of places.keys()) {
 		if (places.size <= MAX_PLACES) break;
 		places.delete(old);
@@ -175,6 +179,14 @@ function readPlaces(): Map<string, Place> {
 	} catch {
 		return new Map();
 	}
+}
+
+/** Where the open page leads back to. Without the period: that one is chosen for all pages. */
+function wayBack(to: Page): string | undefined {
+	if (route.page === "artist" && to === "artist") return route.from;
+	const params = new URLSearchParams(route.params);
+	params.delete("period");
+	return addressOf(route.page, params);
 }
 
 const visitOf = (state: unknown) => (state as { visit?: string } | null)?.visit;
@@ -199,11 +211,13 @@ function arrive(): void {
 		if (page !== route.page) haptic();
 		rememberPortrait(page === "artist");
 	}
+	const place = (known && places.get(known)) || null;
 	show({
 		page,
 		params,
 		visit: known ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-		place: (known && places.get(known)) || null,
+		place,
+		from: place ? place.from : started ? wayBack(page) : undefined,
 		note,
 	});
 	writeAddress();
