@@ -8,7 +8,7 @@ import { toneOf } from "../data";
 import { busiestHour } from "../winner";
 import { amount } from "./amount";
 import { clamp, drawPicture, font, type Palette, sizeFor } from "./canvas";
-import type { Format, Theme } from "./card";
+import type { Band, Format, Theme } from "./card";
 import { drawTotal } from "./card-numbers";
 
 export interface Glance {
@@ -61,7 +61,7 @@ export function drawGlance(
 	bh: number,
 	u: number,
 	p: Palette,
-): [number, number][] {
+): Band[] {
 	const tone = theme === "colour" ? { bg: p.accent, ink: p.onAccent } : toneOf(g.artist.name);
 	const story = format === "story";
 	const square = format === "square";
@@ -153,7 +153,14 @@ export function drawGlance(
 			42 * u,
 			34 * u,
 		);
+		// The artist first, then the tracks one by one, the total last. Side by side, so each has its own columns.
+		const middle = x - gap / 2;
+		const bands: Band[] = [
+			[by, by + bh, bx - 24 * u, middle],
+			[by, y, middle, bx + bw + 24 * u],
+		];
 		g.tracks.forEach((track, i) => {
+			bands.push([y + each * i, y + each * (i + 1), middle, bx + bw + 24 * u]);
 			lines(String(i + 1), x, y + each * i, 40 * u, 800, size, p.sub);
 			const under = lines(track.name, x + 44 * u, y + each * i, w - 44 * u, 800, size, p.fg, 2);
 			// A name on one line leaves room for its artist.
@@ -161,11 +168,11 @@ export function drawGlance(
 				lines(track.sub, x + 44 * u, under, w - 44 * u, 500, small, p.sub);
 		});
 		y = by + bh - timeH;
+		bands.push([y - 12 * u, by + bh, middle, bx + bw + 24 * u]);
 		const big = sizeFor(ctx, [g.big], 900, w, 1, 72 * u, 40 * u);
 		y = lines(g.big, x, y, w, 900, big, p.accent);
 		lines(g.bigLabel, x, y, w, 700, small, p.sub, 2);
-		// Artist and tracks stand on the same rows: the card arrives in one piece.
-		return [[by, by + bh]];
+		return bands;
 	}
 
 	const heroH = (story ? 400 : 290) * u;
@@ -186,7 +193,7 @@ export function drawGlance(
 	const parts = story ? 3 : 2;
 	const gap = Math.min((bh - heroH - listH - totalH) / (parts - 1), 110 * u);
 	let y = by + Math.max(0, bh - heroH - listH - totalH - gap * (parts - 1)) / 2;
-	const bands: [number, number][] = [[y, y + heroH + gap / 2]];
+	const bands: Band[] = [[y, y + heroH + gap / 2]];
 	if (pictures) {
 		picture(bx, y, heroH);
 		const x = bx + heroH + 44 * u;

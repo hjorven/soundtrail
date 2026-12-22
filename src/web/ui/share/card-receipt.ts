@@ -64,6 +64,7 @@ export function drawReceipt(
 	slot: string,
 ): Print {
 	const upper = (x: string) => x.toLocaleUpperCase(LOCALE);
+	const numbered = (i: number) => `${String(i + 1).padStart(2, "0")} `;
 	const counted = r.items.some((it) => it.value !== undefined);
 	const metrics = (size: number) => {
 		ctx.font = mono(400, size);
@@ -124,7 +125,7 @@ export function drawReceipt(
 			y += lh;
 			ctx.font = mono(400, size);
 			const valueW = it.value === undefined ? 0 : ctx.measureText(`  ${it.value}`).width;
-			const num = `${String(i + 1).padStart(2, "0")} `;
+			const num = numbered(i);
 			const indent = ctx.measureText(num).width;
 			const [name, ...more] = clamp(ctx, upper(it.name), inner - valueW - indent, level.nameLines);
 			text(num + (name ?? ""), left, "left");
@@ -175,6 +176,23 @@ export function drawReceipt(
 	};
 
 	const smallest = SMALLEST * u;
+	/** Names on one line: from `from` down, the largest size at which the fewest of them are cut. */
+	const fewestCut = (from: number) => {
+		const cut = (size: number) => {
+			const { slipW, pad } = metrics(size);
+			const wide = (x: string) => ctx.measureText(x).width;
+			return r.items.filter(
+				(it, i) => wide(numbered(i) + upper(it.name)) > slipW - 2 * pad - (it.value ? wide(`  ${it.value}`) : 0),
+			).length;
+		};
+		let best = from;
+		let least = cut(from);
+		for (let size = from - u; least && size >= smallest; size -= u) {
+			const n = cut(size);
+			if (n < least) [best, least] = [size, n];
+		}
+		return best;
+	};
 	let size = smallest;
 	let level = LEVELS[LEVELS.length - 1];
 	const fitting = LEVELS.find((l) => run(smallest, l, false, by) <= bh);
@@ -185,6 +203,7 @@ export function drawReceipt(
 		const columns = Math.max(LEAST_COLUMNS, ...r.totals.map(([label, value]) => label.length + value.length + 2));
 		while (size > smallest && !roomFor(size, columns)) size = Math.max(smallest, size - u);
 		while (size > smallest && run(size, level, false, by) > bh) size = Math.max(smallest, size - u);
+		if (level.nameLines === 1) size = fewestCut(size);
 	}
 	const h = run(size, level, false, by);
 	const { slipW, sx, tooth } = metrics(size);

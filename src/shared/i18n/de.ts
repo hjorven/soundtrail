@@ -503,8 +503,8 @@ export const DE: Record<string, string> = {
 	"My tour": "Meine Tour",
 	"My top artist, month by month": "Mein Top-Künstler, Monat für Monat",
 	"No plays": "Keine Plays",
-	"The tour always covers a calendar year, whatever period you picked.":
-		"Die Tour zeigt immer ein Kalenderjahr, egal welcher Zeitraum gewählt ist.",
+	"The tour always covers a calendar year, here {year}. For another one, pick days from it above.":
+		"Die Tour zeigt immer ein Kalenderjahr, hier {year}. Für ein anderes wähl oben Tage daraus.",
 	"Voided (skips)": "Storno (Skips)",
 	"My listening type": "Mein Hörstil",
 	"My top albums": "Meine Top-Alben",
