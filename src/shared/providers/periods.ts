@@ -4,7 +4,8 @@
  * running week, month or year the same stretch of the one before, up to the
  * same date and time; for the rolling periods the days right before.
  */
-import { t } from "../i18n/i18n";
+import { LOCALE, t } from "../i18n/i18n";
+
 export const PERIOD_IDS = [
 	"today",
 	"this-week",
@@ -15,9 +16,12 @@ export const PERIOD_IDS = [
 	"this-year",
 	"all-time",
 ] as const;
-export type PeriodId = (typeof PERIOD_IDS)[number];
+export type FixedPeriod = (typeof PERIOD_IDS)[number];
+/** Any days, first and last one included: "2024-03-01..2024-05-31". Picked on the time ruler. */
+export type FreePeriod = `${string}..${string}`;
+export type PeriodId = FixedPeriod | FreePeriod;
 
-export const PERIOD_LABELS: Record<PeriodId, string> = {
+export const PERIOD_LABELS: Record<FixedPeriod, string> = {
 	today: t("Today"),
 	"this-week": t("This week"),
 	"this-month": t("This month"),
@@ -54,6 +58,26 @@ function startOfDay(d: Date): Date {
 	return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
+const day = (y: number, m: number, d: number) => new Date(y, m - 1, d);
+
+/** The first and the last day (at midnight) of a free period; null for anything else, "2026-02-31" included. */
+export function freeDays(id: string): { first: Date; last: Date } | null {
+	const m = /^(\d{4})-(\d\d)-(\d\d)\.\.(\d{4})-(\d\d)-(\d\d)$/.exec(id);
+	if (!m) return null;
+	const [first, last] = [day(+m[1], +m[2], +m[3]), day(+m[4], +m[5], +m[6])];
+	return freePeriod(first.getTime(), last.getTime()) === id && first <= last ? { first, last } : null;
+}
+
+/** The free period from the day of one time to the day of another. */
+export const freePeriod = (first: number, last: number): FreePeriod => `${dateKey(first)}..${dateKey(last)}`;
+
+/** Whether an address or a saved choice names a period this source can show. */
+export function canShow(source: { id: string; periods: readonly string[] }, id: string, now = Date.now()): boolean {
+	if (source.periods.includes(id)) return true;
+	const days = ANY_WINDOW_SOURCES.includes(source.id) ? freeDays(id) : null;
+	return !!days && days.first.getTime() <= now;
+}
+
 /** Same day n months back, clamped to that month's length (31 Aug -> 28 Feb, not 3 Mar). */
 function monthsBack(d: Date, n: number): Date {
 	const last = new Date(d.getFullYear(), d.getMonth() - n + 1, 0).getDate();
@@ -81,7 +105,7 @@ function sameTime(ms: number, move: (d: Date) => Date): number {
 
 /** What [start, end) of a period is compared with. By calendar, not by length: leap days and clock changes shift nothing. */
 function previousOf(id: PeriodId, start: number, end: number): TimeSpan | undefined {
-	const back: Partial<Record<PeriodId, (d: Date) => Date>> = {
+	const back: Partial<Record<string, (d: Date) => Date>> = {
 		today: (d) => addDays(d, -1),
 		"this-week": (d) => addDays(d, -7),
 		"this-month": (d) => monthsBack(d, 1),
@@ -93,7 +117,9 @@ function previousOf(id: PeriodId, start: number, end: number): TimeSpan | undefi
 	// in between: as many days as the period has, ending where it starts.
 	if (id === "last-6-months")
 		return { start: addDays(new Date(start), -windowDays({ id, start, end })).getTime(), end: start };
-	const move = back[id];
+	// The same number of days, right before.
+	const days = freeDays(id) ? windowDays({ id, start, end }) : 0;
+	const move = days ? (d: Date) => addDays(d, -days) : back[id];
 	if (!move) return undefined;
 	const from = sameTime(start, move);
 	return { start: from, end: Math.max(from + 1, Math.min(sameTime(end, move), start)) };
@@ -137,6 +163,11 @@ export function periodWindow(id: PeriodId, now: number = Date.now(), weekStart: 
 			break;
 		case "all-time":
 			return { id, start: 0, end };
+		default: {
+			const days = freeDays(id);
+			start = days?.first ?? today;
+			if (days) end = Math.max(start.getTime() + 1, Math.min(addDays(days.last, 1).getTime(), end));
+		}
 	}
 	return { id, start: start.getTime(), end, previous: previousOf(id, start.getTime(), end) };
 }
@@ -175,6 +206,37 @@ export function windowDays(w: PeriodWindow, firstDataAt?: number): number {
 		1,
 		Math.round((startOfDay(new Date(w.end - 1)).getTime() - startOfDay(new Date(start)).getTime()) / DAY) + 1,
 	);
+}
+
+const dates = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" });
+const month = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" });
+
+/** Each date stays in one piece when the line breaks. */
+const solid = (text: string) => text.replace(/\s+/g, "\u00a0");
+
+/** The days from one time to another: "Jan 1 to Dec 22, 2026", "November 2026", "2025". */
+export function spanText(first: number, last: number): string {
+	const a = new Date(first);
+	const b = new Date(last);
+	if (a.getDate() === 1 && addDays(b, 1).getDate() === 1 && a.getFullYear() === b.getFullYear()) {
+		if (a.getMonth() === b.getMonth()) return solid(month.format(a));
+		if (a.getMonth() === 0 && b.getMonth() === 11) return String(a.getFullYear());
+	}
+	// The browser leaves out what both dates share ("Dec 1 – 22, 2026"); a word reads better than the dash.
+	const [from, to] = dates.formatRange(a, b).split(/\s*[–-]\s*/);
+	return to ? t("{from} to {to}", { from: solid(from), to: solid(to) }) : solid(from);
+}
+
+/** What a period is called: "Last 4 weeks", or the days of a free one. */
+export function periodLabel(id: PeriodId): string {
+	const days = freeDays(id);
+	return days ? spanText(days.first.getTime(), days.last.getTime()) : PERIOD_LABELS[id as FixedPeriod];
+}
+
+/** Whether the period ended before today, so nothing about "now" belongs to it. */
+export function isOver(id: string, now = Date.now()): boolean {
+	const days = freeDays(id);
+	return id === "last-month" || (!!days && addDays(days.last, 1).getTime() <= now);
 }
 
 /** YYYY-MM-DD in local time. */

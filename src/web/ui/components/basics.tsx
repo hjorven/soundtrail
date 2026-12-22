@@ -17,7 +17,7 @@ import {
 import { createPortal } from "react-dom";
 import { useApp } from "../../../app/state";
 import { LANG, t } from "../../../shared/i18n/i18n";
-import { PERIOD_LABELS, type PeriodId } from "../../../shared/providers/periods";
+import { type PeriodId, periodLabel } from "../../../shared/providers/periods";
 import { type Query, useReportBusy } from "../data";
 import { useFill } from "../fx/fill";
 import { useMotion } from "../fx/motion";
@@ -150,7 +150,7 @@ export function useUpdateNote(q: Pick<Query<unknown>, "refreshing" | "error" | "
 	const dim = phase === "on" && !!q.old;
 	const of = q.old?.of;
 	const label =
-		of && of !== periodId ? t("Still showing: {period}", { period: PERIOD_LABELS[of as PeriodId] }) : t("Updating");
+		of && of !== periodId ? t("Still showing: {period}", { period: periodLabel(of as PeriodId) }) : t("Updating");
 	const note =
 		phase !== "off" && slot
 			? createPortal(

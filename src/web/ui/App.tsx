@@ -9,7 +9,7 @@ import { genreTitle } from "../../app/format";
 import { AppStateProvider, useApp } from "../../app/state";
 import { EVENTS, listen } from "../../shared/constants/events";
 import { t } from "../../shared/i18n/i18n";
-import { PERIOD_LABELS } from "../../shared/providers/periods";
+import { periodLabel } from "../../shared/providers/periods";
 import { lastWriteAt } from "../../shared/storage/play-events";
 import { BRAND } from "../brand";
 import { ANNOUNCER_ID } from "./a11y";
@@ -47,7 +47,7 @@ function startPages(): void {
 
 function Shell() {
 	const route = useRoute();
-	const { periodId, providerId } = useApp();
+	const { periodId, trying, providerId } = useApp();
 	const [count, recount] = usePlayCount();
 	const dataEnd = useDataEnd(count);
 	useLiveRefresh();
@@ -74,9 +74,9 @@ function Shell() {
 	const connected = hasAnySource(count);
 	const year = shareYear(route, providerId);
 	useEffect(() => {
-		if (!connected || NO_PERIOD.has(route.page)) return;
+		if (!connected || trying || NO_PERIOD.has(route.page)) return;
 		setParams(year === null ? { period: periodId, ...(route.page === "share" && { year: null }) } : { period: null });
-	}, [route, periodId, connected, year]);
+	}, [route, periodId, trying, connected, year]);
 	// Browser tab: the specific part first, the site last (WCAG G88).
 	useEffect(() => {
 		const { page, params } = route;
@@ -88,7 +88,7 @@ function Shell() {
 		const item = LIST_OF[page] ? params.get("name") : null;
 		const genre = page === "artists" ? params.get("genre") : null;
 		const name = item || (genre ? t("{genre} artists", { genre: genreTitle(genre) }) : PAGES[page].label);
-		const span = NO_PERIOD.has(page) ? "" : ` – ${year ?? PERIOD_LABELS[periodId]}`;
+		const span = NO_PERIOD.has(page) ? "" : ` – ${year ?? periodLabel(periodId)}`;
 		document.title = `${name}${span} · ${BRAND.name}`;
 	}, [route, periodId, count, connected, year]);
 	// Until the stored plays are counted, nobody knows whether this is the connect screen or the

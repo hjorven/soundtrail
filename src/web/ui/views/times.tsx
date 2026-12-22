@@ -5,7 +5,7 @@ import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { storedSpan } from "../../../shared/providers/local/stored-span";
-import { PERIOD_LABELS } from "../../../shared/providers/periods";
+import { periodLabel } from "../../../shared/providers/periods";
 import type { Buckets, DayCount, Summary } from "../../../shared/providers/types";
 import { Loaded } from "../components/basics";
 import { Bars, ChartFigure, HBars, TrailLine } from "../components/charts";
@@ -17,6 +17,7 @@ import { DATA_CHANGED, rhythmWindow, useDaily, useStat, useSupports } from "../d
 import { Enter } from "../fx/motion";
 import { HourRing } from "../hour-ring";
 import { CoverageNote, LoadTrail } from "../load-trail";
+import { Waits } from "../timeline";
 import {
 	type CalendarDay,
 	calendarAsk,
@@ -68,9 +69,9 @@ export function RhythmNote() {
 		<p className="note">
 			{r.widened
 				? t("{period} is too short for a pattern. Showing the last 4 weeks instead.", {
-						period: PERIOD_LABELS[periodId],
+						period: periodLabel(periodId),
 					})
-				: t("{period}, counted in plays.", { period: PERIOD_LABELS[periodId] })}
+				: t("{period}, counted in plays.", { period: periodLabel(periodId) })}
 		</p>
 	);
 	return <LoadTrail>{note}</LoadTrail>;
@@ -501,14 +502,14 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 								? t("The last 26 weeks with data.")
 								: weeks.length > 0 && win.start < weeks[0].start
 									? t("The last 26 weeks. Your period ({period}) reaches further back, so all of them are in Mint.", {
-											period: PERIOD_LABELS[periodId],
+											period: periodLabel(periodId),
 										})
 									: solidFrom === solidTo
 										? t("The last 26 weeks. The Mint point is the week of your chosen period ({period}).", {
-												period: PERIOD_LABELS[periodId],
+												period: periodLabel(periodId),
 											})
 										: t("The last 26 weeks. Mint marks the weeks of your chosen period ({period}).", {
-												period: PERIOD_LABELS[periodId],
+												period: periodLabel(periodId),
 											})}{" "}
 							{running >= 0 ? t("The newest week is still running.") : edge}
 							{running >= 0 && edge ? ` ${edge}` : ""}
@@ -531,8 +532,10 @@ export function TimesView() {
 						<HourChart level={2} ring />
 						<WeekdayChart level={2} />
 					</div>
-					<Calendar heading={2} />
-					<WeekTrail level={2} />
+					<Waits always>
+						<Calendar heading={2} />
+						<WeekTrail level={2} />
+					</Waits>
 				</>
 			) : (
 				<Unavailable what={t("listening times")} />

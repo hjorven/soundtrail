@@ -17,7 +17,7 @@ import {
 	updatePlaylist,
 } from "../../shared/playlists/store";
 import { adopt, autoName, type BuildStatus, build, managedElsewhere, release } from "../../shared/playlists/sync";
-import { PERIOD_LABELS } from "../../shared/providers/periods";
+import { periodLabel } from "../../shared/providers/periods";
 import { isConnected } from "../../shared/providers/registry";
 import { Select } from "../components/Select/Select";
 import { openUri } from "../spotify";
@@ -75,7 +75,7 @@ function Editor({ value, onChange }: { value: PlaylistConfig; onChange: (patch: 
 						label="Period"
 						value={value.period}
 						onChange={(period) => onChange({ period })}
-						options={PLAYLIST_PERIODS.map((p) => ({ value: p, label: PERIOD_LABELS[p] }))}
+						options={PLAYLIST_PERIODS.map((p) => ({ value: p, label: periodLabel(p) }))}
 					/>
 				}
 			/>
@@ -114,8 +114,8 @@ function PlaylistCard({ c }: { c: PlaylistConfig }) {
 				<div>
 					<p className="ls-set-label">{c.name || autoName(c)}</p>
 					<p className="ls-set-hint">
-						Top {c.size} · {PERIOD_LABELS[c.period]} · {SOURCE_LABEL[c.source]} ·{" "}
-						{REFRESH_LABEL[c.refresh].toLowerCase()} · {elsewhere ? "updated from another device" : lastBuiltText(c)}
+						Top {c.size} · {periodLabel(c.period)} · {SOURCE_LABEL[c.source]} · {REFRESH_LABEL[c.refresh].toLowerCase()}{" "}
+						· {elsewhere ? "updated from another device" : lastBuiltText(c)}
 					</p>
 				</div>
 				<div className="ls-set-buttons">

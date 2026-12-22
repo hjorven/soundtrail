@@ -11,7 +11,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { isDemoOn, setDemo } from "../../shared/providers/demo/demo-provider";
-import { ANY_WINDOW_SOURCES, PERIOD_IDS, type PeriodId } from "../../shared/providers/periods";
+import { ANY_WINDOW_SOURCES, canShow, freeDays, PERIOD_IDS, type PeriodId } from "../../shared/providers/periods";
 import { activeProviderId, PROVIDERS } from "../../shared/providers/registry";
 import { getSetting, setSetting } from "../../shared/settings/registry";
 import { haptic } from "./fx/motion";
@@ -136,12 +136,12 @@ export function follow(
 	const period = params.get("period");
 	if (NO_PERIOD.has(page)) params.delete("period");
 	else if (period !== null) {
-		if (source.periods.includes(period)) return { page, params, period: period as PeriodId, note };
+		if (canShow(source, period)) return { page, params, period: period as PeriodId, note };
 		params.delete("period");
 		if (period !== "")
 			note ??= {
 				why: "period",
-				period: (PERIOD_IDS as readonly string[]).includes(period) ? (period as PeriodId) : null,
+				period: (PERIOD_IDS as readonly string[]).includes(period) || freeDays(period) ? (period as PeriodId) : null,
 			};
 	}
 	return { page, params, period: null, note };

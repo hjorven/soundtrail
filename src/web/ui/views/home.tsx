@@ -6,7 +6,7 @@ import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
 import { playThreshold } from "../../../shared/io/import";
 import { forgetAnswers } from "../../../shared/providers/once";
-import { PERIOD_LABELS, type PeriodId } from "../../../shared/providers/periods";
+import { isOver, type PeriodId, periodLabel } from "../../../shared/providers/periods";
 import { forgetPlays } from "../../../shared/providers/play-log";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import { focusHeading } from "../a11y";
@@ -21,6 +21,7 @@ import { shareText } from "../fx/ink-genres";
 import { Roll, useMotion } from "../fx/motion";
 import { useKeepPlace } from "../keep-place";
 import { OnThisDay } from "../onthisday";
+import { Waits } from "../timeline";
 import { soleWinner } from "../winner";
 import { AlbumGrid } from "./albums";
 import { ArtistGrid } from "./artists";
@@ -97,7 +98,7 @@ function Hero({ slot, none }: { slot: ReactNode; none: boolean }) {
 	const loading = !top && artists.status === "loading";
 	// In one go: the share comes from the summary, and would push the genres aside when it is later.
 	const metaLoading = loading || (top?.count !== undefined && !summary.data && summary.status === "loading");
-	const period = PERIOD_LABELS[(artists.old?.of as PeriodId) ?? periodId];
+	const period = periodLabel((artists.old?.of as PeriodId) ?? periodId);
 	return (
 		<header className={`hero is-home${gone ? " is-changing" : ""}`}>
 			<div className="hero-text">
@@ -293,8 +294,8 @@ function StatTiles() {
 							note={until}
 						/>,
 					);
-				// The run of days up to now is no part of a month that is over.
-				if (s.streak !== undefined && s.streak >= 1 && (summary.old?.of ?? periodId) !== "last-month")
+				// The run of days up to now is no part of a period that is over.
+				if (s.streak !== undefined && s.streak >= 1 && !isOver(summary.old?.of ?? periodId))
 					tiles.push(
 						<Tile
 							key="streak"
@@ -421,28 +422,50 @@ export function HomeView() {
 			</div>
 			<NoteSlot.Provider value={slotEl}>
 				<Hero slot={slot} none={false} />
-				{!nothing && <Insights />}
+				{!nothing && (
+					<Waits always>
+						<Insights />
+					</Waits>
+				)}
 			</NoteSlot.Provider>
 			<div className="content">
 				<NoteSlot.Provider value={slotEl}>
 					<StatTiles />
-					{!nothing && <EveryPlay />}
+					{!nothing && (
+						<Waits always>
+							<EveryPlay />
+						</Waits>
+					)}
 				</NoteSlot.Provider>
 				{/* A period without plays says so once (in the tiles), not again in every list. */}
-				{!nothing && <HomeArtists />}
-				{!nothing && <HomeTracks />}
+				{!nothing && (
+					<Waits>
+						<HomeArtists />
+					</Waits>
+				)}
+				{!nothing && (
+					<Waits>
+						<HomeTracks />
+					</Waits>
+				)}
 				<OnThisDay />
-				{!nothing && <HomeAlbums />}
-				{!nothing && <HomeGenres />}
+				{!nothing && (
+					<Waits>
+						<HomeAlbums />
+						<HomeGenres />
+					</Waits>
+				)}
 				{hasRhythm && (
 					// "Show all" here leads to the page that adds the 26-week calendar.
-					<Shelf title={t("Listening times")} more="#/times">
-						<RhythmNote />
-						<div className="two-col">
-							<HourChart />
-							<WeekdayChart />
-						</div>
-					</Shelf>
+					<Waits>
+						<Shelf title={t("Listening times")} more="#/times">
+							<RhythmNote />
+							<div className="two-col">
+								<HourChart />
+								<WeekdayChart />
+							</div>
+						</Shelf>
+					</Waits>
 				)}
 				<Shelf title={t("History")} more="#/history">
 					<RecentList limit={5} />
