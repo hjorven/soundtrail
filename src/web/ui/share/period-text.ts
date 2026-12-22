@@ -3,10 +3,9 @@
  * "This year" no longer says which one.
  */
 import { LOCALE, t } from "../../../shared/i18n/i18n";
-import { PERIOD_LABELS, type PeriodWindow } from "../../../shared/providers/periods";
+import { type PeriodWindow, periodLabel, spanText } from "../../../shared/providers/periods";
 import type { Summary } from "../../../shared/providers/types";
 
-const days = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" });
 const month = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" });
 
 /** Each date stays in one piece when the line breaks. */
@@ -20,25 +19,14 @@ export function periodText(w: PeriodWindow, s?: Pick<Summary, "firstPlayAt" | "d
 	const until = s?.dataUntil;
 	const allTime = w.id === "all-time";
 	const start = allTime ? s?.firstPlayAt : w.start;
-	if (start === undefined) return PERIOD_LABELS[w.id];
+	if (start === undefined) return periodLabel(w.id);
 	if (allTime && until === undefined) return t("Since {month}", { month: solid(month.format(start)) });
 	const last = until !== undefined && until >= start && until < w.end ? until : w.end - 1;
-	const a = new Date(start);
-	const b = new Date(last);
-	const next = new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1);
-	const fromFirst = a.getDate() === 1;
-	const toLast = next.getDate() === 1;
 	if (allTime) {
-		const [from, to] = [month.format(a), month.format(b)];
+		const [from, to] = [month.format(start), month.format(last)];
 		return from === to ? solid(from) : t("{from} to {to}", { from: solid(from), to: solid(to) });
 	}
-	if (fromFirst && toLast && a.getFullYear() === b.getFullYear()) {
-		if (a.getMonth() === b.getMonth()) return solid(month.format(a));
-		if (a.getMonth() === 0 && b.getMonth() === 11) return String(a.getFullYear());
-	}
-	// The browser leaves out what both dates share ("Dec 1 – 22, 2026"); a word reads better than the dash.
-	const [from, to] = days.formatRange(a, b).split(/\s*[–-]\s*/);
-	return to ? t("{from} to {to}", { from: solid(from), to: solid(to) }) : solid(from);
+	return spanText(start, last);
 }
 
 /** The period inside a sentence or brackets: "(since March 2021)", but "(Jan 1 to Dec 22, 2026)". */

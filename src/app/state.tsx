@@ -3,7 +3,7 @@
  * Provider and rank live in settings (shared with v2); the period is
  * remembered per provider.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { EVENTS, listen } from "../shared/constants/events";
 import { addBreadcrumb } from "../shared/errors/log";
 import { isDemoOn, setDemo } from "../shared/providers/demo/demo-provider";
@@ -11,6 +11,7 @@ import { readLastFmConfig } from "../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../shared/providers/listenbrainz/client";
 import { newestPlayAt } from "../shared/providers/local/newest-play";
 import {
+	canShow,
 	fromV2PeriodId,
 	PERIOD_IDS,
 	type PeriodId,
@@ -33,6 +34,10 @@ interface AppState {
 	periodId: PeriodId;
 	window: PeriodWindow;
 	setPeriod(id: PeriodId): void;
+	/** Shows a period without choosing it, while the time ruler is dragged; null goes back to the chosen one. */
+	tryPeriod(id: PeriodId | null): void;
+	/** `periodId` is only being tried: nothing should remember it yet. */
+	trying: boolean;
 	rank: RankMode;
 	setRank(r: RankMode): void;
 	view: View;
@@ -103,6 +108,7 @@ function resolvePeriod(saved: string | undefined, provider: Provider, first: Per
 	const id = (PERIOD_IDS as readonly string[]).includes(saved ?? "")
 		? (saved as PeriodId)
 		: fromV2PeriodId(saved ?? "");
+	if (saved && canShow(provider, saved)) return saved as PeriodId;
 	return id && provider.periods.includes(id) ? id : first;
 }
 
@@ -135,7 +141,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 	const newestAt = useNewestPlay(providerId === "local");
 	// First visit: four weeks, which nearly always has enough plays to show something.
 	const first = providerId === "local" ? firstPeriod(newestAt, Date.now(), weekStart) : "last-4-weeks";
-	const periodId = resolvePeriod(periods[providerId], provider, first);
+	const [tried, tryPeriod] = useState<PeriodId | null>(null);
+	const periodId = tried ?? resolvePeriod(periods[providerId], provider, first);
 	const rank: RankMode = provider.rankByMinutes() ? rankSetting : "streams";
 
 	// The window is recomputed once a minute so "today" rolls over at midnight
@@ -145,7 +152,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 		const t = setInterval(() => setMinute(Math.floor(Date.now() / 60_000)), 60_000);
 		return () => clearInterval(t);
 	}, []);
-	const win = useMemo(() => periodWindow(periodId, minute * 60_000 + 59_999, weekStart), [periodId, minute, weekStart]);
+	const now = minute * 60_000 + 59_999;
+	const win = useMemo(() => periodWindow(periodId, now, weekStart), [periodId, now, weekStart]);
 
 	const setProvider = useCallback(
 		(id: ProviderId) => {
@@ -161,6 +169,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 		(id: PeriodId) => {
 			addBreadcrumb(`period:${id}`);
 			setPeriods({ ...periods, [providerId]: id });
+			tryPeriod(null);
 		},
 		[periods, providerId, setPeriods],
 	);
@@ -184,6 +193,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 			periodId,
 			window: win,
 			setPeriod,
+			tryPeriod,
+			trying: tried !== null,
 			rank,
 			setRank,
 			view,
@@ -200,6 +211,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 			periodId,
 			win,
 			setPeriod,
+			tried,
 			rank,
 			setRank,
 			view,
@@ -209,7 +221,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 			setSettingsOpen,
 		],
 	);
-	return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+	const chosen = useRef(value);
+	if (tried === null) chosen.current = value;
+	return (
+		<Chosen.Provider value={chosen.current}>
+			<Ctx.Provider value={value}>{children}</Ctx.Provider>
+		</Chosen.Provider>
+	);
+}
+
+/** The state without a period that is only being tried. */
+const Chosen = createContext<AppState | null>(null);
+
+/** Keeps its children on the chosen period while another one is tried; with `on` false they follow it. */
+export function StayOnChosen({ on = true, children }: { on?: boolean; children: React.ReactNode }) {
+	const now = useContext(Ctx);
+	const chosen = useContext(Chosen);
+	return <Ctx.Provider value={on ? chosen : now}>{children}</Ctx.Provider>;
 }
 
 export function useApp(): AppState {

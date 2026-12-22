@@ -23,9 +23,10 @@ import { HttpError } from "../../shared/net/http";
 import { isValidLbUsername, type LbArtistsPayload, lbGet, statsPath } from "../../shared/providers/listenbrainz/client";
 import {
 	ANY_WINDOW_SOURCES,
-	PERIOD_LABELS,
+	canShow,
 	type PeriodId,
 	type PeriodWindow,
+	periodLabel,
 	periodWindow,
 } from "../../shared/providers/periods";
 import type { Summary, TopArtist, TopGenre } from "../../shared/providers/types";
@@ -125,7 +126,7 @@ async function lbTaste(name: string, period: PeriodId): Promise<Taste> {
 	const artists = (r?.payload.artists ?? []).map((a) => [a.artist_name, a.listen_count] as [string, number]);
 	if (!artists.length)
 		throw new Error(
-			t("ListenBrainz has no {period} stats for {name} yet.", { period: midSentence(PERIOD_LABELS[p]), name }),
+			t("ListenBrainz has no {period} stats for {name} yet.", { period: midSentence(periodLabel(p)), name }),
 		);
 	// ListenBrainz counts in UTC days; its end is the first second that no longer belongs to the range.
 	const utcDay = (ts: number) => new Date(ts * 1000).toISOString().slice(0, 10);
@@ -573,11 +574,11 @@ function FriendResult({ partner, onForget }: { partner: Exclude<Partner, { kind:
 							: t("Two different periods, so the match says less. Compare the same period for a fair score.")}{" "}
 					{onTheirDays ? (
 						<button type="button" className="link" onClick={() => setDaysFor(null)}>
-							{t("Back to {period}", { period: inSentence(PERIOD_LABELS[periodId]) })}
+							{t("Back to {period}", { period: inSentence(periodLabel(periodId)) })}
 						</button>
 					) : chip ? (
 						<button type="button" className="link" onClick={() => setPeriod(friend.period)}>
-							{t("Switch to {period}", { period: inSentence(PERIOD_LABELS[friend.period]) })}
+							{t("Switch to {period}", { period: inSentence(periodLabel(friend.period)) })}
 						</button>
 					) : (
 						canUseDays && (
@@ -743,8 +744,7 @@ function OwnResult(props: { a: SideId; b: SideId; onSides: (a: SideId, b: SideId
 	const { providerId, periodId, provider } = useApp();
 	const { onSides, onForget } = props;
 	const options = useSideOptions();
-	const canUse = (id: SideId) =>
-		(provider.periods as string[]).includes(id) || (/^[ym]/.test(id) && ANY_WINDOW_SOURCES.includes(providerId));
+	const canUse = (id: SideId) => canShow(provider, id) || (/^[ym]/.test(id) && ANY_WINDOW_SOURCES.includes(providerId));
 	const usable = canUse(props.a) && canUse(props.b);
 	const fallback = firstSides(options ?? { periods: provider.periods, years: [], months: [] });
 	const [a, b] = usable ? [props.a, props.b] : fallback;
@@ -933,7 +933,7 @@ function SendLink() {
 			<p className="muted small">
 				{t(
 					"The link holds your top 50 artists for {period} and how much you played each, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.",
-					{ period: inSentence(PERIOD_LABELS[periodId]) },
+					{ period: inSentence(periodLabel(periodId)) },
 				)}
 			</p>
 			{taste?.sample && (

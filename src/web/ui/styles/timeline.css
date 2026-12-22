@@ -1,0 +1,148 @@
+/* ---------- time ruler (timeline.tsx) ---------- */
+.ruler {
+	position: relative;
+	display: grid;
+	grid-template-columns: 13.5rem minmax(0, 1fr);
+	align-items: center;
+	gap: 0 28px;
+	min-height: calc(44px + 1rem);
+	padding: 12px calc(var(--gutter) + 14px) 0 var(--gutter);
+	/* The last grip reaches past the edge of a phone. */
+	overflow-x: clip;
+}
+.ruler-text {
+	margin: 0;
+	font-size: 0.875rem;
+	line-height: 1.35;
+	font-variant-numeric: tabular-nums;
+}
+.ruler-text strong {
+	display: block;
+}
+.ruler-text span {
+	color: var(--sub);
+}
+/* The strip with the dots, and the names of months or years under it. */
+.ruler-line {
+	position: relative;
+	height: calc(28px + 1.125rem);
+	cursor: crosshair;
+	touch-action: pan-y;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+.ruler-dots {
+	position: absolute;
+	inset: 0 0 auto;
+	height: 28px;
+	pointer-events: none;
+}
+.ruler-dots svg {
+	display: block;
+	fill: var(--bar);
+}
+/* Paper, not Mint: the chosen button above is Mint already. */
+.ruler-dots.is-chosen {
+	background: var(--panel);
+}
+.ruler-dots.is-chosen::before {
+	content: "";
+	position: absolute;
+	inset: 13px 0 auto;
+	height: 2px;
+	background: var(--text);
+}
+.ruler-dots.is-chosen svg {
+	position: relative;
+	fill: var(--text);
+}
+/* Both stand outside the days they enclose, so one day still has a beginning and an end. */
+.ruler-start,
+.ruler-ring {
+	position: absolute;
+	top: 14px;
+	left: 0;
+	border-radius: 50%;
+	pointer-events: none;
+}
+.ruler-start {
+	width: 8px;
+	height: 8px;
+	margin: -4px 0 0 -8px;
+	background: var(--text);
+}
+.ruler-ring {
+	width: 14px;
+	height: 14px;
+	margin: -7px 0 0;
+	border: 3px solid var(--text);
+	background: var(--panel);
+}
+.ruler-tick {
+	position: absolute;
+	top: 28px;
+	color: var(--sub);
+	font-size: 0.75rem;
+	line-height: 1.125rem;
+	white-space: nowrap;
+	pointer-events: none;
+}
+/* What can be taken hold of; as high as the line with its names. */
+.ruler-grip {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	border-radius: 6px;
+	cursor: ew-resize;
+}
+.ruler-grip.is-all {
+	cursor: grab;
+}
+.is-held,
+.is-held .ruler-grip.is-all {
+	cursor: grabbing;
+}
+.ruler-line:hover .ruler-start,
+.ruler-line.is-held .ruler-start {
+	width: 10px;
+	height: 10px;
+	margin: -5px 0 0 -10px;
+}
+@media (max-width: 760px) {
+	.ruler {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+		min-height: calc(47px + 2.3rem);
+	}
+	.ruler-text strong {
+		display: inline;
+	}
+	.ruler-line {
+		margin-left: 10px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-motion="on"] .ruler-line:not(.is-held) :is(.ruler-start, .ruler-ring) {
+		transition: transform var(--time-short) var(--ease-glide);
+	}
+	:root[data-motion="on"] .ruler-line:not(.is-held) .ruler-dots.is-chosen {
+		transition: clip-path var(--time-short) var(--ease-glide);
+	}
+}
+@media (forced-colors: active) {
+	.ruler-start,
+	.ruler-dots.is-chosen::before {
+		forced-color-adjust: none;
+		background: Highlight;
+	}
+	.ruler-ring {
+		border-color: Highlight;
+	}
+	.ruler-dots svg {
+		fill: CanvasText;
+	}
+	.ruler-dots.is-chosen svg {
+		fill: Highlight;
+	}
+}

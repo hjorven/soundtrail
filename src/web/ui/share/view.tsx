@@ -17,7 +17,7 @@ import { LANG, LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { readLastFmConfig } from "../../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/client";
 import type { Habits } from "../../../shared/providers/local/habits";
-import { ANY_WINDOW_SOURCES, PERIOD_LABELS, type PeriodWindow, yearWindow } from "../../../shared/providers/periods";
+import { ANY_WINDOW_SOURCES, type PeriodWindow, periodLabel, yearWindow } from "../../../shared/providers/periods";
 import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import { Choice, SrOnly } from "../components/basics";
@@ -195,7 +195,7 @@ export function ShareView() {
 	).filter((c) => c[2]);
 	const chosen = contents.some((c) => c[0] === content) ? content : (contents[0]?.[0] ?? "numbers");
 
-	const period = yearWin && year !== null ? String(year) : PERIOD_LABELS[periodId];
+	const period = yearWin && year !== null ? String(year) : periodLabel(periodId);
 	const who = showName ? accountName(providerId) : undefined;
 	const n = format === "wide" ? Math.min(Number(count), 5) : Number(count);
 

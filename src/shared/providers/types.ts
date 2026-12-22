@@ -178,6 +178,12 @@ export interface YearNews {
 	discovery?: { name: string; count: number; firstPlayAt: number };
 }
 
+/** From when the history reaches, and the plays of every day that has some. */
+export interface PlayTimeline {
+	firstPlayAt?: number;
+	days: { date: string; count: number }[];
+}
+
 /** Last.fm and some imports carry no Spotify uri; the UI resolves these on click. */
 export const isPlayableUri = (uri: string | undefined): uri is string => !!uri && uri.startsWith("spotify:");
 
@@ -244,6 +250,10 @@ export interface Provider {
 	habits?(a: QueryArgs): Promise<Habits>;
 	/** Every play of the period as a dot, at most `limit` of them (Home). */
 	playDots?(a: QueryArgs): Promise<PlayDots>;
+	/** Plays per day over everything, from sources that keep the plays themselves (time ruler). */
+	timeline?(a: { signal?: AbortSignal }): Promise<PlayTimeline>;
+	/** Many periods will be asked for one after the other: the ruler is about to be dragged. */
+	getReady?(): Promise<void>;
 	/** How often one track was played, all time or inside `window`. null = unknown. */
 	playCount?(a: {
 		track: { uri: string; name: string; artistName: string };

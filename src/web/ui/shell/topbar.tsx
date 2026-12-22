@@ -2,7 +2,7 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
-import { PERIOD_LABELS, type PeriodId } from "../../../shared/providers/periods";
+import { type FixedPeriod, type PeriodId, periodLabel } from "../../../shared/providers/periods";
 import { announce } from "../a11y";
 import { Choice, SrOnly } from "../components/basics";
 import { upTo } from "../components/format";
@@ -14,7 +14,7 @@ import { available, SOURCE_IDS, sourceDetail, sourceName } from "./active-source
 import { NO_PERIOD, type Page } from "./routes";
 
 /** Short labels; the page heading carries the full name ("Last 4 weeks"). */
-const CHIP: Record<PeriodId, string> = {
+const CHIP: Record<FixedPeriod, string> = {
 	today: t("Today"),
 	"this-week": t("This week"),
 	"this-month": t("This month"),
@@ -24,6 +24,8 @@ const CHIP: Record<PeriodId, string> = {
 	"this-year": t("This year"),
 	"all-time": t("All time"),
 };
+
+const chipText = (p: PeriodId) => CHIP[p as FixedPeriod] ?? periodLabel(p);
 
 /** No card to share: Share itself, and the pages without stats of a period or a year. */
 const NO_SHARE = new Set<Page>(["share", "sources", "settings", "datatrail"]);
@@ -112,7 +114,7 @@ function PeriodPicker({ dataEnd }: { dataEnd: number | null }) {
 		if (said.current === periodId || busy) return;
 		const settled = setTimeout(() => {
 			said.current = periodId;
-			announce(t("Now showing: {period}", { period: PERIOD_LABELS[periodId] }));
+			announce(t("Now showing: {period}", { period: periodLabel(periodId) }));
 		}, 400);
 		return () => clearTimeout(settled);
 	}, [periodId, busy]);
@@ -127,7 +129,7 @@ function PeriodPicker({ dataEnd }: { dataEnd: number | null }) {
 					className="chips"
 					value={year === null ? periodId : ("" as PeriodId)}
 					onChange={pick}
-					options={provider.periods.map((p) => ({ value: p, label: CHIP[p] }))}
+					options={provider.periods.map((p) => ({ value: p, label: chipText(p) }))}
 				/>
 			) : (
 				<>
@@ -136,11 +138,11 @@ function PeriodPicker({ dataEnd }: { dataEnd: number | null }) {
 						note={end}
 						className="source-btn period-btn"
 						value={year === null ? periodId : null}
-						options={provider.periods.map((p) => ({ value: p, label: PERIOD_LABELS[p] }))}
+						options={provider.periods.map((p) => ({ value: p, label: periodLabel(p) }))}
 						onPick={pick}
 					>
 						<SrOnly>{t("Period")}: </SrOnly>
-						<span className="period-btn-name">{year ?? CHIP[periodId]}</span>
+						<span className="period-btn-name">{year ?? chipText(periodId)}</span>
 					</PickMenu>
 					{end && <span className="data-end">{end}</span>}
 				</>

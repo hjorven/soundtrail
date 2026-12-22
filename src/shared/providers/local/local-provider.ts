@@ -34,6 +34,7 @@ import {
 import { readAlbum } from "./album-detail";
 import { artistDetailOf, readArtist } from "./artist-detail";
 import { canTellNew, comparable } from "./coverage";
+import { rowsInHand, timelineOf } from "./daily";
 import { genreStats } from "./genre-stats";
 import { emptyLog, habitsOf, logPlay, type PlayLog } from "./habits";
 import { daysLikeToday, MemoryLog } from "./memories";
@@ -81,6 +82,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 	const artistCache = new Map<string, Promise<{ detail: ArtistDetail | null; uris: string[] }>>();
 	const details = new Map<string, Promise<unknown>>();
 	let indexCache: Promise<AllTimeIndex> | null = null;
+	const inHand = rowsInHand(store);
 
 	function freshCache(): void {
 		const stamp = `${store.lastWriteAt()}|${privateStamp()}`;
@@ -90,6 +92,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			artistCache.clear();
 			details.clear();
 			indexCache = null;
+			inHand.drop();
 		}
 	}
 
@@ -104,7 +107,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			p = (async () => {
 				const agg = emptyAggregate();
 				const leavesOut = leavesOutPrivate();
-				await store.forEachPlayEventChunk(start, end, (rows) => addRows(agg, rows, leavesOut));
+				await inHand.each(start, end, (rows) => addRows(agg, rows, leavesOut));
 				return agg;
 			})();
 			p.catch(() => windowCache.delete(key));
@@ -369,6 +372,13 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			const read = (from: number, to: number) => aggregateRange(from, stableEnd(to));
 			const { rank, limit } = a;
 			return playDots(a.window, await allTimeIndex(), read, { rank, limit, weekStart: getSetting("weekStart") });
+		},
+
+		timeline: async () => timelineOf(await allTimeIndex()),
+
+		getReady: () => {
+			freshCache();
+			return inHand.take();
 		},
 
 		async playCount({ track, window }) {

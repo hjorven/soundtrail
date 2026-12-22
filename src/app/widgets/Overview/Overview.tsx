@@ -5,7 +5,7 @@
  * appear depends on what the source knows; nothing is shown as a fake zero.
  */
 import { useLayoutEffect, useRef, useState } from "react";
-import { PERIOD_LABELS } from "../../../shared/providers/periods";
+import { periodLabel } from "../../../shared/providers/periods";
 import type { Buckets, Summary } from "../../../shared/providers/types";
 import { Icon } from "../../components/Icon";
 import { describeError } from "../../components/Widget/Widget";
@@ -121,7 +121,7 @@ function useTileColumns(cells: number) {
 
 function Hero({ s }: { s: Summary }) {
 	const { periodId } = useApp();
-	const period = PERIOD_LABELS[periodId];
+	const period = periodLabel(periodId);
 	const days = s.activeDays !== undefined && s.windowDays > 1 ? `${s.activeDays} of ${s.windowDays} days` : null;
 	if (s.durationMs === undefined) {
 		return (

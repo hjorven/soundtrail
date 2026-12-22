@@ -4,7 +4,7 @@ import { comparisonId, formatDelta, percentFits } from "../src/app/format";
 import { LANG } from "../src/shared/i18n/i18n";
 import { addRows, emptyAggregate } from "../src/shared/providers/local/aggregate";
 import { type HistoryStore, makeHistoryProvider } from "../src/shared/providers/local/local-provider";
-import { type PeriodId, periodWindow, windowUpTo, yearWindow } from "../src/shared/providers/periods";
+import { type FixedPeriod, type PeriodId, periodWindow, windowUpTo, yearWindow } from "../src/shared/providers/periods";
 import type { PlayEvent } from "../src/shared/types/play-event";
 import expected from "./expected.json";
 import { at } from "./helpers";
@@ -97,7 +97,7 @@ test("an export that ends 18 days ago shows no drop", async () => {
 	const now = at(2026, 12, 22, 12);
 	const last = at(2026, 12, 4, 21);
 	const { summary } = history(daily([2024, 1, 1], last));
-	const days: Partial<Record<PeriodId, number>> = {
+	const days: Partial<Record<FixedPeriod, number>> = {
 		"this-month": 4,
 		"last-4-weeks": 10,
 		// 23 June to 4 December

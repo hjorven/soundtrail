@@ -7,7 +7,7 @@
  */
 import type { RankMode } from "../../settings/registry";
 import type { PlayEvent } from "../../types/play-event";
-import { dateKey, weekdayIndex } from "../periods";
+import { dateKey } from "../periods";
 
 export interface Counter {
 	count: number;
@@ -138,6 +138,8 @@ function slot<T extends Counter & { uri: string }>(
 
 /** `leaveOutPrivate`: plays from private sessions are only counted as such, nowhere else. */
 export function addRows(agg: Aggregate, rows: PlayEvent[], leaveOutPrivate = false): void {
+	// The rows come in order, so most are from the day of the one before: its name is made once.
+	let day = -1;
 	for (const e of rows) {
 		if (e.incognito && isPlay(e)) agg.privatePlays++;
 		if (e.incognito && leaveOutPrivate) continue;
@@ -151,12 +153,15 @@ export function addRows(agg: Aggregate, rows: PlayEvent[], leaveOutPrivate = fal
 		agg.plays++;
 		agg.durationMs += ms;
 		const d = new Date(e.startedAt);
-		agg.hourCounts[d.getHours()]++;
-		agg.hourMs[d.getHours()] += ms;
-		const wd = weekdayIndex(e.startedAt);
+		const hour = d.getHours();
+		agg.hourCounts[hour]++;
+		agg.hourMs[hour] += ms;
+		const wd = (d.getDay() + 6) % 7;
 		agg.weekdayCounts[wd]++;
 		agg.weekdayMs[wd] += ms;
-		agg.days.add(dateKey(e.startedAt));
+		const today = (d.getFullYear() * 12 + d.getMonth()) * 31 + d.getDate();
+		if (today !== day) agg.days.add(dateKey(e.startedAt));
+		day = today;
 
 		const key = songKey(e);
 		const version = (agg.versions.get(e.trackUri) ?? 0) + 1;

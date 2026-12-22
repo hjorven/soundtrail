@@ -15,7 +15,7 @@ import { formatShare, genreTitle } from "../../app/format";
 import { useApp } from "../../app/state";
 import { type PhotoCredit, photoCredit } from "../../shared/enrichment/art";
 import { t } from "../../shared/i18n/i18n";
-import { PERIOD_LABELS } from "../../shared/providers/periods";
+import { periodLabel } from "../../shared/providers/periods";
 import type { ArtistDetail, TopArtist, TopTrack } from "../../shared/providers/types";
 import { isBy, sameArtist } from "./artist-core";
 import { YourTrail } from "./artist-trail";
@@ -164,7 +164,7 @@ function WholeStory({ d, artist }: { d: ArtistDetail; artist: string }) {
 				{d.timeShare !== undefined && <Tile label={t("Of all your listening time")} value={formatShare(d.timeShare)} />}
 				{now ? (
 					<Tile
-						label={PERIOD_LABELS[periodId]}
+						label={periodLabel(periodId)}
 						value={byTime && now.count ? duration(now.durationMs) : plays(now.count)}
 						sub={now.count ? (byTime ? plays(now.count) : duration(now.durationMs)) : undefined}
 					/>

@@ -45,6 +45,7 @@ async function everyAnswer() {
 		monthly: await p.monthly?.({ window: all.window }),
 		habits: await p.habits?.(all),
 		dots: await p.playDots?.({ ...all, limit: 100 }),
+		timeline: await p.timeline?.({}),
 		artist: await p.artistDetail?.({ name: "Geheim" }),
 		mix: await p.artistDetail?.({ name: "Mix" }),
 		track: await p.trackDetail?.({ name: "Nacht0", artist: "Geheim" }),
@@ -87,6 +88,10 @@ test("left out: no list, number, hour, day, song, album or artist page has them,
 	assert.equal(a.album, null);
 	assert.equal(a.summary?.plays, 6);
 	assert.equal(a.summary?.durationMs, 6 * 200_000);
+	assert.equal(
+		a.timeline?.days.reduce((sum, d) => sum + d.count, 0),
+		6,
+	);
 	assert.equal(a.summary?.uniqueArtists, 2);
 	assert.equal(a.summary?.activeDays, 6);
 	assert.equal(a.summary?.privatePlays, 4);
