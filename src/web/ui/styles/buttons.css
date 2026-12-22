@@ -7,16 +7,19 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+	/* A long label wraps instead of leaving its card. */
+	max-width: 100%;
 	min-height: 44px;
-	padding: 0 22px;
+	padding: 4px 22px;
 	border-radius: 999px;
 	font-size: 0.875rem;
 	font-weight: 700;
+	text-align: center;
 	cursor: pointer;
 }
 .is-small {
 	min-height: 32px;
-	padding: 0 14px;
+	padding: 4px 14px;
 }
 .btn {
 	border: 0;

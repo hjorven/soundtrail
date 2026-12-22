@@ -3,10 +3,23 @@
 	src: url("../../fonts/figtree-latin.woff2") format("woff2");
 	font-weight: 300 900;
 	font-display: swap;
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+		U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Names like "Łona", "Şebnem" or "Dvořák" in one typeface. Only loaded when a text needs it. */
+@font-face {
+	font-family: "Figtree";
+	src: url("../../fonts/figtree-latin-ext.woff2") format("woff2");
+	font-weight: 300 900;
+	font-display: swap;
+	unicode-range:
+		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+		U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 /*
- * Soundtrail, brand book v2 rules:
+ * Soundtrail, brand book v4 rules:
  * - Solid brand colours only. No gradients, no alpha, no blur, no shadows.
  * - Night = app frame. Panel = sidebar and page. Raised = every box inside a page.
  * - Mint means "this one": active choice, primary button, chart peak, logo.
@@ -20,16 +33,18 @@
 	--elev: #1f2421; /* Raised */
 	--hover: #2a312c; /* Raised hover / selected */
 	--line: #2b312d;
-	--bar: #4f5551; /* chart and list bars: Mist on Raised, baked to a solid */
+	--bar: #737a75; /* chart and list bars: 3:1 even on a hovered or empty track */
 	--text: #f3f5f2; /* Paper */
 	--sub: #a7b0ab; /* Mist */
 	--accent: #2ce5a0; /* Mint */
 	--accent-press: #17b47a; /* Mint deep */
 	--danger: #e8613c; /* Ember */
-	--l1: #235e47;
-	--l2: #268e67;
+	--l1: #2c7d5e; /* calendar steps: even the first is 3:1 on Raised */
+	--l2: #299e73;
 	--l3: #29be87;
 	--gutter: 24px;
+	--side: max(280px, min(17.5rem, 30vw)); /* sidebar, wider with a large browser font */
+	--bar-room: 4.5rem; /* the sticky top bar and a little air */
 	--mark: 14px; /* chart mark: bar thickness and calendar cell */
 	--mark-gap: 4px;
 	--mark-r: 4px;
@@ -64,7 +79,7 @@ body {
 	background: var(--bg);
 	color: var(--text);
 	font-family: var(--font);
-	font-size: 16px;
+	font-size: 1rem; /* the browser's own text size, 16 px unless changed */
 	line-height: 1.4;
 	-webkit-font-smoothing: antialiased;
 }

@@ -13,7 +13,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../app/state";
-import { t } from "../../shared/i18n/i18n";
+import { t, tn } from "../../shared/i18n/i18n";
 import {
 	connectErrorText,
 	connectLastFm,
@@ -22,9 +22,14 @@ import {
 	parseProfileLink,
 } from "../../shared/providers/connections";
 import type { ProviderId } from "../../shared/settings/registry";
-import { Busy, Choice, Lockup, Progress, SrOnly } from "./components/basics";
+import { lastWriteAt } from "../../shared/storage/play-events";
+import { Busy, Choice, Lockup, SrOnly } from "./components/basics";
+import { num } from "./components/format";
 import { Icon } from "./components/icons";
-import { ImportDone, useImport } from "./sources/import";
+import { storageProblem, storageProblemText } from "./import-errors";
+import { type ImportOutcome, importState, markSeen, startImport, useCountError, useImportState } from "./import-store";
+import { ImportDone } from "./sources/import";
+import { ImportProgressBar, ImportReport, toneClass } from "./sources/import-report";
 import { Field } from "./sources/parts";
 
 type SourceKey = "listenbrainz" | "statsfm" | "import" | "lastfm";
@@ -132,10 +137,51 @@ function Trail({ lit, busy, done }: { lit: number; busy: boolean; done: boolean 
 
 /* ---------------- the screen ---------------- */
 
+/** How the import went, said for someone who has just arrived. */
+function importText(o: ImportOutcome): string {
+	const files = o.result?.files ?? [];
+	const failed = files.filter((f) => f.status === "failed").length;
+	const entries = files.reduce((sum, f) => sum + f.errors, 0);
+	if (o.tone === "error" || (o.tone === "part" && !failed && !entries)) return o.text;
+	if (failed)
+		return tn(
+			failed,
+			"Your Spotify export is in, but {n} file couldn't be read.",
+			"Your Spotify export is in, but {n} files couldn't be read.",
+			num(failed),
+		);
+	if (entries)
+		return tn(
+			entries,
+			"Your Spotify export is in, but {n} entry couldn't be read.",
+			"Your Spotify export is in, but {n} entries couldn't be read.",
+			num(entries),
+		);
+	return t("Your Spotify export is in.");
+}
+
+/** The stored plays can't be counted. Says so instead of looking like a first visit. */
+function StorageProblemNote({ error }: { error: unknown }) {
+	const kind = storageProblem(error) ?? "unreadable";
+	return (
+		<div className="storage-problem" role="alert">
+			<p>
+				<strong>{kind === "blocked" ? t("Saving is switched off.") : t("Your plays can't be read right now.")}</strong>
+			</p>
+			<p className="muted">{storageProblemText(kind)}</p>
+			<button type="button" className="btn" onClick={() => location.reload()}>
+				{t("Reload")}
+			</button>
+		</div>
+	);
+}
+
 export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	const { setProvider } = useApp();
 	const reduced = useReducedMotion();
-	const [source, setSource] = useState<SourceKey>("listenbrainz");
+	const [source, setSource] = useState<SourceKey>(() =>
+		importState().busy || importState().outcome ? "import" : "listenbrainz",
+	);
 	const [name, setName] = useState("");
 	const [key, setKey] = useState("");
 	const [errors, setErrors] = useState<{ name?: string; key?: string }>({});
@@ -148,10 +194,22 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	const focusNext = useRef<"name" | "key" | null>(null);
 	// A pasted link picked another source: said once, until the next change.
 	const [linkNote, setLinkNote] = useState("");
-	const imp = useImport();
-	// An import's outcome belongs to the import: gone once another source is picked.
-	const [seenMsg, setSeenMsg] = useState<typeof imp.msg>(null);
-	const impMsg = imp.msg === seenMsg ? null : imp.msg;
+	const { busy: importing, outcome } = useImportState();
+	const countError = useCountError();
+	// Plays were written here before, so an unreadable history is not a first visit.
+	const [hadPlays] = useState(() => lastWriteAt() > 0);
+	// An import's outcome belongs to the import: gone once another source is picked. One that
+	// brought plays and was over before this screen opened is not shown: those plays are gone since.
+	const [hidden, setHidden] = useState(() => {
+		const o = importState().outcome;
+		return o && o.added > 0 ? o : null;
+	});
+	const landed = outcome === hidden ? null : outcome;
+	// Plays came in. The screen stays until that was seen, and until a click if something is missing.
+	const arrived = !!landed && (landed.tone !== "error" || landed.added > 0);
+	const smooth = landed?.tone === "ok" && !landed.result?.settingsLeft.length;
+	const [released, setReleased] = useState<ImportOutcome | null>(null);
+	const goOn = useRef<HTMLButtonElement>(null);
 	const outcomeRef = useRef<HTMLDivElement>(null);
 	const info = SOURCES.find((s) => s.value === source) ?? SOURCES[0];
 	const isImport = source === "import";
@@ -170,14 +228,28 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 			? Math.min(2, letters) + (keyLen >= 32 ? 2 : keyLen > 0 ? 1 : 0)
 			: Math.min(typed, letters);
 
+	const holding = importing || (arrived && released !== landed);
+	useEffect(() => onBusy(holding), [holding, onBusy]);
+	useEffect(() => () => onBusy(false), [onBusy]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once per outcome
+	useEffect(() => {
+		if (!landed) return;
+		markSeen();
+		outcomeRef.current?.scrollIntoView({ block: "nearest" });
+		if (!arrived) return;
+		if (!smooth) return goOn.current?.focus({ preventScroll: true });
+		const timer = setTimeout(() => setReleased(landed), reduced ? 500 : landed.added > 0 ? 2000 : 1100);
+		return () => clearTimeout(timer);
+	}, [landed]);
+
 	/** Success: hold the screen long enough for the trail to run home, then show the stats. */
-	const finish = (id: ProviderId, text: string, hold = 1100) => {
+	const finish = (id: ProviderId, text: string) => {
 		setProvider(id);
 		setDoneText(text);
 		setState("done");
 		onBusy(true);
 		// Long enough to see the ring light up, short enough not to feel like waiting.
-		setTimeout(() => onBusy(false), reduced ? 500 : hold);
+		setTimeout(() => onBusy(false), reduced ? 500 : 1100);
 	};
 
 	// The fields are disabled while a name is checked, and a disabled field takes no focus.
@@ -187,18 +259,11 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		focusNext.current = null;
 	}, [state]);
 
-	// How an import went must be on screen when it happens, on a short window too.
-	const outcome = isImport && (state === "done" || impMsg !== null);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: state adds the count above the message, so look again
-	useEffect(() => {
-		if (outcome) outcomeRef.current?.scrollIntoView({ block: "nearest" });
-	}, [outcome, state]);
-
 	const chooseSource = (v: SourceKey) => {
 		setSource(v);
 		setErrors({});
 		setLinkNote("");
-		setSeenMsg(imp.msg);
+		setHidden(outcome);
 	};
 
 	/** A profile link says which source it is: pick that one and keep only the name. */
@@ -246,39 +311,33 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		}
 	};
 
-	const importFile = async (files: FileList | null | undefined) => {
-		if (!files?.length || state !== "idle") return;
-		setState("busy");
-		const added = await imp.pick(files);
+	const importFile = (files: FileList | null | undefined) => {
+		if (state === "idle") void startImport(files);
 		if (fileRef.current) fileRef.current.value = "";
-		// New plays are counted up on screen, which needs a moment longer.
-		if (added !== undefined) finish("local", t("Your Spotify export is in."), added > 0 ? 2000 : undefined);
-		else setState("idle");
 	};
 
-	const tone = state === "done" || (isImport && impMsg?.ok) ? " is-ok" : isImport ? " is-error" : "";
-	const said = state === "done" ? doneText : isImport ? impMsg?.text : linkNote;
-	const status = (
-		<p className={said ? `note${tone}` : "sr-only"} role="status">
-			{said}
-		</p>
-	);
+	// One thing at a time: an account being checked, an import, or the moment after either.
+	const locked = state !== "idle" || holding;
+	const said = state === "done" ? doneText : linkNote;
 
 	return (
 		<div className="connect">
 			<div className="connect-art">
-				<Trail lit={lit} busy={state === "busy"} done={state === "done"} />
+				<Trail lit={lit} busy={state === "busy" || importing} done={state === "done" || (arrived && !importing)} />
 			</div>
 			<div className="connect-head">
 				<Lockup size={28} />
 				<h1 tabIndex={-1}>{t("Bring your listening.")}</h1>
 			</div>
 			<div className="connect-form">
+				{!!countError && (hadPlays || storageProblem(countError) === "blocked") && (
+					<StorageProblemNote error={countError} />
+				)}
 				<p className="muted">
 					{t("Pick where your plays are. Soundtrail only reads them and keeps them in your browser.")}
 				</p>
 				{/* Locked while connecting, so an answer always lands on the source it is about. */}
-				<fieldset className="connect-lock" disabled={state !== "idle"}>
+				<fieldset className="connect-lock" disabled={locked}>
 					<Choice
 						variant="chips"
 						legend={t("Where are your plays?")}
@@ -296,7 +355,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 						onDragOver={(e) => e.preventDefault()}
 						onDrop={(e) => {
 							e.preventDefault();
-							void importFile(e.dataTransfer.files);
+							importFile(e.dataTransfer.files);
 						}}
 					>
 						<input
@@ -307,17 +366,25 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 							tabIndex={-1}
 							aria-hidden="true"
 							multiple
-							onChange={(e) => void importFile(e.target.files)}
+							onChange={(e) => importFile(e.target.files)}
 						/>
-						<button type="button" className="btn" disabled={state !== "idle"} onClick={() => fileRef.current?.click()}>
-							{state === "busy" ? <Busy text={t("Importing")} /> : t("Choose a zip, JSON or CSV file")}
+						<button type="button" className="btn" disabled={locked} onClick={() => fileRef.current?.click()}>
+							{importing ? <Busy text={t("Importing")} /> : t("Choose a zip, JSON or CSV file")}
 						</button>
 						<span className="muted">{t("or drop it here")}</span>
-						{state === "busy" && <Progress label={t("Reading your file. Big exports can take a minute.")} />}
-						<div ref={outcomeRef} className={`connect-outcome${outcome ? "" : " is-empty"}`}>
-							{state === "done" && imp.added > 0 && <ImportDone n={imp.added} trail={false} />}
-							{status}
+						<ImportProgressBar />
+						<div ref={outcomeRef} className={`connect-outcome${landed ? "" : " is-empty"}`}>
+							{landed && landed.added > 0 && landed.tone !== "error" && <ImportDone n={landed.added} trail={false} />}
+							<p className={landed ? `note${toneClass(landed)}` : "sr-only"} role="status">
+								{landed && importText(landed)}
+							</p>
+							{arrived && !smooth && (
+								<button ref={goOn} type="button" className="btn" onClick={() => setReleased(landed)}>
+									{t("Go to your stats")}
+								</button>
+							)}
 						</div>
+						{landed && !smooth && <ImportReport outcome={landed} />}
 						<ol className="steps">
 							<li>
 								{t("On Spotify's privacy page, tick")} <strong>{t("Extended streaming history")}</strong>.{" "}
@@ -357,7 +424,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 							inputRef={nameRef}
 							autoComplete="username"
 							value={name}
-							disabled={state !== "idle"}
+							disabled={locked}
 							onChange={(e) => {
 								const text = e.target.value;
 								// More than one letter at once is a paste. Not while typing: "stats.fm/a" is a link already.
@@ -376,14 +443,14 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 								type="password"
 								autoComplete="off"
 								value={key}
-								disabled={state !== "idle"}
+								disabled={locked}
 								onChange={(e) => {
 									setKey(e.target.value);
 									if (errors.key) setErrors({ ...errors, key: undefined });
 								}}
 							/>
 						)}
-						<button type="submit" className="btn" disabled={state !== "idle"}>
+						<button type="submit" className="btn" disabled={locked}>
 							{state === "busy" ? (
 								<Busy text={t("Connecting")} />
 							) : state === "done" ? (
@@ -394,7 +461,11 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 						</button>
 					</form>
 				)}
-				{!isImport && status}
+				{!isImport && (
+					<p className={said ? `note${state === "done" ? " is-ok" : ""}` : "sr-only"} role="status">
+						{said}
+					</p>
+				)}
 				{source === "listenbrainz" && (
 					<p className="muted small">
 						{t("New to ListenBrainz?")}{" "}
@@ -435,7 +506,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 					</p>
 				)}
 				<p className="connect-demo">
-					<button type="button" className="btn-outline" disabled={state !== "idle"} onClick={() => setProvider("demo")}>
+					<button type="button" className="btn-outline" disabled={locked} onClick={() => setProvider("demo")}>
 						{t("Look around with sample data")}
 					</button>
 					<span className="muted small">{t("See every page before you connect anything.")}</span>

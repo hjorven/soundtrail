@@ -11,7 +11,7 @@ import { t } from "../../shared/i18n/i18n";
 import { PERIOD_LABELS } from "../../shared/providers/periods";
 import { BRAND } from "../brand";
 import { ANNOUNCER_ID } from "./a11y";
-import { DATA_CHANGED, useArtRefresh, useLiveRefresh } from "./data";
+import { useArtRefresh, useLiveRefresh } from "./data";
 import { probeFrames, useMotion } from "./fx/motion";
 import { setParams, shareYear, startRoute, useRoute } from "./route";
 import { hasAnySource } from "./shell/active-source";
@@ -45,10 +45,6 @@ function Shell() {
 			}),
 		[recount],
 	);
-	useEffect(() => {
-		window.addEventListener(DATA_CHANGED, recount);
-		return () => window.removeEventListener(DATA_CHANGED, recount);
-	}, [recount]);
 	// The address follows the period (and drops a year this source can't show). Before there is
 	// a source the period is only a default: writing it down would turn it into a choice.
 	const connected = hasAnySource(count);

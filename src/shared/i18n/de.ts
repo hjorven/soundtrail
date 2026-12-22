@@ -230,6 +230,80 @@ export const DE: Record<string, string> = {
 		"Importier die Zip-Datei von Spotify, dann zeigt diese Seite, was drinsteht.",
 	"Import your Spotify export": "Spotify-Export importieren",
 	"Imported plays deleted.": "Importierte Plays gelöscht.",
+	"This file couldn't be opened. Pick it again.": "Diese Datei ließ sich nicht öffnen. Wähl sie noch einmal aus.",
+	"This browser has no storage space left. Free up some space, then import the file again.":
+		"Der Speicher dieses Browsers ist voll. Mach Platz frei und importier die Datei dann noch einmal.",
+	"This browser doesn't let Soundtrail save anything. Allow cookies and site data for this page, then reload it.":
+		"Dieser Browser lässt Soundtrail nichts speichern. Erlaub Cookies und Websitedaten für diese Seite und lade sie dann neu.",
+	"The browser can't open its storage right now. Close other Soundtrail tabs and reload the page. If that doesn't help, restart the browser.":
+		"Der Browser kann seinen Speicher gerade nicht öffnen. Schließ andere Tabs mit Soundtrail und lade die Seite neu. Hilft das nicht, starte den Browser neu.",
+	"The import was stopped because the imported plays were deleted.":
+		"Der Import wurde gestoppt, weil die importierten Plays gelöscht wurden.",
+	"Import stopped.": "Import gestoppt.",
+	"The import didn't finish. Reload the page and import the file again.":
+		"Der Import wurde nicht fertig. Lade die Seite neu und importier die Datei noch einmal.",
+	"{n} play was saved before that. The next import skips it and adds the rest.":
+		"{n} Play wurde vorher gespeichert. Der nächste Import überspringt ihn und ergänzt den Rest.",
+	"{n} plays were saved before that. The next import skips them and adds the rest.":
+		"{n} Plays wurden vorher gespeichert. Der nächste Import überspringt sie und ergänzt den Rest.",
+	"date missing or impossible": "Datum fehlt oder ist unmöglich",
+	"song or artist missing": "Song oder Künstler fehlt",
+	"listening time missing or impossible": "Hörzeit fehlt oder ist unmöglich",
+	"unknown song id": "unbekannte Song-ID",
+	"not a play": "kein Play",
+	"{file} (and {n} more)": "{file} (und {n} weitere)",
+	"{n} file couldn't be read": "{n} Datei war nicht lesbar",
+	"{n} files couldn't be read": "{n} Dateien waren nicht lesbar",
+	"{n} entry couldn't be read": "{n} Eintrag war nicht lesbar",
+	"{n} entries couldn't be read": "{n} Einträge waren nicht lesbar",
+	"The data trail couldn't be saved": "Die Datenspur ließ sich nicht speichern",
+	"Another Soundtrail tab is importing right now. Wait until it's done, then pick the file again.":
+		"In einem anderen Tab mit Soundtrail läuft gerade ein Import. Warte, bis er fertig ist, und wähl die Datei dann noch einmal aus.",
+	"Saving plays": "Plays werden gespeichert",
+	"Reading your file": "Deine Datei wird gelesen",
+	"You can keep looking around. The import goes on as long as this tab is open.":
+		"Du kannst dich weiter umsehen. Der Import läuft, solange dieser Tab offen ist.",
+	"An import is already running. Pick the next file when it's done.":
+		"Es läuft schon ein Import. Wähl die nächste Datei, wenn er fertig ist.",
+	"{n} new play": "{n} neuer Play",
+	"{n} new plays": "{n} neue Plays",
+	"{n} skip": "{n} Skip",
+	"{n} skips": "{n} Skips",
+	"{n} already there": "{n} schon da",
+	"{n} podcast or video left out": "{n} Podcast oder Video ausgelassen",
+	"{n} podcasts or videos left out": "{n} Podcasts oder Videos ausgelassen",
+	"{n} not readable": "{n} nicht lesbar",
+	"Not read": "Nicht gelesen",
+	"Left out, it holds no plays": "Ausgelassen, enthält keine Plays",
+	"The files cover {from} to {to}.": "Die Dateien reichen vom {from} bis zum {to}.",
+	"The files cover {date}.": "Die Dateien enthalten den {date}.",
+	"{n} more file with problems": "{n} weitere Datei mit Problemen",
+	"{n} more files with problems": "{n} weitere Dateien mit Problemen",
+	"{n} file without problems": "{n} Datei ohne Probleme",
+	"{n} files without problems": "{n} Dateien ohne Probleme",
+	"{n} setting taken from the backup.": "{n} Einstellung aus dem Backup übernommen.",
+	"{n} settings taken from the backup.": "{n} Einstellungen aus dem Backup übernommen.",
+	"Also restored from the backup: {list}.": "Auch aus dem Backup wiederhergestellt: {list}.",
+	"The backup has other settings. Which ones do you want to take over?":
+		"Im Backup stehen andere Einstellungen. Welche willst du übernehmen?",
+	"Now: {now}. In the backup: {saved}.": "Jetzt: {now}. Im Backup: {saved}.",
+	"Take over": "Übernehmen",
+	"Keep mine": "Meine behalten",
+	"Your settings stay as they are.": "Deine Einstellungen bleiben, wie sie sind.",
+	"Your import is running.": "Dein Import läuft.",
+	"Show progress": "Fortschritt zeigen",
+	"Show report": "Bericht zeigen",
+	"Your Spotify export is in, but {n} file couldn't be read.":
+		"Dein Spotify-Export ist drin, aber {n} Datei war nicht lesbar.",
+	"Your Spotify export is in, but {n} files couldn't be read.":
+		"Dein Spotify-Export ist drin, aber {n} Dateien waren nicht lesbar.",
+	"Your Spotify export is in, but {n} entry couldn't be read.":
+		"Dein Spotify-Export ist drin, aber {n} Eintrag war nicht lesbar.",
+	"Your Spotify export is in, but {n} entries couldn't be read.":
+		"Dein Spotify-Export ist drin, aber {n} Einträge waren nicht lesbar.",
+	"Saving is switched off.": "Speichern ist ausgeschaltet.",
+	"Your plays can't be read right now.": "Deine Plays sind gerade nicht lesbar.",
+	"Go to your stats": "Zu deinen Stats",
 	Importing: "Wird importiert",
 	"In these 26 weeks": "In diesen 26 Wochen",
 	"It holds your top 50 artists for {period} and nothing else. Whoever opens it sees how close you are.":
@@ -860,7 +934,6 @@ export const DE: Record<string, string> = {
 	"{name} sent you their listening": "{name} will Musik mit dir vergleichen",
 	"{n} address": "{n} Adresse",
 	"{n} addresses": "{n} Adressen",
-	"{n} couldn't be read": "{n} nicht lesbar",
 	"{n} countries": "{n} Länder",
 	"{n} country": "{n} Land",
 	"{n} day": "{n} Tag",
