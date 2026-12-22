@@ -20,6 +20,7 @@ import { ago, duration, num } from "./components/format";
 import { Icon } from "./components/icons";
 import { itemKey, spotifyHref, useArtistDetail, useStat } from "./data";
 import { Tile } from "./views/shared";
+import { soleWinner } from "./winner";
 
 const CHART_MONTHS = 24;
 
@@ -156,7 +157,7 @@ export function ArtistView({ name }: { name: string }) {
 
 function AllTime({ d }: { d: ArtistDetail }) {
 	const months = d.months.slice(-CHART_MONTHS);
-	const peak = months.reduce((best, m, i) => (m.count > months[best].count ? i : best), 0);
+	const peak = soleWinner(months.map((m) => m.count));
 	return (
 		<>
 			<div className="stats">
