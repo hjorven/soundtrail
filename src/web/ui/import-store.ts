@@ -19,6 +19,7 @@ import { isDemoOn, setDemo } from "../../shared/providers/demo/demo-provider";
 import { markPrivatePlays } from "../../shared/providers/local/private-plays";
 import { activeProviderId, isConnected } from "../../shared/providers/registry";
 import { getSetting, setSetting } from "../../shared/settings/registry";
+import { openChannel } from "../../shared/storage/channel";
 import { afterBackup } from "./backup";
 import { num } from "./components/format";
 import { refreshAll } from "./data";
@@ -79,7 +80,14 @@ function withImportLock<T>(fn: (mine: boolean) => Promise<T>): Promise<T> {
 	return navigator.locks.request(LOCK, { ifAvailable: true }, (lock) => fn(lock !== null)) as Promise<T>;
 }
 
-const channel = () => (typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(LOCK));
+/** Every message on it stops a running import. */
+const channel = () => openChannel(LOCK);
+
+const listeners = new Set<() => void>();
+/** Calls `fn` when an import of this tab has changed what is stored. */
+export function onImported(fn: () => void): void {
+	listeners.add(fn);
+}
 
 /** "history.json", or "history.json (and 11 more)": a list of names would fill a phone. */
 const fileNames = (files: File[]): string =>
@@ -190,6 +198,7 @@ export async function startImport(input: File | FileList | File[] | null | undef
 	set({ busy: false, progress: null, outcome, refused: false });
 	release();
 	refreshAll();
+	if (outcome.added > 0 || outcome.tone !== "error") for (const fn of listeners) fn();
 }
 
 /** What was dropped holds nothing to import. */

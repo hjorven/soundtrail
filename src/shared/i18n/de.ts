@@ -981,6 +981,8 @@ export const DE: Record<string, string> = {
 	"This isn't a zip file.": "Das ist keine Zip-Datei.",
 	"This month": "Dieser Monat",
 	"This part couldn't be shown.": "Dieser Teil ließ sich nicht anzeigen.",
+	"Soundtrail couldn't start. Check your connection and reload the page. If that doesn't help, try another browser.":
+		"Soundtrail konnte nicht starten. Prüf deine Verbindung und lade die Seite neu. Hilft das nicht, nimm einen anderen Browser.",
 	"This page couldn't be loaded.": "Diese Seite konnte nicht geladen werden.",
 	"Check your internet connection, then load it again.": "Prüf deine Internetverbindung und lade sie dann neu.",
 	"This period": "Dieser Zeitraum",
