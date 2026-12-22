@@ -7,77 +7,61 @@
  * allow it directly, and only for the items on screen:
  * - Songs and albums with a Spotify track id: Spotify's oEmbed endpoint
  *   (the track id goes to Spotify, nothing else).
- * - Other songs and albums: MusicBrainz search by name, then the Cover Art
- *   Archive.
+ * - Other songs and albums, and ones Spotify no longer has: MusicBrainz
+ *   search by name, then the Cover Art Archive.
  * - Artists: stats.fm search by name when the user allowed stats.fm,
  *   otherwise MusicBrainz, then the photo Wikidata lists for that artist
  *   (from Wikimedia Commons).
  * Names are sent, never an account. Results, misses included, are kept in
  * their own IndexedDB database so each item is looked up once a month at most.
- * The "coverLookup" setting turns all of it off.
+ * The "coverLookup" setting turns all of it off, running lookups included.
+ *
+ * Each service has its own places in the queue, so quick Spotify covers don't
+ * wait for MusicBrainz (one request a second). A service that fails gets a
+ * pause, not a ban: its items stay queued.
  */
 import { emit } from "../constants/events";
 import { getJson, HttpError } from "../net/http";
-import { getSetting } from "../settings/registry";
+import { getSetting, onSettingChange } from "../settings/registry";
 import { req, txDone } from "../storage/idb";
+import {
+	type ArtWant,
+	albumMatch,
+	artKey,
+	creditMatches,
+	groupOrder,
+	isLiveGroup,
+	type MbCredit,
+	type MbReleaseGroup,
+	mainArtist,
+	sameName,
+	spotifyTrackId,
+	titleParts,
+} from "./art-match";
+
+export { type ArtKind, type ArtWant, artKey, norm } from "./art-match";
 
 export const ART_DB_NAME = "soundtrail-art";
+/** 2: songs and albums got stricter keys; version 1 could hold another album's cover. */
+const ART_DB_VERSION = 2;
 const STORE = "art";
+const DAY_MS = 86_400_000;
 /** A miss is asked again after this long (new covers get added upstream). */
-const MISS_TTL_MS = 30 * 86_400_000;
+const MISS_TTL_MS = 30 * DAY_MS;
 /** MusicBrainz allows one request a second per client. */
 const MB_GAP_MS = 1100;
 const MB = "https://musicbrainz.org/ws/2";
 export const ART_FOUND = "soundtrail:art-found";
 
-export type ArtKind = "artist" | "album" | "track";
-
-export interface ArtWant {
-	kind: ArtKind;
-	name: string;
-	/** Artist of an album or song. */
-	artist?: string;
-	/** Album of a song. */
-	album?: string;
-	/** A Spotify track uri on this song or album, when known. */
-	trackUri?: string;
-	/** Position on screen; lower is looked up first. */
-	rank?: number;
-}
-
 interface Entry {
 	key: string;
 	url: string | null;
 	at: number;
+	/** When a picture at this item's address last turned out to be gone. */
+	deadAt?: number;
 }
 
-/** Lowercase, no accents, letters and digits only: "Beyoncé" and "BEYONCE" match. */
-export function norm(s: string): string {
-	return s
-		.normalize("NFKD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.toLowerCase()
-		.replace(/[^\p{L}\p{N}]+/gu, " ")
-		.trim();
-}
-
-/** "Abbey Road (Remastered 2019)" and "Song - 2004 Remaster" without the edition note. */
-export function baseTitle(s: string): string {
-	const cut = s
-		.replace(
-			/\s*[([][^)\]]*(remaster|deluxe|edition|version|live|mono|stereo|anniversary|expanded|bonus|feat|with)[^)\]]*[)\]]/gi,
-			"",
-		)
-		.replace(/\s+-\s+.*(remaster|version|edit|mix|live|single|mono|stereo).*$/i, "")
-		.trim();
-	return cut || s.trim();
-}
-
-export function artKey(w: Pick<ArtWant, "kind" | "name" | "artist">): string {
-	return w.kind === "artist"
-		? `artist:${norm(w.name)}`
-		: `${w.kind}:${norm(w.artist ?? "")}|${norm(baseTitle(w.name))}`;
-}
+const isSettled = (e: Entry | undefined): e is Entry => !!e && (!!e.url || Date.now() - e.at < MISS_TTL_MS);
 
 // ---- storage -------------------------------------------------------------
 
@@ -85,9 +69,22 @@ let dbPromise: Promise<IDBDatabase> | null = null;
 function db(): Promise<IDBDatabase> {
 	if (!dbPromise) {
 		dbPromise = new Promise((resolve, reject) => {
-			const r = indexedDB.open(ART_DB_NAME, 1);
+			const r = indexedDB.open(ART_DB_NAME, ART_DB_VERSION);
 			r.onupgradeneeded = () => {
-				if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE, { keyPath: "key" });
+				if (!r.result.objectStoreNames.contains(STORE)) {
+					r.result.createObjectStore(STORE, { keyPath: "key" });
+					return;
+				}
+				// Artist photos found by version 1 stay; the rest is looked up again.
+				const rows = r.transaction?.objectStore(STORE).openCursor();
+				if (!rows) return;
+				rows.onsuccess = () => {
+					const c = rows.result;
+					if (!c) return;
+					const e = c.value as Entry;
+					if (!e.url || !/^artist:./.test(e.key)) c.delete();
+					c.continue();
+				};
 			};
 			r.onsuccess = () => {
 				// A wipe deletes this database; let it go instead of blocking the delete.
@@ -141,61 +138,107 @@ async function save(e: Entry): Promise<void> {
 	}
 }
 
-// ---- sources -------------------------------------------------------------
+// ---- services ------------------------------------------------------------
 
-/** Spotify's oEmbed answers with the album cover of a track. Off for the visit once it can't be reached. */
-let oembedOff = false;
-async function viaSpotify(trackUri: string): Promise<string | null | undefined> {
-	const id = /^spotify:track:([A-Za-z0-9]{22})$/.exec(trackUri)?.[1];
-	if (!id || oembedOff) return undefined;
+/** Thrown when a request has to wait for its service's pause to end. */
+class Later extends Error {}
+
+interface Service {
+	pausedUntil: number;
+	/** Pauses and unreachable answers in a row, back to 0 with the first good answer. */
+	pauses: number;
+	unreachable: number;
+	/** net/http stopped asking after repeated failures. */
+	shut: boolean;
+}
+const newService = (): Service => ({ pausedUntil: 0, pauses: 0, unreachable: 0, shut: false });
+const spotify = newService();
+const musicBrainz = newService();
+const PAUSES_MS = [5_000, 15_000, 60_000];
+/** How soon to look whether net/http lets requests through again. */
+const SHUT_CHECK_MS = 10_000;
+
+const isPaused = (s: Service) => Date.now() < s.pausedUntil;
+
+/** One lost request is bad luck; a second in a row, or a service that says it's busy, means a pause. */
+function noteFailure(s: Service, err: unknown): void {
+	if (!(err instanceof HttpError)) return;
+	const now = Date.now();
+	if (err.kind === "circuit-open") {
+		s.shut = true;
+		s.pausedUntil = Math.max(s.pausedUntil, now + SHUT_CHECK_MS);
+		return;
+	}
+	const isBusy = err.kind === "rate-limited" || (err.status ?? 0) >= 500;
+	if (err.kind === "offline" || err.kind === "timeout") s.unreachable++;
+	else if (!isBusy) return;
+	if (!isBusy && s.unreachable < 2) return;
+	// Several requests failing together are one pause.
+	if (now >= s.pausedUntil) s.pauses++;
+	const ms = err.retryAfterMs ?? PAUSES_MS[Math.min(s.pauses, PAUSES_MS.length) - 1];
+	s.pausedUntil = Math.max(s.pausedUntil, now + ms);
+}
+
+/** Every request of this file goes through here, so none starts once the switch is off. */
+async function ask<T>(url: string, signal: AbortSignal, service?: Service, timeoutMs = 15_000): Promise<T> {
+	if (!coverLookupOn()) stopAll();
+	signal.throwIfAborted();
+	if (service && isPaused(service)) throw new Later();
 	try {
-		const body = await getJson<{ thumbnail_url?: string }>(
-			`https://open.spotify.com/oembed?url=${encodeURIComponent(`https://open.spotify.com/track/${id}`)}`,
-			{ timeoutMs: 10_000 },
+		const body = await getJson<T>(url, { signal, timeoutMs });
+		if (service) Object.assign(service, newService());
+		return body;
+	} catch (err) {
+		if (service && !signal.aborted) noteFailure(service, err);
+		throw err;
+	}
+}
+
+/** Spotify's oEmbed answers with the album cover of a track; null when it doesn't know the track. */
+async function viaSpotify(trackId: string, signal: AbortSignal): Promise<string | null> {
+	try {
+		const body = await ask<{ thumbnail_url?: string }>(
+			`https://open.spotify.com/oembed?url=${encodeURIComponent(`https://open.spotify.com/track/${trackId}`)}`,
+			signal,
+			spotify,
+			10_000,
 		);
 		return typeof body.thumbnail_url === "string" && body.thumbnail_url.startsWith("https://")
 			? body.thumbnail_url
 			: null;
 	} catch (err) {
 		if (err instanceof HttpError && err.kind === "not-found") return null;
-		if (err instanceof HttpError && (err.kind === "offline" || err.kind === "circuit-open")) oembedOff = true;
-		return undefined;
+		throw err;
 	}
 }
 
 let mbNext = 0;
-async function mb<T>(path: string): Promise<T> {
+async function mb<T>(path: string, signal: AbortSignal): Promise<T> {
 	const wait = mbNext - Date.now();
 	mbNext = Math.max(Date.now(), mbNext) + MB_GAP_MS;
 	if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-	return getJson<T>(`${MB}/${path}${path.includes("?") ? "&" : "?"}fmt=json`, { timeoutMs: 15_000 });
+	return ask<T>(`${MB}/${path}${path.includes("?") ? "&" : "?"}fmt=json`, signal, musicBrainz);
 }
+const mbSearch = <T>(entity: string, query: string, signal: AbortSignal) =>
+	mb<T>(`${entity}?query=${encodeURIComponent(query)}&limit=10`, signal);
 
 /** Lucene phrase for MusicBrainz search. */
 const phrase = (s: string) => `"${s.replace(/["\\]/g, " ").trim()}"`;
+/** "artist" is the name as credited, "artistname" the artist's main name. */
+const byArtist = (artist: string) => {
+	const p = phrase(mainArtist(artist));
+	return artist ? ` AND (artist:${p} OR artistname:${p})` : "";
+};
 
-interface MbCredit {
-	name?: string;
-	artist?: { id?: string; name?: string };
-}
-interface MbReleaseGroup {
-	id: string;
-	title?: string;
-	score?: number;
-	"artist-credit"?: MbCredit[];
-}
-
-const creditMatches = (credits: MbCredit[] | undefined, artist: string) =>
-	!artist || !!credits?.some((c) => norm(c.artist?.name ?? c.name ?? "") === norm(artist));
-
-async function caaFront(releaseGroupId: string): Promise<string | null> {
+async function caaFront(releaseGroupId: string, signal: AbortSignal): Promise<string | null> {
 	try {
-		const body = await getJson<{ images?: { front?: boolean; image?: string; thumbnails?: Record<string, string> }[] }>(
-			`https://coverartarchive.org/release-group/${releaseGroupId}`,
-			{ timeoutMs: 15_000 },
-		);
-		const img = body.images?.find((i) => i.front) ?? body.images?.[0];
-		const url = img?.thumbnails?.["250"] ?? img?.thumbnails?.small ?? img?.image;
+		const body = await ask<{
+			images?: { front?: boolean; types?: string[]; image?: string; thumbnails?: Record<string, string> }[];
+		}>(`https://coverartarchive.org/release-group/${releaseGroupId}`, signal);
+		// Without a front there is no cover: the back or the disc would look wrong.
+		const img = body.images?.find((i) => i.front) ?? body.images?.find((i) => i.types?.includes("Front"));
+		const sizes = img?.thumbnails;
+		const url = sizes?.["500"] ?? sizes?.large ?? sizes?.["250"] ?? sizes?.small ?? img?.image;
 		return url ? url.replace(/^http:/, "https:") : null;
 	} catch (err) {
 		if (err instanceof HttpError && err.kind === "not-found") return null;
@@ -203,79 +246,115 @@ async function caaFront(releaseGroupId: string): Promise<string | null> {
 	}
 }
 
-async function albumViaMusicBrainz(album: string, artist: string): Promise<string | null> {
-	const title = baseTitle(album);
-	const q = artist ? `releasegroup:${phrase(title)} AND artist:${phrase(artist)}` : `releasegroup:${phrase(title)}`;
-	const body = await mb<{ "release-groups"?: MbReleaseGroup[] }>(
-		`release-group?query=${encodeURIComponent(q)}&limit=5`,
-	);
-	const hits = (body["release-groups"] ?? []).filter(
-		(g) =>
-			(g.score ?? 0) >= 80 &&
-			norm(baseTitle(g.title ?? "")) === norm(title) &&
-			creditMatches(g["artist-credit"], artist),
-	);
-	for (const g of hits.slice(0, 2)) {
-		const url = await caaFront(g.id);
+async function firstFront(groups: MbReleaseGroup[], signal: AbortSignal): Promise<string | null> {
+	const ids = new Set(groups.flatMap((g) => (g.id ? [g.id] : [])));
+	for (const id of [...ids].slice(0, 3)) {
+		const url = await caaFront(id, signal);
 		if (url) return url;
 	}
 	return null;
 }
 
-async function trackViaMusicBrainz(track: string, artist: string): Promise<string | null> {
-	const q = `recording:${phrase(baseTitle(track))}${artist ? ` AND artist:${phrase(artist)}` : ""}`;
-	const body = await mb<{
+async function albumViaMusicBrainz(album: string, artist: string, signal: AbortSignal): Promise<string | null> {
+	const body = await mbSearch<{ "release-groups"?: MbReleaseGroup[] }>(
+		"release-group",
+		`releasegroup:${phrase(titleParts(album).core)}${byArtist(artist)}`,
+		signal,
+	);
+	const hits = (body["release-groups"] ?? []).flatMap((g) => {
+		const match = albumMatch(album, g);
+		const ok = match !== undefined && (g.score ?? 0) >= 80 && creditMatches(g["artist-credit"], artist);
+		return ok ? [{ g, order: match * 100 + groupOrder(g) }] : [];
+	});
+	hits.sort((a, b) => a.order - b.order);
+	return firstFront(
+		hits.map((h) => h.g),
+		signal,
+	);
+}
+
+async function trackViaMusicBrainz(track: string, artist: string, signal: AbortSignal): Promise<string | null> {
+	const { core, live } = titleParts(track);
+	const body = await mbSearch<{
 		recordings?: {
 			title?: string;
 			score?: number;
 			"artist-credit"?: MbCredit[];
-			releases?: { "release-group"?: { id?: string; "primary-type"?: string } }[];
+			releases?: { "release-group"?: MbReleaseGroup }[];
 		}[];
-	}>(`recording?query=${encodeURIComponent(q)}&limit=5`);
-	const tried = new Set<string>();
-	for (const r of body.recordings ?? []) {
-		if ((r.score ?? 0) < 80 || norm(baseTitle(r.title ?? "")) !== norm(baseTitle(track))) continue;
-		if (!creditMatches(r["artist-credit"], artist)) continue;
-		// Albums and singles before compilations.
-		const groups = (r.releases ?? [])
-			.map((x) => x["release-group"])
-			.filter((g): g is { id: string; "primary-type"?: string } => !!g?.id)
-			.sort((a, b) => Number(a["primary-type"] !== "Album") - Number(b["primary-type"] !== "Album"));
-		for (const g of groups) {
-			if (tried.has(g.id) || tried.size >= 3) continue;
-			tried.add(g.id);
-			const url = await caaFront(g.id);
-			if (url) return url;
-		}
-	}
-	return null;
+	}>("recording", `recording:${phrase(core)}${byArtist(artist)}`, signal);
+	const groups = (body.recordings ?? [])
+		.filter(
+			(r) =>
+				(r.score ?? 0) >= 80 &&
+				sameName(titleParts(r.title ?? "").core, core) &&
+				creditMatches(r["artist-credit"], artist),
+		)
+		.flatMap((r) => (r.releases ?? []).flatMap((x) => x["release-group"] ?? []))
+		.filter((g) => !live || isLiveGroup(g))
+		.sort((a, b) => groupOrder(a, live) - groupOrder(b, live));
+	return firstFront(groups, signal);
 }
 
-async function commonsThumb(file: string): Promise<string | null> {
+async function commonsThumb(file: string, signal: AbortSignal): Promise<string | null> {
 	const qs = new URLSearchParams({
 		action: "query",
 		titles: `File:${file}`,
 		prop: "imageinfo",
 		iiprop: "url",
-		iiurlwidth: "330",
+		// One of Wikimedia's standard widths; sharp at 220 px on a 2x screen.
+		iiurlwidth: "500",
 		format: "json",
 		origin: "*",
 	});
-	const body = await getJson<{ query?: { pages?: Record<string, { imageinfo?: { thumburl?: string }[] }> } }>(
+	const body = await ask<{ query?: { pages?: Record<string, { imageinfo?: { thumburl?: string }[] }> } }>(
 		`https://commons.wikimedia.org/w/api.php?${qs}`,
+		signal,
 	);
 	const page = Object.values(body.query?.pages ?? {})[0];
 	return page?.imageinfo?.[0]?.thumburl ?? null;
 }
 
-async function artistViaMusicBrainz(name: string): Promise<string | null> {
-	const body = await mb<{ artists?: { id: string; name?: string; score?: number }[] }>(
-		`artist?query=${encodeURIComponent(`artist:${phrase(name)}`)}&limit=5`,
+interface MbArtist {
+	id: string;
+	name?: string;
+	score?: number;
+	aliases?: { name?: string }[] | null;
+}
+
+/** Of several artists with one name, the one whose albums were heard; the best known when that's unclear. */
+async function rightArtist(same: MbArtist[], w: ArtWant, signal: AbortSignal): Promise<MbArtist> {
+	const heard = (await w.albumsHeard?.().catch(() => [])) ?? [];
+	if (!heard.length) return same[0];
+	const ids = same.map((a) => a.id);
+	const titles = heard.slice(0, 5).map((h) => phrase(titleParts(h).core));
+	const body = await mbSearch<{ "release-groups"?: MbReleaseGroup[] }>(
+		"release-group",
+		`arid:(${ids.join(" OR ")}) AND releasegroup:(${titles.join(" OR ")})`,
+		signal,
 	);
-	const hit = (body.artists ?? []).find((a) => (a.score ?? 0) >= 90 && norm(a.name ?? "") === norm(name));
+	const hits = (body["release-groups"] ?? []).filter((g) => heard.some((h) => albumMatch(h, g) !== undefined));
+	const count = (id: string) => hits.filter((g) => g["artist-credit"]?.some((c) => c.artist?.id === id)).length;
+	return same.reduce((best, a) => (count(a.id) > count(best.id) ? a : best));
+}
+
+async function artistViaMusicBrainz(w: ArtWant, signal: AbortSignal): Promise<string | null> {
+	const name = mainArtist(w.name);
+	const body = await mbSearch<{ artists?: MbArtist[] }>(
+		"artist",
+		`artist:${phrase(name)} OR alias:${phrase(name)}`,
+		signal,
+	);
+	const hits = (body.artists ?? []).filter((a) => (a.score ?? 0) >= 80);
+	const same = hits.filter((a) => sameName(a.name ?? "", name));
+	const hit =
+		same.length > 1
+			? await rightArtist(same, w, signal)
+			: (same[0] ?? hits.find((a) => a.aliases?.some((x) => sameName(x.name ?? "", name))));
 	if (!hit) return null;
 	const detail = await mb<{ relations?: { type?: string; url?: { resource?: string } }[] }>(
 		`artist/${hit.id}?inc=url-rels`,
+		signal,
 	);
 	const rels = detail.relations ?? [];
 	const commons = rels.find((r) => r.type === "image")?.url?.resource;
@@ -285,12 +364,13 @@ async function artistViaMusicBrainz(name: string): Promise<string | null> {
 	if (!file) {
 		const qid = rels.find((r) => r.type === "wikidata")?.url?.resource?.match(/(Q\d+)$/)?.[1];
 		if (!qid) return null;
-		const claims = await getJson<{ claims?: { P18?: { mainsnak?: { datavalue?: { value?: string } } }[] } }>(
+		const claims = await ask<{ claims?: { P18?: { mainsnak?: { datavalue?: { value?: string } } }[] } }>(
 			`https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${qid}&property=P18&format=json&origin=*`,
+			signal,
 		);
 		file = claims.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
 	}
-	return file ? commonsThumb(file.replace(/_/g, " ")) : null;
+	return file ? commonsThumb(file.replace(/_/g, " "), signal) : null;
 }
 
 /** Set by the caller that knows whether stats.fm may be asked (enrichment/artists). */
@@ -300,59 +380,83 @@ export function setStatsFmArtistLookup(fn: NameLookup | null): void {
 	statsFm = fn;
 }
 
-/** A url, null for "there is none", undefined for "couldn't ask now". */
-async function resolve(w: ArtWant): Promise<string | null | undefined> {
-	if (w.kind === "artist") {
-		if (statsFm) {
-			const url = await statsFm(w.name).catch(() => undefined);
-			if (url) return url;
-		}
-		return artistViaMusicBrainz(w.name);
+/** Album covers being searched for a song, and the ones MusicBrainz didn't have this visit. */
+const albumSearches = new Map<string, Promise<string | null>>();
+const albumsNotFound = new Set<string>();
+
+/** A song's cover is its album's: ask once per album. */
+function coverOfAlbum(name: string, artist: string, signal: AbortSignal): Promise<string | null> {
+	const key = artKey({ kind: "album", name, artist });
+	const known = cache?.get(key);
+	if (isSettled(known)) return Promise.resolve(known.url);
+	if (albumsNotFound.has(key)) return Promise.resolve(null);
+	let p = albumSearches.get(key);
+	if (!p) {
+		p = albumViaMusicBrainz(name, artist, signal).then(async (url) => {
+			// A miss isn't saved: the album itself may bring a Spotify id.
+			if (url) await save({ key, url, at: Date.now() });
+			else albumsNotFound.add(key);
+			return url;
+		});
+		albumSearches.set(key, p);
+		const done = () => {
+			if (albumSearches.get(key) === p) albumSearches.delete(key);
+		};
+		p.then(done, done);
 	}
-	if (w.trackUri) {
-		const url = await viaSpotify(w.trackUri);
-		if (url !== undefined) return url;
-	}
-	if (w.kind === "album") return albumViaMusicBrainz(w.name, w.artist ?? "");
-	// A song's cover is its album's: ask once per album.
-	if (w.album) {
-		const url = await lookup({ kind: "album", name: w.album, artist: w.artist });
-		if (url) return url;
-	}
-	return trackViaMusicBrainz(w.name, w.artist ?? "");
+	return p;
+}
+
+async function byNameSearch(w: ArtWant, signal: AbortSignal): Promise<string | null> {
+	const artist = w.artist ?? "";
+	if (w.kind === "artist") return artistViaMusicBrainz(w, signal);
+	if (w.kind === "album") return albumViaMusicBrainz(w.name, artist, signal);
+	const url = w.album ? await coverOfAlbum(w.album, artist, signal) : null;
+	return url ?? trackViaMusicBrainz(w.name, artist, signal);
 }
 
 // ---- queue ---------------------------------------------------------------
 
-const inflight = new Map<string, Promise<string | null | undefined>>();
-const queue: { key: string; want: ArtWant; seq: number }[] = [];
-let seq = 0;
-let running = 0;
-const PARALLEL = 3;
-/** Keys that failed for a reason other than "none exists": not retried this visit. */
-const failed = new Set<string>();
+type Lane = "spotify" | "statsfm" | "names";
+/** Two for the name search: while one waits for a picture address, the other uses the next second. */
+const PLACES: Record<Lane, number> = { spotify: 3, statsfm: 3, names: 2 };
+const LANES = Object.keys(PLACES) as Lane[];
+const MAX_WAITING = 200;
+const MAX_TRIES = 3;
+const RETRY_MS = [15_000, 60_000];
+/** An item that failed for a reason other than "none exists" is left alone this long. */
+const FAILED_MS = 10 * 60_000;
 
-function lookup(w: ArtWant): Promise<string | null | undefined> {
-	const key = artKey(w);
-	const hit = cache?.get(key);
-	if (hit && (hit.url || Date.now() - hit.at < MISS_TTL_MS)) return Promise.resolve(hit.url);
-	let p = inflight.get(key);
-	if (!p) {
-		p = resolve(w).then(
-			async (url) => {
-				if (url !== undefined) await save({ key, url, at: Date.now() });
-				else failed.add(key);
-				return url;
-			},
-			() => {
-				failed.add(key);
-				return undefined;
-			},
-		);
-		inflight.set(key, p);
-		void p.finally(() => inflight.delete(key));
-	}
-	return p;
+interface Job {
+	key: string;
+	want: ArtWant;
+	/** The page that asked last; newer pages go first. */
+	page: number;
+	seq: number;
+	lane: Lane;
+	tries: number;
+	notBefore: number;
+	/** A better source couldn't be asked, so "nothing found" isn't saved. */
+	unsure?: boolean;
+	/** The name search already had nothing while Spotify was away. */
+	namesTried?: boolean;
+}
+
+const waiting = new Map<string, Job>();
+const running = new Map<string, { job: Job; lane: Lane }>();
+const failedUntil = new Map<string, number>();
+let stop = new AbortController();
+let seq = 0;
+let page = 0;
+let pageStart = 0;
+
+/** Drops everything queued and cancels what's running. */
+function stopAll(): void {
+	waiting.clear();
+	running.clear();
+	albumSearches.clear();
+	stop.abort();
+	stop = new AbortController();
 }
 
 let notifyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -364,30 +468,148 @@ function notify(): void {
 	}, 800);
 }
 
+/** While Spotify stays away, the name search helps out instead of idling. */
+const spotifyIsAway = () => isPaused(spotify) && (spotify.shut || spotify.pauses > 1);
+
+const inLane = (j: Job, lane: Lane) =>
+	j.lane === lane || (lane === "names" && j.lane === "spotify" && !j.namesTried && spotifyIsAway());
+
+/** Newest page first, then the order on screen. */
+const byTurn = (a: Job, b: Job) => b.page - a.page || (a.want.rank ?? 99) - (b.want.rank ?? 99) || a.seq - b.seq;
+
+const pauseOf = (lane: Lane) =>
+	lane === "spotify" ? spotify.pausedUntil : lane === "names" ? musicBrainz.pausedUntil : 0;
+
+let wakeTimer: ReturnType<typeof setTimeout> | undefined;
 function pump(): void {
-	// The switch went off: drop what's waiting, so no new request starts.
+	clearTimeout(wakeTimer);
 	if (!coverLookupOn()) {
-		queue.length = 0;
+		stopAll();
 		return;
 	}
-	while (running < PARALLEL && queue.length) {
-		queue.sort((a, b) => (a.want.rank ?? 99) - (b.want.rank ?? 99) || a.seq - b.seq);
-		const job = queue.shift();
-		if (!job) break;
-		running++;
-		void lookup(job.want)
-			.then((url) => {
-				if (url) notify();
-			})
-			.finally(() => {
-				running--;
-				pump();
-			});
+	// Offline every request would fail; the "online" event starts the queue again.
+	if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+	const now = Date.now();
+	let wake = Number.POSITIVE_INFINITY;
+	for (const lane of LANES) {
+		const turn = [...waiting.values()].filter((j) => inLane(j, lane)).sort(byTurn);
+		let free = PLACES[lane] - [...running.values()].filter((r) => r.lane === lane).length;
+		for (const job of turn) {
+			if (free <= 0) break;
+			const from = Math.max(job.notBefore, pauseOf(lane));
+			if (from > now) {
+				wake = Math.min(wake, from);
+				continue;
+			}
+			free--;
+			start(job, lane);
+		}
 	}
+	if (wake < Number.POSITIVE_INFINITY) wakeTimer = setTimeout(pump, wake - now);
+}
+
+function start(job: Job, lane: Lane): void {
+	const { signal } = stop;
+	waiting.delete(job.key);
+	running.set(job.key, { job, lane });
+	void work(job, lane, signal)
+		.catch((err: unknown) => (signal.aborted ? false : afterFailure(job, lane, err)))
+		.then((again) => {
+			// The switch went off meanwhile: this job is no longer part of the queue.
+			if (signal.aborted) return;
+			running.delete(job.key);
+			if (again) waiting.set(job.key, job);
+			pump();
+		});
+}
+
+/** One step of a job. True when it goes back into the queue for the next one. */
+async function work(job: Job, lane: Lane, signal: AbortSignal): Promise<boolean> {
+	const { key, want } = job;
+	// A song may have brought its album's cover in the meantime.
+	let url = cache?.get(key)?.url ?? null;
+	if (url) {
+		notify();
+		return false;
+	}
+	const id = spotifyTrackId(want.trackUri);
+	if (lane === "spotify") url = id ? await viaSpotify(id, signal) : null;
+	else if (lane === "names") url = await byNameSearch(want, signal);
+	else if (statsFm) url = (await statsFm(want.name)) ?? null;
+	if (signal.aborted) return false;
+	if (url) {
+		await save({ key, url, at: Date.now(), deadAt: cache?.get(key)?.deadAt });
+		notify();
+		return false;
+	}
+	if (lane !== "names") {
+		toNames(job);
+		return true;
+	}
+	if (job.lane === "spotify") {
+		job.namesTried = true;
+		return true;
+	}
+	if (job.unsure) failedUntil.set(key, Date.now() + FAILED_MS);
+	else await save({ key, url: null, at: Date.now() });
+	return false;
+}
+
+function toNames(job: Job): void {
+	job.lane = "names";
+	job.tries = 0;
+	job.notBefore = 0;
+}
+
+/** True when the job is tried again. */
+function afterFailure(job: Job, lane: Lane, err: unknown): boolean {
+	const service = lane === "spotify" ? spotify : lane === "names" ? musicBrainz : undefined;
+	const wasShut = err instanceof HttpError && err.kind === "circuit-open" && !!service && isPaused(service);
+	// Not sent at all: the item waits for the service, that isn't a try.
+	if (err instanceof Later || wasShut) return true;
+	// Refused (401, 403 or another 4xx): asking again wouldn't change it.
+	const refused =
+		err instanceof HttpError &&
+		(err.kind === "auth" || (err.kind === "server" && err.status !== undefined && err.status < 500));
+	if (lane !== "statsfm" && !refused && ++job.tries < MAX_TRIES) {
+		job.notBefore = Date.now() + RETRY_MS[job.tries - 1];
+		return true;
+	}
+	if (lane === "names" && job.lane === "spotify") {
+		job.namesTried = true;
+		return true;
+	}
+	if (lane !== "names" && !job.namesTried) {
+		toNames(job);
+		job.unsure = true;
+		return true;
+	}
+	failedUntil.set(job.key, Date.now() + FAILED_MS);
+	return false;
 }
 
 export function coverLookupOn(): boolean {
 	return getSetting("coverLookup");
+}
+
+let listening = false;
+function listenOnce(): void {
+	if (listening) return;
+	listening = true;
+	onSettingChange("coverLookup", (on) => {
+		if (on) failedUntil.clear();
+		else stopAll();
+	});
+	window.addEventListener("online", () => {
+		const hadFailed = failedUntil.size > 0;
+		failedUntil.clear();
+		Object.assign(spotify, newService());
+		Object.assign(musicBrainz, newService());
+		for (const j of waiting.values()) j.notBefore = 0;
+		pump();
+		// The lists on screen ask again for what had failed.
+		if (hadFailed) notify();
+	});
 }
 
 /**
@@ -396,9 +618,16 @@ export function coverLookupOn(): boolean {
  * pictures are in.
  */
 export async function knownArt(wants: ArtWant[]): Promise<Map<string, string>> {
+	listenOnce();
 	const c = await loadCache();
 	const out = new Map<string, string>();
 	const on = coverLookupOn();
+	const now = Date.now();
+	// The lists of one page ask within moments of each other.
+	if (now - pageStart > 500) {
+		page++;
+		pageStart = now;
+	}
 	for (const w of wants) {
 		if (!w.name.trim()) continue;
 		const key = artKey(w);
@@ -407,20 +636,47 @@ export async function knownArt(wants: ArtWant[]): Promise<Map<string, string>> {
 			out.set(key, e.url);
 			continue;
 		}
-		if (!on || failed.has(key) || inflight.has(key) || (e && Date.now() - e.at < MISS_TTL_MS)) continue;
-		if (queue.some((q) => q.key === key)) continue;
-		queue.push({ key, want: w, seq: seq++ });
+		if (!on || isSettled(e) || running.has(key) || (failedUntil.get(key) ?? 0) > now) continue;
+		const queued = waiting.get(key);
+		if (queued) {
+			queued.page = page;
+			queued.want = w;
+			continue;
+		}
+		const lane: Lane = w.kind === "artist" ? "statsfm" : spotifyTrackId(w.trackUri) ? "spotify" : "names";
+		waiting.set(key, { key, want: w, page, seq: seq++, lane, tries: 0, notBefore: 0 });
 	}
-	// Keep the queue to what's likely on screen.
-	if (queue.length > 200) queue.splice(0, queue.length - 200);
+	// Keep the queue to what's likely on screen: the oldest pages' last items go.
+	if (waiting.size > MAX_WAITING)
+		for (const j of [...waiting.values()].sort(byTurn).slice(MAX_WAITING)) waiting.delete(j.key);
 	pump();
 	return out;
 }
 
+/**
+ * Call when a picture can't be loaded any more: its address is forgotten and
+ * looked up again, at most once a day per item. The lists on screen ask again.
+ */
+export async function forgetArt(url: string): Promise<void> {
+	// Without a connection no picture loads; that says nothing about the address.
+	if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+	if (!coverLookupOn()) return;
+	const now = Date.now();
+	const dead = [...(await loadCache()).values()].filter(
+		(e) => e.url === url && now - (e.deadAt ?? Number.NEGATIVE_INFINITY) >= DAY_MS,
+	);
+	await Promise.all(dead.map((e) => save({ key: e.key, url: null, at: 0, deadAt: now })));
+	if (dead.length) notify();
+}
+
 /** For tests and the wipe: forget everything held in memory. */
 export function resetArtMemory(): void {
+	stopAll();
+	clearTimeout(wakeTimer);
 	cache = null;
-	queue.length = 0;
-	failed.clear();
-	oembedOff = false;
+	failedUntil.clear();
+	albumsNotFound.clear();
+	Object.assign(spotify, newService());
+	Object.assign(musicBrainz, newService());
+	mbNext = 0;
 }
