@@ -34,6 +34,10 @@
 		font-size: 1.125rem;
 	}
 }
+/* With large text on a narrow phone the closing button goes below the other one, not off the page. */
+.notice-slot .notice-actions {
+	flex-wrap: wrap;
+}
 /* The page fills from the top, so nothing you read moves down again. Own data: the rest shows once
    the notice and the sentences above it are there, a moment later. Not `visibility`: the heading
    has the focus. Online the sentences come much later, and keep the room they were given. */
