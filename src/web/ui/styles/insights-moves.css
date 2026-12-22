@@ -31,13 +31,15 @@
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
-.move.is-up {
-	color: var(--accent);
+.move.is-up,
+.move.is-new {
+	color: var(--text);
 }
 .move.is-down {
 	color: var(--sub);
 }
-.move.is-new {
+/* Mint is for one: the biggest climb of the list. */
+.move.is-most {
 	color: var(--accent);
 }
 .card-art .move {

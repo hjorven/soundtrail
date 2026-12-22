@@ -35,3 +35,82 @@
 .grid.is-albums.is-whole .card-title {
 	-webkit-line-clamp: none;
 }
+
+/* ---------- artists ---------- */
+
+/* Names are read in full. Long words carry their own places to break (components/soft-name.ts). */
+.grid.is-artists .card-title {
+	-webkit-line-clamp: 6;
+	hyphens: manual;
+}
+.grid.is-artists .card-sub {
+	overflow: visible;
+	white-space: normal;
+	text-wrap: pretty;
+}
+/* At the foot of the card, so the bars of a row are on one line. */
+.card > .row-bar {
+	margin-top: auto;
+}
+@media (max-width: 560px) {
+	/* Three to a row: the plays or the time fit, the genres don't. */
+	.card-genres {
+		display: none;
+	}
+}
+
+.moves-line {
+	margin: 0 0 16px;
+	font-weight: 600;
+}
+.moves-line.is-waiting {
+	visibility: hidden;
+}
+.moves-part {
+	white-space: nowrap;
+}
+.moves-line .link {
+	overflow-wrap: anywhere;
+	text-align: left;
+}
+
+.gone-note {
+	margin: 0 0 12px;
+}
+.gone {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+	gap: 4px;
+	margin: 0 -8px;
+	padding: 0;
+	list-style: none;
+}
+.gone-link {
+	display: grid;
+	grid-template-columns: 40px minmax(0, 1fr);
+	align-items: center;
+	gap: 12px;
+	padding: 8px;
+	border-radius: var(--radius);
+}
+.gone-link:hover {
+	background: var(--elev);
+}
+.gone-name,
+.gone-rank {
+	display: block;
+	overflow-wrap: anywhere;
+}
+.gone-name {
+	font-weight: 700;
+	line-height: 1.25;
+}
+.gone-rank {
+	color: var(--sub);
+	font-size: 0.8125rem;
+}
+
+/* A genre without artists to show is no link and doesn't answer like one. */
+div.genre-tile:hover .genre-name {
+	text-decoration: none;
+}
