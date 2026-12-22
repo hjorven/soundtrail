@@ -135,6 +135,10 @@ export const DE: Record<string, string> = {
 	"your friend": "der anderen Person",
 	"The other person": "Die andere Person",
 	"The period before": "Der Zeitraum davor",
+	"Show the time before": "Davor zeigen",
+	"Plays before": "Plays davor",
+	"Before: {days}. The light marks: {period}. Hours compare as a share of all plays.":
+		"Davor: {days}. Die hellen Marken: {period}. Stunden im Vergleich als Anteil an allen Plays.",
 	"With others": "Mit anderen",
 	"With a friend, or with yourself": "Mit jemand anderem oder mit dir selbst",
 	"See how close your listening is to a friend's, or to your own from another time.":

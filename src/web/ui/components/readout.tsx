@@ -51,6 +51,10 @@ if (typeof window !== "undefined")
 /** In a pointermove handler: whether a mouse really moved, not the page under it. */
 export const mouseMoved = (e: { pointerType: string }): boolean => e.pointerType === "mouse" && moved;
 
+const ENTRANCE = ".fx-wait, .fx-in";
+/** While a chart is still being drawn it can't be plucked; the value shows all the same. */
+export const isEntering = (el: Element): boolean => !!(el.closest(ENTRANCE) ?? el.querySelector(ENTRANCE));
+
 /** The bar swings the way it sounds: short ones slow and wide, tall ones fast and tight. Across its length, like a string. */
 function swing(el: Element, height: number, across: "x" | "y"): void {
 	if (typeof el.animate !== "function") return;
@@ -127,8 +131,7 @@ export function useReadout(o: Options): Readout {
 	const answer = (i: number, finger: boolean) => {
 		const el = ref.current;
 		const height = o.height(i);
-		// While the bars still rise they can't be plucked; the value shows all the same.
-		if (!el || height <= 0 || el.querySelector(".fx-wait, .fx-in")) return;
+		if (!el || height <= 0 || isEntering(el)) return;
 		if (!freshStrike(`${id}${i}`)) return;
 		const bar = o.string?.(el, i);
 		if (bar && motion) swing(bar, height, o.across ?? "x");
