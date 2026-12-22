@@ -12,3 +12,6 @@ export function coversSend(viaStatsFm = statsFmGenresAllowed()): string {
 		? `${names} ${t("Artist names go to stats.fm first, because genres may be looked up there.")}`
 		: names;
 }
+
+/** For the switch: what goes on when it is off. */
+export const coversStay = () => t("Switched off, pictures already found still load from their servers.");

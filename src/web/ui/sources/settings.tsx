@@ -2,11 +2,12 @@
 import { useEffect, useState } from "react";
 import { t, tn } from "../../../shared/i18n/i18n";
 import type { TrailInBackup } from "../../../shared/storage/data-trail";
+import { lastWriteAt } from "../../../shared/storage/play-events";
 import { type BackupKind, saveBackup, useBackupState } from "../backup";
 import { Busy, SrOnly } from "../components/basics";
 import { num } from "../components/format";
 import { errorText } from "../data";
-import { useImportState } from "../import-store";
+import { useCountError, useImportState } from "../import-store";
 import { useRoute } from "../route";
 import { OptionsCard } from "./options";
 import { OutboundCard } from "./outbound";
@@ -56,12 +57,15 @@ function backupText(trail: TrailInBackup): string {
 }
 
 function DataCard({
+	counted,
 	plays,
 	skips,
 	stored,
 	again,
 	focus,
 }: {
+	/** The numbers are there: 0 plays then means that nothing is imported. */
+	counted: boolean;
 	plays: number;
 	skips: number;
 	stored: Stored | undefined;
@@ -73,6 +77,7 @@ function DataCard({
 	const { busy: importing } = useImportState();
 	const entries = plays + skips;
 	const trail = stored?.trail ?? "none";
+	const none = counted && !entries;
 	const making = useBackupState();
 	const attempt = async (run: () => Promise<unknown>): Promise<boolean> => {
 		setMsg(undefined);
@@ -110,7 +115,11 @@ function DataCard({
 			{stored && <StoredFacts plays={plays} skips={skips} stored={stored} again={again} />}
 			<div className="source-row">
 				<span className="muted source-text">
-					{entries > 0 ? backupText(trail) : t("Download your imported plays.")}
+					{entries > 0
+						? backupText(trail)
+						: none
+							? t("No plays are imported right now, so there is nothing to save.")
+							: t("Download your imported plays.")}
 				</span>
 				<span className="button-row">
 					{(["json", "csv"] as const).map((kind) => (
@@ -138,9 +147,11 @@ function DataCard({
 					<span className="source-text">
 						{t("Delete Spotify export")}
 						<span className="muted small block">
-							{t(
-								"Removes the imported plays, the data trail, and the genres and covers looked up. Connected accounts stay.",
-							)}
+							{none && stored && trail === "none" && !importing
+								? t("Nothing is imported right now, so there is nothing to delete.")
+								: t(
+										"Removes the imported plays, the data trail, and the genres and covers looked up. Connected accounts stay.",
+									)}
 						</span>
 					</span>
 					<ConfirmButton
@@ -186,7 +197,11 @@ export function SettingsView() {
 	const show = useRoute().params.get("show");
 	const [count, , skips] = usePlayCount();
 	const [stored, again] = useStored();
+	const failed = !!useCountError();
 	const plays = count ?? 0;
+	// Until the plays are counted, the time of the last import tells: the switch for private sessions
+	// is there from the start, so nothing moves down and a link to it leads there at once.
+	const imported = count === null ? lastWriteAt() > 0 : plays + skips > 0;
 	return (
 		<>
 			<header className="page-head">
@@ -199,9 +214,16 @@ export function SettingsView() {
 				</h1>
 			</header>
 			<div className="content sources settings">
-				<OptionsCard entries={plays + skips} trail={stored?.trail} focus={show === "private"} />
+				<OptionsCard imported={imported} trail={stored?.trail} focus={show === "private"} />
 				<OutboundCard />
-				<DataCard plays={plays} skips={skips} stored={stored} again={again} focus={show === "data"} />
+				<DataCard
+					counted={count !== null && !failed}
+					plays={plays}
+					skips={skips}
+					stored={stored}
+					again={again}
+					focus={show === "data"}
+				/>
 			</div>
 		</>
 	);

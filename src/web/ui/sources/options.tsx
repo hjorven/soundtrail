@@ -4,7 +4,7 @@ import { formatHour, WEEKDAYS_LONG, WEEKDAYS_SHORT } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useQuery } from "../../../app/query/useQuery";
 import { browserLang, LANG, t, tn } from "../../../shared/i18n/i18n";
-import { countPrivatePlays } from "../../../shared/providers/local/private-plays";
+import { historyFacts } from "../../../shared/providers/local/history-facts";
 import type { Buckets } from "../../../shared/providers/types";
 import { defaultOf, resetSetting, type SettingValue } from "../../../shared/settings/registry";
 import type { TrailInBackup } from "../../../shared/storage/data-trail";
@@ -14,6 +14,7 @@ import { useStat } from "../data";
 import { Roll, setMotionPref, useLite, useMotionPref } from "../fx/motion";
 import { languageHeld, useUpdateHeld } from "../shell/hold-update";
 import { canPlaySound, pluck, setSoundPref, useSoundPref } from "../sound";
+import { soleWinner } from "../winner";
 import { Card } from "./parts";
 import { SwitchRow } from "./switch-row";
 import { countPrivateSessions } from "./upkeep";
@@ -92,6 +93,9 @@ function WeekDots({ days, first }: { days: number[] | undefined; first: "monday"
 	);
 }
 
+/** One reading of the history for both cards that need to know something about it. */
+export const HISTORY_FACTS = "web:local:history-facts";
+
 const BACK_KEY = "soundtrail:language-changed";
 const LANGUAGE_NAMES = { en: "English", de: "Deutsch" };
 
@@ -142,6 +146,10 @@ function LanguageChoice() {
 			onKeyDown={(e) => {
 				pressed.current = false;
 				if (e.key === "Enter" && e.target instanceof HTMLInputElement) use(picked);
+			}}
+			onClick={(e) => {
+				// Already picked with the arrow keys: the browser reports no change for this click.
+				if (pressed.current && e.target instanceof HTMLInputElement && e.target.value === picked) use(picked);
 			}}
 		>
 			<Choice<Language>
@@ -223,29 +231,35 @@ function ResetOptions() {
 	);
 }
 
-/** `trail`: whether the data trail can tell for every stored play if it was private. */
-function PrivateSessions({ trail, focus }: { trail: TrailInBackup; focus: boolean }) {
+/**
+ * `trail`: whether the data trail can tell for every stored play if it was private. The switch
+ * doesn't wait for it, nor for the number of private plays: both only add to its text.
+ */
+function PrivateSessions({ trail, focus }: { trail: TrailInBackup | undefined; focus: boolean }) {
 	const [counts] = useSetting("countPrivate");
-	const { data: n } = useQuery("web:local:private-plays", countPrivatePlays, { persist: false });
-	if (n === undefined) return null;
+	const n = useQuery(HISTORY_FACTS, historyFacts, { persist: false }).data?.privatePlays;
 	const hint =
-		n === 0
-			? t("No imported play is marked as a private session.")
-			: counts
-				? tn(
-						n,
-						"{n} play from a private session counts in lists, numbers, share cards and compare links.",
-						"{n} plays from private sessions count in lists, numbers, share cards and compare links.",
-						num(n),
-					)
-				: tn(
-						n,
-						"{n} play from a private session is left out, for lookups too. The data trail and your backup keep it.",
-						"{n} plays from private sessions are left out, for lookups too. The data trail and your backup keep them.",
-						num(n),
-					);
+		n === undefined
+			? counts
+				? t("Plays from private sessions count in lists, numbers, share cards and compare links.")
+				: t("Plays from private sessions are left out, for lookups too. The data trail and your backup keep them.")
+			: n === 0
+				? t("No imported play is marked as a private session, so this changes nothing right now.")
+				: counts
+					? tn(
+							n,
+							"{n} play from a private session counts in lists, numbers, share cards and compare links.",
+							"{n} plays from private sessions count in lists, numbers, share cards and compare links.",
+							num(n),
+						)
+					: tn(
+							n,
+							"{n} play from a private session is left out, for lookups too. The data trail and your backup keep it.",
+							"{n} plays from private sessions are left out, for lookups too. The data trail and your backup keep them.",
+							num(n),
+						);
 	const unsure =
-		trail === "whole"
+		trail === undefined || trail === "whole"
 			? ""
 			: ` ${t("Older imports and CSV files don't say which plays were private. Import Spotify's zip once more to add that. No play is counted twice.")}`;
 	return (
@@ -263,12 +277,12 @@ function PrivateSessions({ trail, focus }: { trail: TrailInBackup; focus: boolea
 }
 
 export function OptionsCard({
-	entries,
+	imported,
 	trail,
 	focus,
 }: {
-	/** Imported entries in this browser. */
-	entries: number;
+	/** There are imported entries in this browser. */
+	imported: boolean;
 	trail: TrailInBackup | undefined;
 	focus: boolean;
 }) {
@@ -277,13 +291,15 @@ export function OptionsCard({
 	const [motion, systemReduced] = useMotionPref();
 	const lite = useLite();
 	const sound = useSoundPref();
-	const hours = useStat<Buckets>("hourly").data?.counts;
+	const hourly = useStat<Buckets>("hourly").data;
+	const hours = hourly?.counts;
 	const days = useStat<Buckets>("weekday").data?.counts;
 	// How often each switch was used: its example plays once for every time.
 	const [moved, setMoved] = useState(0);
 	const [clocked, setClocked] = useState(0);
-	const top = Math.max(...(hours ?? []), 0);
-	const time = formatHour(top > 0 && hours ? hours.indexOf(top) : 18, h24);
+	// Named only where one hour is ahead and all plays were counted.
+	const busiest = hours && !hourly?.partial ? soleWinner(hours) : -1;
+	const time = formatHour(busiest >= 0 ? busiest : 18, h24);
 	const vibrates = typeof navigator.vibrate === "function" && matchMedia("(pointer: coarse)").matches;
 	const moving = motion && !systemReduced;
 	return (
@@ -297,7 +313,7 @@ export function OptionsCard({
 					preview={
 						LANG !== "de" && (
 							<p className="set-clock muted small">
-								{top > 0 ? t("Your busiest hour:") : t("An hour in the evening:")}{" "}
+								{busiest >= 0 ? t("Your busiest hour:") : t("An hour in the evening:")}{" "}
 								<strong>{clocked ? <Roll key={clocked} text={time} /> : time}</strong>
 							</p>
 						)
@@ -347,7 +363,9 @@ export function OptionsCard({
 											"On, in a lighter version because this device is busy: no physics, no movement when you change page.",
 										)
 									: `${t("Charts and numbers move in once. Off shows everything right away.")}${
-											vibrates ? ` ${t("With it on, this phone vibrates briefly when you change page.")}` : ""
+											vibrates
+												? ` ${t("With it on, this phone vibrates briefly when you change page or slide and when you touch the highest value.")}`
+												: ""
 										}`
 						}
 						checked={moving}
@@ -362,14 +380,16 @@ export function OptionsCard({
 					<WithPreview preview={sound && <DayBars hours={hours} play />}>
 						<SwitchRow
 							label={t("Sound")}
-							hint={t("Bars in charts play a soft plucked note when you point at them. Taller bars sound higher.")}
+							hint={t(
+								"Charts and the country map play a soft plucked note when you point at them. Higher values sound higher.",
+							)}
 							checked={sound}
 							onChange={setSoundPref}
 						/>
 					</WithPreview>
 				)}
 			</section>
-			{entries > 0 && trail !== undefined && <PrivateSessions trail={trail} focus={focus} />}
+			{imported && <PrivateSessions trail={trail} focus={focus} />}
 			<ResetOptions />
 		</Card>
 	);
