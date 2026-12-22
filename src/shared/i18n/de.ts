@@ -532,6 +532,13 @@ export const DE: Record<string, string> = {
 	"My listening receipt": "Mein Kassenbon",
 	Tour: "Tour",
 	"My tour": "Meine Tour",
+	"A year ago today": "Heute vor einem Jahr",
+	"{n} years ago today": "Heute vor {n} Jahren",
+	"A day in my music": "Ein Tag mit meiner Musik",
+	"I listened to": "Gehört habe ich",
+	Memory: "Erinnerung",
+	"This card is about {date}, whatever period is picked above.":
+		"Diese Karte zeigt den {date}, egal welcher Zeitraum oben gewählt ist.",
 	"My top artist, month by month": "Mein Top-Künstler, Monat für Monat",
 	"No plays": "Keine Plays",
 	"The tour always covers a calendar year, here {year}. For another one, pick days from it above.":
@@ -713,6 +720,7 @@ export const DE: Record<string, string> = {
 	"mostly {artist}": "am meisten {artist}",
 	Milestone: "Meilenstein",
 	"On this day": "An diesem Tag",
+	"Share {date}": "{date} teilen",
 	"On weekends your music starts about an hour earlier.": "Am Wochenende fängt deine Musik etwa eine Stunde früher an.",
 	"On weekends your music starts about an hour later.": "Am Wochenende fängt deine Musik etwa eine Stunde später an.",
 	"On weekends your music starts about {n} hours earlier.":

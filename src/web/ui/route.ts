@@ -97,6 +97,16 @@ export function shareYear(
 	return Number.isInteger(year) && year > 1990 && year < thisYear ? year : null;
 }
 
+/** Sources that can answer for a single day of the past. */
+export const DAY_SOURCES: readonly string[] = [...ANY_WINDOW_SOURCES, "listenbrainz"];
+
+/** The past day a memory card is about ("#/share?what=memory&day=2023-12-22"), as its first moment. */
+export function shareDay(at: Pick<Address, "page" | "params">, providerId: string, now = new Date()): number | null {
+	const day = at.params.get("day");
+	const start = at.page === "share" && DAY_SOURCES.includes(providerId) ? freeDays(`${day}..${day}`)?.first : null;
+	return start && start.getTime() < new Date(now).setHours(0, 0, 0, 0) ? start.getTime() : null;
+}
+
 /** The Share link of a page opens on the card that shows the same thing; `params` are the page's own. */
 export function shareLink(from: Page, params?: URLSearchParams, now = new Date()): string {
 	if (from === "") return "#/share?what=glance";

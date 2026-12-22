@@ -7,6 +7,7 @@ import { fit, font, logo, NIGHT, palette, pictureOf, wrap } from "./canvas";
 import { drawGlance, type Glance } from "./card-glance";
 import { drawLineup } from "./card-lineup";
 import { drawGenres, drawRows } from "./card-lists";
+import { drawMemory, type Memory, memoryInWords } from "./card-memory";
 import { drawFacts, drawTotal } from "./card-numbers";
 import { drawPersona } from "./card-persona";
 import { drawReceipt, type Print, type Receipt } from "./card-receipt";
@@ -50,6 +51,8 @@ export interface Card {
 	receipt?: Receipt;
 	/** A calendar year, month by month: the top artist of each. */
 	tour?: Tour;
+	/** One day of an earlier year: its top song, its hours and its total. */
+	memory?: Memory;
 }
 
 /** Where one ranked entry stands; `at` is the height of its number. */
@@ -94,7 +97,11 @@ export interface CardBox {
 
 /** Every picture on the card. */
 export const pictureUrls = (card: Card): (string | undefined)[] =>
-	card.glance ? [card.glance.artist.image] : (card.rows?.map((r) => r.image) ?? []);
+	card.glance
+		? [card.glance.artist.image]
+		: card.memory
+			? [card.memory.song.image]
+			: (card.rows?.map((r) => r.image) ?? []);
 
 /** Everything the card shows, in words: the preview's text alternative. */
 export function describe(card: Card): string {
@@ -114,6 +121,7 @@ export function describe(card: Card): string {
 		body.push(`${t("Top tracks")}: ${tracks.map((x, i) => `${i + 1}. ${list([x.name, x.sub])}`).join("; ")}`);
 		body.push(`${big} ${bigLabel}`);
 	}
+	if (card.memory) body.push(...memoryInWords(card.memory));
 	for (const s of card.tour?.stops ?? []) if (!s.open) body.push(fact([s.when, list([s.name, s.value])]));
 	if (card.persona) body.push(card.persona.name, card.persona.line, ...card.persona.facts.map(fact));
 	if (card.receipt) {
@@ -201,8 +209,8 @@ export async function draw(
 	}
 	ctx.fillText(line, P, y);
 
-	// In the wide format the total of the numbers and the glance card belongs to the title: it fills the column under it.
-	const total = card.numbers ?? card.glance;
+	// In the wide format the total of the numbers, the glance and the memory card belongs to the title: it fills the column under it.
+	const total = card.numbers ?? card.glance ?? card.memory?.total;
 	if (wide && total) drawTotal(ctx, total, P, y + 96 * u, colW, 150 * u, u, 1.3, p);
 
 	// Footer.
@@ -250,6 +258,8 @@ export async function draw(
 		box.bands = drawPersona(ctx, card.persona, format, bx, by, bw, bh, u, k, p);
 	} else if (card.glance) {
 		box.bands = drawGlance(ctx, card.glance, bitmaps[0], pictures, theme, format, bx, by, bw, bh, u, p);
+	} else if (card.memory) {
+		box.bands = drawMemory(ctx, card.memory, bitmaps[0], pictures, theme, format, bx, by, bw, bh, u, p);
 	} else if (card.lineup?.length) {
 		box.bands = drawLineup(ctx, card.lineup, bx, by, bw, bh, u, p);
 	} else if (card.receipt?.items.length) {
