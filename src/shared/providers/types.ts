@@ -31,6 +31,8 @@ export interface TopTrack extends Ranked {
 	name: string;
 	artistName: string;
 	artistUri?: string;
+	/** Everyone credited on it, guests included, when the source knows them. */
+	artistUris?: string[];
 	albumName?: string;
 	albumUri?: string;
 	image?: string;
@@ -154,6 +156,23 @@ export interface ArtistDetail {
 	/** Plays per calendar month, oldest first, from the first month heard to now. */
 	months: { key: string; count: number }[];
 	tracks: { uri: string; name: string; count: number; image?: string; albumName?: string }[];
+	albums?: { uri: string; name: string; count: number; image?: string; trackUri?: string }[];
+	/** The artist's Spotify uri, when the plays carry one. */
+	uri?: string;
+	image?: string;
+	genres?: string[];
+	/** 0..1 of all listening time. */
+	timeShare?: number;
+	firstTrack?: string;
+	lastTrack?: string;
+	/** The first play is about as old as the data itself, so it may not have been the first. */
+	startsWithData?: boolean;
+	/** The last entry of the whole history, when it ends more than a day ago (an older export). */
+	dataUntil?: number;
+	/** The 100th, 1,000th ... play. */
+	milestones?: { n: number; at: number; track: string }[];
+	/** Local days with plays, oldest first. */
+	days?: DayCount[];
 }
 
 export interface Provider {

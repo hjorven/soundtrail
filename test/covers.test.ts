@@ -8,6 +8,8 @@ import {
 	artKey,
 	forgetArt,
 	knownArt,
+	photoCredit,
+	plainText,
 	resetArtMemory,
 	setStatsFmArtistLookup,
 } from "../src/shared/enrichment/art";
@@ -458,4 +460,56 @@ test("covers saved by the version before: artist photos stay, album and song cov
 	const keys = await done(now.result.transaction("art").objectStore("art").getAllKeys());
 	now.result.close();
 	assert.deepEqual(keys, ["artist:beyonce"]);
+});
+
+test("a Commons photo names its author and licence, older finds are asked about once", async () => {
+	const url = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Jane_%26_Co.jpg/500px-Jane_%26_Co.jpg";
+	const info = {
+		thumburl: url,
+		extmetadata: {
+			Artist: { value: '<a href="//commons.wikimedia.org/wiki/User:J" title="x">Jane&nbsp;D&ouml;e</a> &amp; Co' },
+			LicenseShortName: { value: "CC BY-SA 4.0" },
+			LicenseUrl: { value: "http://creativecommons.org/licenses/by-sa/4.0" },
+		},
+	};
+	const credit = {
+		page: "https://commons.wikimedia.org/wiki/File:Jane_%26_Co.jpg",
+		author: "Jane D&ouml;e & Co",
+		license: "CC BY-SA 4.0",
+		licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+	};
+	answer = (u) => (u.host === "commons.wikimedia.org" ? { query: { pages: { 1: { imageinfo: [info] } } } } : undefined);
+	// Not in the store: asked, by the file's own name.
+	assert.deepEqual(await photoCredit(url), credit);
+	assert.equal(sent.at(-1)?.url.includes("titles=File:Jane+&+Co.jpg"), true);
+	// Found with the lookup: kept with the photo, nothing more is sent.
+	answer = (u) =>
+		u.host === "commons.wikimedia.org"
+			? { query: { pages: { 1: { imageinfo: [info] } } } }
+			: u.pathname.includes("/artist/")
+				? photo("Jane_%26_Co.jpg")
+				: undefined;
+	assert.equal(await pictureOf({ kind: "artist", name: "Credited" }), url);
+	const before = sent.length;
+	assert.deepEqual(await photoCredit(url), credit);
+	assert.equal(sent.length, before);
+	assert.equal(await photoCredit("https://i.scdn.co/image/1"), null);
+});
+
+test("without an answer, or with the switch off, the photo's page is still named", async () => {
+	const url = "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Off.jpg/500px-Off.jpg";
+	const page = { page: "https://commons.wikimedia.org/wiki/File:Off.jpg" };
+	answer = () => "abort";
+	assert.deepEqual(await photoCredit(url), page);
+	setSetting("coverLookup", false);
+	const before = sent.length;
+	assert.deepEqual(await photoCredit(url), page);
+	assert.equal(sent.length, before);
+});
+
+test("names from Commons are plain text", () => {
+	assert.equal(plainText("<style>a{}</style><b>A</b>, <i>B</i>"), "A, B");
+	assert.equal(plainText("&#74;o &#x26; &lt;script&gt;"), "Jo & <script>");
+	assert.equal(plainText("<span></span>"), undefined);
+	assert.equal(plainText(7), undefined);
 });

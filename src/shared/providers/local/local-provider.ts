@@ -12,7 +12,15 @@ import { allArtistRecords } from "../../storage/artists";
 import { countTrackPlays, forEachPlayEventChunk, lastWriteAt, recentPlayEvents } from "../../storage/play-events";
 import type { ArtistRecord, PlayEvent } from "../../types/play-event";
 import { dateKey, PERIOD_IDS, windowDays } from "../periods";
-import type { ArtistDetail, Buckets, DayCount, Provider, QueryArgs, Summary } from "../types";
+import {
+	type ArtistDetail,
+	type Buckets,
+	type DayCount,
+	isPlayableUri,
+	type Provider,
+	type QueryArgs,
+	type Summary,
+} from "../types";
 import {
 	type Aggregate,
 	addRows,
@@ -23,6 +31,7 @@ import {
 	ranked,
 	streakFrom,
 } from "./aggregate";
+import { artistDetailOf, readArtist } from "./artist-detail";
 import { canTellNew, comparable } from "./coverage";
 import { genreStats } from "./genre-stats";
 import { emptyLog, habitsOf, logPlay, type PlayLog } from "./habits";
@@ -63,7 +72,7 @@ interface AllTimeIndex {
 export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: string): Provider {
 	let cacheStamp = -1;
 	const windowCache = new Map<string, Promise<Aggregate>>();
-	const artistCache = new Map<string, Promise<ArtistDetail | null>>();
+	const artistCache = new Map<string, Promise<{ detail: ArtistDetail | null; uris: string[] }>>();
 	let indexCache: Promise<AllTimeIndex> | null = null;
 
 	function freshCache(): void {
@@ -284,74 +293,28 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			return out;
 		},
 
-		artistDetail({ name }) {
+		async artistDetail({ name }) {
 			freshCache();
-			const want = name.trim().toLowerCase();
-			let p = artistCache.get(want);
+			const key = `${name.trim().toLowerCase()}|${dateKey(Date.now())}`;
+			let p = artistCache.get(key);
 			if (!p) {
-				p = (async () => {
-					let plays = 0;
-					let ms = 0;
-					let first: number | undefined;
-					let last: number | undefined;
-					const months = new Map<string, number>();
-					const tracks = new Map<
-						string,
-						{ uri: string; name: string; count: number; image?: string; albumName?: string }
-					>();
-					await store.forEachPlayEventChunk(0, Number.MAX_SAFE_INTEGER, (rows) => {
-						for (const e of rows) {
-							if (e.artistName.toLowerCase() !== want) continue;
-							if (!isPlay(e)) continue;
-							ms += e.playedMs;
-							plays++;
-							if (first === undefined || e.startedAt < first) first = e.startedAt;
-							if (last === undefined || e.startedAt > last) last = e.startedAt;
-							const key = dateKey(e.startedAt).slice(0, 7);
-							months.set(key, (months.get(key) ?? 0) + 1);
-							const tk = e.trackName.toLowerCase();
-							const t = tracks.get(tk);
-							if (t) t.count++;
-							else
-								tracks.set(tk, {
-									uri: e.trackUri,
-									name: e.trackName,
-									count: 1,
-									image: e.albumArt,
-									albumName: e.albumName || undefined,
-								});
-						}
-					});
-					if (!plays || first === undefined) return null;
-					// Every month from the first play to now, so quiet months show as gaps.
-					const out: { key: string; count: number }[] = [];
-					const at = new Date(first);
-					let y = at.getFullYear();
-					let m = at.getMonth();
-					const now = new Date();
-					const stop = now.getFullYear() * 12 + now.getMonth();
-					while (y * 12 + m <= stop) {
-						const key = `${y}-${String(m + 1).padStart(2, "0")}`;
-						out.push({ key, count: months.get(key) ?? 0 });
-						m++;
-						if (m === 12) {
-							m = 0;
-							y++;
-						}
-					}
-					return {
-						plays,
-						durationMs: ms,
-						firstPlayAt: first,
-						lastPlayAt: last,
-						months: out,
-						tracks: [...tracks.values()].sort((a, b) => b.count - a.count).slice(0, 10),
-					};
-				})();
-				p.catch(() => artistCache.delete(want));
-				artistCache.set(want, p);
+				p = readArtist(store.forEachPlayEventChunk, name).then((h) => ({
+					detail: artistDetailOf(h),
+					uris: [...new Set(h.plays.map((e) => e.artistUri))],
+				}));
+				p.catch(() => artistCache.delete(key));
+				artistCache.set(key, p);
 			}
-			return p;
+			// Photo and genres come in later than the plays, so they are read every time.
+			const [{ detail, uris }, records] = await Promise.all([p, store.allArtistRecords()]);
+			if (!detail) return null;
+			const known = uris.flatMap((uri) => records.get(uri) ?? []);
+			return {
+				...detail,
+				uri: uris.find(isPlayableUri),
+				image: known.find((r) => r.imageUrl)?.imageUrl ?? undefined,
+				genres: known.find((r) => r.genres.length)?.genres,
+			};
 		},
 
 		async habits(a) {
