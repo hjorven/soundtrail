@@ -2,7 +2,7 @@
  * Navigation. From 1200 px the sidebar with its source list; from 601 px the same pages as a rail
  * of signs; on phones a tab bar with the "More" sheet, at the left edge when held sideways.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
 import { BRAND } from "../../brand";
@@ -112,9 +112,15 @@ function PageGroups({ route, className, without = [] }: { route: Route; classNam
 export function Sidebar({ route, count, dataEnd }: { route: Route; count: number | null; dataEnd: number | null }) {
 	// Turning the device swaps the navigation, and with it what scrolls: the window or the page panel.
 	useTurnPlace();
+	const nav = useRef<HTMLElement>(null);
+	// In a low window the pages scroll: the open one comes into view. The last group always is (navigation.css).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: run on navigation
+	useEffect(() => {
+		nav.current?.querySelector(".nav-group:not(:last-child) [aria-current]")?.scrollIntoView({ block: "nearest" });
+	}, [route.visit]);
 	return (
 		<aside className="sidebar">
-			<nav className="panel nav" aria-label={t("Pages")}>
+			<nav ref={nav} className="panel nav" aria-label={t("Pages")}>
 				<a className="brand" href="#/">
 					<Lockup />
 					<SrOnly>{t("{brand} home", { brand: BRAND.name })}</SrOnly>

@@ -50,6 +50,8 @@ export interface Route {
 	/** Set on Back, Forward and a reload: where this entry was left. */
 	place: Place | null;
 	note: LinkNote | null;
+	/** The source the link was checked against: what the note says is missing is missing there. */
+	noteSource?: string;
 	/** The page this one was opened from, for its way back. Going on from artist to artist keeps it. */
 	from?: string;
 	/** How many history entries back that page is. */
@@ -131,6 +133,11 @@ export function follow(
 			return { page, params, period: null, note };
 		}
 		params.delete("year");
+		// The running year has its cards under "This year".
+		if (year === String(thisYear) && canShow(source, "this-year")) {
+			params.set("period", "this-year");
+			return { page, params, period: "this-year", note };
+		}
 		if (/^\d{4}$/.test(year)) note = { why: "year", year };
 	}
 	const period = params.get("period");
@@ -175,6 +182,19 @@ function show(next: Route): void {
 /** Whether a history entry is the one of a sheet. */
 const isHeld = (state: unknown) => (state as { held?: boolean } | null)?.held === true;
 
+/** The step out of a sheet's entry is on its way; a second one would leave the page. */
+let steppingOut = false;
+
+/**
+ * Leaves the entry of a sheet that is no longer open, for the entry of the page below it. Otherwise
+ * the next Back would seem to do nothing.
+ */
+function stepOut(): void {
+	if (steppingOut) return;
+	steppingOut = true;
+	history.back();
+}
+
 /**
  * Tells the route about an open sheet. It is closed before another page is shown, so the focus is
  * free for that page. With `ownEntry` Back only closes it: the sheet gets a history entry of its
@@ -185,13 +205,14 @@ export function sheetOpened(close: () => void, ownEntry: boolean): () => void {
 	if (ownEntry)
 		try {
 			history.pushState({ visit: route.visit, held: true }, "");
+			steppingOut = false;
 		} catch {
 			// Too many changes for Safari: Back leaves the page, as without a sheet.
 		}
 	return () => {
 		if (held !== close) return;
 		held = null;
-		if (isHeld(history.state)) history.back();
+		if (isHeld(history.state)) stepOut();
 	};
 }
 
@@ -205,9 +226,8 @@ function letGo(): void {
 function writeAddress(): void {
 	try {
 		const url = `${location.pathname}${location.search}${addressOf(route.page, route.params)}`;
-		// The entry of a sheet keeps its mark only as long as the sheet is open.
-		const ofSheet = held !== null && isHeld(history.state);
-		history.replaceState({ visit: route.visit, ...(ofSheet && { held: true }) }, "", url);
+		// The entry of a sheet keeps its mark: Forward or a reload can come back to it without the sheet.
+		history.replaceState({ visit: route.visit, ...(isHeld(history.state) && { held: true }) }, "", url);
 	} catch {
 		// Safari allows 100 changes in 30 seconds. The page is right all the same, and the next change writes it.
 	}
@@ -306,10 +326,15 @@ const onAddress = () => arrive();
 function arrive(waited = false): void {
 	// The browser reports a step twice (popstate, hashchange); an entry that was seen before has an id.
 	const known = visitOf(history.state);
-	if (held && !isHeld(history.state)) letGo();
+	if (!isHeld(history.state)) {
+		steppingOut = false;
+		if (held) letGo();
+	}
 	if (started && known === route.visit) {
+		// Forward into the entry of a sheet that was closed.
+		if (isHeld(history.state) && !held) stepOut();
 		// Back from a sheet: what was chosen in it isn't in the address below it yet.
-		if (location.hash !== addressOf(route.page, route.params) || isHeld(history.state)) writeAddress();
+		else if (location.hash !== addressOf(route.page, route.params) || isHeld(history.state)) writeAddress();
 		return;
 	}
 	if (!waited && wait()) return;
@@ -339,6 +364,7 @@ function arrive(waited = false): void {
 		place,
 		...(place ? { from: place.from, steps: place.steps } : started ? wayBack(page) : undefined),
 		note,
+		noteSource: id,
 	});
 	writeAddress();
 }
@@ -411,6 +437,8 @@ export function startRoute(): void {
 	document.addEventListener("pointerdown", markLink, true);
 	document.addEventListener("focusin", markLink);
 	document.addEventListener("click", onClick);
+	// Reloaded with a sheet open: it is gone now, its entry isn't.
+	if (isHeld(history.state)) stepOut();
 }
 
 function subscribe(fn: () => void): () => void {
