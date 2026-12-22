@@ -10,7 +10,7 @@
 
 import type { RankMode } from "../../settings/registry";
 import type { ArtistRecord, PlayEvent } from "../../types/play-event";
-import { dateKey, type PeriodWindow, type TimeSpan, windowDays } from "../periods";
+import { dateKey, fourWeeksTo, type PeriodWindow, type TimeSpan, windowDays } from "../periods";
 import { type Aggregate, artistNameKey, ranked, songKey } from "./aggregate";
 import { type Coverage, canTellNew, comparable } from "./coverage";
 import { genreStats } from "./genre-stats";
@@ -127,7 +127,7 @@ export async function habitsOf(asked: PeriodWindow, rank: RankMode, idx: History
 	const after = dayStart(w.end - 1, 1);
 	const first = Math.max(w.start, dayStart(firstPlayAt));
 	const widened = days < BLOCK_DAYS;
-	const from = widened ? Math.max(dayStart(after, -BLOCK_DAYS), dayStart(firstPlayAt)) : first;
+	const from = widened ? Math.max(fourWeeksTo(w).start, dayStart(firstPlayAt)) : first;
 	const styled = days >= STYLE_DAYS && agg.plays >= STYLE_PLAYS;
 	const top = ranked(agg.artists.values(), rank, 1)[0];
 	const blocks = blockNumbers(log, from, after, firstPlayAt);
