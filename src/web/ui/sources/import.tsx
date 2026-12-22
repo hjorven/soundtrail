@@ -22,6 +22,7 @@ import {
 import { UseButton } from "./accounts";
 import { ImportProgressBar, ImportReport, toneClass } from "./import-report";
 import { Card } from "./parts";
+import { ManageExport } from "./stored";
 
 /**
  * The app's import for a page that takes files itself (Data trail). An outcome from before the
@@ -198,7 +199,13 @@ export function ImportCard({ count, skips, focus }: { count: number | null; skip
 					aria-hidden="true"
 					onChange={(e) => pick(e.target.files)}
 				/>
-				<button ref={choose} type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
+				<button
+					ref={choose}
+					type="button"
+					className="btn-outline"
+					disabled={busy}
+					onClick={() => input.current?.click()}
+				>
 					{busy ? <Busy text={t("Importing")} /> : t("Choose a zip, JSON or CSV file")}
 				</button>
 				{canDrop() && <span className="muted">{t("or drop it anywhere on this page")}</span>}
@@ -253,6 +260,7 @@ export function ImportCard({ count, skips, focus }: { count: number | null; skip
 										})
 								: t("Nothing imported yet.")}
 			</p>
+			<ManageExport />
 			{outcome && <ImportReport outcome={outcome} />}
 		</Card>
 	);

@@ -1,23 +1,23 @@
 /** Settings page: options and your data. */
 import { useEffect, useId, useState } from "react";
 import { useSetting } from "../../../app/hooks/useSetting";
-import { useApp } from "../../../app/state";
-import { clearLookupResult, stopLookup } from "../../../shared/enrichment/artists";
-import { LANG, t } from "../../../shared/i18n/i18n";
+import { clearLookupResult } from "../../../shared/enrichment/artists";
+import { LANG, t, tn } from "../../../shared/i18n/i18n";
 import { buildCsvExport, buildJsonExport, saveFile } from "../../../shared/io/export";
-import { fallbackSource } from "../../../shared/providers/connections";
 import { isConnected } from "../../../shared/providers/registry";
-import { clearDataTrail } from "../../../shared/storage/data-trail";
-import { clearPlayEvents } from "../../../shared/storage/play-events";
-import { wipeEverything } from "../../../shared/storage/wipe";
+import type { TrailInBackup } from "../../../shared/storage/data-trail";
 import { Choice, SrOnly } from "../components/basics";
+import { num } from "../components/format";
 import { GenreLookup, startLookup } from "../components/genre-lookup";
-import { refreshAll } from "../data";
+import { errorText, refreshAll } from "../data";
 import { setMotionPref, useLite, useMotionPref } from "../fx/motion";
-import { useImportState, withoutImport } from "../import-store";
+import { useImportState } from "../import-store";
+import { useRoute } from "../route";
 import { canPlaySound, setSoundPref, useSoundPref } from "../sound";
 import { usePlayCount } from "./import";
 import { Card, ConfirmButton } from "./parts";
+import { DeleteDone, StoredFacts, useStored } from "./stored";
+import { deleteImport, resetAll } from "./upkeep";
 
 /**
  * On/off settings that apply immediately are switches (NN/g, Material 3).
@@ -176,31 +176,89 @@ function Options() {
 	);
 }
 
-function DataCard({ count, onChange }: { count: number | null; onChange: () => void }) {
-	const [msg, setMsg] = useState<string>();
-	const { providerId, setProvider } = useApp();
-	const { busy: importing } = useImportState();
-	const date = new Date().toISOString().slice(0, 10);
+/** Offered next to the question: what is deleted can't be brought back without it. */
+function BackupFirst({ save }: { save: () => Promise<boolean> }) {
+	const [done, setDone] = useState(false);
 	return (
-		<Card title={t("Your data")} description={t("Everything is stored in this browser only.")}>
+		<>
+			<button type="button" className="btn-outline is-small" onClick={async () => setDone(await save())}>
+				{t("Back up first")}
+			</button>
+			<span className={done ? "confirm-note" : "sr-only"} role="status">
+				{done && t("The backup is in your downloads.")}
+			</span>
+		</>
+	);
+}
+
+function backupText(trail: TrailInBackup): string {
+	if (trail === "whole")
+		return t(
+			"The backup holds your plays, your settings and the data trail with devices, countries and shortened IP addresses. Import it under Sources to bring them back.",
+		);
+	if (trail === "part")
+		return t(
+			"The backup holds your plays and settings. The data trail is only complete in it after you import Spotify's zip once more.",
+		);
+	return t("The backup holds your plays and settings. Import it under Sources to bring them back.");
+}
+
+function DataCard({ focus }: { focus: boolean }) {
+	const [msg, setMsg] = useState<{ ok: boolean; text: string }>();
+	const [gone, setGone] = useState<number | null>(null);
+	const [count, , skips] = usePlayCount();
+	const [stored, again] = useStored();
+	const { busy: importing } = useImportState();
+	const plays = count ?? 0;
+	const entries = plays + skips;
+	const trail = stored?.trail ?? "none";
+	const date = new Date().toISOString().slice(0, 10);
+	const attempt = async (run: () => Promise<unknown>): Promise<boolean> => {
+		setMsg(undefined);
+		try {
+			await run();
+			return true;
+		} catch (err) {
+			setMsg({ ok: false, text: errorText(err) });
+			return false;
+		}
+	};
+	const backup = () =>
+		attempt(async () =>
+			saveFile(JSON.stringify(await buildJsonExport()), `soundtrail-backup-${date}.json`, "application/json"),
+		);
+	const first = entries > 0 && <BackupFirst save={backup} />;
+	const span = stored?.span;
+	const question =
+		plays > 0 && span
+			? tn(plays, "Delete {n} play ({span})?", "Delete {n} plays ({span})?", num(plays)).replace("{span}", span)
+			: skips > 0 && span
+				? tn(skips, "Delete {n} skip ({span})?", "Delete {n} skips ({span})?", num(skips)).replace("{span}", span)
+				: trail !== "none"
+					? t("Delete the data trail from this browser?")
+					: t("Delete all imported plays from this browser?");
+	// New plays came in: the farewell to the old ones is over.
+	useEffect(() => {
+		if (plays > 0) setGone(null);
+	}, [plays]);
+	return (
+		<Card title={t("Your data")} description={t("Everything is stored in this browser only.")} focus={focus}>
+			{stored && <StoredFacts plays={plays} skips={skips} stored={stored} again={again} />}
 			<div className="source-row">
-				<span className="muted">{t("Download your imported plays.")}</span>
+				<span className="muted source-text">
+					{entries > 0 ? backupText(trail) : t("Download your imported plays.")}
+				</span>
 				<span className="button-row">
-					<button
-						type="button"
-						className="btn-outline is-small"
-						disabled={!count}
-						onClick={async () =>
-							saveFile(JSON.stringify(await buildJsonExport()), `soundtrail-backup-${date}.json`, "application/json")
-						}
-					>
+					<button type="button" className="btn-outline is-small" disabled={!entries} onClick={backup}>
 						{t("Backup (JSON)")}
 					</button>
 					<button
 						type="button"
 						className="btn-outline is-small"
-						disabled={!count}
-						onClick={async () => saveFile(await buildCsvExport(), `soundtrail-plays-${date}.csv`, "text/csv")}
+						disabled={!entries}
+						onClick={() =>
+							attempt(async () => saveFile(await buildCsvExport(), `soundtrail-plays-${date}.csv`, "text/csv"))
+						}
 					>
 						{t("Spreadsheet (CSV)")}
 					</button>
@@ -208,33 +266,28 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 			</div>
 			<div className="danger-zone">
 				<div className="source-row">
-					<span>
+					<span className="source-text">
 						{t("Delete Spotify export")}
 						<span className="muted small block">
-							{t("Removes imported plays and the data trail. Connected accounts stay.")}
+							{t(
+								"Removes the imported plays, the data trail, and the genres and covers looked up. Connected accounts stay.",
+							)}
 						</span>
 					</span>
 					<ConfirmButton
 						label={t("Delete")}
-						confirm={t("Delete all imported plays from this browser?")}
-						disabled={!count && !importing}
+						confirm={question}
+						first={first}
+						disabled={!entries && trail === "none" && !importing}
 						onConfirm={async () => {
-							await stopLookup();
-							clearLookupResult();
-							await withoutImport(async () => {
-								await clearPlayEvents();
-								await clearDataTrail();
-							});
-							// The export was the active source: show a connected account instead of nothing.
-							if (providerId === "local") setProvider(fallbackSource());
-							refreshAll();
-							onChange();
-							setMsg(t("Imported plays deleted."));
+							if (!(await attempt(deleteImport))) return;
+							setGone(plays);
+							setMsg({ ok: true, text: t("The Spotify export is deleted from this browser.") });
 						}}
 					/>
 				</div>
 				<div className="source-row">
-					<span>
+					<span className="source-text">
 						{t("Reset Soundtrail")}
 						<span className="muted small block">
 							{t("Removes plays, connected accounts and settings from this browser.")}
@@ -243,24 +296,23 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 					<ConfirmButton
 						label={t("Reset")}
 						confirm={t("Delete all plays, accounts and settings in this browser?")}
+						first={first}
 						onConfirm={async () => {
-							await stopLookup();
-							await withoutImport(wipeEverything);
-							location.hash = "";
-							location.reload();
+							await attempt(resetAll);
 						}}
 					/>
 				</div>
 			</div>
-			<p className={msg ? "note is-ok" : "sr-only"} role="status">
-				{msg}
+			{gone ? <DeleteDone key={gone} n={gone} /> : null}
+			<p className={msg ? `note${msg.ok ? "" : " is-error"}` : "sr-only"} role="status">
+				{msg?.text}
 			</p>
 		</Card>
 	);
 }
 
 export function SettingsView() {
-	const [count, recount] = usePlayCount();
+	const show = useRoute().params.get("show");
 	return (
 		<>
 			<header className="page-head">
@@ -274,7 +326,7 @@ export function SettingsView() {
 			</header>
 			<div className="content sources">
 				<Options />
-				<DataCard count={count} onChange={recount} />
+				<DataCard focus={show === "data"} />
 			</div>
 		</>
 	);
