@@ -28,6 +28,18 @@
 .otd-card .kicker {
 	margin: 0;
 }
+.otd-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.otd-share {
+	flex: none;
+	min-width: 44px;
+	padding-inline: 0;
+	justify-content: center;
+}
 .otd-list {
 	display: grid;
 	gap: 6px;

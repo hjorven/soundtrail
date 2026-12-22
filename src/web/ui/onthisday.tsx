@@ -10,16 +10,18 @@ import { useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import { dayInYear, mostPlayed, pickDays } from "../../shared/providers/local/memories";
-import type { PeriodWindow } from "../../shared/providers/periods";
+import { dateKey, type PeriodWindow } from "../../shared/providers/periods";
 import type { Buckets, Memories, Milestone, TopArtist, TopTrack } from "../../shared/providers/types";
 import { Shelf } from "./components/basics";
 import { Art, ArtistName, trackHref } from "./components/cards";
 import { duration, formatHour, num, plays } from "./components/format";
+import { Icon } from "./components/icons";
 import { itemKey, type Query, useStat } from "./data";
+import { dayTotal } from "./day-total";
 import { Enter } from "./fx/motion";
 import { useLateArrival } from "./keep-place";
+import { DAY_SOURCES } from "./route";
 
-const SOURCES = new Set(["local", "demo", "listenbrainz", "lastfm"]);
 /** Years back, for a source that can't say which ones have plays. */
 const FIXED = [1, 2, 3, 4, 5];
 const TRAIL = Array.from({ length: 9 }, (_, i) => i);
@@ -28,12 +30,12 @@ const dateText = (ms: number) =>
 	new Date(ms).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
 
 const label = (yearsAgo: number, start: number) =>
-	`${yearsAgo === 1 ? t("A year ago") : t("{n} years ago", { n: yearsAgo })} · ${dateText(start)}`;
+	`${yearsAgo === 1 ? t("A year ago") : t("{n} years ago", { n: yearsAgo })} · ${dateText(start).replace(/\s+/g, "\u00a0")}`;
 
 /** Which years have plays on this date, and the milestone. Asked anew when the date changes. */
 function useMemories(today: string) {
 	const { provider, source, providerId } = useApp();
-	const fn = SOURCES.has(providerId) ? provider.memories : undefined;
+	const fn = DAY_SOURCES.includes(providerId) ? provider.memories : undefined;
 	const key = fn ? `web:${source}:memories:${today}` : null;
 	const q = useQuery<Memories>(key, (signal) => (fn ? fn.call(provider, { signal }) : Promise.reject()), {
 		persist: providerId !== "local" && providerId !== "demo",
@@ -109,12 +111,11 @@ function DaySum({ win }: { win: PeriodWindow }) {
 	const b = hourly.data;
 	// Held open while it loads, so the songs below stay where they are.
 	if (!b) return hourly.status === "error" ? null : <div className="otd-sum" />;
-	if (b.partial) return null;
-	const total = b.counts.reduce((a, c) => a + c, 0);
-	const ms = b.durationMs.reduce((a, c) => a + c, 0);
+	const day = dayTotal(b);
+	if (!day) return null;
 	const most = Math.max(1, ...b.counts);
 	const winner = mostPlayed(artists.data ?? [], rank);
-	const facts = [plays(total), ms > 0 && duration(ms), winner && t("mostly {artist}", { artist: winner })];
+	const facts = [plays(day.plays), day.ms > 0 && duration(day.ms), winner && t("mostly {artist}", { artist: winner })];
 	return (
 		<div className="otd-sum">
 			<p className="small">{facts.filter(Boolean).join(", ")}</p>
@@ -141,9 +142,18 @@ function DayCard({ year, win, tracks }: { year: number; win: PeriodWindow; track
 	const { rank } = useApp();
 	return (
 		<section className="otd-card" aria-labelledby={id}>
-			<h3 id={id} className="kicker">
-				{label(new Date().getFullYear() - year, win.start)}
-			</h3>
+			<div className="otd-head">
+				<h3 id={id} className="kicker">
+					{label(new Date().getFullYear() - year, win.start)}
+				</h3>
+				<a
+					className="btn-outline is-small otd-share"
+					href={`#/share?what=memory&day=${dateKey(win.start)}`}
+					aria-label={t("Share {date}", { date: dateText(win.start) })}
+				>
+					<Icon name="share" size={16} />
+				</a>
+			</div>
 			<DaySum win={win} />
 			<ol className="otd-list">
 				{tracks.map((x) => (
@@ -185,7 +195,7 @@ const isWaiting = (q: Query<unknown>) => q.supported && q.data === undefined && 
 
 export function OnThisDay() {
 	const { providerId } = useApp();
-	const on = SOURCES.has(providerId);
+	const on = DAY_SOURCES.includes(providerId);
 	// The date is part of the windows: the next render after midnight shows the new day.
 	const today = new Date().toDateString();
 	const memories = useMemories(today);
