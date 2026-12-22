@@ -355,6 +355,8 @@
 	text-transform: uppercase;
 }
 .cal-side .note {
+	/* Never takes width from the grid. */
+	max-width: 200px;
 	margin: 0;
 }
 .cal-facts {
