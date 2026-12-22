@@ -5,6 +5,7 @@ import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
 import type { Habits } from "../../../shared/providers/local/habits";
 import type { Buckets, Summary, TopArtist, TopGenre } from "../../../shared/providers/types";
+import type { RankMode } from "../../../shared/settings/registry";
 import { useUpdateNote } from "../components/basics";
 import { MIN_PLAYS } from "../components/format";
 import { Icon } from "../components/icons";
@@ -12,16 +13,15 @@ import { ShapeText } from "../components/shapes";
 import { itemKey, type Query, sourceInSentence, useStat } from "../data";
 import {
 	type Axis,
-	hoursCut,
-	hoursCutText,
 	listenerPersona,
+	noStyle,
 	type Persona,
 	type Statement,
 	type StyleInput,
 	statement,
 	type TopChange,
-	tooLittle,
 } from "../insights";
+import { MIN_FOR_WINNER } from "../winner";
 import { MOVE_SOURCES, SHELF } from "./shared";
 
 /** The same list the rank marks compare with, so it costs no extra request. */
@@ -40,9 +40,16 @@ function useBefore(): Query<TopArtist[]> {
 	});
 }
 
-function topChange(top: TopArtist | undefined, before: TopArtist[] | undefined): TopChange | undefined {
+/** Level in what the list is ranked by, plays or listening time. */
+const level = (a: TopArtist, b: TopArtist | undefined, rank: RankMode) =>
+	!!b && (rank === "minutes" ? a.durationMs === b.durationMs : a.count === b.count);
+
+function topChange([top, second]: TopArtist[], before: TopArtist[] | undefined, rank: RankMode): TopChange | undefined {
 	// Nothing before, or a handful of plays, is nothing to compare with.
 	if (!top || !before?.length || before.reduce((n, a) => n + (a.count ?? MIN_PLAYS), 0) < MIN_PLAYS) return undefined;
+	// A number 1 is only news with a few plays and nobody level with it, now and back then.
+	if ((top.count ?? 0) < MIN_FOR_WINNER || level(top, second, rank) || level(before[0], before[1], rank))
+		return undefined;
 	const at = before.findIndex((a) => itemKey(a) === itemKey(top));
 	return { before: at < 0 ? undefined : at + 1, other: before[0].name, complete: before.length < BEFORE };
 }
@@ -50,12 +57,12 @@ function topChange(top: TopArtist | undefined, before: TopArtist[] | undefined):
 interface Said {
 	said: Statement | null;
 	style: Persona | null;
-	/** Why there is no style: too early, or hours that aren't all loaded. */
+	/** Why there is no style, if that can be said. */
 	why?: string;
 }
 
 export function Insights() {
-	const { window: win, provider } = useApp();
+	const { window: win, rank, provider } = useApp();
 	const [h24] = useSetting("use24HourTime");
 	const summary = useStat<Summary>("summary");
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
@@ -74,15 +81,12 @@ export function Insights() {
 		genreCount: genres.data?.length,
 		habits: habits.data,
 	};
-	const cut = hoursCut(input, win.end) ?? undefined;
 	// Only once every input is in, so nothing flips while the page loads.
 	const fresh: Said | undefined = ready
 		? {
-				said: statement(habits.data, topChange(input.top, before.data), summary.data?.plays ?? 0, h24),
+				said: statement(habits.data, topChange(artists.data ?? [], before.data, rank), summary.data?.plays ?? 0, h24),
 				style: listenerPersona(input, h24),
-				why: tooLittle(input)
-					? t("There isn't enough data yet for your listening style. It takes at least 7 days and 20 plays.")
-					: cut && hoursCutText(cut, sourceInSentence(provider)),
+				why: noStyle(input, win, sourceInSentence(provider)),
 			}
 		: undefined;
 	// The answers for a new period come in one by one. A sentence made of both periods would be
@@ -183,6 +187,7 @@ function Style({ of }: { of: Persona }) {
 	return (
 		<>
 			<p className="claim-note">{of.why}</p>
+			{of.measured && <p className="claim-note">{of.measured}</p>}
 			<ul className="axes">
 				{of.axes.map((a, i) => (
 					<AxisRow key={a.id} of={a} i={i} />

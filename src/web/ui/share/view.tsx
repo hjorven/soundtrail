@@ -24,7 +24,7 @@ import { Choice, SrOnly } from "../components/basics";
 import { duration, formatHour, num } from "../components/format";
 import { errorText, type Query, sourceInSentence, useReportBusy, useStat } from "../data";
 import { useLite, useMotion } from "../fx/motion";
-import { hoursCut, hoursCutText, listenerPersona, type StyleInput, tooLittle } from "../insights";
+import { listenerPersona, noStyle, type StyleInput } from "../insights";
 import { PrivateNote } from "../private-note";
 import { leaveLink, setParams, shareYear, useRoute } from "../route";
 import { bandFrame, canMakeVideo, makeCardVideo, printFrame, VideoError } from "../video";
@@ -258,10 +258,8 @@ export function ShareView() {
 			};
 			const per = listenerPersona(input, h24);
 			if (per) return { ...base, title: t("My listening type"), persona: per, colourOf: artists.data?.[0]?.name };
-			// Too few plays for a type: an empty card says "pick a longer period". Hours that aren't all loaded need a shorter one.
-			const cut = hoursCut(input, win.end);
-			const enough = summary.data.plays > 0 && !tooLittle(input);
-			const why = cut ? hoursCutText(cut, via) : enough ? t("Nothing to share here yet.") : undefined;
+			// Without a single play the empty card says "pick a longer period".
+			const why = summary.data.plays > 0 ? (noStyle(input, win, via) ?? t("Nothing to share here yet.")) : undefined;
 			return { ...base, title: "", rows: [], why };
 		}
 		if (chosen === "lineup" && artists.data)

@@ -8,10 +8,15 @@
 	margin: 8px 0 0;
 	max-width: 52ch;
 }
+/* A panel left alone in the last row takes all of it. */
 .cmp-ways {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	display: flex;
+	flex-wrap: wrap;
 	gap: 8px;
+}
+.cmp-ways > .cmp-panel {
+	flex: 1 1 280px;
+	min-width: 0;
 }
 .cmp-panel {
 	display: grid;
@@ -29,7 +34,7 @@
 .cmp-panel p {
 	margin: 0;
 }
-.cmp-panel > .btn {
+.cmp-panel > :is(.btn, .btn-outline) {
 	justify-self: start;
 }
 .cmp-panel form {
@@ -145,7 +150,8 @@
 	letter-spacing: -0.03em;
 }
 /* Focused after a press, only so that screen readers go on from here. */
-.cmp-pct:focus {
+.cmp-pct:focus,
+.cmp-says:focus {
 	outline: none;
 }
 .cmp-words {
@@ -198,9 +204,13 @@
 	display: grid;
 	gap: 6px;
 }
+/* The arrow lies on the select, so the pair is as wide as the select. */
 .cmp-select {
-	display: flex;
+	display: grid;
 	align-items: center;
+}
+.cmp-select > * {
+	grid-area: 1 / 1;
 }
 .cmp-select select {
 	min-height: 44px;
@@ -226,9 +236,22 @@
 	color: var(--sub);
 }
 .cmp-select svg {
-	margin-left: -30px;
+	justify-self: end;
+	margin-right: 14px;
 	transform: rotate(90deg);
 	pointer-events: none;
+}
+/* Both periods side by side on a phone, so the result stays in view. */
+@media (max-width: 600px) {
+	.cmp-picks {
+		column-gap: 8px;
+	}
+	.cmp-select select {
+		padding: 0 32px 0 14px;
+	}
+	.cmp-select svg {
+		margin-right: 10px;
+	}
 }
 .cmp-only {
 	display: grid;

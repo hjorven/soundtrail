@@ -499,6 +499,56 @@ test("a Commons photo names its author and licence, older finds are asked about 
 	assert.equal(await photoCredit("https://i.scdn.co/image/1"), null);
 });
 
+test("a photo on Wikimedia's server for scaled pictures names its author too", async () => {
+	const path = "wikipedia/commons/thumb/a/ab/Jane_%26_Co.jpg/500px-Jane_%26_Co.jpg";
+	const url = `https://thumb.wikimedia.org/${path}?utm_source=commons.wikimedia.org&utm_campaign=imageinfo`;
+	const info = { thumburl: url, extmetadata: { Artist: { value: "Jane" }, LicenseShortName: { value: "CC0" } } };
+	answer = (u) =>
+		u.host === "commons.wikimedia.org"
+			? { query: { pages: { 1: { imageinfo: [info] } } } }
+			: u.pathname.includes("/artist/")
+				? photo("Jane_%26_Co.jpg")
+				: undefined;
+	assert.equal(await pictureOf({ kind: "artist", name: "New server" }), url);
+	const credit = await photoCredit(url);
+	assert.equal(credit?.page, "https://commons.wikimedia.org/wiki/File:Jane_%26_Co.jpg");
+	assert.equal(credit?.author, "Jane");
+	assert.equal(credit?.license, "CC0");
+	assert.equal(await photoCredit(`https://thumb.wikimedia.org.evil.test/${path}`), null);
+});
+
+test("names in Hindi, Thai and Japanese keep the signs that make them another name", async () => {
+	const key = (name: string) => artKey({ kind: "artist", name });
+	for (const [a, b] of [
+		["सोनू", "सीना"],
+		["ก้อง", "กอง"],
+		["ガガ", "カカ"],
+	]) {
+		assert.notEqual(key(a), key(b), `${a} ${b}`);
+		assert.ok(!sameName(a, b), `${a} ${b}`);
+	}
+	// The same name in another spelling: composed or not, with a joiner, with short vowels.
+	for (const [a, b] of [
+		["ज़ाकिर", "ज\u093cाकिर"],
+		["क्ष", "क्\u200dष"],
+		["محمد", "مُحَمَّد"],
+		["BEYONCÉ", "Beyonce"],
+		["Tiësto", "tiesto"],
+	])
+		assert.equal(key(a), key(b), `${a} ${b}`);
+	// A heart is no letter, with or without its colour sign.
+	assert.equal(key("❤\ufe0f"), "artist:❤\ufe0f");
+	assert.ok(sameName("❤\ufe0f Band", "❤ Band"));
+
+	answer = (u) =>
+		u.pathname.endsWith("/artist")
+			? { artists: ["सीना", "सोनू", "กอง", "ก้อง"].map((name) => ({ id: name, name, score: 100 })) }
+			: undefined;
+	for (const name of ["सोनू", "सीना", "ก้อง", "กอง"])
+		assert.equal(await pictureOf({ kind: "artist", name }), `https://wm/${name}`);
+	assert.equal(await pictureOf({ kind: "artist", name: "सेना" }), undefined, "no picture rather than a wrong one");
+});
+
 test("without an answer, or with the switch off, the photo's page is still named", async () => {
 	const url = "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Off.jpg/500px-Off.jpg";
 	const page = { page: "https://commons.wikimedia.org/wiki/File:Off.jpg" };

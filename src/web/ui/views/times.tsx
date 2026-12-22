@@ -2,18 +2,19 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatShare, WEEKDAYS_LONG, WEEKDAYS_SHORT } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
+import { useQuery } from "../../../app/query/useQuery";
 import { useApp } from "../../../app/state";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { storedSpan } from "../../../shared/providers/local/stored-span";
-import { periodLabel } from "../../../shared/providers/periods";
-import type { Buckets, DayCount, Summary } from "../../../shared/providers/types";
+import { periodLabel, periodWindow, rhythmWindow, spanText } from "../../../shared/providers/periods";
+import type { Buckets, DayCount } from "../../../shared/providers/types";
 import { Loaded } from "../components/basics";
 import { Bars, ChartFigure, HBars, TrailLine } from "../components/charts";
 import { duration, formatHour, num } from "../components/format";
 import { cutsOf, useReadout } from "../components/readout";
 import { slotAt } from "../components/readout-core";
 import { CalendarShapes, HourShapes, WeekdayShapes } from "../components/shapes";
-import { DATA_CHANGED, rhythmWindow, useDaily, useStat, useSupports } from "../data";
+import { DATA_CHANGED, useDaily, useStat, useSupports } from "../data";
 import { Enter } from "../fx/motion";
 import { HourRing } from "../hour-ring";
 import { CoverageNote, LoadTrail } from "../load-trail";
@@ -23,6 +24,7 @@ import {
 	calendarAsk,
 	calendarOf,
 	dayLevels,
+	mintWeeks,
 	perWeekday,
 	type Span,
 	weekdayDays,
@@ -61,6 +63,18 @@ function useRhythm() {
 	return rhythmWindow(win);
 }
 
+/**
+ * No play of the current online source is older than this. Asked once per visit and on its own: the
+ * answer doesn't change, so the refresh every few minutes leaves it alone. stats.fm can't say.
+ */
+function useFirstPlay(off: boolean): number | undefined {
+	const { provider, providerId, source, rank } = useApp();
+	const summary = off || providerId === "local" || providerId === "statsfm" ? undefined : provider.summary;
+	const ask = async (signal: AbortSignal) =>
+		(await summary?.call(provider, { window: periodWindow("all-time"), rank, limit: 1, signal }))?.firstPlayAt ?? null;
+	return useQuery(summary ? `first-play:${source}` : null, ask, { persist: false }).data ?? undefined;
+}
+
 /** Said once above both charts, not in each. */
 export function RhythmNote() {
 	const { periodId } = useApp();
@@ -68,8 +82,9 @@ export function RhythmNote() {
 	const note = (
 		<p className="note">
 			{r.widened
-				? t("{period} is too short for a pattern. Showing the last 4 weeks instead.", {
+				? t("{period} is too short for a pattern. Measured over 28 days: {days}.", {
 						period: periodLabel(periodId),
+						days: spanText(r.win.start, r.win.end - 1),
 					})
 				: t("{period}, counted in plays.", { period: periodLabel(periodId) })}
 		</p>
@@ -109,7 +124,11 @@ export function HourChart({ level = 3, ring }: { level?: 2 | 3; ring?: boolean }
 			level={level}
 			title={t("Time of day")}
 			waiting={q.data === undefined && q.status === "loading"}
-			summary={peakText(b?.counts, (h) => t("Busiest at {hour}", { hour: formatHour(h, h24) }))}
+			summary={peakText(b?.counts, (h) =>
+				b?.approx
+					? t("Busiest around {hour}", { hour: formatHour(h, h24) })
+					: t("Busiest at {hour}", { hour: formatHour(h, h24) }),
+			)}
 			head={[t("Hour"), t("Plays")]}
 			rows={anyPlays(b) ? b?.counts.map((_, h) => [formatHour(h, h24), cell(h)]) : undefined}
 		>
@@ -132,6 +151,7 @@ export function HourChart({ level = 3, ring }: { level?: 2 | 3; ring?: boolean }
 								tip={(h) => `${formatHour(h, h24)}: ${cell(h)}`}
 							/>
 						)}
+						{d.approx && <p className="note">{t("These hours are approximate and can be off by one hour.")}</p>}
 						<CoverageNote of={d} />
 					</>
 				)}
@@ -148,18 +168,21 @@ const oneDecimal = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, max
  * would otherwise call Tuesday the strongest just for coming up more often. The table has the totals.
  */
 export function WeekdayChart({ level = 3 }: { level?: 2 | 3 }) {
-	const { providerId } = useApp();
 	const [weekStart] = useSetting("weekStart");
 	const r = useRhythm();
 	const span = useSpan();
 	const q = useStat<Buckets>("weekday", { window: r.win });
 	const b = q.data;
-	// All time has no start of its own; the summary knows the first play.
-	const open = r.win.id === "all-time" && providerId !== "local";
-	const since = useStat<Summary>("summary", { off: !open }).data?.firstPlayAt;
+	// All time has no start of its own, and an account can be younger than the period.
+	const since = useFirstPlay(!b);
 	// The days have to be those of the numbers on screen, also while another period loads.
 	const [start, end] = useShownKey(q, `${r.win.start}:${r.win.end}`).split(":").map(Number);
-	const first = Math.max(start, span?.first ?? 0, (start === 0 && since) || 0, b?.coverage?.since ?? 0);
+	const first = Math.max(
+		start,
+		span?.counts ?? span?.first ?? 0,
+		since !== undefined && since < end ? since : 0,
+		b?.coverage?.since ?? 0,
+	);
 	const days = first > 0 ? weekdayDays(first, Math.min(end - 1, span?.last ?? end)) : undefined;
 	const order = weekdayOrder(weekStart);
 	const { avg, bars } = perWeekday(b?.counts ?? [], days ?? Array(7).fill(1));
@@ -247,6 +270,11 @@ function longestRun(days: CalendarDay[]): number {
 const dayLabel = (date: string, opts: Intl.DateTimeFormatOptions) =>
 	new Date(`${date}T00:00`).toLocaleDateString(LOCALE, opts);
 
+const MONTH = new Intl.DateTimeFormat(LOCALE, { month: "short", year: "numeric" });
+/** "Sept." as in "7. Sept.": on its own the browser would shorten it to "Sep". */
+const monthLabel = (date: string) =>
+	MONTH.formatToParts(new Date(`${date}T00:00`)).find((p) => p.type === "month")?.value ?? "";
+
 const dayAndDate = (d: DayCount) => dayLabel(d.date, { weekday: "short", day: "numeric", month: "short" });
 
 const playsOn = (d: CalendarDay) => {
@@ -263,11 +291,12 @@ function useCalendar() {
 	const q = useDaily<DayCount[]>(days);
 	const show = (d: DayCount[]) => calendarOf(d, weekStart, span);
 	const edges = (d: CalendarDay[]) => {
-		if (!span || !d.some((x) => x.outside)) return undefined;
+		if (!span || !(old || d.some((x) => x.outside))) return undefined;
 		const date = (at: number) =>
 			new Date(at).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });
 		const begins = d[0].outside && t("Your data begins on {date}.", { date: date(span.first) });
-		const ends = d[d.length - 1].outside && t("Your data ends on {date}.", { date: date(span.last) });
+		// An older history can end with the last day of a week: then no day after it says so.
+		const ends = (old || d[d.length - 1].outside) && t("Your data ends on {date}.", { date: date(span.last) });
 		return [begins, ends].filter(Boolean).join(" ");
 	};
 	return { q, old, show, edges, weekStart };
@@ -396,8 +425,7 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 					const months: { col: number; label: string }[] = [];
 					for (let i = 0; i < days.length; i += 7) {
 						const date = new Date(`${days[i].date}T00:00`);
-						if (i === 0 || date.getDate() <= 7)
-							months.push({ col: i / 7, label: dayLabel(days[i].date, { month: "short" }) });
+						if (i === 0 || date.getDate() <= 7) months.push({ col: i / 7, label: monthLabel(days[i].date) });
 					}
 					// The first month is usually cut short; drop its label when the next one follows closely.
 					if (months.length > 1 && months[1].col < 3) months.shift();
@@ -465,7 +493,7 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 				const edge = edges(days);
 				const weeks = weeksOf(days, weekStart);
 				// A week the data ends in isn't running: nothing more comes.
-				const running = days[days.length - 1].outside ? -1 : weeks.length - 1;
+				const running = old || days[days.length - 1].outside ? -1 : weeks.length - 1;
 				const weekLabel = (i: number) =>
 					t("Week of {date}", { date: dayLabel(weeks[i].date, { day: "numeric", month: "short" }) });
 				const cell = (i: number) => {
@@ -474,12 +502,24 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 					return i === running ? t("{plays} so far", { plays: playsText(c) }) : playsText(c);
 				};
 				// The solid stretch is every week that overlaps the chosen period.
-				const inside = weeks.map((w) => w.start < win.end && w.end > win.start);
-				const solidFrom = inside.indexOf(true);
-				const solidTo = inside.lastIndexOf(true);
+				const mint = mintWeeks(weeks, win);
+				const period = periodLabel(periodId);
+				const says = {
+					all: () => t("Your period ({period}) reaches further back, so all of them are in Mint.", { period }),
+					one: () => t("The Mint point is the week of your chosen period ({period}).", { period }),
+					some: () => t("Mint marks the weeks of your chosen period ({period}).", { period }),
+					before: () => t("Your chosen period ({period}) lies before them.", { period }),
+					none: () => undefined,
+				}[mint.says]();
+				const note = [
+					old ? t("The last 26 weeks with data.") : t("The last 26 weeks."),
+					says,
+					running >= 0 && t("The newest week is still running."),
+					edge,
+				];
 				const counts = weeks.map((w) => w.count ?? 0);
 				const ticks = weeks.map((w, i) =>
-					i === 0 || new Date(`${w.date}T00:00`).getDate() <= 7 ? dayLabel(w.date, { month: "short" }) : "",
+					i === 0 || new Date(`${w.date}T00:00`).getDate() <= 7 ? monthLabel(w.date) : "",
 				);
 				// The first month is usually cut short; drop its label when the next one follows closely.
 				if (ticks.slice(1, 4).some(Boolean)) ticks[0] = "";
@@ -495,29 +535,13 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 					>
 						<TrailLine
 							values={weeks.map((w) => w.count)}
-							solidFrom={solidFrom}
-							solidTo={solidTo}
+							solidFrom={mint.from}
+							solidTo={mint.to}
 							running={running}
 							ticks={ticks}
 							tip={(i) => `${weekLabel(i)}: ${cell(i)}`}
 						/>
-						<p className="note">
-							{old
-								? t("The last 26 weeks with data.")
-								: weeks.length > 0 && win.start < weeks[0].start
-									? t("The last 26 weeks. Your period ({period}) reaches further back, so all of them are in Mint.", {
-											period: periodLabel(periodId),
-										})
-									: solidFrom === solidTo
-										? t("The last 26 weeks. The Mint point is the week of your chosen period ({period}).", {
-												period: periodLabel(periodId),
-											})
-										: t("The last 26 weeks. Mint marks the weeks of your chosen period ({period}).", {
-												period: periodLabel(periodId),
-											})}{" "}
-							{running >= 0 ? t("The newest week is still running.") : edge}
-							{running >= 0 && edge ? ` ${edge}` : ""}
-						</p>
+						<p className="note">{note.filter(Boolean).join(" ")}</p>
 					</ChartFigure>
 				);
 			}}

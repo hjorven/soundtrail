@@ -24,13 +24,16 @@ export interface ArtWant {
 	albumsHeard?: () => Promise<string[]>;
 }
 
-/** Lowercase, no accents, letters and digits only: "Beyoncé" and "BEYONCE" match. */
+/**
+ * Lowercase, no accents, letters and digits only: "Beyoncé" and "BEYONCE" match. Signs that make
+ * another word stay: the vowels of Hindi or Thai, and the voicing marks of Japanese (U+3099, U+309A).
+ */
 export function norm(s: string): string {
 	return s
 		.normalize("NFKD")
-		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/(?![\u3099\u309a])\p{Script=Inherited}/gu, "")
 		.toLowerCase()
-		.replace(/[^\p{L}\p{N}]+/gu, " ")
+		.replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
 		.trim();
 }
 

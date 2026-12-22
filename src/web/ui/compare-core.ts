@@ -11,6 +11,9 @@
  * artists in the same proportions; 0% means no artist in common. It is the
  * same number from both sides, so two friends always see the same score.
  *
+ * A source that only tells the order (stats.fm without Plus) has no shares. Then
+ * the place in the list counts, on both sides: the same list is still 100%.
+ *
  * "Last month" means another month every month, so a taste also says which
  * days it covers. The page only calls two periods the same when the days are.
  */
@@ -24,6 +27,7 @@ import {
 	type PeriodWindow,
 	periodLabel,
 	periodWindow,
+	spanText,
 	type WeekStart,
 	yearWindow,
 } from "../../shared/providers/periods";
@@ -40,6 +44,8 @@ export interface Taste {
 	to?: string;
 	/** Made from the sample data: the artists don't exist. */
 	sample?: boolean;
+	/** Only the order is known; the counts are stand-ins made from it (see `rankWeight`). */
+	ranks?: boolean;
 	artists: [name: string, count: number][];
 	genres: [name: string, count: number][];
 }
@@ -48,6 +54,12 @@ const MAX_ARTISTS = 50;
 const MAX_GENRES = 10;
 const MAX_TEXT = 120;
 export const MAX_NAME = 40;
+
+/** What a place in a list counts for when nobody knows the plays: 50 for the first, 1 for the 50th. */
+export const rankWeight = (index: number): number => Math.max(1, MAX_ARTISTS - index);
+
+/** Links from before `ranks` was in them: 50, 49, 48 ... all the way down is no one's listening. */
+const looksRanked = (list: [string, number][]) => list.length >= 5 && list.every(([, c], i) => c === rankWeight(i));
 
 /* ---------------- Link encoding ---------------- */
 
@@ -72,6 +84,7 @@ export function encodeTaste(t: Taste): string {
 		f: t.from,
 		u: t.to,
 		s: t.sample ? 1 : undefined,
+		r: t.ranks ? 1 : undefined,
 		a: t.artists.slice(0, MAX_ARTISTS).map(([n, c]) => [n.slice(0, MAX_TEXT), Math.round(c)]),
 		g: t.genres.slice(0, MAX_GENRES).map(([n, c]) => [n.slice(0, MAX_TEXT), Math.round(c)]),
 	};
@@ -116,6 +129,7 @@ export function decodeTaste(text: string): Taste | null {
 			if (period !== "all-time") out.from = from;
 		}
 		if (body.s === 1) out.sample = true;
+		if (body.r === 1 || looksRanked(artists)) out.ranks = true;
 		return out;
 	} catch {
 		return null;
@@ -126,15 +140,18 @@ export function decodeTaste(text: string): Taste | null {
 
 /**
  * "Beyoncé" = "beyonce", "The xx" = "xx", "Simon & Garfunkel" = "simon and garfunkel".
- * A name made only of signs ("!!!") stays as it is, or it would match nothing.
+ * A name made only of signs ("!!!") stays as it is, or it would match nothing. Only accents on
+ * Latin, Greek and Cyrillic letters go: in Japanese, Hindi or Thai the marks are part of the
+ * letter ("パ" is not "ハ").
  */
 export function normName(name: string): string {
 	const plain = name
 		.normalize("NFKD")
-		.replace(/[̀-ͯ]/g, "")
+		.replace(/[\u0300-\u036f\ufe00-\ufe0f]/g, "")
+		.normalize("NFC")
 		.toLowerCase()
 		.replace(/&/g, " and ")
-		.replace(/[^\p{L}\p{N}]+/gu, " ")
+		.replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
 		.trim()
 		.replace(/^the /, "");
 	return plain || name.trim().toLowerCase();
@@ -168,7 +185,11 @@ export interface Comparison {
 	onlyTheirs: string[];
 	sharedGenres: string[];
 	genreMatch: number;
+	/** The place in the lists was compared, because one side doesn't know the plays. */
+	byRank: boolean;
 }
+
+const byPlace = (list: [string, number][]) => list.map(([name], i): [string, number] => [name, rankWeight(i)]);
 
 function overlap(a: [string, number][], b: [string, number][]) {
 	const ma = shares(a);
@@ -189,8 +210,10 @@ function overlap(a: [string, number][], b: [string, number][]) {
 }
 
 export function compareTastes(mine: Taste, theirs: Taste): Comparison {
-	const a = overlap(mine.artists, theirs.artists);
-	const g = overlap(mine.genres, theirs.genres);
+	const byRank = !!(mine.ranks || theirs.ranks);
+	const of = (list: [string, number][]) => (byRank ? byPlace(list) : list);
+	const a = overlap(of(mine.artists), of(theirs.artists));
+	const g = overlap(of(mine.genres), of(theirs.genres));
 	return {
 		match: a.score,
 		shared: a.shared,
@@ -198,6 +221,7 @@ export function compareTastes(mine: Taste, theirs: Taste): Comparison {
 		onlyTheirs: a.onlyB,
 		sharedGenres: g.shared.map((x) => x.name),
 		genreMatch: g.score,
+		byRank,
 	};
 }
 
@@ -275,14 +299,13 @@ export function spanLabel(s: Span, now: number, weekStart: WeekStart): { text: s
 	return { text: spanDates(s), known: true };
 }
 
-/** "Nov 1 – 30, 2026", or "All time up to Dec 3, 2026"; the period's name when the days aren't known. */
+/** "Nov 1 to 20, 2026", or "All time up to Dec 3, 2026"; the period's name when the days aren't known. */
 export function spanDates(s: Span): string {
 	const label = periodLabel(s.period);
 	if (!s.to) return label;
+	if (s.from) return spanText(localDate(s.from).getTime(), localDate(s.to).getTime());
 	const medium = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium" });
-	return s.from
-		? medium.formatRange(localDate(s.from), localDate(s.to))
-		: t("{period} up to {date}", { period: label, date: medium.format(localDate(s.to)) });
+	return t("{period} up to {date}", { period: label, date: medium.format(localDate(s.to)) });
 }
 
 /** The window for exactly these days; undefined when they aren't known or it's all time. */
@@ -323,10 +346,36 @@ export function sideLabel(id: SideId): string {
 	return localDate(`${id.slice(1)}-15`).toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
 }
 
+/** From the first to the last play of the history, where that is known. */
+export interface DataSpan {
+	first?: number;
+	/** Only when the data ends before today. */
+	until?: number;
+}
+
+/**
+ * Whether two choices mean the same days ("2025" and 1 January to 31 December 2025 on the
+ * ruler). With `data` only the days that have plays count: for someone who started this year,
+ * "This year" and "All time" are the same.
+ */
+export function sameSide(a: SideId, b: SideId, now: number, weekStart: WeekStart, data: DataSpan = {}): boolean {
+	if (a === b) return true;
+	const [x, y] = [sideWindow(a, now, weekStart), sideWindow(b, now, weekStart)];
+	if (!x || !y) return false;
+	const days = (w: PeriodWindow, { first = w.start, until = w.end }: DataSpan) => {
+		const [from, to] = [dateKey(Math.max(w.start, first)), dateKey(Math.min(w.end - 1, until))];
+		return from <= to ? `${from} ${to}` : undefined;
+	};
+	const inData = [days(x, data), days(y, data)];
+	return inData[0] && inData[1] ? inData[0] === inData[1] : days(x, {}) === days(y, {});
+}
+
 export interface SideOptions {
 	periods: PeriodId[];
 	years: SideId[];
 	months: SideId[];
+	/** Two of them that hold the same plays make no comparison. */
+	same: (a: SideId, b: SideId) => boolean;
 }
 
 /** How many past months are offered one by one. */
@@ -334,29 +383,54 @@ const MONTHS_BACK = 24;
 
 /**
  * What can be chosen: the source's own periods, and for sources that answer for any span the
- * past years and months back to the first play. This year and the running and last month are
- * periods already.
+ * past years and months from the first play to the last. This year and the running and last
+ * month are periods already. Nothing that lies outside the data as a whole is offered: an
+ * export is often older than "this month", and in January than "this year".
  */
-export function sideOptions(periods: PeriodId[], firstPlayAt: number | undefined, now: number): SideOptions {
+export function sideOptions(
+	periods: PeriodId[],
+	data: DataSpan,
+	now: number,
+	weekStart: WeekStart = "monday",
+): SideOptions {
+	const { first, until = now } = data;
+	const holds = (id: SideId) => {
+		const w = sideWindow(id, now, weekStart);
+		return !!w && w.start <= until && (first === undefined || w.end > first);
+	};
 	const years: SideId[] = [];
 	const months: SideId[] = [];
-	if (firstPlayAt !== undefined) {
+	if (first !== undefined) {
 		const d = new Date(now);
-		for (let y = d.getFullYear() - 1; y >= new Date(firstPlayAt).getFullYear(); y--) years.push(`y${y}`);
-		for (let i = 2; i <= MONTHS_BACK; i++) {
-			if (new Date(d.getFullYear(), d.getMonth() - i + 1, 1).getTime() <= firstPlayAt) break;
+		const end = new Date(until);
+		const ago = (d.getFullYear() - end.getFullYear()) * 12 + d.getMonth() - end.getMonth();
+		for (let y = d.getFullYear() - 1; y >= new Date(first).getFullYear(); y--) years.push(`y${y}`);
+		for (let i = Math.max(2, ago); i <= ago + MONTHS_BACK; i++)
 			months.push(`m${dateKey(new Date(d.getFullYear(), d.getMonth() - i, 1).getTime()).slice(0, 7)}`);
-		}
 	}
-	return { periods, years, months };
+	return {
+		periods: periods.filter(holds),
+		years: years.filter(holds),
+		months: months.filter(holds),
+		same: (a, b) => sameSide(a, b, now, weekStart, data),
+	};
 }
 
-/** The pair to start with: this year against the last one, or the two nearest things the source has. */
-export function firstSides({ periods, years }: SideOptions): [SideId, SideId] {
-	if (periods.includes("this-year") && years.length) return ["this-year", years[0]];
-	if (periods.includes("this-month") && periods.includes("last-month")) return ["this-month", "last-month"];
+/**
+ * The pair to start with: this year against the last one, or the two nearest things the source
+ * has. Undefined when there are no two that differ (all plays from one day).
+ */
+export function firstSides({ periods, years, months, same }: SideOptions): [SideId, SideId] | undefined {
+	const has = (...ids: PeriodId[]): SideId[] => ids.filter((id) => periods.includes(id));
 	const long = [...periods].reverse();
-	return [long[1] ?? long[0], long[0]];
+	const pairs = [
+		[...has("this-year"), ...years],
+		has("this-month", "last-month"),
+		months,
+		...long.slice(1).map((id) => [id, long[0]]),
+	];
+	const pair = pairs.find(([a, b]) => a && b && !same(a, b));
+	return pair && [pair[0], pair[1]];
 }
 
 /* ---------------- Who you compare with, as remembered in this browser ---------------- */
@@ -372,7 +446,7 @@ export function readPartner(stored: string): Partner | null {
 	if (stored.startsWith("me:")) {
 		const [a, b] = stored.slice(3).split("~");
 		const ok = (id: string | undefined) => !!id && sideWindow(id, Date.now(), "monday") !== null;
-		return ok(a) && ok(b) && a !== b ? { kind: "me", a, b } : null;
+		return ok(a) && ok(b) && !sameSide(a, b, Date.now(), "monday") ? { kind: "me", a, b } : null;
 	}
 	const taste = decodeTaste(stored);
 	return taste && { kind: "link", taste };

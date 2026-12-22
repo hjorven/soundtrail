@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LANG } from "../src/shared/i18n/i18n";
 import type { Buckets, Summary, TopArtist, TopTrack } from "../src/shared/providers/types";
-import { hoursCut, hoursCutText, type StyleInput } from "../src/web/ui/insights";
+import { hoursCut, noStyle, type StyleInput } from "../src/web/ui/insights";
 import { amount, receiptItems } from "../src/web/ui/share/amount";
 import { describe } from "../src/web/ui/share/card";
 import { glanceOf } from "../src/web/ui/share/card-glance";
@@ -105,16 +105,24 @@ test("no style because hours are missing: the advice is a period that fits", () 
 		hourly: hours({ 9: 3000 }, { partial: true, coverage: { since, plays: 3000, total: 8000 } }),
 		...more,
 	});
+	const win = { id: "last-4-weeks", end };
 	const cut = hoursCut(input(at(13, 15)), end);
 	assert.deepEqual(cut, { plays: 3000, days: 17 });
-	const text = plain(cut && hoursCutText(cut, "Last.fm")) ?? "";
+	const text = plain(noStyle(input(at(13, 15)), win, "Last.fm")) ?? "";
 	assert.match(text, de ? /höchstens 17 Tage\.$/ : /17 days at most\.$/);
 	assert.match(text, de ? /Von Last\.fm .* 3\.000 / : /From Last\.fm, .* 3,000 /);
 	// Four whole days: a shorter period has too few days for a style, so none is suggested.
 	const few = hoursCut(input(at(26, 1)), end);
 	assert.deepEqual(few, { plays: 3000, days: 4 });
-	assert.doesNotMatch(few ? hoursCutText(few, "Last.fm") : "", /Pick|Wähl/);
+	assert.doesNotMatch(noStyle(input(at(26, 1)), win, "Last.fm") ?? "", /Pick|Wähl/);
 	assert.equal(hoursCut(input(at(30, 9)), end)?.days, 0);
+	// Over 10,000 plays ListenBrainz knows the hours only roughly; nothing is cut off, a shorter period still helps.
+	const rough = noStyle(input(0, { hourly: hours({ 9: 8000 }, { approx: true }) }), win, "ListenBrainz");
+	assert.match(rough ?? "", de ? /ListenBrainz nur ungefähre.*kürzeren/ : /ListenBrainz only gives rough.*shorter/);
+	assert.equal(noStyle(input(0, { hourly: hours({ 9: 8000 }) }), win, "Last.fm"), undefined);
+	// Too short is said as such, on Share as on Home.
+	const short = { summary: { plays: 8000, windowDays: 3 } };
+	assert.match(noStyle(input(at(13), short), win, "Last.fm") ?? "", de ? /zu kurz/ : /too short/);
 	// Hours complete, or a period that is too short anyway: something else is missing.
 	assert.equal(hoursCut(input(0, { hourly: hours({ 9: 8000 }) }), end), null);
 	assert.equal(hoursCut(input(at(13), { summary: { plays: 8000, windowDays: 3 } }), end), null);
