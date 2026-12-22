@@ -38,21 +38,48 @@ export interface Place {
 	speed: number;
 }
 
-/** Where each artist circles on a stage of w × h: the more weight, the closer and bigger. */
+/** Free space between two artists when the orbit opens. */
+const GAP = 4;
+
+/**
+ * Where each artist circles on a stage of w × h: the more weight, the closer and bigger, and the
+ * same weight means the same distance. When all are equal they share one orbit halfway out.
+ */
 export function orbitPlaces(weights: number[], w: number, h: number): Place[] {
 	const max = Math.max(...weights);
 	const min = Math.min(...weights);
 	const outer = Math.min(w, h) / 2 - 34;
-	const inner = Math.max(64, outer * 0.38);
 	const scale = clamp(Math.min(w, h) / 400, 0.7, 1);
-	return weights.map((weight, i) => {
-		const far = max === min ? i / Math.max(1, weights.length - 1) : (max - weight) / (max - min);
-		return {
-			radius: inner + (outer - inner) * far ** 0.9,
-			size: (13 + 17 * Math.sqrt(max > 0 ? weight / max : 1)) * scale,
-			// The golden angle: neighbours in the ranking never sit next to each other.
-			angle: i * 2.39996 + 0.6,
-			speed: 1.5 - 0.8 * far,
-		};
-	});
+	const angles = spread(weights.length);
+	const from = (inner: number) =>
+		weights.map((weight, i): Place => {
+			const far = max === min ? 0.5 : (max - weight) / (max - min);
+			return {
+				radius: inner + (outer - inner) * far ** 0.9,
+				size: (13 + 17 * Math.sqrt(max > 0 ? weight / max : 1)) * scale,
+				angle: angles[i],
+				speed: 1.5 - 0.8 * far,
+			};
+		});
+	const closest = Math.max(64, outer * 0.38);
+	const middle = (closest + outer) / 2;
+	let inner = closest;
+	let places = from(inner);
+	// Many equals near the top would lie on each other: their orbit widens until they fit.
+	while (inner < middle && overlap(places)) {
+		inner = Math.min(inner + 4, middle);
+		places = from(inner);
+	}
+	return places;
+}
+
+/** Equal steps round the circle, in the order of the golden angle: neighbours in the ranking are kept apart. */
+function spread(n: number): number[] {
+	const golden = Array.from({ length: n }, (_, i) => (i * 2.39996) % (2 * Math.PI));
+	return golden.map((a) => 0.6 + (golden.filter((b) => b < a).length * 2 * Math.PI) / n);
+}
+
+function overlap(places: Place[]): boolean {
+	const at = places.map((p) => ({ x: Math.cos(p.angle) * p.radius, y: Math.sin(p.angle) * p.radius, size: p.size }));
+	return at.some((a, i) => at.slice(i + 1).some((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.size + b.size + GAP));
 }
