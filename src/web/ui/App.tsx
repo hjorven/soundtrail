@@ -11,7 +11,7 @@ import { t } from "../../shared/i18n/i18n";
 import { PERIOD_LABELS, type PeriodId } from "../../shared/providers/periods";
 import { BRAND } from "../brand";
 import { ANNOUNCER_ID } from "./a11y";
-import { DATA_CHANGED, useArtRefresh, useLiveRefresh } from "./data";
+import { useArtRefresh, useLiveRefresh } from "./data";
 import { probeFrames, useMotion } from "./fx/motion";
 import { hasAnySource } from "./shell/active-source";
 import { dropBootLogo, keepBootLogo } from "./shell/boot-logo";
@@ -43,10 +43,6 @@ function Shell() {
 			}),
 		[recount],
 	);
-	useEffect(() => {
-		window.addEventListener(DATA_CHANGED, recount);
-		return () => window.removeEventListener(DATA_CHANGED, recount);
-	}, [recount]);
 	// A period in the link wins over the remembered one, if this source has it.
 	// Once per navigation: afterwards the chips (and any other setPeriod) own the
 	// period, and the effect below writes it back into the link.

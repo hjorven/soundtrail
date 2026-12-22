@@ -13,6 +13,7 @@ import { Connect } from "../connect";
 import { useAnyBusy } from "../data";
 import { DataTrailView } from "../datatrail";
 import { ShareView } from "../share/view";
+import { ImportNotice } from "../sources/import-report";
 import { SourcesView } from "../sources/page";
 import { SettingsView } from "../sources/settings";
 import { AlbumsView } from "../views/albums";
@@ -206,6 +207,7 @@ export function Main({ route, count }: { route: Route; count: number | null }) {
 		<main ref={ref} id="main" className="panel main" tabIndex={-1}>
 			<LoadBar />
 			{!welcome && <DemoBanner />}
+			{!welcome && <ImportNotice page={route.page} />}
 			{showBar && <TopBar count={count} />}
 			{welcome ? (
 				<Connect onBusy={setHolding} />
