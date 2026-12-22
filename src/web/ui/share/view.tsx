@@ -33,7 +33,7 @@ import { amount, receiptItems } from "./amount";
 import { loadPictures, within } from "./canvas";
 import { type Card, type CardBox, describe, draw, type Format, pictureUrls, SIZES, type Theme } from "./card";
 import { glanceOf } from "./card-glance";
-import { loadTour, type TourData, tourInWords, tourOf } from "./card-tour";
+import { loadTour, type TourData, tourColour, tourInWords, tourOf, usualYear, yearOfDays } from "./card-tour";
 import { periodInside, periodText } from "./period-text";
 
 const CONTENTS = [
@@ -144,7 +144,10 @@ export function ShareView() {
 	const [status, setStatusText] = useState("");
 	// A failure must not look like a success.
 	const [statusBad, setStatusBad] = useState(false);
+	/** The message says why a recording ended by itself: it stays until you do something. */
+	const explains = useRef(false);
 	const setStatus = (text: string, bad = false) => {
+		explains.current = false;
 		setStatusText(text);
 		setStatusBad(bad);
 	};
@@ -168,10 +171,12 @@ export function ShareView() {
 	const habits = useStat<Habits>("habits", { window: yearWin });
 	// Twelve questions, so they are only asked for the card that needs them.
 	const canTour = ANY_WINDOW_SOURCES.includes(providerId) && artists.supported;
-	const tourYear = `${year ?? "latest"}:${new Date().toDateString()}`;
+	// A year linked to, or the one the picked days lie in.
+	const tourOfYear = year ?? yearOfDays(periodId);
+	const tourYear = `${tourOfYear ?? "latest"}:${new Date().toDateString()}`;
 	const tourQuery = useQuery<TourData>(
 		canTour && content === "tour" ? `web:${source}:tour:${tourYear}:${rank}` : null,
-		(signal) => loadTour(provider, year, rank, signal),
+		(signal) => loadTour(provider, tourOfYear, rank, signal),
 		{ persist: false },
 	);
 	// The tour has a year of its own.
@@ -277,15 +282,15 @@ export function ShareView() {
 				colourOf: artists.data[0]?.name,
 			};
 		if (chosen === "tour" && tour.data) {
-			const twelve = tourOf(tour.data);
-			// Its own year, whatever period is picked above.
+			const twelve = tourOf(tour.data, rank);
+			// Its own year: the period picked above can be shorter or longer.
 			return twelve
 				? {
 						...base,
 						kicker: periodText(yearWindow(tour.data.year), { dataUntil: tour.data.dataUntil }),
 						title: t("My tour"),
 						tour: twelve,
-						colourOf: twelve.stops.find((s) => s.best)?.name,
+						colourOf: tourColour(twelve),
 					}
 				: { ...base, title: "", rows: [] };
 		}
@@ -376,7 +381,11 @@ export function ShareView() {
 	]);
 
 	const slug =
-		chosen === "tour" && tour.data ? String(tour.data.year) : yearWin && year !== null ? String(year) : periodId;
+		chosen === "tour" && tour.data
+			? String(tour.data.year)
+			: yearWin && year !== null
+				? String(year)
+				: periodId.replace("..", "-to-");
 	// The same card built again (a cover lookup, a refresh in the background) stays the same object.
 	const last = useRef<{ key: string; shown: Shown | null }>({ key: "", shown: null });
 	const latest = useMemo<Shown | null>(() => {
@@ -541,6 +550,7 @@ export function ShareView() {
 	const act = async (what: "share" | "copy" | "download" | "caption") => {
 		if (!card || exporting.current) return;
 		exporting.current = true;
+		if (statusBad) setStatus("");
 		const name = `${fileName}.png`;
 		try {
 			if (what === "caption") {
@@ -600,18 +610,28 @@ export function ShareView() {
 	// recording. The choices count at once, not only when the next card is there. Late covers don't count.
 	const made = `${chosen}|${scope}|${n}|${who}|${format}|${theme}|${pictures}|${cardKey(latest, false)}`;
 	const wasWaiting = useRef(waiting);
+	/** What you picked; the rest of `made` can also change by itself, while numbers come in. */
+	const picked = `${chosen}|${source}|${periodId}|${year}|${rank}|${n}|${who}|${format}|${theme}|${pictures}`;
+	const lastPicked = useRef(picked);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `made` is the trigger, not an input.
 	useEffect(() => {
 		// The card you switched to has arrived: what the switch said stays readable.
 		const arrived = wasWaiting.current && !waiting && !take.current;
 		wasWaiting.current = waiting;
+		const samePick = lastPicked.current === picked;
+		lastPicked.current = picked;
 		if (arrived) return;
 		setVideo(undefined);
+		if (take.current) {
+			endTake();
+			setStatus(t("The video was stopped because the card changed."));
+			explains.current = true;
+			return;
+		}
+		// All time learns where it begins only when its numbers are there: the card changes a second time.
+		if (samePick && explains.current) return;
 		// "Saved as …" belongs to the card that was saved.
 		setStatus("");
-		if (!take.current) return;
-		endTake();
-		setStatus(t("The video was stopped because the card changed."));
 	}, [made]);
 	// Leaving the page stops it too: no file turns up on another page.
 	useEffect(() => () => take.current?.stop.abort(), []);
@@ -686,11 +706,14 @@ export function ShareView() {
 
 	const shareVideo = async () => {
 		if (!video) return;
+		if (statusBad) setStatus("");
 		try {
 			await navigator.share({ files: [video.file], text: video.caption });
 			setStatus("");
 		} catch (err) {
-			if ((err as Error)?.name !== "AbortError") setStatus(t("That didn't work. Try Save video."), true);
+			// Closing the share sheet isn't an error.
+			if ((err as Error)?.name === "AbortError") return setStatus("");
+			setStatus(t("That didn't work. Try Save video."), true);
 		}
 	};
 	const saveVideo = () => {
@@ -730,7 +753,11 @@ export function ShareView() {
 						className="share-choice"
 					/>
 					{chosen === "tour" && !yearWin && (
-						<p className="note">{t("The tour always covers a calendar year, whatever period you picked.")}</p>
+						<p className="note">
+							{t("The tour always covers a calendar year, here {year}. For another one, pick days from it above.", {
+								year: String(tour.data?.year ?? tourOfYear ?? usualYear()),
+							})}
+						</p>
 					)}
 					<Choice
 						variant="chips"
