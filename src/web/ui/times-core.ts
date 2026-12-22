@@ -6,6 +6,8 @@ import type { DayCount } from "../../shared/providers/types";
 export interface Span {
 	first: number;
 	last: number;
+	/** The first entry that counts, when private sessions are left out; null when none does. */
+	counts?: number | null;
 }
 
 /** A day of the calendar; `outside`: before the data begins or after it ends, so nobody knows. */
@@ -126,6 +128,28 @@ export function weeksOf(days: readonly DayCount[], start: WeekStart): Week[] {
 		if (!day.unknown) week.count = (week.count ?? 0) + day.count;
 	}
 	return weeks;
+}
+
+/**
+ * What the weeks on show have to do with the chosen period: `from` and `to` are the first and last week
+ * it touches (-1 for none), `says` is what is true of the picture. Weeks without data have no point, so
+ * they are neither in Mint nor part of "all".
+ */
+export function mintWeeks(
+	weeks: readonly Week[],
+	win: { start: number; end: number },
+): { from: number; to: number; says: "all" | "one" | "some" | "before" | "none" } {
+	const inside = weeks.map((w) => w.start < win.end && w.end > win.start);
+	const from = inside.indexOf(true);
+	const to = inside.lastIndexOf(true);
+	const mint = weeks.filter((w, i) => inside[i] && w.count !== undefined).length;
+	const says = () => {
+		if (weeks.length > 0 && win.end <= weeks[0].start) return "before";
+		if (mint === 0) return "none";
+		if (mint === 1) return "one";
+		return mint === weeks.length && win.start < weeks[0].start ? "all" : "some";
+	};
+	return { from, to, says: says() };
 }
 
 /** Degrees from one hour to the next on the dial. */
