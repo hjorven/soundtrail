@@ -53,9 +53,25 @@ const MB_GAP_MS = 1100;
 const MB = "https://musicbrainz.org/ws/2";
 export const ART_FOUND = "soundtrail:art-found";
 
+/** Who took a photo and what its licence asks for. The texts are plain, the links https. */
+export interface PhotoCredit {
+	/** The photo's own page on Wikimedia Commons. */
+	page: string;
+	author?: string;
+	license?: string;
+	licenseUrl?: string;
+}
+
+interface Picture {
+	url: string;
+	credit?: PhotoCredit;
+}
+
 interface Entry {
 	key: string;
 	url: string | null;
+	/** Photos from Wikimedia Commons only; missing on ones found before 12/2026. */
+	credit?: PhotoCredit;
 	at: number;
 	/** When a picture at this item's address last turned out to be gone. */
 	deadAt?: number;
@@ -296,23 +312,78 @@ async function trackViaMusicBrainz(track: string, artist: string, signal: AbortS
 	return firstFront(groups, signal);
 }
 
-async function commonsThumb(file: string, signal: AbortSignal): Promise<string | null> {
+interface CommonsInfo {
+	thumburl?: string;
+	extmetadata?: Record<string, { value?: unknown } | undefined>;
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+/** Commons gives names as HTML ('<a href="...">Jane Doe</a>'); only their text is kept. */
+export function plainText(html: unknown): string | undefined {
+	if (typeof html !== "string") return undefined;
+	const text = html
+		.replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, "")
+		.replace(/<[^>]*>/g, " ")
+		.replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi, (all, dec?: string, hex?: string, name?: string) => {
+			if (name) return ENTITIES[name.toLowerCase()] ?? all;
+			const code = dec ? Number(dec) : Number.parseInt(hex ?? "", 16);
+			return code > 31 && code <= 0x10ffff ? String.fromCodePoint(code) : " ";
+		})
+		.replace(/\s+/g, " ")
+		.replace(/ ([,.;:)])/g, "$1")
+		.trim();
+	return text || undefined;
+}
+
+const commonsPage = (file: string) =>
+	`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file.replace(/ /g, "_"))}`;
+
+/** The file behind a Commons picture address: ".../commons/thumb/a/ab/Name.jpg/500px-Name.jpg". */
+function commonsFile(url: string): string | null {
+	const m = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?\w\/\w\w\/([^/?#]+)/.exec(url);
+	try {
+		return m && decodeURIComponent(m[1]).replace(/_/g, " ");
+	} catch {
+		return null;
+	}
+}
+
+function creditFrom(file: string, info: CommonsInfo): PhotoCredit {
+	const text = (field: string) => plainText(info.extmetadata?.[field]?.value);
+	const link = text("LicenseUrl")?.replace(/^(?:http:)?\/\//, "https://");
+	return {
+		page: commonsPage(file),
+		// Some photographers say how they want to be named.
+		author: text("Attribution") ?? text("Artist"),
+		license: text("LicenseShortName"),
+		licenseUrl: link?.startsWith("https://") ? link : undefined,
+	};
+}
+
+async function commonsInfo(file: string, signal: AbortSignal): Promise<CommonsInfo | undefined> {
 	const qs = new URLSearchParams({
 		action: "query",
 		titles: `File:${file}`,
 		prop: "imageinfo",
-		iiprop: "url",
+		iiprop: "url|extmetadata",
+		iiextmetadatafilter: "Artist|Attribution|LicenseShortName|LicenseUrl",
 		// One of Wikimedia's standard widths; sharp at 220 px on a 2x screen.
 		iiurlwidth: "500",
 		format: "json",
 		origin: "*",
 	});
-	const body = await ask<{ query?: { pages?: Record<string, { imageinfo?: { thumburl?: string }[] }> } }>(
+	const body = await ask<{ query?: { pages?: Record<string, { imageinfo?: CommonsInfo[] }> } }>(
 		`https://commons.wikimedia.org/w/api.php?${qs}`,
 		signal,
 	);
 	const page = Object.values(body.query?.pages ?? {})[0];
-	return page?.imageinfo?.[0]?.thumburl ?? null;
+	return page?.imageinfo?.[0];
+}
+
+async function commonsPhoto(file: string, signal: AbortSignal): Promise<Picture | null> {
+	const info = await commonsInfo(file, signal);
+	return info?.thumburl ? { url: info.thumburl, credit: creditFrom(file, info) } : null;
 }
 
 interface MbArtist {
@@ -338,7 +409,7 @@ async function rightArtist(same: MbArtist[], w: ArtWant, signal: AbortSignal): P
 	return same.reduce((best, a) => (count(a.id) > count(best.id) ? a : best));
 }
 
-async function artistViaMusicBrainz(w: ArtWant, signal: AbortSignal): Promise<string | null> {
+async function artistViaMusicBrainz(w: ArtWant, signal: AbortSignal): Promise<Picture | null> {
 	const name = mainArtist(w.name);
 	const body = await mbSearch<{ artists?: MbArtist[] }>(
 		"artist",
@@ -370,7 +441,7 @@ async function artistViaMusicBrainz(w: ArtWant, signal: AbortSignal): Promise<st
 		);
 		file = claims.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
 	}
-	return file ? commonsThumb(file.replace(/_/g, " "), signal) : null;
+	return file ? commonsPhoto(file.replace(/_/g, " "), signal) : null;
 }
 
 /** Set by the caller that knows whether stats.fm may be asked (enrichment/artists). */
@@ -407,9 +478,8 @@ function coverOfAlbum(name: string, artist: string, signal: AbortSignal): Promis
 	return p;
 }
 
-async function byNameSearch(w: ArtWant, signal: AbortSignal): Promise<string | null> {
+async function coverByName(w: ArtWant, signal: AbortSignal): Promise<string | null> {
 	const artist = w.artist ?? "";
-	if (w.kind === "artist") return artistViaMusicBrainz(w, signal);
 	if (w.kind === "album") return albumViaMusicBrainz(w.name, artist, signal);
 	const url = w.album ? await coverOfAlbum(w.album, artist, signal) : null;
 	return url ?? trackViaMusicBrainz(w.name, artist, signal);
@@ -528,17 +598,22 @@ async function work(job: Job, lane: Lane, signal: AbortSignal): Promise<boolean>
 	const { key, want } = job;
 	// A song may have brought its album's cover in the meantime.
 	let url = cache?.get(key)?.url ?? null;
+	let credit: PhotoCredit | undefined;
 	if (url) {
 		notify();
 		return false;
 	}
 	const id = spotifyTrackId(want.trackUri);
 	if (lane === "spotify") url = id ? await viaSpotify(id, signal) : null;
-	else if (lane === "names") url = await byNameSearch(want, signal);
+	else if (lane === "names" && want.kind === "artist") {
+		const photo = await artistViaMusicBrainz(want, signal);
+		url = photo?.url ?? null;
+		credit = photo?.credit;
+	} else if (lane === "names") url = await coverByName(want, signal);
 	else if (statsFm) url = (await statsFm(want.name)) ?? null;
 	if (signal.aborted) return false;
 	if (url) {
-		await save({ key, url, at: Date.now(), deadAt: cache?.get(key)?.deadAt });
+		await save({ key, url, credit, at: Date.now(), deadAt: cache?.get(key)?.deadAt });
 		notify();
 		return false;
 	}
@@ -667,6 +742,28 @@ export async function forgetArt(url: string): Promise<void> {
 	);
 	await Promise.all(dead.map((e) => save({ key: e.key, url: null, at: 0, deadAt: now })));
 	if (dead.length) notify();
+}
+
+/**
+ * Who to name beside a picture; null when it isn't from Wikimedia Commons. Photos found before
+ * credits were kept are asked about once. Without an answer the photo's page is still named.
+ */
+export async function photoCredit(url: string): Promise<PhotoCredit | null> {
+	const file = commonsFile(url);
+	if (!file) return null;
+	const entries = [...(await loadCache()).values()].filter((e) => e.url === url);
+	const kept = entries.find((e) => e.credit)?.credit;
+	if (kept) return kept;
+	if (!coverLookupOn()) return { page: commonsPage(file) };
+	try {
+		const info = await commonsInfo(file, stop.signal);
+		if (!info) return { page: commonsPage(file) };
+		const credit = creditFrom(file, info);
+		await Promise.all(entries.map((e) => save({ ...e, credit })));
+		return credit;
+	} catch {
+		return { page: commonsPage(file) };
+	}
 }
 
 /** For tests and the wipe: forget everything held in memory. */
