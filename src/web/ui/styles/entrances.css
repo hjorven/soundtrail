@@ -12,11 +12,11 @@
 		transform: scaleY(0);
 	}
 	.fx-in .bar {
-		animation: fx-rise 0.75s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+		animation: fx-rise var(--time-long) var(--ease-grow) both;
 		animation-delay: calc(var(--i) * 22ms);
 	}
 	.fx-done .bar-col:hover .bar {
-		animation: fx-pluck 0.5s ease-out;
+		animation: fx-pluck var(--time-mid) ease-out;
 	}
 	.fx-wait .hbar,
 	.fx-wait .row-bar > span {
@@ -24,11 +24,11 @@
 	}
 	.fx-in .hbar,
 	.fx-in .row-bar > span {
-		animation: fx-grow 0.6s cubic-bezier(0.3, 1.2, 0.5, 1) both;
+		animation: fx-grow var(--time-mid) var(--ease-grow) both;
 		animation-delay: calc(var(--i) * 45ms);
 	}
 	.fx-done .hbar-row:hover .hbar {
-		animation: fx-pluck-x 0.5s ease-out;
+		animation: fx-pluck-x var(--time-mid) ease-out;
 	}
 	/* Calendar: ink soaking in from the biggest day. */
 	.fx-wait .cal-cell {
@@ -36,7 +36,7 @@
 		background: var(--hover);
 	}
 	.fx-in .cal-cell {
-		animation: fx-bloom 0.55s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+		animation: fx-bloom var(--time-mid) var(--ease-glide) both;
 		animation-delay: var(--d);
 	}
 	/* The one loop: three trail dots while something is loading. */
