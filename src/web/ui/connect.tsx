@@ -13,7 +13,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../app/state";
-import { t, tn } from "../../shared/i18n/i18n";
+import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import {
 	connectErrorText,
 	connectLastFm,
@@ -21,14 +21,20 @@ import {
 	connectStatsFm,
 	parseProfileLink,
 } from "../../shared/providers/connections";
+import { firstPlayAt } from "../../shared/providers/local/import-summary";
 import type { ProviderId } from "../../shared/settings/registry";
 import { lastWriteAt } from "../../shared/storage/play-events";
+import { announce, focusHeading } from "./a11y";
 import { Busy, Choice, Lockup, SrOnly } from "./components/basics";
 import { num } from "./components/format";
 import { Icon } from "./components/icons";
+import { holdDrops, useDragOver } from "./drop-zone";
 import { storageProblem, storageProblemText } from "./import-errors";
 import { type ImportOutcome, importState, markSeen, startImport, useCountError, useImportState } from "./import-store";
-import { ImportDone } from "./sources/import";
+import { useRoute } from "./route";
+import { PAGES, type Page } from "./shell/routes";
+import { scrollPage } from "./shell/scroll";
+import { canDrop, ImportCount, useImportSummary } from "./sources/import";
 import { ImportProgressBar, ImportReport, toneClass } from "./sources/import-report";
 import { Field } from "./sources/parts";
 
@@ -73,6 +79,9 @@ const SOURCES: { value: SourceKey; label: string; what: string }[] = [
  *   2. pressing Connect draws the solid part while the name is checked,
  *      which makes it the loading indicator, and it runs back on an error;
  *   3. success lights the ring, and only then the dashboard comes in.
+ * An import has a real share to show: the dots are the first third, the reading of
+ * the file, the solid part the rest, and the ring is the end. Files dragged over
+ * the page light the dots and the ring: this is where they go.
  */
 const DOTS: [number, number][] = [
 	[34, 12.5],
@@ -85,19 +94,28 @@ const SOLID = "M21.5 24.5h5a6 6 0 0 1 0 12H17";
 /** Gap between dots lighting in one step (paste, or the run to the end on Connect). */
 const STEP_MS = 70;
 
-function useReducedMotion(): boolean {
-	const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-	useEffect(() => {
-		const mq = matchMedia("(prefers-reduced-motion: reduce)");
-		const on = () => setReduced(mq.matches);
-		mq.addEventListener("change", on);
-		return () => mq.removeEventListener("change", on);
-	}, []);
-	return reduced;
-}
+/** The part of an import its dots stand for: reading the file (see `progressOf` in io/import.ts). */
+const READING = 0.35;
 
-function Trail({ lit, busy, done }: { lit: number; busy: boolean; done: boolean }) {
-	const shown = busy || done ? DOTS.length : lit;
+function Trail({
+	lit,
+	busy,
+	done,
+	target,
+	share,
+}: {
+	lit: number;
+	busy: boolean;
+	done: boolean;
+	/** Files are over the page. */
+	target: boolean;
+	/** How far the import is, null while none runs. */
+	share: number | null;
+}) {
+	const all = busy || done || target;
+	const shown =
+		share !== null ? Math.min(DOTS.length, Math.floor((share / READING) * DOTS.length)) : all ? DOTS.length : lit;
+	const line = share === null ? 0 : Math.max(0, (share - READING) / (1 - READING));
 	// Dots that light in the same step do so one after another, so a pasted
 	// name runs along the trail instead of all dots jumping on at once. A
 	// single typed letter lights its dot right away.
@@ -125,10 +143,16 @@ function Trail({ lit, busy, done }: { lit: number; busy: boolean; done: boolean 
 				<path
 					d={SOLID}
 					pathLength={1}
-					className={`trail-solid is-fill${done ? " is-done" : busy ? " is-busy" : ""}`}
+					className={`trail-solid is-fill${line > 0 ? " is-share" : done ? " is-done" : busy ? " is-busy" : ""}`}
+					style={{ "--wait": `${lead}ms`, "--line": line } as React.CSSProperties}
+				/>
+				<circle
+					cx="15"
+					cy="36.5"
+					r="5"
+					className={`trail-ring${done ? " is-done" : target ? " is-target" : ""}`}
 					style={{ "--wait": `${lead}ms` } as React.CSSProperties}
 				/>
-				<circle cx="15" cy="36.5" r="5" className={`trail-ring${done ? " is-done" : ""}`} />
 				<circle cx="15" cy="36.5" r="1.8" className="trail-hole" />
 			</g>
 		</svg>
@@ -137,27 +161,45 @@ function Trail({ lit, busy, done }: { lit: number; busy: boolean; done: boolean 
 
 /* ---------------- the screen ---------------- */
 
-/** How the import went, said for someone who has just arrived. */
-function importText(o: ImportOutcome): string {
-	const files = o.result?.files ?? [];
-	const failed = files.filter((f) => f.status === "failed").length;
-	const entries = files.reduce((sum, f) => sum + f.errors, 0);
-	if (o.tone === "error" || (o.tone === "part" && !failed && !entries)) return o.text;
-	if (failed)
-		return tn(
-			failed,
-			"Your Spotify export is in, but {n} file couldn't be read.",
-			"Your Spotify export is in, but {n} files couldn't be read.",
-			num(failed),
-		);
-	if (entries)
-		return tn(
-			entries,
-			"Your Spotify export is in, but {n} entry couldn't be read.",
-			"Your Spotify export is in, but {n} entries couldn't be read.",
-			num(entries),
-		);
-	return t("Your Spotify export is in.");
+const date = (at: number) =>
+	new Date(at).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });
+
+const FEEDS = new Set<Page>(["year", "tracks", "artists", "albums", "genres", "times", "history"]);
+
+/**
+ * An import that brought plays, in the place of the form: how many, since when, what they hold.
+ * It stays until the button is pressed or another page is opened.
+ */
+function Landed({ outcome, onGo }: { outcome: ImportOutcome; onGo: () => void }) {
+	const summary = useImportSummary(outcome);
+	const [first, setFirst] = useState<number | null>(null);
+	const go = useRef<HTMLButtonElement>(null);
+	useEffect(() => {
+		// The trail and the number are at the top, also on a phone that was scrolled to the file button.
+		scrollPage(0);
+		go.current?.focus({ preventScroll: true });
+		firstPlayAt().then(setFirst, () => {});
+	}, []);
+	const wrong = outcome.tone !== "ok" || !!outcome.result?.settingsLeft.length;
+	const note = outcome.tone === "error" ? outcome.text : outcome.rest;
+	return (
+		<div className="connect-landed">
+			<ImportCount n={outcome.added} />
+			{/* Two lines from the start, so nothing moves when they are counted. */}
+			<p className="connect-landed-facts">
+				<span className="block">{first !== null && t("since {date}", { date: date(first) })}</span>
+				<span className="block">
+					{summary &&
+						`${tn(summary.artists, "{n} artist", "{n} artists", num(summary.artists))}, ${tn(summary.songs, "{n} song", "{n} songs", num(summary.songs))}`}
+				</span>
+			</p>
+			{note && <p className={`note${outcome.tone === "ok" ? "" : toneClass(outcome)}`}>{note}</p>}
+			<button ref={go} type="button" className="btn" onClick={onGo}>
+				{t("Go to your stats")}
+			</button>
+			{wrong && <ImportReport outcome={outcome} />}
+		</div>
+	);
 }
 
 /** The stored plays can't be counted. Says so instead of looking like a first visit. */
@@ -178,9 +220,10 @@ function StorageProblemNote({ error }: { error: unknown }) {
 
 export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	const { setProvider } = useApp();
-	const reduced = useReducedMotion();
+	const { page, visit } = useRoute();
 	const [source, setSource] = useState<SourceKey>(() =>
-		importState().busy || importState().outcome ? "import" : "listenbrainz",
+		// Only the export fills the Data trail.
+		importState().busy || importState().outcome || page === "datatrail" ? "import" : "listenbrainz",
 	);
 	const [name, setName] = useState("");
 	const [key, setKey] = useState("");
@@ -194,7 +237,8 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	const focusNext = useRef<"name" | "key" | null>(null);
 	// A pasted link picked another source: said once, until the next change.
 	const [linkNote, setLinkNote] = useState("");
-	const { busy: importing, outcome } = useImportState();
+	const { busy: importing, progress, outcome } = useImportState();
+	const over = useDragOver();
 	const countError = useCountError();
 	// Plays were written here before, so an unreadable history is not a first visit.
 	const [hadPlays] = useState(() => lastWriteAt() > 0);
@@ -205,11 +249,10 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		return o && o.added > 0 ? o : null;
 	});
 	const landed = outcome === hidden ? null : outcome;
-	// Plays came in. The screen stays until that was seen, and until a click if something is missing.
-	const arrived = !!landed && (landed.tone !== "error" || landed.added > 0);
-	const smooth = landed?.tone === "ok" && !landed.result?.settingsLeft.length;
+	// Plays came in: the result stays until you go on, by its button or by opening another page.
 	const [released, setReleased] = useState<ImportOutcome | null>(null);
-	const goOn = useRef<HTMLButtonElement>(null);
+	const arrived = !!landed && landed.added > 0 && released !== landed && !importing;
+	const chooseRef = useRef<HTMLButtonElement>(null);
 	const outcomeRef = useRef<HTMLDivElement>(null);
 	const info = SOURCES.find((s) => s.value === source) ?? SOURCES[0];
 	const isImport = source === "import";
@@ -228,19 +271,42 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 			? Math.min(2, letters) + (keyLen >= 32 ? 2 : keyLen > 0 ? 1 : 0)
 			: Math.min(typed, letters);
 
-	const holding = importing || (arrived && released !== landed);
+	const holding = importing || arrived;
 	useEffect(() => onBusy(holding), [holding, onBusy]);
 	useEffect(() => () => onBusy(false), [onBusy]);
+	// Dropped anywhere, the files are an export, whatever was selected.
+	useEffect(() => {
+		if (importing || landed) setSource("import");
+	}, [importing, landed]);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: once per outcome
 	useEffect(() => {
-		if (!landed) return;
+		// Files dropped while another source was open: its import box comes up first.
+		if (!landed || (!arrived && !isImport)) return;
 		markSeen();
+		if (arrived) {
+			const spotify = !!landed.result?.format.startsWith("Spotify");
+			announce(
+				landed.tone === "error"
+					? landed.text
+					: `${spotify ? t("Your Spotify export is in.") : t("Your plays are in.")} ${landed.text}`,
+			);
+			return;
+		}
 		outcomeRef.current?.scrollIntoView({ block: "nearest" });
-		if (!arrived) return;
-		if (!smooth) return goOn.current?.focus({ preventScroll: true });
-		const timer = setTimeout(() => setReleased(landed), reduced ? 500 : landed.added > 0 ? 2000 : 1100);
-		return () => clearTimeout(timer);
-	}, [landed]);
+		// The button was off while the import ran and lost the focus.
+		if (document.activeElement === document.body) chooseRef.current?.focus({ preventScroll: true });
+	}, [landed, isImport]);
+	// Opening another page is going on, too.
+	const [openedOn, setOpenedOn] = useState(visit);
+	if (openedOn !== visit) {
+		setOpenedOn(visit);
+		if (arrived) setReleased(landed);
+		if (page === "datatrail" && state === "idle" && !importing && !name) setSource("import");
+	}
+	useEffect(() => {
+		holdDrops(state !== "idle");
+		return () => holdDrops(false);
+	}, [state]);
 
 	/** Success: hold the screen long enough for the trail to run home, then show the stats. */
 	const finish = (id: ProviderId, text: string) => {
@@ -249,7 +315,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		setState("done");
 		onBusy(true);
 		// Long enough to see the ring light up, short enough not to feel like waiting.
-		setTimeout(() => onBusy(false), reduced ? 500 : 1100);
+		setTimeout(() => onBusy(false), 1100);
 	};
 
 	// The fields are disabled while a name is checked, and a disabled field takes no focus.
@@ -323,15 +389,46 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	return (
 		<div className="connect">
 			<div className="connect-art">
-				<Trail lit={lit} busy={state === "busy" || importing} done={state === "done" || (arrived && !importing)} />
+				<Trail
+					lit={lit}
+					busy={state === "busy"}
+					done={state === "done" || arrived}
+					target={over && !importing}
+					share={importing ? (progress?.share ?? 0) : null}
+				/>
 			</div>
 			<div className="connect-head">
 				<Lockup size={28} />
-				<h1 tabIndex={-1}>{t("Bring your listening.")}</h1>
+				<h1 tabIndex={-1}>
+					{!arrived
+						? t("Bring your listening.")
+						: landed.tone === "ok"
+							? t("Your listening is here.")
+							: t("Part of your listening is here.")}
+				</h1>
 			</div>
-			<div className="connect-form">
+			{arrived && (
+				<div className="connect-form">
+					<Landed
+						key={landed.text}
+						outcome={landed}
+						onGo={() => {
+							setReleased(landed);
+							requestAnimationFrame(() => focusHeading());
+						}}
+					/>
+				</div>
+			)}
+			<div className="connect-form" hidden={arrived}>
 				{!!countError && (hadPlays || storageProblem(countError) === "blocked") && (
 					<StorageProblemNote error={countError} />
+				)}
+				{(FEEDS.has(page) || page === "datatrail") && (
+					<p className="connect-page">
+						{page === "datatrail"
+							? t("The data trail is made from your Spotify export.")
+							: t("“{page}” fills up here once a source is connected.", { page: PAGES[page].label })}
+					</p>
 				)}
 				<p className="muted">
 					{t("Pick where your plays are. Soundtrail only reads them and keeps them in your browser.")}
@@ -350,14 +447,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 				<p className="connect-what">{info.what}</p>
 
 				{isImport ? (
-					<div
-						className="drop-zone"
-						onDragOver={(e) => e.preventDefault()}
-						onDrop={(e) => {
-							e.preventDefault();
-							importFile(e.dataTransfer.files);
-						}}
-					>
+					<div className="drop-zone">
 						<input
 							ref={fileRef}
 							type="file"
@@ -368,23 +458,23 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 							multiple
 							onChange={(e) => importFile(e.target.files)}
 						/>
-						<button type="button" className="btn" disabled={locked} onClick={() => fileRef.current?.click()}>
+						<button
+							ref={chooseRef}
+							type="button"
+							className="btn"
+							disabled={locked}
+							onClick={() => fileRef.current?.click()}
+						>
 							{importing ? <Busy text={t("Importing")} /> : t("Choose a zip, JSON or CSV file")}
 						</button>
-						<span className="muted">{t("or drop it here")}</span>
+						{canDrop() && <span className="muted">{t("or drop it anywhere on this page")}</span>}
 						<ImportProgressBar />
 						<div ref={outcomeRef} className={`connect-outcome${landed ? "" : " is-empty"}`}>
-							{landed && landed.added > 0 && landed.tone !== "error" && <ImportDone n={landed.added} trail={false} />}
 							<p className={landed ? `note${toneClass(landed)}` : "sr-only"} role="status">
-								{landed && importText(landed)}
+								{!arrived && landed?.text}
 							</p>
-							{arrived && !smooth && (
-								<button ref={goOn} type="button" className="btn" onClick={() => setReleased(landed)}>
-									{t("Go to your stats")}
-								</button>
-							)}
 						</div>
-						{landed && !smooth && <ImportReport outcome={landed} />}
+						{landed && !arrived && <ImportReport outcome={landed} />}
 						<ol className="steps">
 							<li>
 								{t("On Spotify's privacy page, tick")} <strong>{t("Extended streaming history")}</strong>.{" "}
@@ -392,10 +482,9 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 							</li>
 							<li>{t("Confirm the email Spotify sends. The download link can take up to 30 days, often a few.")}</li>
 							<li>
-								{/* Phones can't drag a file onto the page. */}
-								{matchMedia("(pointer: coarse)").matches
-									? t("Pick the zip as it is. No need to unpack it.")
-									: t("Drop the zip here as it is. No need to unpack it.")}
+								{canDrop()
+									? t("Drop the zip here as it is. No need to unpack it.")
+									: t("Pick the zip as it is. No need to unpack it.")}
 							</li>
 						</ol>
 						<a
@@ -507,7 +596,9 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 				)}
 				<p className="connect-demo">
 					<button type="button" className="btn-outline" disabled={locked} onClick={() => setProvider("demo")}>
-						{t("Look around with sample data")}
+						{FEEDS.has(page) || page === "datatrail"
+							? t("See “{page}” with sample data", { page: PAGES[page].label })
+							: t("Look around with sample data")}
 					</button>
 					<span className="muted small">{t("See every page before you connect anything.")}</span>
 				</p>

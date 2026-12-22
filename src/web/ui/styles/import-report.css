@@ -7,24 +7,14 @@
 .import-progress .note {
 	margin: 6px 0 0;
 }
-.import-bar {
-	height: 6px;
-	overflow: hidden;
-	border-radius: 999px;
-	background: var(--hover);
-}
-.import-bar span {
-	display: block;
-	height: 100%;
-	border-radius: 999px;
-	background: var(--accent);
-	transform-origin: left;
-}
 .import-progress-line {
 	display: flex;
 	justify-content: space-between;
 	gap: 12px;
 	font-variant-numeric: tabular-nums;
+}
+.import-progress-line .link {
+	flex: none;
 }
 .import-progress-text {
 	min-width: 0;
@@ -124,9 +114,6 @@
 }
 .storage-problem p {
 	margin: 0;
-}
-.connect-outcome .btn {
-	margin-top: 12px;
 }
 .connect .import-report {
 	flex: 1 1 100%;

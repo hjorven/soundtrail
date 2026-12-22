@@ -21,12 +21,15 @@ import { getSetting, setSetting } from "../../shared/settings/registry";
 import { num } from "./components/format";
 import { refreshAll } from "./data";
 import { importErrorText, StopRequest } from "./import-errors";
+import { followYears, NO_YEARS, type YearsRead } from "./import-years";
 import { holdUpdate } from "./shell/hold-update";
 
 export interface ImportOutcome {
 	/** "part": plays came in, but not everything that was in the files. */
 	tone: "ok" | "part" | "error";
 	text: string;
+	/** `text` without the number of new plays, for where that stands big above it. */
+	rest?: string;
 	/** Plays this import added. */
 	added: number;
 	/** The file was a Spotify export, so the Data trail page has something to show. */
@@ -38,6 +41,7 @@ export interface ImportOutcome {
 export interface ImportState {
 	busy: boolean;
 	progress: ImportProgress | null;
+	years: YearsRead;
 	outcome: ImportOutcome | null;
 	/** The outcome was on screen, so no other page has to mention it. */
 	seen: boolean;
@@ -45,7 +49,7 @@ export interface ImportState {
 	refused: boolean;
 }
 
-let state: ImportState = { busy: false, progress: null, outcome: null, seen: false, refused: false };
+let state: ImportState = { busy: false, progress: null, years: NO_YEARS, outcome: null, seen: false, refused: false };
 const subs = new Set<() => void>();
 
 function set(next: Partial<ImportState>): void {
@@ -118,7 +122,8 @@ function outcomeOf(r: ImportResult, files: File[]): ImportOutcome {
 	if (failed) parts.push(tn(failed, "{n} file couldn't be read", "{n} files couldn't be read", num(failed)));
 	if (entries) parts.push(tn(entries, "{n} entry couldn't be read", "{n} entries couldn't be read", num(entries)));
 	if (r.trailFailed) parts.push(t("The data trail couldn't be saved"));
-	return { ...base, tone: failed || entries || r.trailFailed ? "part" : "ok", text: `${parts.join(". ")}.` };
+	const rest = parts.length > 1 ? `${parts.slice(1).join(". ")}.` : "";
+	return { ...base, tone: failed || entries || r.trailFailed ? "part" : "ok", text: `${parts.join(". ")}.`, rest };
 }
 
 /** Makes the import the source, unless another one was picked while it ran or an account is in use. */
@@ -132,7 +137,10 @@ function showPlays(before: string): void {
 async function run(files: File[], signal: AbortSignal): Promise<ImportOutcome> {
 	const before = activeProviderId();
 	try {
-		const r = await importFiles(files, { signal, onProgress: (progress) => set({ progress }) });
+		const r = await importFiles(files, {
+			signal,
+			onProgress: (p) => set({ progress: p, years: followYears(state.years, p.step, p.file) }),
+		});
 		if (r.imported > 0 || r.duplicates > 0) showPlays(before);
 		if (r.imported > 0 && (getSetting("genresViaStatsFm") || isConnected("statsfm")))
 			void enrichArtists().then(refreshAll, () => {});
@@ -160,7 +168,7 @@ export async function startImport(input: File | FileList | File[] | null | undef
 	const files = input instanceof File ? [input] : [...(input ?? [])];
 	if (files.length === 0) return;
 	if (state.busy) return set({ refused: true });
-	set({ busy: true, progress: null, outcome: null, seen: false, refused: false });
+	set({ busy: true, progress: null, years: NO_YEARS, outcome: null, seen: false, refused: false });
 	const failed = (text: string): ImportOutcome => ({ tone: "error", text, added: 0, trail: false, result: null });
 	const release = holdUpdate();
 	const mine = new AbortController();
@@ -178,6 +186,12 @@ export async function startImport(input: File | FileList | File[] | null | undef
 	set({ busy: false, progress: null, outcome, refused: false });
 	release();
 	refreshAll();
+}
+
+/** What was dropped holds nothing to import. */
+export function refuseImport(text: string): void {
+	if (state.busy) return;
+	set({ outcome: { tone: "error", text, added: 0, trail: false, result: null }, seen: false, refused: false });
 }
 
 export function stopImport(): void {
