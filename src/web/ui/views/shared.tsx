@@ -37,7 +37,7 @@ export function useShownSummary(): { q: Query<Summary>; comparedId: string } {
  * (imported history, sample data, stats.fm's explicit windows); ListenBrainz
  * and Last.fm would have to page through raw plays for it.
  */
-const MOVE_SOURCES = new Set(["local", "demo", "statsfm"]);
+export const MOVE_SOURCES = new Set(["local", "demo", "statsfm"]);
 export function usePreviousRanks(kind: "topTracks" | "topArtists" | "topAlbums", limit: number): Ranks | null {
 	const { providerId, source, rank, window: win } = useApp();
 	const prevWin =

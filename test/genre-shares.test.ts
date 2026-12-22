@@ -147,12 +147,13 @@ test("stats.fm: the same share on Home and Genres, of plays or of time, in the o
 
 test("genre hopper: only when no genre is in more than 15% of the plays with a known genre", () => {
 	const persona = (topGenre: object) =>
-		listenerPersona(
-			{ plays: 1000, windowDays: 28, uniqueTracks: 400, topGenre: { name: "rock", share: 0.13, ...topGenre } },
-			undefined,
-			undefined,
-			20,
-		)?.name;
+		listenerPersona({
+			summary: { plays: 1000, windowDays: 90, topGenre: { name: "rock", share: 0.13, ...topGenre } },
+			top: undefined,
+			hourly: undefined,
+			genreCount: 20,
+			habits: undefined,
+		})?.name;
 	const hopper = persona({ playShare: 0.12, tagged: 1 });
 	assert.ok(hopper);
 	assert.equal(persona({}), hopper);
