@@ -90,10 +90,13 @@ export async function openPage(page: Page, name: string): Promise<void> {
 		return location.hash !== from;
 	}, `#/${name}`);
 	if (moves)
-		await page.waitForFunction((old) => {
-			const now = (window.history.state as { visit?: string } | null)?.visit;
-			return !!now && now !== old;
-		}, before);
+		await page.waitForFunction(
+			([old, path]) => {
+				const now = (window.history.state as { visit?: string } | null)?.visit;
+				return !!now && now !== old && location.hash.split("?")[0] === path;
+			},
+			[before, `#/${name.split("?")[0]}`],
+		);
 	// What the new page starts to load shows its placeholders within a frame.
 	await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 	await settled(page);

@@ -43,6 +43,7 @@ test("the helpers wait for the numbers of a new period", async ({ open }) => {
 		const payload = { artists, total_artist_count: 20, count: 20, from_ts: 0, last_updated: 1, range: "all_time" };
 		await route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { payload } });
 	});
+	await settled(page);
 	const cards = page.locator("#main .card-link");
 	await openPage(page, "artists?period=last-4-weeks");
 	expect(await cards.count()).toBe(11);
