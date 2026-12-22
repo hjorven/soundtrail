@@ -1,7 +1,9 @@
 /** One share card on a canvas: header, title, footer, and the content by kind. */
+import { formatShare, genreTitle } from "../../../app/format";
+import { t } from "../../../shared/i18n/i18n";
 import { toneOf } from "../data";
 import type { Persona } from "../insights";
-import { fit, font, loadImage, logo, palette, wrap } from "./canvas";
+import { fit, font, logo, palette, pictureOf, wrap } from "./canvas";
 import { drawLineup } from "./card-lineup";
 import { drawGenres, drawRows } from "./card-lists";
 import { drawFacts, drawTotal } from "./card-numbers";
@@ -26,6 +28,8 @@ export interface Card {
 	title: string;
 	kicker: string;
 	footer: string;
+	/** Whose colour "Your colour" is: the top artist, track, album or genre. Without it, the first entry. */
+	colourOf?: string;
 	rows?: Row[];
 	genres?: { name: string; share: number }[];
 	numbers?: { big: string; bigLabel: string; facts: [string, string][] };
@@ -53,6 +57,30 @@ export interface CardBox {
 	bg: string;
 }
 
+/** Every picture on the card. */
+export const pictureUrls = (card: Card): (string | undefined)[] => card.rows?.map((r) => r.image) ?? [];
+
+/** Everything the card shows, in words: the preview's text alternative. */
+export function describe(card: Card): string {
+	const list = (parts: (string | undefined)[]) => parts.filter(Boolean).join(", ");
+	const fact = ([label, value]: [string, string]) => `${label}: ${value}`;
+	const body: string[] = [];
+	for (const r of card.rows ?? []) body.push(`${r.rank}. ${list([r.name, r.sub, r.value])}`);
+	for (const g of card.genres ?? []) body.push(`${genreTitle(g.name)}: ${formatShare(g.share)}`);
+	if (card.lineup) body.push(list(card.lineup));
+	if (card.persona) body.push(card.persona.name, card.persona.line, ...card.persona.facts.map(fact));
+	if (card.receipt) {
+		card.receipt.items.forEach((it, i) => {
+			const count = it.value ? fact([t("Plays"), it.value]) : undefined;
+			body.push(`${i + 1}. ${list([it.name, it.sub, count])}`);
+		});
+		body.push(...card.receipt.totals.map(fact));
+	}
+	if (card.numbers) body.push(`${card.numbers.big} ${card.numbers.bigLabel}`, ...card.numbers.facts.map(fact));
+	return `${card.title}, ${card.kicker}. ${body.map((x) => (/[.!?…]$/.test(x) ? x : `${x}.`)).join(" ")} ${card.footer}`;
+}
+
+/** Pictures that aren't here yet show as letter tiles; `loadPictures` fetches them. */
 export async function draw(
 	canvas: HTMLCanvasElement,
 	card: Card,
@@ -65,10 +93,10 @@ export async function draw(
 	const ctx = canvas.getContext("2d");
 	if (!ctx) return undefined;
 	await document.fonts?.load(font(900, 40)).catch(() => {});
-	const bitmaps = pictures && card.rows ? await Promise.all(card.rows.map((r) => loadImage(r.image))) : [];
+	const bitmaps = pictures ? pictureUrls(card).map(pictureOf) : [];
 	canvas.width = W;
 	canvas.height = H;
-	const first = card.rows?.[0]?.name ?? card.genres?.[0]?.name ?? card.title;
+	const first = card.colourOf ?? card.rows?.[0]?.name ?? card.genres?.[0]?.name ?? card.title;
 	const p = palette(theme, toneOf(first));
 	const u = Math.min(W, H) / 1080;
 	const P = 72 * u;
