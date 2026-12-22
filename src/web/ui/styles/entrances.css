@@ -7,16 +7,13 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	/* Hour bars rise once, then answer a hover like a plucked string. */
+	/* Hour bars rise once. How they swing when pointed at: components/readout.tsx. */
 	.fx-wait .bar {
 		transform: scaleY(0);
 	}
 	.fx-in .bar {
 		animation: fx-rise var(--time-long) var(--ease-grow) both;
 		animation-delay: calc(var(--i) * 22ms);
-	}
-	.fx-done .bar-col:hover .bar {
-		animation: fx-pluck var(--time-mid) ease-out;
 	}
 	.fx-wait .hbar,
 	.fx-wait .row-bar > span {
@@ -26,9 +23,6 @@
 	.fx-in .row-bar > span {
 		animation: fx-grow var(--time-mid) var(--ease-grow) both;
 		animation-delay: calc(var(--i) * 45ms);
-	}
-	.fx-done .hbar-row:hover .hbar {
-		animation: fx-pluck-x var(--time-mid) ease-out;
 	}
 	/* Calendar: ink soaking in from the biggest day. */
 	.fx-wait .cal-cell {
@@ -64,28 +58,6 @@
 @keyframes fx-grow {
 	from {
 		transform: scaleX(0);
-	}
-}
-@keyframes fx-pluck {
-	30% {
-		transform: scaleY(1.08) translateX(-2px);
-	}
-	55% {
-		transform: scaleY(0.96) translateX(1.5px);
-	}
-	80% {
-		transform: scaleY(1.02) translateX(-0.5px);
-	}
-}
-@keyframes fx-pluck-x {
-	30% {
-		transform: scaleX(1.04);
-	}
-	55% {
-		transform: scaleX(0.98);
-	}
-	80% {
-		transform: scaleX(1.01);
 	}
 }
 @keyframes fx-bloom {
