@@ -3,12 +3,33 @@ import { useMemo, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
 import { PERIOD_LABELS } from "../../../shared/providers/periods";
+import type { Summary } from "../../../shared/providers/types";
 import { Choice, SrOnly } from "../components/basics";
 import type { Move } from "../components/cards";
-import { itemKey, useStat } from "../data";
+import { comparisonId, MIN_PLAYS } from "../components/format";
+import { itemKey, type Query, useStat } from "../data";
 import { Roll } from "../fx/motion";
 
 export const isEmpty = (d: unknown[]) => d.length === 0;
+
+/**
+ * What the data on screen was asked for. While a new period or order loads, a query keeps
+ * showing the old data; anything that has to fit it (labels, rank marks) goes by this
+ * key, not by what is already selected.
+ */
+export function useShownKey(q: Query<unknown>, key: string): string {
+	const shown = useRef({ data: q.data, key });
+	if (q.data !== shown.current.data || !q.refreshing) shown.current = { data: q.data, key };
+	return shown.current.key;
+}
+
+/** The summary on screen, and the name of what it is compared with (see `comparisonId`). */
+export function useShownSummary(): { q: Query<Summary>; comparedId: string } {
+	const { source, periodId } = useApp();
+	const q = useStat<Summary>("summary");
+	const shown = useShownKey(q, `${source}|${periodId}`).split("|").pop() as string;
+	return { q, comparedId: comparisonId(shown, q.data?.dataUntil) };
+}
 
 /**
  * Where each item stood in the period right before this one, for the
@@ -18,23 +39,34 @@ export const isEmpty = (d: unknown[]) => d.length === 0;
  */
 const MOVE_SOURCES = new Set(["local", "demo", "statsfm"]);
 export function usePreviousRanks(kind: "topTracks" | "topArtists", limit: number): Ranks | null {
-	const { providerId, window: win } = useApp();
-	const prevWin = win.previous && win.id !== "all-time" ? { id: win.id, ...win.previous } : undefined;
+	const { providerId, source, rank, window: win } = useApp();
+	const prevWin =
+		win.previous && win.id !== "all-time"
+			? { id: win.id, ...win.previous, comparedWith: { start: win.start, end: win.end } }
+			: undefined;
 	const ok = MOVE_SOURCES.has(providerId) && !!prevWin;
 	// Deep enough that "New" really means new, not "was 51st".
 	const depth = Math.max(limit * 4, 200);
-	const q = useStat<{ uri: string; name: string; artistName?: string; rank: number }[]>(kind, {
+	const q = useStat<{ uri: string; name: string; artistName?: string; rank: number; count?: number }[]>(kind, {
 		limit: depth,
 		window: prevWin,
 		off: !ok,
 	});
+	// The list the marks go on (the same request, so it costs nothing). Marks only show when
+	// both lists are the ones for the selected period and order.
+	const list = useStat<unknown[]>(kind, { limit });
+	const key = `${source}:${win.id}:${win.start}:${rank}`;
+	const listKey = useShownKey(list, key);
+	const prevKey = useShownKey(q, key);
+	const fits = listKey === key && prevKey === key;
 	return useMemo(() => {
-		if (!ok || !q.data) return null;
+		// Nothing before, or a handful of plays, is nothing to compare with: everything would be "New".
+		if (!ok || !fits || !q.data || q.data.reduce((sum, x) => sum + (x.count ?? MIN_PLAYS), 0) < MIN_PLAYS) return null;
 		const m: Ranks = new Map<string, number>();
 		for (const x of q.data) m.set(itemKey(x), x.rank);
 		m.full = q.data.length >= depth;
 		return m;
-	}, [ok, q.data, depth]);
+	}, [ok, fits, q.data, depth]);
 }
 
 /** full: the previous list hit its limit, so a missing item may just have ranked lower. */
@@ -108,12 +140,15 @@ export function Tile({
 	label,
 	value,
 	sub,
+	note,
 	tone,
 	main,
 }: {
 	label: string;
 	value: React.ReactNode;
 	sub?: React.ReactNode;
+	/** A second line that is never coloured, such as the day the data ends. */
+	note?: string;
 	tone?: "up" | "down";
 	main?: boolean;
 }) {
@@ -125,6 +160,7 @@ export function Tile({
 				{typeof value === "string" && /\d/.test(value) ? <Roll text={value} /> : value}
 			</span>
 			{sub && <span className={`stat-sub${tone ? ` is-${tone}` : ""}`}>{sub}</span>}
+			{note && <span className="stat-sub">{note}</span>}
 		</div>
 	);
 }

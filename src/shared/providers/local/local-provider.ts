@@ -23,6 +23,7 @@ import {
 	ranked,
 	streakFrom,
 } from "./aggregate";
+import { canTellNew, comparable } from "./coverage";
 
 /**
  * Where the history comes from. The real source is IndexedDB; the demo
@@ -50,6 +51,8 @@ const idbStore: HistoryStore = {
 
 interface AllTimeIndex {
 	firstPlayAt: number | undefined;
+	/** The newest entry, skips included: imported data says nothing about later days. */
+	lastEntryAt: number | undefined;
 	artistFirstSeen: Map<string, number>;
 	daily: Map<string, { count: number; ms: number }>;
 }
@@ -95,13 +98,27 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 
 	const forWindow = (a: QueryArgs) => aggregateRange(a.window.start, stableEnd(a.window.end));
 
+	/** For the top lists: a list asked for only to compare with is empty when there is nothing fair to compare. */
+	async function forList(a: QueryArgs): Promise<Aggregate> {
+		const { comparedWith: now, start, end } = a.window;
+		if (!now) return forWindow(a);
+		const { previous } = comparable({ id: a.window.id, ...now, previous: { start, end } }, await allTimeIndex());
+		return previous ? aggregateRange(previous.start, stableEnd(previous.end)) : emptyAggregate();
+	}
+
 	function allTimeIndex(): Promise<AllTimeIndex> {
 		freshCache();
 		if (!indexCache) {
 			indexCache = (async () => {
-				const idx: AllTimeIndex = { firstPlayAt: undefined, artistFirstSeen: new Map(), daily: new Map() };
+				const idx: AllTimeIndex = {
+					firstPlayAt: undefined,
+					lastEntryAt: undefined,
+					artistFirstSeen: new Map(),
+					daily: new Map(),
+				};
 				await store.forEachPlayEventChunk(0, Number.MAX_SAFE_INTEGER, (rows) => {
 					for (const e of rows) {
+						idx.lastEntryAt = e.startedAt;
 						if (!isPlay(e)) continue;
 						idx.firstPlayAt ??= e.startedAt;
 						const ak = artistKey(e);
@@ -154,19 +171,9 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 
 		async summary(a): Promise<Summary> {
 			const [agg, idx] = await Promise.all([forWindow(a), allTimeIndex()]);
-			// Only compare with a window the history fully covers: a history that starts halfway
-			// through it would read as "740% more" when it is only "no data back then".
-			const covered =
-				a.window.previous !== undefined &&
-				idx.firstPlayAt !== undefined &&
-				idx.firstPlayAt <= a.window.previous.start + 86_400_000;
-			const prev =
-				a.window.previous && covered
-					? await aggregateRange(a.window.previous.start, stableEnd(a.window.previous.end))
-					: undefined;
-			// "New" needs history from before the period; in All time (or a period that starts
-			// before the first play) every artist would count as new.
-			const canTell = idx.firstPlayAt !== undefined && a.window.start > idx.firstPlayAt;
+			const { window: win, previous, dataUntil } = comparable(a.window, idx);
+			const prev = previous && (await aggregateRange(previous.start, stableEnd(previous.end)));
+			const canTell = canTellNew(a.window, idx.firstPlayAt);
 			let newArtists: number | undefined = canTell ? 0 : undefined;
 			for (const r of canTell ? agg.artists.values() : []) {
 				// Imported rows of this artist are indexed under its name, not its uri.
@@ -187,7 +194,8 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				uniqueArtists: agg.artists.size,
 				newArtists,
 				activeDays: agg.days.size,
-				windowDays: windowDays(a.window, idx.firstPlayAt),
+				windowDays: windowDays(win, idx.firstPlayAt),
+				dataUntil,
 				streak: streakFrom(new Set(idx.daily.keys()), Date.now()),
 				streakToday: idx.daily.has(dateKey(Date.now())),
 				skipRate: total ? agg.skips / total : 0,
@@ -196,7 +204,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		},
 
 		async topTracks(a) {
-			return ranked((await forWindow(a)).tracks.values(), a.rank, a.limit).map((t, i) => ({
+			return ranked((await forList(a)).tracks.values(), a.rank, a.limit).map((t, i) => ({
 				rank: i + 1,
 				uri: t.uri,
 				name: t.name,
@@ -211,7 +219,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		},
 
 		async topArtists(a) {
-			const [agg, records] = await Promise.all([forWindow(a), store.allArtistRecords()]);
+			const [agg, records] = await Promise.all([forList(a), store.allArtistRecords()]);
 			return ranked(agg.artists.values(), a.rank, a.limit).map((r, i) => {
 				const rec = records.get(r.uri);
 				return {
@@ -227,7 +235,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		},
 
 		async topAlbums(a) {
-			return ranked((await forWindow(a)).albums.values(), a.rank, a.limit).map((r, i) => ({
+			return ranked((await forList(a)).albums.values(), a.rank, a.limit).map((r, i) => ({
 				rank: i + 1,
 				uri: r.uri,
 				name: r.name,
