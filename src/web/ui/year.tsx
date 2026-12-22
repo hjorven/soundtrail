@@ -51,6 +51,7 @@ import {
 } from "./data";
 import { haptic, Roll, useMotion } from "./fx/motion";
 import { navigate, setParams, useRoute } from "./route";
+import { soleWinner } from "./winner";
 import { daysIn, daysSince, openingYear, yearDays, yearMonths, yearsWithPlays } from "./year-core";
 
 // Month names from Intl in the UI language ("Jan" / "Jan.", "March" / "März").
@@ -140,12 +141,13 @@ function YearTrail({ months, year }: { months: (number | undefined)[]; year: num
 	const now = new Date();
 	const thisMonth = now.getFullYear() === year ? now.getMonth() : 11;
 	// A "biggest month" needs the whole year; with a part of it the ring starts on the latest month.
-	const peak = complete ? known.indexOf(Math.max(...known)) : -1;
+	// Neither is there one when two months tie.
+	const peak = complete ? soleWinner(known) : -1;
 	const first = Math.max(
 		0,
 		months.findIndex((m) => m !== undefined),
 	);
-	const [at, setAt] = useState(complete ? peak : thisMonth);
+	const [at, setAt] = useState(peak >= 0 ? peak : thisMonth);
 	const max = Math.max(1, ...known);
 	// Two rows of six, joined by a turn on the right: a trail, not a chart.
 	const pts = months.map((_, i) => {
@@ -529,7 +531,8 @@ export function YearView() {
 
 		const counts = hourly.data?.counts;
 		if (counts?.some((c) => c > 0)) {
-			const peak = counts.indexOf(Math.max(...counts));
+			// -1: no hour stands out, so none is named.
+			const peak = soleWinner(counts);
 			const most = Math.max(1, ...counts);
 			out.push({
 				id: "rhythm",
@@ -539,10 +542,12 @@ export function YearView() {
 					<div className="st-center">
 						{/* The hour is the headline, not a type name: Home and the share card name the listener
 						    type, which is another rule, and two type names for one year read as a contradiction. */}
-						<p className="st-kicker st-in">{t("Your busiest hour")}</p>
-						<h2 className="st-name st-in" style={{ "--i": 1 } as CSSProperties}>
-							{formatHour(peak, h24)}
-						</h2>
+						<p className="st-kicker st-in">{peak < 0 ? t("Your hours") : t("Your busiest hour")}</p>
+						{peak >= 0 && (
+							<h2 className="st-name st-in" style={{ "--i": 1 } as CSSProperties}>
+								{formatHour(peak, h24)}
+							</h2>
+						)}
 						<div className="st-hours" aria-hidden="true">
 							{counts.map((c, i) => (
 								<span
@@ -553,16 +558,17 @@ export function YearView() {
 							))}
 						</div>
 						<p className="st-lead is-wide st-in" style={{ "--i": 6 } as CSSProperties}>
-							{t("{n}% of your plays fell in that hour.", {
-								n: Math.round(
-									(counts[peak] /
-										Math.max(
-											1,
-											counts.reduce((a, b) => a + b, 0),
-										)) *
-										100,
-								),
-							})}
+							{peak >= 0 &&
+								t("{n}% of your plays fell in that hour.", {
+									n: Math.round(
+										(counts[peak] /
+											Math.max(
+												1,
+												counts.reduce((a, b) => a + b, 0),
+											)) *
+											100,
+									),
+								})}
 							{hourly.data?.partial && ` ${t("Based on your most recent plays only.")}`}
 						</p>
 					</div>

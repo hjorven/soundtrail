@@ -25,6 +25,7 @@ import { useLite, useMotion } from "../fx/motion";
 import { listenerPersona } from "../insights";
 import { leaveLink, setParams, shareYear, useRoute } from "../route";
 import { bandFrame, printFrame, recordCardVideo, VideoError, videoType } from "../video";
+import { soleWinner } from "../winner";
 import { loadPictures, within } from "./canvas";
 import { type Card, type CardBox, describe, draw, type Format, pictureUrls, SIZES, type Theme } from "./card";
 
@@ -271,8 +272,7 @@ export function ShareView() {
 			const s = summary.data;
 			// "0 min of music" is nothing to share, as on every other card.
 			if (s.plays === 0) return { ...base, title: "", rows: [] };
-			const c = hourly.data?.counts;
-			const peak = c?.some((v) => v > 0) ? c.indexOf(Math.max(...c)) : -1;
+			const peak = soleWinner(hourly.data?.counts ?? []);
 			const facts: [string, string][] = [];
 			if (s.durationMs !== undefined) facts.push([t("Plays"), num(s.plays)]);
 			if (s.uniqueArtists !== undefined) facts.push([t("Artists"), num(s.uniqueArtists)]);
