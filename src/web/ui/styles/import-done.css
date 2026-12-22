@@ -80,6 +80,10 @@
 	font-size: 0.8125rem;
 	font-variant-numeric: tabular-nums;
 }
+/* Its trail is hidden on the connect screen; the element itself still says the progress. */
+.import-bar {
+	min-height: 1px;
+}
 /* While it runs: a year lights once its file has been read. */
 .import-years {
 	display: flex;

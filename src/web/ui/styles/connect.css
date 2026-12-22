@@ -219,9 +219,6 @@
 	.connect-landed {
 		gap: 8px;
 	}
-	.connect-landed .import-done-n {
-		font-size: 2.5rem;
-	}
 	.connect-landed-facts {
 		display: flex;
 		flex-wrap: wrap;
