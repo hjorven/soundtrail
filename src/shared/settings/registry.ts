@@ -10,6 +10,7 @@
  * Reading never throws: a missing, corrupt or out-of-range value gives the
  * default.
  */
+import { IS_WEB } from "../constants/env";
 import { EVENTS, emit, listen } from "../constants/events";
 import { V2_KEYS, V3_PREFIX } from "../constants/storage-keys";
 
@@ -26,6 +27,52 @@ interface SettingDef<T> {
 	codec: Codec<T>;
 	/** Where to look when the key itself is missing (a v2 location). */
 	legacy?: () => T | undefined;
+	/** What fits the browser's region, for people who never chose. */
+	regional?: () => T | undefined;
+}
+
+/**
+ * Clock and week start by region came in 12/2026. Whoever used the app before that keeps the old
+ * defaults: numbers like "this week" must not change on their own.
+ */
+const REGION_KEY = "soundtrail:region-defaults";
+function regionCounts(): boolean {
+	if (!IS_WEB) return false;
+	try {
+		let v = localStorage.getItem(REGION_KEY);
+		if (v === null) {
+			v = Object.keys(localStorage).some((k) => k.startsWith("listening-stats:")) ? "off" : "on";
+			localStorage.setItem(REGION_KEY, v);
+		}
+		return v === "on";
+	} catch {
+		return false;
+	}
+}
+const useRegion = regionCounts();
+
+/** The browser's language, if it names a region: "en-GB" does, "en" doesn't. */
+export function browserLocale(tag = typeof navigator === "undefined" ? "" : navigator.language): Intl.Locale | null {
+	try {
+		const l = new Intl.Locale(tag);
+		return l.region ? l : null;
+	} catch {
+		return null;
+	}
+}
+
+export function clockOf(l: Intl.Locale | null): boolean | undefined {
+	if (!l) return undefined;
+	const { hourCycle } = new Intl.DateTimeFormat(l, { hour: "numeric" }).resolvedOptions();
+	return hourCycle && (hourCycle === "h23" || hourCycle === "h24");
+}
+
+/** Undefined where the browser doesn't know (Firefox) or the week starts on another day. */
+export function weekStartOf(l: Intl.Locale | null): "monday" | "sunday" | undefined {
+	type Week = { firstDay?: number };
+	const x = l as (Intl.Locale & { weekInfo?: Week; getWeekInfo?: () => Week }) | null;
+	const day = (x?.getWeekInfo?.() ?? x?.weekInfo)?.firstDay;
+	return day === 7 ? "sunday" : day === 1 ? "monday" : undefined;
 }
 
 const json = <T>(check: (v: unknown) => v is T): Codec<T> => ({
@@ -121,6 +168,8 @@ export const SETTINGS = {
 	genresViaStatsFm: def({ key: v3("genres-via-statsfm"), default: false, codec: json(isBool) }),
 	/** Covers and artist photos for sources without them (names go to MusicBrainz, Wikimedia, Spotify). */
 	coverLookup: def({ key: v3("cover-lookup"), default: true, codec: json(isBool) }),
+	/** Imported plays from private sessions count (true) or are left out everywhere but the data trail. */
+	countPrivate: def({ key: v3("count-private"), default: true, codec: json(isBool) }),
 	respectPrivateSession: def({ key: v3("respect-private-session"), default: true, codec: json(isBool) }),
 
 	// Data source (shared with v2)
@@ -153,6 +202,7 @@ export const SETTINGS = {
 		default: false,
 		codec: json(isBool),
 		legacy: v2Pref("use24HourTime", isBool),
+		regional: () => (useRegion ? clockOf(browserLocale()) : undefined),
 	}),
 	language: def({
 		key: v3("language"),
@@ -163,6 +213,7 @@ export const SETTINGS = {
 		key: v3("week-start"),
 		default: "monday" as "monday" | "sunday",
 		codec: json(oneOf(["monday", "sunday"] as const)),
+		regional: () => (useRegion ? weekStartOf(browserLocale()) : undefined),
 	}),
 	itemsPerList: def({
 		key: v3("items-per-list"),
@@ -241,7 +292,23 @@ export function getSetting<K extends SettingName>(name: K): SettingValue<K> {
 	} catch {
 		// localStorage unavailable
 	}
-	return structuredClone(d.default);
+	return defaultOf(name);
+}
+
+/** What a setting is without a choice of the user. */
+export function defaultOf<K extends SettingName>(name: K): SettingValue<K> {
+	const d = SETTINGS[name] as SettingDef<SettingValue<K>>;
+	return d.regional?.() ?? structuredClone(d.default);
+}
+
+/** Forgets the user's choice. */
+export function resetSetting(name: SettingName): void {
+	try {
+		localStorage.removeItem(SETTINGS[name].key);
+	} catch {
+		// localStorage unavailable: nothing was kept
+	}
+	emit(EVENTS.SETTINGS_CHANGED, { name, value: getSetting(name) });
 }
 
 export function setSetting<K extends SettingName>(name: K, value: SettingValue<K>): void {

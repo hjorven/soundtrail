@@ -75,7 +75,18 @@ interface Entry {
 	at: number;
 	/** When a picture at this item's address last turned out to be gone. */
 	deadAt?: number;
+	/** Of a miss: what was asked for, so it can be asked again without the page that showed it. */
+	want?: SavedWant;
 }
+
+type SavedWant = Omit<ArtWant, "albumsHeard" | "rank">;
+const savedWant = ({ kind, name, artist, album, trackUri }: ArtWant): SavedWant => ({
+	kind,
+	name,
+	artist,
+	album,
+	trackUri,
+});
 
 const isSettled = (e: Entry | undefined): e is Entry => !!e && (!!e.url || Date.now() - e.at < MISS_TTL_MS);
 
@@ -144,6 +155,7 @@ async function loadCache(): Promise<Map<string, Entry>> {
 
 async function save(e: Entry): Promise<void> {
 	(await loadCache()).set(e.key, e);
+	changed();
 	try {
 		const d = await db();
 		const tx = d.transaction(STORE, "readwrite");
@@ -510,11 +522,23 @@ interface Job {
 	unsure?: boolean;
 	/** The name search already had nothing while Spotify was away. */
 	namesTried?: boolean;
+	/** Asked for with "Search again": it stays in the queue however long that gets. */
+	again?: boolean;
 }
+
+const newJob = (key: string, want: ArtWant, page: number): Job => ({
+	key,
+	want,
+	page,
+	seq: seq++,
+	lane: want.kind === "artist" ? "statsfm" : spotifyTrackId(want.trackUri) ? "spotify" : "names",
+	tries: 0,
+	notBefore: 0,
+});
 
 const waiting = new Map<string, Job>();
 const running = new Map<string, { job: Job; lane: Lane }>();
-const failedUntil = new Map<string, number>();
+const failed = new Map<string, { until: number; want: ArtWant }>();
 let stop = new AbortController();
 let seq = 0;
 let page = 0;
@@ -527,6 +551,18 @@ function stopAll(): void {
 	albumSearches.clear();
 	stop.abort();
 	stop = new AbortController();
+	changed();
+}
+
+const watchers = new Set<() => void>();
+let changeTimer: ReturnType<typeof setTimeout> | undefined;
+/** The queue or the results changed. Told at most five times a second. */
+function changed(): void {
+	if (changeTimer || watchers.size === 0) return;
+	changeTimer = setTimeout(() => {
+		changeTimer = undefined;
+		for (const fn of watchers) fn();
+	}, 200);
 }
 
 let notifyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -575,6 +611,7 @@ function pump(): void {
 			start(job, lane);
 		}
 	}
+	changed();
 	if (wake < Number.POSITIVE_INFINITY) wakeTimer = setTimeout(pump, wake - now);
 }
 
@@ -625,8 +662,8 @@ async function work(job: Job, lane: Lane, signal: AbortSignal): Promise<boolean>
 		job.namesTried = true;
 		return true;
 	}
-	if (job.unsure) failedUntil.set(key, Date.now() + FAILED_MS);
-	else await save({ key, url: null, at: Date.now() });
+	if (job.unsure) failed.set(key, { until: Date.now() + FAILED_MS, want });
+	else await save({ key, url: null, at: Date.now(), want: savedWant(want) });
 	return false;
 }
 
@@ -659,7 +696,7 @@ function afterFailure(job: Job, lane: Lane, err: unknown): boolean {
 		job.unsure = true;
 		return true;
 	}
-	failedUntil.set(job.key, Date.now() + FAILED_MS);
+	failed.set(job.key, { until: Date.now() + FAILED_MS, want: job.want });
 	return false;
 }
 
@@ -672,12 +709,12 @@ function listenOnce(): void {
 	if (listening) return;
 	listening = true;
 	onSettingChange("coverLookup", (on) => {
-		if (on) failedUntil.clear();
+		if (on) failed.clear();
 		else stopAll();
 	});
 	window.addEventListener("online", () => {
-		const hadFailed = failedUntil.size > 0;
-		failedUntil.clear();
+		const hadFailed = failed.size > 0;
+		failed.clear();
 		Object.assign(spotify, newService());
 		Object.assign(musicBrainz, newService());
 		for (const j of waiting.values()) j.notBefore = 0;
@@ -711,19 +748,18 @@ export async function knownArt(wants: ArtWant[]): Promise<Map<string, string>> {
 			out.set(key, e.url);
 			continue;
 		}
-		if (!on || isSettled(e) || running.has(key) || (failedUntil.get(key) ?? 0) > now) continue;
+		if (!on || isSettled(e) || running.has(key) || (failed.get(key)?.until ?? 0) > now) continue;
 		const queued = waiting.get(key);
 		if (queued) {
 			queued.page = page;
 			queued.want = w;
 			continue;
 		}
-		const lane: Lane = w.kind === "artist" ? "statsfm" : spotifyTrackId(w.trackUri) ? "spotify" : "names";
-		waiting.set(key, { key, want: w, page, seq: seq++, lane, tries: 0, notBefore: 0 });
+		waiting.set(key, newJob(key, w, page));
 	}
 	// Keep the queue to what's likely on screen: the oldest pages' last items go.
-	if (waiting.size > MAX_WAITING)
-		for (const j of [...waiting.values()].sort(byTurn).slice(MAX_WAITING)) waiting.delete(j.key);
+	const seen = [...waiting.values()].filter((j) => !j.again);
+	if (seen.length > MAX_WAITING) for (const j of seen.sort(byTurn).slice(MAX_WAITING)) waiting.delete(j.key);
 	pump();
 	return out;
 }
@@ -766,12 +802,76 @@ export async function photoCredit(url: string): Promise<PhotoCredit | null> {
 	}
 }
 
+export interface ArtStatus {
+	found: number;
+	/** Asked, and no service has a picture. */
+	missing: number;
+	/** Still being looked for, or to be tried again later. */
+	open: number;
+	/** A service that has to be left alone for a moment, while something waits for it. */
+	pause?: { service: "Spotify" | "MusicBrainz"; until: number };
+}
+
+export async function artStatus(): Promise<ArtStatus> {
+	const now = Date.now();
+	const isOpen = (key: string) => waiting.has(key) || running.has(key) || (failed.get(key)?.until ?? 0) > now;
+	const out: ArtStatus = { found: 0, missing: 0, open: 0 };
+	for (const e of (await loadCache()).values()) {
+		if (e.url) out.found++;
+		else if (!isOpen(e.key)) out.missing++;
+	}
+	const open = new Set([...waiting.keys(), ...running.keys()]);
+	for (const [key, f] of failed) if (f.until > now) open.add(key);
+	for (const key of open) if (!cache?.get(key)?.url) out.open++;
+	const lanes = new Set([...waiting.values()].map((j) => j.lane));
+	if (isPaused(musicBrainz) && lanes.has("names"))
+		out.pause = { service: "MusicBrainz", until: musicBrainz.pausedUntil };
+	else if (isPaused(spotify) && lanes.has("spotify")) out.pause = { service: "Spotify", until: spotify.pausedUntil };
+	return out;
+}
+
+/** Calls back when `artStatus` may have changed. */
+export function watchArt(fn: () => void): () => void {
+	watchers.add(fn);
+	return () => watchers.delete(fn);
+}
+
+/**
+ * Asks once more for everything without a picture. Returns how many searches started; the rest was
+ * missed before 12/2026, when only a key was kept, and is asked again when a page shows it.
+ */
+export async function searchArtAgain(): Promise<number> {
+	listenOnce();
+	if (!coverLookupOn()) return 0;
+	// Read anew: another tab may have forgotten names since.
+	if (dbPromise) cache = null;
+	const missed = [...(await loadCache()).values()].filter((e) => !e.url && !waiting.has(e.key) && !running.has(e.key));
+	const wants = new Map<string, ArtWant>([...failed].map(([key, f]) => [key, f.want]));
+	for (const e of missed) if (e.want) wants.set(e.key, e.want);
+	failed.clear();
+	albumsNotFound.clear();
+	await Promise.all(missed.map((e) => save({ ...e, at: 0 })));
+	// Page 0: what a page shows right now goes first.
+	for (const [key, want] of wants)
+		if (!waiting.has(key) && !running.has(key)) waiting.set(key, { ...newJob(key, want, 0), again: true });
+	pump();
+	return wants.size;
+}
+
+/** Stops the search and forgets which names had no picture: some may no longer be asked for. */
+export async function forgetArtWants(): Promise<void> {
+	stopAll();
+	failed.clear();
+	const kept = [...(await loadCache()).values()].filter((e) => e.want);
+	await Promise.all(kept.map(({ want: _want, ...e }) => save(e)));
+}
+
 /** For tests and the wipe: forget everything held in memory. */
 export function resetArtMemory(): void {
 	stopAll();
 	clearTimeout(wakeTimer);
 	cache = null;
-	failedUntil.clear();
+	failed.clear();
 	albumsNotFound.clear();
 	Object.assign(spotify, newService());
 	Object.assign(musicBrainz, newService());

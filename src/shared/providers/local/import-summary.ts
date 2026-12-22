@@ -3,6 +3,7 @@ import { forEachPlayEventChunk } from "../../storage/play-events";
 import { getV2Db, PLAY_EVENTS, playIndex } from "../../storage/v2-db";
 import type { PlayEvent } from "../../types/play-event";
 import { addRows, emptyAggregate, isPlay } from "./aggregate";
+import { leavesOutPrivate } from "./private-plays";
 
 export interface ImportSummary {
 	plays: number;
@@ -33,11 +34,12 @@ export async function importSummary(imported: number): Promise<ImportSummary> {
 	const agg = emptyAggregate();
 	const rows: { id: number; year: number }[] = [];
 	const ids: number[] = [];
+	const leavesOut = leavesOutPrivate();
 	await forEachPlayEventChunk(0, Number.MAX_SAFE_INTEGER, (chunk) => {
-		addRows(agg, chunk);
+		addRows(agg, chunk, leavesOut);
 		for (const e of chunk) {
 			ids.push(e.id as number);
-			if (!isPlay(e)) continue;
+			if (!isPlay(e) || (leavesOut && e.incognito)) continue;
 			rows.push({ id: e.id as number, year: new Date(e.startedAt).getFullYear() });
 		}
 	});

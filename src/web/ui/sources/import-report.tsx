@@ -10,6 +10,7 @@ import { refreshAll } from "../data";
 import { entryProblemText } from "../import-errors";
 import { type ImportOutcome, markSeen, stopImport, useImportState } from "../import-store";
 import { yearList } from "../import-years";
+import { coversSend, genresSend } from "./sends";
 
 /** Files up to here are listed right away; Spotify's zip can hold dozens. */
 const SHOW_FILES = 4;
@@ -189,6 +190,8 @@ function settingLabel(name: SettingName): string | null {
 			return t("Rank by");
 		case "coverLookup":
 			return t("Load covers and artist photos");
+		case "countPrivate":
+			return t("Count private sessions");
 		case "genresViaStatsFm":
 			return t("Look up genres for your Spotify export");
 		default:
@@ -222,11 +225,8 @@ function settingValue(v: unknown): string {
 /** Switching one of these on sends something out, so it says what before anyone agrees. */
 function sendsText(d: SettingDifference): string | null {
 	if (d.saved !== true) return null;
-	if (d.name === "coverLookup")
-		return t(
-			"For sources without pictures. Sends song, album and artist names, never your account, to MusicBrainz and Wikimedia, and song ids to Spotify.",
-		);
-	if (d.name === "genresViaStatsFm") return t("Sends artist names, never your account, to stats.fm's public search.");
+	if (d.name === "coverLookup") return coversSend();
+	if (d.name === "genresViaStatsFm") return genresSend();
 	return null;
 }
 

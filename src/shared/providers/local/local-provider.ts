@@ -36,6 +36,7 @@ import { artistDetailOf, readArtist } from "./artist-detail";
 import { canTellNew, comparable } from "./coverage";
 import { genreStats } from "./genre-stats";
 import { emptyLog, habitsOf, logPlay, type PlayLog } from "./habits";
+import { counted, leavesOutPrivate, privateStamp } from "./private-plays";
 import { readTrack } from "./track-detail";
 
 /**
@@ -72,14 +73,14 @@ interface AllTimeIndex {
 }
 
 export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: string): Provider {
-	let cacheStamp = -1;
+	let cacheStamp = "";
 	const windowCache = new Map<string, Promise<Aggregate>>();
 	const artistCache = new Map<string, Promise<{ detail: ArtistDetail | null; uris: string[] }>>();
 	const details = new Map<string, Promise<unknown>>();
 	let indexCache: Promise<AllTimeIndex> | null = null;
 
 	function freshCache(): void {
-		const stamp = store.lastWriteAt();
+		const stamp = `${store.lastWriteAt()}|${privateStamp()}`;
 		if (stamp !== cacheStamp) {
 			cacheStamp = stamp;
 			windowCache.clear();
@@ -89,6 +90,9 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		}
 	}
 
+	const readCounted: HistoryStore["forEachPlayEventChunk"] = (start, end, onChunk) =>
+		store.forEachPlayEventChunk(start, end, (rows) => onChunk(counted(rows)));
+
 	function aggregateRange(start: number, end: number): Promise<Aggregate> {
 		freshCache();
 		const key = `${start}:${end}`;
@@ -96,7 +100,8 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		if (!p) {
 			p = (async () => {
 				const agg = emptyAggregate();
-				await store.forEachPlayEventChunk(start, end, (rows) => addRows(agg, rows));
+				const leavesOut = leavesOutPrivate();
+				await store.forEachPlayEventChunk(start, end, (rows) => addRows(agg, rows, leavesOut));
 				return agg;
 			})();
 			p.catch(() => windowCache.delete(key));
@@ -143,10 +148,11 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 					daily: new Map(),
 					log: emptyLog(),
 				};
+				const leavesOut = leavesOutPrivate();
 				await store.forEachPlayEventChunk(0, Number.MAX_SAFE_INTEGER, (rows) => {
 					for (const e of rows) {
 						idx.lastEntryAt = e.startedAt;
-						if (!isPlay(e)) continue;
+						if (!isPlay(e) || (leavesOut && e.incognito)) continue;
 						idx.firstPlayAt ??= e.startedAt;
 						const ak = artistKey(e);
 						if (!idx.artistFirstSeen.has(ak)) idx.artistFirstSeen.set(ak, e.startedAt);
@@ -198,6 +204,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			const total = agg.plays + agg.skips;
 			return {
 				plays: agg.plays,
+				privatePlays: agg.privatePlays,
 				durationMs: agg.durationMs,
 				previousDurationMs: prev?.durationMs,
 				previousPlays: prev?.plays,
@@ -271,18 +278,21 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		},
 
 		async recent({ limit }) {
-			const rows = await store.recentPlayEvents(limit * 2);
-			return rows
-				.filter(isPlay)
-				.slice(0, limit)
-				.map((e) => ({
-					uri: e.trackUri,
-					name: e.trackName,
-					artistName: e.artistName,
-					albumName: e.albumName || undefined,
-					image: e.albumArt,
-					playedAt: e.startedAt,
-				}));
+			let plays: PlayEvent[];
+			// Skips and private sessions can fill the newest rows: look further back until there are enough.
+			for (let n = limit * 2; ; n *= 4) {
+				const rows = await store.recentPlayEvents(n);
+				plays = counted(rows).filter(isPlay);
+				if (plays.length >= limit || rows.length < n) break;
+			}
+			return plays.slice(0, limit).map((e) => ({
+				uri: e.trackUri,
+				name: e.trackName,
+				artistName: e.artistName,
+				albumName: e.albumName || undefined,
+				image: e.albumArt,
+				playedAt: e.startedAt,
+			}));
 		},
 
 		async hourly(a): Promise<Buckets> {
@@ -312,7 +322,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			const key = `${name.trim().toLowerCase()}|${dateKey(Date.now())}`;
 			let p = artistCache.get(key);
 			if (!p) {
-				p = readArtist(store.forEachPlayEventChunk, name).then((h) => ({
+				p = readArtist(readCounted, name).then((h) => ({
 					detail: artistDetailOf(h),
 					uris: [...new Set(h.plays.map((e) => e.artistUri))],
 				}));
@@ -331,8 +341,8 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			};
 		},
 
-		trackDetail: (a) => detailOf(["track", a.name, a.artist], () => readTrack(store.forEachPlayEventChunk, a)),
-		albumDetail: (a) => detailOf(["album", a.name, a.artist], () => readAlbum(store.forEachPlayEventChunk, a)),
+		trackDetail: (a) => detailOf(["track", a.name, a.artist], () => readTrack(readCounted, a)),
+		albumDetail: (a) => detailOf(["album", a.name, a.artist], () => readAlbum(readCounted, a)),
 
 		async habits(a) {
 			const [idx, records] = await Promise.all([allTimeIndex(), store.allArtistRecords()]);
@@ -340,7 +350,13 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		},
 
 		async playCount({ track, window }) {
-			return store.countTrackPlays(track.uri, window?.start ?? 0, window?.end ?? Number.MAX_SAFE_INTEGER);
+			const [start, end] = [window?.start ?? 0, window?.end ?? Number.MAX_SAFE_INTEGER];
+			if (!leavesOutPrivate()) return store.countTrackPlays(track.uri, start, end);
+			let n = 0;
+			await readCounted(start, end, (rows) => {
+				for (const e of rows) if (e.trackUri === track.uri && isPlay(e)) n++;
+			});
+			return n;
 		},
 	};
 }

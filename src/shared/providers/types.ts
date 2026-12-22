@@ -84,6 +84,8 @@ export interface RecentPlay {
 
 export interface Summary {
 	plays: number;
+	/** Imported history only: plays from private sessions in this window, counted or left out. */
+	privatePlays?: number;
 	/** Undefined when the source doesn't track listening time (Last.fm). */
 	durationMs?: number;
 	/** Same measure for the previous window of equal length; undefined for all time. */
