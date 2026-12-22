@@ -15,7 +15,7 @@ import { Art, artistHref } from "../components/cards";
 import { duration, formatDelta, formatHour, MIN_PLAYS, num, upTo } from "../components/format";
 import { ShapeText, TileShapes } from "../components/shapes";
 import { softName } from "../components/soft-name";
-import { refreshAll, useStat, useSupports } from "../data";
+import { refreshAll, useShownDays, useStat, useSupports } from "../data";
 import { EveryPlay } from "../dots";
 import { shareText } from "../fx/ink-genres";
 import { Roll, useMotion } from "../fx/motion";
@@ -98,7 +98,8 @@ function Hero({ slot, none }: { slot: ReactNode; none: boolean }) {
 	const loading = !top && artists.status === "loading";
 	// In one go: the share comes from the summary, and would push the genres aside when it is later.
 	const metaLoading = loading || (top?.count !== undefined && !summary.data && summary.status === "loading");
-	const period = periodLabel((artists.old?.of as PeriodId) ?? periodId);
+	const days = useShownDays();
+	const period = `${periodLabel((artists.old?.of as PeriodId) ?? periodId)}${days}`;
 	return (
 		<header className={`hero is-home${gone ? " is-changing" : ""}`}>
 			<div className="hero-text">

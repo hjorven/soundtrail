@@ -17,12 +17,12 @@ import { LANG, LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { readLastFmConfig } from "../../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/client";
 import type { Habits } from "../../../shared/providers/local/habits";
-import { ANY_WINDOW_SOURCES, type PeriodWindow, periodLabel, yearWindow } from "../../../shared/providers/periods";
+import { ANY_WINDOW_SOURCES, periodLabel, yearWindow } from "../../../shared/providers/periods";
 import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import { Choice, SrOnly } from "../components/basics";
 import { duration, formatHour, num } from "../components/format";
-import { errorText, type Query, sourceInSentence, useReportBusy, useStat } from "../data";
+import { errorText, type Query, sourceInSentence, spanOf, useReportBusy, useShownDays, useStat } from "../data";
 import { useLite, useMotion } from "../fx/motion";
 import { listenerPersona } from "../insights";
 import { PrivateNote } from "../private-note";
@@ -157,7 +157,9 @@ export function ShareView() {
 	// #/share?year=2025 (from "Your year" on a finished year): the cards cover that whole year
 	// until a period is picked above.
 	const year = shareYear(route, providerId);
-	const yearWin = useMemo<PeriodWindow | undefined>(() => (year !== null ? yearWindow(year) : undefined), [year]);
+	const today = new Date().toDateString();
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a running year is a day longer after midnight
+	const yearWin = useMemo(() => (year !== null ? yearWindow(year) : undefined), [year, today]);
 	const artists = useStat<TopArtist[]>("topArtists", { limit: 16, window: yearWin });
 	const tracks = useStat<TopTrack[]>("topTracks", { limit: 10, window: yearWin });
 	const albums = useStat<TopAlbum[]>("topAlbums", { limit: 10, window: yearWin });
@@ -195,7 +197,8 @@ export function ShareView() {
 	).filter((c) => c[2]);
 	const chosen = contents.some((c) => c[0] === content) ? content : (contents[0]?.[0] ?? "numbers");
 
-	const period = yearWin && year !== null ? String(year) : periodLabel(periodId);
+	const days = useShownDays();
+	const period = yearWin && year !== null ? String(year) : `${periodLabel(periodId)}${days}`;
 	const who = showName ? accountName(providerId) : undefined;
 	const n = format === "wide" ? Math.min(Number(count), 5) : Number(count);
 
@@ -222,6 +225,9 @@ export function ShareView() {
 	const settled = isCurrent(needs, scope) && uses.every((q) => !q.supported || isCurrent(q, scope) || failedWithout(q));
 	const failed = failedWithout(needs);
 	useReportBusy(!settled && !failed);
+	// The dates on the card are those of its numbers: a copy from yesterday says yesterday.
+	const { start, end } = spanOf(win, [needs, ...uses]);
+	const cardWin = useMemo(() => ({ ...win, start, end }), [win, start, end]);
 
 	const via = sourceInSentence(provider);
 	const built = useMemo<Card | null>(() => {
@@ -234,7 +240,7 @@ export function ShareView() {
 		const line = parts.filter(Boolean).join(" · ");
 		// The line starts like a sentence: "Über Spotify-Export · …", not "über".
 		const footer = line.charAt(0).toLocaleUpperCase(LOCALE) + line.slice(1);
-		const base = { kicker: periodText(win, summary.data), footer };
+		const base = { kicker: periodText(cardWin, summary.data), footer };
 		if (chosen === "glance" && summary.data) {
 			const glance = glanceOf(summary.data, artists.data, tracks.data, hourly.data, h24);
 			return glance
@@ -358,7 +364,7 @@ export function ShareView() {
 	}, [
 		chosen,
 		n,
-		win,
+		cardWin,
 		who,
 		via,
 		providerId,
@@ -891,6 +897,7 @@ export function ShareView() {
 					<div className={failed ? "note is-error" : "sr-only"} role="status">
 						{failed && (
 							<>
+								{needs.outdated && `${t("No numbers for this period yet.")} `}
 								{errorText(needs.error)}{" "}
 								<button
 									type="button"

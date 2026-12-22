@@ -36,17 +36,20 @@ function onNetwork(fn: () => void): () => void {
 	};
 }
 
-type Trouble =
-	| { kind: "offline"; since?: number }
-	| { kind: "pause"; text: string; since?: number }
-	| { kind: "message"; texts: string[]; since?: number };
+type Trouble = { since?: number; outdated?: boolean } & (
+	| { kind: "offline" }
+	| { kind: "pause"; text: string }
+	| { kind: "message"; texts: string[] }
+);
 
 function troubleOf(h: Health, name: string, remote: boolean, deviceOffline: boolean): Trouble | null {
 	const withCopy = h.failed.filter((e) => e.data !== undefined && e.fetchedAt !== undefined);
 	const since = withCopy.length ? Math.min(...withCopy.map((e) => e.fetchedAt as number)) : undefined;
+	// Only copies from before this period began.
+	const outdated = h.failed.some((e) => e.outdated);
 	// Some devices always claim to be offline; an answer that came in since then proves them wrong.
 	if (remote && deviceOffline && (h.failed.length > 0 || (h.newest !== undefined && h.newest <= offlineSince)))
-		return { kind: "offline", since: h.oldest };
+		return { kind: "offline", since: h.oldest, outdated };
 	if (!h.failed.length) return null;
 	const kinds = new Set(h.failed.map((e) => (isTemporary(e.error) ? (e.error as HttpError).kind : null)));
 	const lasting = h.failed.filter((e) => !isTemporary(e.error));
@@ -57,7 +60,7 @@ function troubleOf(h: Health, name: string, remote: boolean, deviceOffline: bool
 			: kinds.has("offline") || kinds.has("timeout")
 				? t("{source} can't be reached right now.", { source: name })
 				: t("{source} isn't answering properly right now.", { source: name });
-	return { kind: "pause", text, since };
+	return { kind: "pause", text, since, outdated };
 }
 
 /** "18:02", "yesterday, 18:02", "4 December, 18:02". */
@@ -169,8 +172,9 @@ function Line({ page }: { page: string }) {
 					{trouble?.kind === "pause" && paused && !trying && (
 						<SrOnly> {t("Next try at {time}.", { time: clock(paused.at) })}</SrOnly>
 					)}
+					{trouble?.outdated && <span> {t("No numbers for this period yet.")}</span>}
 					{trouble && trouble.since !== undefined && <span> {t("As of {time}.", { time: clock(trouble.since) })}</span>}
-					{trouble?.kind === "offline" && deviceOffline && trouble.since === undefined && (
+					{trouble?.kind === "offline" && deviceOffline && trouble.since === undefined && !trouble.outdated && (
 						<span> {t("Nothing is saved for this view yet.")}</span>
 					)}
 				</div>

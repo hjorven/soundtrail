@@ -9,7 +9,7 @@
  *   every 5 minutes while the page is open.
  */
 import { useEffect, useSyncExternalStore } from "react";
-import { invalidate, retryFailed, tidySaved } from "../../app/query/cache";
+import { type Asked, type Entry, invalidate, onHealth, retryFailed, shownSpan, tidySaved } from "../../app/query/cache";
 import { type QueryResult, useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
 import { listen } from "../../shared/constants/events";
@@ -17,7 +17,14 @@ import { ART_FOUND, setStatsFmArtistLookup } from "../../shared/enrichment/art";
 import { statsFmArtistImage } from "../../shared/enrichment/artists";
 import { midSentence, t } from "../../shared/i18n/i18n";
 import { HttpError } from "../../shared/net/http";
-import { type PeriodWindow, periodWindow } from "../../shared/providers/periods";
+import {
+	dateKey,
+	type PeriodWindow,
+	periodWindow,
+	spanText,
+	type TimeSpan,
+	type WeekStart,
+} from "../../shared/providers/periods";
 import { loadProgress, onLoadProgress } from "../../shared/providers/play-log";
 import {
 	isPlayableUri,
@@ -29,6 +36,7 @@ import {
 } from "../../shared/providers/types";
 import { getSetting } from "../../shared/settings/registry";
 import { TONES, type Tone } from "../brand";
+import { storageProblem, storageProblemText } from "./import-errors";
 
 type PeriodQuery =
 	| "topTracks"
@@ -57,6 +65,24 @@ const OWN_KEYS = /^web:(local|demo):/;
 /** Runs up to now, so tomorrow's window of the same period replaces it. Finished spans stay what they are. */
 const isRunning = (w: PeriodWindow) => !w.comparedWith && w.end > Date.now() - 2 * 60_000;
 
+/** These start on another day every day, and are still what their name says a few days later. */
+const ROLLING = new Set<string>(["last-4-weeks", "last-6-months"]);
+
+/**
+ * What a saved copy for this window is about; null once the period has begun anew: yesterday's
+ * numbers are no "Today", and December's are no "This month" in January. Copies from before the
+ * days were saved with them were asked for at the moment they were made (`at`).
+ */
+export function copySpan(
+	w: PeriodWindow,
+	saved: TimeSpan | undefined,
+	at: number,
+	weekStart: WeekStart,
+): TimeSpan | null {
+	const { start, end } = saved ?? periodWindow(w.id, at, weekStart);
+	return ROLLING.has(w.id) || start === w.start ? { start, end } : null;
+}
+
 const never = () => new Promise<never>(() => {});
 
 function useSourceQuery<T>(
@@ -64,7 +90,7 @@ function useSourceQuery<T>(
 	key: string | null,
 	fetcher: ((signal: AbortSignal) => Promise<T>) | null,
 	keep: string,
-	opts: { of?: string; saveAs?: string } = {},
+	opts: { of?: string; saveAs?: string; asked?: Asked } = {},
 ): Query<T> {
 	// Imported history and sample data are in this browser anyway: a second copy is only in the way.
 	const persist = !!key && !OWN_KEYS.test(key);
@@ -83,6 +109,31 @@ export function rhythmWindow(win: PeriodWindow): { win: PeriodWindow; widened: b
 	return { win: periodWindow("last-4-weeks", Date.now(), getSetting("weekStart")), widened: true };
 }
 
+/** The part of a query's key that says which days it is about. */
+const dayOf = (w: PeriodWindow) => `${w.id}:${w.start}:${dateKey(w.end - 1)}:`;
+
+/** Of several queries on one picture, the time the oldest numbers are about; `win` while none says. */
+export function spanOf(win: PeriodWindow, queries: Query<unknown>[]): TimeSpan {
+	const spans = queries.flatMap((q) => (q.data !== undefined && q.span ? [q.span] : []));
+	return spans.reduce<TimeSpan>((a, b) => (b.end < a.end ? b : a), win);
+}
+
+/**
+ * The days a heading has to name because the numbers below are an older copy: " · Dec 1 to 22, 2026".
+ * Empty while they reach up to today, unless `always`.
+ */
+export function useShownDays(always = false): string {
+	const { source, window: win } = useApp();
+	const days = dayOf(win);
+	const read = () => {
+		const s = shownSpan((key) => key.startsWith(`web:${source}:`) && key.includes(`:${days}`)) ?? win;
+		const same = dateKey(s.end - 1) === dateKey(win.end - 1);
+		// All time has no first day; the line at the top says how old the numbers are.
+		return (same && !always) || win.id === "all-time" ? "" : ` · ${spanText(s.start, s.end - 1)}`;
+	};
+	return useSyncExternalStore(onHealth, read);
+}
+
 /** One provider query for the current source and period (or a given window). */
 export function useStat<T>(
 	name: PeriodQuery,
@@ -96,13 +147,22 @@ export function useStat<T>(
 	const fn = opts.off ? undefined : (provider[name] as ((a: QueryArgs) => Promise<T>) | undefined);
 	// The newest answer for a period has one name, whatever day it was asked on: that is what's left without a network.
 	const span = !opts.window || isRunning(win) ? "latest" : win.start;
+	// A copy with the start in its name can only be about that very span.
+	const asked: Asked = {
+		span: { start: win.start, end: win.end },
+		copySpan: (saved, at) =>
+			span === "latest"
+				? copySpan(win, saved, at, getSetting("weekStart"))
+				: (saved ?? { start: win.start, end: win.end }),
+	};
 	const tail = `${rank}:${limit}${savedAs(source)}${opts.part ? `:${opts.part}` : ""}`;
 	return useSourceQuery<T>(
 		name,
-		`web:${source}:${name}:${win.id}:${win.start}:${tail}`,
+		// With the day: "This month" asks again after midnight, for its days so far and what it is compared with.
+		`web:${source}:${name}:${dayOf(win)}${tail}`,
 		fn ? (signal) => fn.call(provider, { window: win, rank, limit, signal }) : null,
 		`${source}:${name}:${limit}:${opts.window ? "fixed" : "period"}`,
-		{ of: win.id, saveAs: `web:${source}:${name}:${win.id}:${span}:${tail}` },
+		{ of: win.id, saveAs: `web:${source}:${name}:${win.id}:${span}:${tail}`, asked },
 	);
 }
 
@@ -231,16 +291,26 @@ const REMOTE_REFRESH_MS = 5 * 60_000;
 
 const isRemote = (k: string) => k.startsWith("web:") && !OWN_KEYS.test(k);
 
+/** Plays can arrive a little late, so an answer only counts as final when it came well after the end. */
+const SETTLED_MS = 60 * 60_000;
+
+/** About days that are over ("On this day", last month), and complete: asking again brings nothing new. */
+export function isFinal({ data, error, span, fetchedAt = 0 }: Entry, now = Date.now()): boolean {
+	if (data === undefined || error !== undefined || !span) return false;
+	return span.end <= new Date(now).setHours(0, 0, 0, 0) && fetchedAt - span.end >= SETTLED_MS;
+}
+
 /**
  * Refreshes stats.fm and Last.fm results on screen every 5 minutes, and everything as soon as the
- * network is back. Imported history only changes on import.
+ * network is back. Days that are over stay as they are; imported history only changes on import.
  */
 export function useLiveRefresh(): void {
 	useEffect(() => {
-		const t = setInterval(() => invalidate(isRemote), REMOTE_REFRESH_MS);
+		const refresh = () => invalidate((k, e) => isRemote(k) && !isFinal(e));
+		const t = setInterval(refresh, REMOTE_REFRESH_MS);
 		const online = () => {
 			// Failed blocks first (that lifts the pause), then what was only getting old.
-			void retryFailed(true).then(() => invalidate(isRemote));
+			void retryFailed(true).then(refresh);
 		};
 		window.addEventListener("online", online);
 		const tidy = setTimeout(() => void tidySaved().catch(() => {}), 8000);
@@ -302,6 +372,8 @@ export function errorText(err: unknown): string {
 				return err.message;
 		}
 	}
+	const storage = storageProblem(err);
+	if (storage) return storageProblemText(storage);
 	return err instanceof Error ? err.message : t("Something went wrong.");
 }
 

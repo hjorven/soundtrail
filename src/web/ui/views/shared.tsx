@@ -2,13 +2,7 @@
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
-import {
-	ANY_WINDOW_SOURCES,
-	type PeriodId,
-	periodLabel,
-	periodWindow,
-	spanText,
-} from "../../../shared/providers/periods";
+import { ANY_WINDOW_SOURCES, type PeriodId, periodLabel, periodWindow } from "../../../shared/providers/periods";
 import type { Summary } from "../../../shared/providers/types";
 import { getSetting } from "../../../shared/settings/registry";
 import { focusHeading } from "../a11y";
@@ -16,7 +10,7 @@ import { Choice, NoteSlot, SrOnly, useNoteSlot } from "../components/basics";
 import type { Move } from "../components/cards";
 import { comparisonId, MIN_PLAYS } from "../components/format";
 import { Icon } from "../components/icons";
-import { itemKey, type Query, useStat } from "../data";
+import { itemKey, type Query, useShownDays, useStat } from "../data";
 import { Roll } from "../fx/motion";
 
 export const isEmpty = (d: unknown[]) => d.length === 0;
@@ -276,10 +270,10 @@ export function Page({
 	aside?: React.ReactNode;
 	children: React.ReactNode;
 }) {
-	const { periodId, providerId, window: win } = useApp();
+	const { periodId, providerId } = useApp();
 	// Which days "Last 4 weeks" means stands on the time ruler, where there is one.
 	const ruler = ANY_WINDOW_SOURCES.includes(providerId) || periodId === "all-time";
-	const days = ruler ? "" : ` · ${spanText(win.start, win.end - 1)}`;
+	const days = useShownDays(!ruler);
 	const [slot, slotEl] = useNoteSlot();
 	return (
 		<>
