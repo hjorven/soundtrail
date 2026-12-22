@@ -75,6 +75,11 @@ export interface Summary {
 	uniqueTracks?: number;
 	uniqueArtists?: number;
 	newArtists?: number;
+	/**
+	 * Set when the data ends more than a day before the window does (an older export): the
+	 * time of its last entry. Days and the previous window then count up to there only.
+	 */
+	dataUntil?: number;
 	activeDays?: number;
 	/** Days in the window so far (for "6 of 7 days"). */
 	windowDays: number;

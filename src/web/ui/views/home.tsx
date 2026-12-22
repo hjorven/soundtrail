@@ -8,7 +8,7 @@ import { PERIOD_LABELS } from "../../../shared/providers/periods";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import { Loaded, NEW_TAB, Shelf, SrOnly } from "../components/basics";
 import { Art } from "../components/cards";
-import { duration, formatDelta, formatHour, num } from "../components/format";
+import { duration, formatDelta, formatHour, MIN_PLAYS, num, percentFits, upTo } from "../components/format";
 import { spotifyHref, useStat, useSupports } from "../data";
 import { homeInsights, listenerPersona } from "../insights";
 import { OnThisDay } from "../onthisday";
@@ -17,13 +17,13 @@ import { ArtistGrid } from "./artists";
 import { GenreGrid } from "./genres";
 import { RecentList } from "./history";
 import { MonthNotice, YearNotice } from "./home-notices";
-import { EmptyPeriod, moreIf, RankSwitch, SHELF, Tile } from "./shared";
+import { EmptyPeriod, moreIf, RankSwitch, SHELF, Tile, useShownSummary } from "./shared";
 import { HourChart, RhythmNote, WeekdayChart } from "./times";
 import { TrackList } from "./tracks";
 
 /** Same wording as the listening-time tile, when the source knows the period before. */
 function playsDelta(now: number, before: number | undefined, periodId: string): { sub?: string; tone?: "up" | "down" } {
-	const d = formatDelta(now, before, periodId);
+	const d = formatDelta(now, before, periodId, MIN_PLAYS);
 	if (!d) return {};
 	if (d.flat) return { sub: d.text };
 	return { sub: `${d.up ? "↑" : "↓"} ${d.text}`, tone: d.up ? "up" : "down" };
@@ -31,8 +31,8 @@ function playsDelta(now: number, before: number | undefined, periodId: string): 
 
 /** One or two plain sentences about the period, under the hero. */
 function Insights() {
-	const { window: win, periodId } = useApp();
-	const summary = useStat<Summary>("summary");
+	const { window: win } = useApp();
+	const { q: summary, comparedId } = useShownSummary();
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
 	// The same hours as the "Busiest hour" tile below, so the sentence can't contradict it.
 	const hours = useStat<Buckets>("hourly", { window: win });
@@ -44,7 +44,9 @@ function Insights() {
 	const persona = ready ? listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length) : null;
 	// One type per screen: when the listener type below is not about the hours,
 	// the hours sentence ("You're an evening listener") would read as a second one.
-	const lines = homeInsights(summary.data, persona && !persona.fromHours ? undefined : hourly.data, periodId);
+	const s = summary.data;
+	const than = percentFits(s?.durationMs ?? 0, s?.previousDurationMs ?? 0) ? comparedId : "";
+	const lines = homeInsights(s, persona && !persona.fromHours ? undefined : hourly.data, than);
 	if (!lines.length && !persona) return null;
 	return (
 		<div className="insights">
@@ -110,9 +112,9 @@ function Hero() {
  * value: a made-up zero would be wrong, not empty.
  */
 function StatTiles() {
-	const { periodId, window: win, providerId } = useApp();
+	const { window: win, providerId } = useApp();
 	const [h24] = useSetting("use24HourTime");
-	const summary = useStat<Summary>("summary");
+	const { q: summary, comparedId } = useShownSummary();
 	// Busiest hour uses the real period, unlike the rhythm charts.
 	const hourly = useStat<Buckets>("hourly", { window: win });
 	return (
@@ -129,7 +131,8 @@ function StatTiles() {
 			}
 		>
 			{(s) => {
-				const delta = s.durationMs !== undefined ? formatDelta(s.durationMs, s.previousDurationMs, periodId) : null;
+				const delta = s.durationMs !== undefined ? formatDelta(s.durationMs, s.previousDurationMs, comparedId) : null;
+				const until = s.dataUntil ? upTo(s.dataUntil) : undefined;
 				const counts = hourly.data?.partial ? undefined : hourly.data?.counts;
 				const peak = counts?.some((c) => c > 0) ? counts.indexOf(Math.max(...counts)) : -1;
 				// Every tile is built first, so the last one can stretch over the
@@ -143,12 +146,13 @@ function StatTiles() {
 							label={t("Listening time")}
 							value={duration(s.durationMs)}
 							sub={delta && (delta.flat ? delta.text : `${delta.up ? "↑" : "↓"} ${delta.text}`)}
+							note={until}
 							tone={delta && !delta.flat ? (delta.up ? "up" : "down") : undefined}
 						/>,
 					);
 				// Where skips are known, a play is one that ran past the play threshold; say so
 				// when there is room (no comparison line), so the count matches the import's wording.
-				const pd = playsDelta(s.plays, s.previousPlays, periodId);
+				const pd = playsDelta(s.plays, s.previousPlays, comparedId);
 				tiles.push(
 					<Tile
 						key="plays"
@@ -181,6 +185,7 @@ function StatTiles() {
 							key="days"
 							label={t("Active days")}
 							value={t("{n} of {total}", { n: num(s.activeDays), total: num(s.windowDays) })}
+							note={until}
 						/>,
 					);
 				if (s.streak !== undefined && s.streak >= 1)
