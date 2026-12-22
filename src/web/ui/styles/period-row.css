@@ -1,51 +1,15 @@
-/* ---------- period row: arrows at a cut edge ---------- */
-/* The chip row scrolls when the bar is too narrow for all eight periods. A
-   solid arrow sits on each edge that hides chips, so a half-cut chip never
-   looks like a rendering error. Solid panel colour, no fade (brand book). */
-.chips-wrap {
-	position: relative;
+/* ---------- the periods as chips ---------- */
+/* One line. Where it doesn't fit, a button takes its place (topbar.tsx), so no chip is ever cut. */
+.period {
 	display: flex;
 	flex: 1;
+	align-items: center;
+	gap: 14px;
 	min-width: 0;
 }
-.chips-wrap .chips {
-	width: 100%;
-}
-.chips-edge {
-	display: none;
-	position: absolute;
-	z-index: 1;
-	top: 50%;
-	width: 36px;
-	height: 40px;
-	align-items: center;
-	justify-content: center;
-	border: 0;
-	padding: 0;
-	background: var(--panel);
-	color: var(--text);
-	cursor: pointer;
-	transform: translateY(-50%);
-}
-.chips-edge.is-left {
-	left: 0;
-	justify-content: flex-start;
-}
-.chips-edge.is-right {
-	right: 0;
-	justify-content: flex-end;
-}
-.chips-edge svg {
-	width: 28px;
-	height: 28px;
-	padding: 6px;
-	border: 1px solid var(--line);
-	border-radius: 50%;
-	background: var(--elev);
-}
-.topbar.is-cut-left .chips-edge.is-left,
-.topbar.is-cut-right .chips-edge.is-right {
-	display: inline-flex;
+.chips .choice-options {
+	flex: none;
+	width: max-content;
 }
 
 /* Choosing a period must not move the others: the check sits in the padding every chip has,
@@ -64,15 +28,6 @@
 }
 .chips .choice-opt input:checked + .choice-face {
 	-webkit-text-stroke: 0.45px currentColor;
-}
-
-/* Room for the focus ring inside the scrolling row. */
-.chips {
-	overflow: visible;
-}
-.chips .choice-options {
-	margin: -4px;
-	padding: 4px;
 }
 /* The bar sticks to the top and is always in view. Without this the browser scrolls the page
    up on every arrow key, to clear the scroll padding meant for the content below. */
