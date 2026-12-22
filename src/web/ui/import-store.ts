@@ -207,6 +207,11 @@ export async function withoutImport(fn: () => Promise<void>): Promise<void> {
 		await fn();
 	}
 	// What the last import brought is gone.
+	dropOutcome();
+}
+
+/** The report of an import whose plays were deleted, here or in another tab. */
+export function dropOutcome(): void {
 	if (!state.busy && state.outcome?.result) set({ outcome: null });
 }
 

@@ -1,14 +1,16 @@
 /**
- * Exports. JSON is the full backup (play history plus settings); CSV is the
+ * Exports. JSON is the full backup (play history, data trail and settings); CSV is the
  * same history in v2's column layout so either version can read it back.
  * Neither ever contains provider credentials.
  */
 import { APP_VERSION } from "../constants/app";
 import { V2_KEYS } from "../constants/storage-keys";
 import { SETTINGS } from "../settings/registry";
+import { trailEntries } from "../storage/data-trail";
 import { allPlayEvents } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
 import { csvField } from "./csv";
+import { writeTrail } from "./trail-backup";
 
 /**
  * Only real settings go into a backup: every key the settings registry owns,
@@ -26,6 +28,8 @@ export interface V3Export {
 	count: number;
 	settings: Record<string, string>;
 	events: PlayEvent[];
+	/** The data trail's entries, when there are any. */
+	trail?: Record<string, unknown>;
 }
 
 function exportableSettings(): Record<string, string> {
@@ -41,6 +45,7 @@ function exportableSettings(): Record<string, string> {
 
 export async function buildJsonExport(): Promise<V3Export> {
 	const events = (await allPlayEvents()).map(({ id: _id, resolvedAt: _r, ...e }) => e);
+	const { entries } = await trailEntries();
 	return {
 		format: "listening-stats",
 		version: 3,
@@ -49,6 +54,7 @@ export async function buildJsonExport(): Promise<V3Export> {
 		count: events.length,
 		settings: exportableSettings(),
 		events,
+		...(entries && { trail: writeTrail(entries) }),
 	};
 }
 

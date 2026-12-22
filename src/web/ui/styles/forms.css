@@ -32,7 +32,7 @@
 	flex-wrap: wrap;
 	gap: 12px;
 	padding: 16px;
-	border: 2px dashed var(--line);
+	border: 2px dashed var(--bar);
 	border-radius: var(--radius-tile);
 }
 .source-card.is-drop .drop-zone {
@@ -40,8 +40,14 @@
 }
 .confirm-q {
 	float: left;
-	margin-right: 4px;
+	flex-basis: 100%;
+	width: 100%;
 	padding: 0;
+}
+.confirm-note {
+	flex-basis: 100%;
+	color: var(--sub);
+	font-weight: 500;
 }
 
 /* ---------- switch: a real checkbox with role="switch" ---------- */
