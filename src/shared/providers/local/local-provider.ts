@@ -370,7 +370,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 
 		async habits(a) {
 			const [idx, records] = await Promise.all([allTimeIndex(), store.allArtistRecords()]);
-			return habitsOf(a.window, idx, { aggregate: (from, to) => aggregateRange(from, stableEnd(to)), records });
+			return habitsOf(a.window, a.rank, idx, { aggregate: (from, to) => aggregateRange(from, stableEnd(to)), records });
 		},
 
 		async playDots(a) {
