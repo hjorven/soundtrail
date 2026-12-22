@@ -308,7 +308,7 @@ export interface LbDailyActivityPayload {
 /** The thumbnail URL ListenBrainz's own site builds (coverartarchive.org/release/… redirects here). */
 export function caaImage(releaseMbid: string | null | undefined, caaId: number | null | undefined): string | undefined {
 	if (!releaseMbid || !caaId) return undefined;
-	return `https://archive.org/download/mbid-${releaseMbid}/mbid-${releaseMbid}-${caaId}_thumb250.jpg`;
+	return `https://archive.org/download/mbid-${releaseMbid}/mbid-${releaseMbid}-${caaId}_thumb500.jpg`;
 }
 
 /** "https://open.spotify.com/track/ID" (how ListenBrainz stores it) or a bare id -> "spotify:track:ID". */
