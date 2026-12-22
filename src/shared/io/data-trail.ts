@@ -8,7 +8,7 @@
  * - The page reads totals, plus a handful of sample entries for its "one
  *   play" card. Beside them the browser keeps every entry once, in short form
  *   (the ledger), so that a file imported later adds to the picture and an
- *   entry in two files counts once. It never goes into a backup file.
+ *   entry in two files counts once. A backup file takes them along (trail-backup.ts).
  * - IP addresses are cut before anything is saved: IPv4 keeps its first two
  *   numbers, IPv6 its first two groups. To tell whether two entries had the
  *   same address, storage/data-trail.ts keeps a keyed code in place of it.

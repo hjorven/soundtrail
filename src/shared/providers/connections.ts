@@ -11,10 +11,19 @@ import { mirrorCredentials } from "../storage/credential-mirror";
 import { isValidApiKey, isValidLfmUsername, lfmCall, readLastFmConfig, writeLastFmConfig } from "./lastfm/client";
 import {
 	connectListenBrainz as lbConnect,
+	lbGet,
 	readListenBrainzConfig,
+	userPath,
 	writeListenBrainzConfig,
 } from "./listenbrainz/client";
-import { fetchSfmUser, isValidUsername, readStatsFmConfig, writeStatsFmConfig } from "./statsfm/client";
+import {
+	fetchSfmUser,
+	isValidUsername,
+	readStatsFmConfig,
+	type SfmStreamStats,
+	sfmItems,
+	writeStatsFmConfig,
+} from "./statsfm/client";
 
 function changed(): void {
 	emit(EVENTS.SETTINGS_CHANGED, { name: "connections", value: null });
@@ -118,6 +127,45 @@ export async function connectListenBrainz(input: string): Promise<string> {
 	const who = await lbConnect(input);
 	changed();
 	return who;
+}
+
+async function scrobbles(): Promise<unknown> {
+	const cfg = readLastFmConfig();
+	return cfg && (await lfmCall<{ user?: { playcount?: string } }>("user.getinfo", {}, cfg)).user?.playcount;
+}
+
+/** How many plays the connected account has, or null when the service doesn't say. For the moment after connecting. */
+export async function playsFound(id: OnlineSource): Promise<number | null> {
+	const ask = async (): Promise<unknown> => {
+		if (id === "listenbrainz") {
+			const name = readListenBrainzConfig()?.username ?? "";
+			const r = await lbGet<{ payload?: { count?: number } }>(`${userPath(name)}/listen-count`);
+			return r?.payload?.count;
+		}
+		if (id === "lastfm") return await scrobbles();
+		const name = readStatsFmConfig()?.username ?? "";
+		return (await sfmItems<SfmStreamStats>(name, "/streams/stats", { after: 0, before: Date.now() }, "object")).count;
+	};
+	const n = Number.parseInt(String(await ask().catch(() => null)), 10);
+	return n >= 0 ? n : null;
+}
+
+/**
+ * Asks stats.fm again whether the account has Plus, when the last answer is older than `age` (ms).
+ * True when that changed.
+ */
+export async function refreshStatsFm(age: number): Promise<boolean> {
+	const cfg = readStatsFmConfig();
+	if (!cfg || Date.now() - (cfg.lastValidated ?? 0) < age) return false;
+	const user = await fetchSfmUser(cfg.username).catch(() => null);
+	const now = readStatsFmConfig();
+	// Disconnected or switched while asking.
+	if (!user || now?.username !== cfg.username) return false;
+	const isPlus = user.isPlus === true;
+	writeStatsFmConfig({ ...now, isPlus, lastValidated: Date.now() });
+	if (isPlus === now.isPlus) return false;
+	changed();
+	return true;
 }
 
 export function disconnect(id: Exclude<ProviderId, "local">): void {

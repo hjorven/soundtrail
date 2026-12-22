@@ -1,6 +1,6 @@
 /** Artwork, cards, ranked rows and genre tiles. */
 import { useLayoutEffect, useRef, useState } from "react";
-import { formatShare } from "../../../app/format";
+import { formatShare, genreTitle } from "../../../app/format";
 import { useApp } from "../../../app/state";
 import { forgetArt } from "../../../shared/enrichment/art";
 import { t, tn } from "../../../shared/i18n/i18n";
@@ -11,8 +11,10 @@ import type { Tone } from "../../brand";
 import { itemKey, spotifyHref, toneOf } from "../data";
 import { NEW_TAB, SrOnly } from "./basics";
 import { duration, num, plays, shortDuration } from "./format";
+import { useHasArtists } from "./genre-artists";
 import { Icon } from "./icons";
 import { initial } from "./initial";
+import { softName } from "./soft-name";
 
 /**
  * Stands in for a picture: the logo's trail in one solid colour, its ring around the initial. An
@@ -104,24 +106,58 @@ export function useMeasure(shown?: RankMode): (x: { count?: number; durationMs?:
 				: null;
 }
 
-export function ArtistCard({ a, tone, move }: { a: TopArtist; tone?: Tone; move?: Move }) {
-	const measure = useMeasure();
-	const sub = [measure(a), a.genres?.slice(0, 2).join(", ")].filter(Boolean).join(" · ");
+export const artistHref = (name: string): string => `#/artist?name=${encodeURIComponent(name)}`;
+
+export function ArtistCard({
+	a,
+	tone,
+	move,
+	most,
+	rank,
+	share,
+}: {
+	a: TopArtist;
+	tone?: Tone;
+	move?: Move;
+	/** The biggest climb of the list: the one mark in Mint. */
+	most?: boolean;
+	/** The order the list on screen is in. */
+	rank?: RankMode;
+	/** 0..1 of the first artist's plays or time; without it there is no bar. */
+	share?: number;
+}) {
+	const measure = useMeasure(rank)(a);
+	// A short genre stays on one line.
+	const whole = (g: string) => (g.length <= 16 ? g.replaceAll(" ", "\u00a0") : g);
+	const genres = a.genres?.slice(0, 2).map(genreTitle).map(whole).join(", ");
+	const name = softName(a.name);
 	return (
 		<li className="card" data-key={itemKey(a)}>
 			<span className="card-art">
 				<Art src={a.image} name={a.name} round tone={tone} />
-				<MoveMark move={move} />
+				<MoveMark move={move} most={most} />
 			</span>
 			<span className="card-title">
 				<span className="card-rank" aria-hidden="true">
 					{a.rank}
 				</span>
-				<a className="card-link" href={`#/artist?name=${encodeURIComponent(a.name)}`} onClick={nameArtForFlight}>
-					{a.name}
+				<a
+					className="card-link"
+					href={artistHref(a.name)}
+					onClick={nameArtForFlight}
+					// Spoken without the places where it may break.
+					aria-label={name === a.name ? undefined : a.name}
+				>
+					{name}
 				</a>
 			</span>
-			{sub && <span className="card-sub">{sub}</span>}
+			{(measure || genres) && (
+				<span className="card-sub">
+					{measure}
+					{measure && genres ? <span className="card-genres">{` · ${genres}`}</span> : genres}
+				</span>
+			)}
+			{share !== undefined && <RowBar share={share} rank={a.rank} plain />}
 		</li>
 	);
 }
@@ -248,7 +284,16 @@ const reducedMotion = "(prefers-reduced-motion: reduce)";
  * The bar under a title. When its value changes (plays or time, another period) it glides there
  * from the old length. From script, because a row that moves in the list restarts CSS transitions.
  */
-function RowBar({ share, rank }: { share: number; rank: number }) {
+function RowBar({
+	share,
+	rank,
+	plain,
+}: {
+	share: number;
+	rank: number;
+	/** No Mint for the first one, where the list marks something else with it. */
+	plain?: boolean;
+}) {
 	const ref = useRef<HTMLSpanElement>(null);
 	const width = Math.max(2, share * 100);
 	const last = useRef(width);
@@ -275,7 +320,7 @@ function RowBar({ share, rank }: { share: number; rank: number }) {
 		glide.current = { from, to: width, run };
 	}, [width]);
 	return (
-		<span className={`row-bar${rank === 1 ? " is-top" : ""}`} aria-hidden="true">
+		<span className={`row-bar${rank === 1 && !plain ? " is-top" : ""}`} aria-hidden="true">
 			<span ref={ref} style={{ width: `${width}%`, "--i": Math.min(rank, 12) } as React.CSSProperties} />
 		</span>
 	);
@@ -289,7 +334,7 @@ function RowBar({ share, rank }: { share: number; rank: number }) {
 /** Rank movement against the period before: positive = climbed. */
 export type Move = number | "new" | undefined;
 
-function MoveMark({ move }: { move: Move }) {
+function MoveMark({ move, most }: { move: Move; most?: boolean }) {
 	if (move === undefined || move === 0) return null;
 	if (move === "new")
 		return (
@@ -299,7 +344,7 @@ function MoveMark({ move }: { move: Move }) {
 			</span>
 		);
 	return (
-		<span className={`move ${move > 0 ? "is-up" : "is-down"}`}>
+		<span className={`move ${move > 0 ? "is-up" : "is-down"}${most ? " is-most" : ""}`}>
 			{move > 0 ? "↑" : "↓"}
 			{Math.abs(move)}
 			<SrOnly>
@@ -389,21 +434,38 @@ export function RowHeader({ cols }: { cols: Columns }) {
 	);
 }
 
-/** Genre tile: a link that lists the artists tagged with this genre. */
+/** Genre tile: a link that lists the artists tagged with this genre, where there are any to list. */
 export function GenreTile({ g, tone, byTime }: { g: TopGenre; tone: Tone; byTime?: boolean }) {
+	const linked = useHasArtists(g.name);
+	const style = { background: tone.bg, color: tone.ink };
+	const content = (
+		<>
+			<span className="genre-name">{genreTitle(g.name)}</span>
+			<span className="genre-share">
+				{formatShare(g.share)}
+				<SrOnly>
+					{linked
+						? byTime
+							? t(" of listening time. Show its artists")
+							: t(" of plays. Show its artists")
+						: byTime
+							? t(" of listening time")
+							: t(" of plays")}
+				</SrOnly>
+			</span>
+		</>
+	);
 	return (
 		<li>
-			<a
-				className="genre-tile"
-				href={`#/artists?genre=${encodeURIComponent(g.name)}`}
-				style={{ background: tone.bg, color: tone.ink }}
-			>
-				<span className="genre-name">{g.name}</span>
-				<span className="genre-share">
-					{formatShare(g.share)}
-					<SrOnly>{byTime ? t(" of listening time. Show its artists") : t(" of plays. Show its artists")}</SrOnly>
-				</span>
-			</a>
+			{linked ? (
+				<a className="genre-tile" href={`#/artists?genre=${encodeURIComponent(g.name)}`} style={style}>
+					{content}
+				</a>
+			) : (
+				<div className="genre-tile" style={style}>
+					{content}
+				</div>
+			)}
 		</li>
 	);
 }
