@@ -21,6 +21,7 @@
  *   from screen readers; hover or tap a country for its name and share.
  */
 import { type CSSProperties, memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { mouseMoved } from "./components/readout";
 import { useLite, useMotion } from "./fx/motion";
 import { ASPECT, between, bySize, type Frame, inFrame, needsDot, onMap, pointOf, waypoints } from "./map-camera";
 import { COUNTRIES } from "./world-map-data";
@@ -206,7 +207,7 @@ export function WorldMap({
 					touch.current = e.pointerType !== "mouse";
 				}}
 				onPointerMove={(e) => {
-					if (e.pointerType !== "mouse" || moving) return;
+					if (!mouseMoved(e) || moving) return;
 					const hit = under(e, REACH.mouse);
 					setPointer(hit);
 					if ((hit?.code ?? null) !== lifted) onHover(hit?.code ?? null);
