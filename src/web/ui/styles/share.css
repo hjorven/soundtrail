@@ -3,14 +3,17 @@
 .topbar-share {
 	gap: 6px;
 }
-/* The controls column is wide enough for the three action buttons and the "What" chips in two rows. */
+/* Side by side while the preview keeps 260 px for the card, else the preview goes on top
+   (wrap-reverse). That follows the room on the page, not the window. */
 .share {
-	display: grid;
-	grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
-	align-items: start;
+	display: flex;
+	flex-wrap: wrap-reverse;
+	align-items: flex-end;
 	gap: 32px;
 }
 .share-controls {
+	flex: 1 1 clamp(min(320px, 100%), 45%, 420px);
+	min-width: 0;
 	display: grid;
 	gap: 20px;
 }
@@ -84,6 +87,8 @@
 	font-size: 0.875rem;
 }
 .share-preview {
+	flex: 999 1 min(308px, 100%);
+	min-width: 0;
 	display: grid;
 	justify-items: center;
 	padding: 24px;
@@ -129,15 +134,17 @@
 	gap: 4px;
 }
 @media (max-width: 900px) {
-	.share {
-		grid-template-columns: 1fr;
-	}
 	.share-preview {
-		order: -1;
 		padding: 12px;
 	}
 	.share-canvas {
 		max-height: 56vh;
+	}
+}
+/* Where the window is tall enough, a story card is never narrower than 260 px. */
+@media (min-width: 561px) and (min-height: 700px) {
+	.share-canvas {
+		max-height: max(464px, min(70vh, calc(100vh - 320px)));
 	}
 }
 @media (max-width: 900px) {
