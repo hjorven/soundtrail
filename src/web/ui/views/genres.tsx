@@ -9,11 +9,12 @@ import { GenreTile } from "../components/cards";
 import { GenreLookup, useGenresDuringLookup, useLookup } from "../components/genre-lookup";
 import { genreTones, useStat, useSupports } from "../data";
 import { InkGenres } from "../fx/ink-genres";
-import { isEmpty, Page, Unavailable, useGridColumns } from "./shared";
+import { isEmpty, Page, RankSwitch, Unavailable, useGridColumns, useShownKey } from "./shared";
 
 export function GenreGrid({ limit, shelf }: { limit: number; shelf?: boolean }) {
 	const [cols, gridRef] = useGridColumns();
 	const q = useStat<TopGenre[]>("topGenres", { limit });
+	const byTime = useShownKey(q, useApp().rank) === "minutes";
 	const grid = (
 		<Loaded
 			q={q}
@@ -28,7 +29,7 @@ export function GenreGrid({ limit, shelf }: { limit: number; shelf?: boolean }) 
 				return (
 					<ol className="genres" ref={shelf ? gridRef : undefined}>
 						{list.map((g, i) => (
-							<GenreTile key={g.name} g={g} tone={tones[i]} />
+							<GenreTile key={g.name} g={g} tone={tones[i]} byTime={byTime} />
 						))}
 					</ol>
 				);
@@ -47,7 +48,8 @@ export function GenreGrid({ limit, shelf }: { limit: number; shelf?: boolean }) 
 /** The Genres page's one showpiece: the top six as ink you can pour together. */
 function InkPanel() {
 	const q = useStat<TopGenre[]>("topGenres", { limit: 50 });
-	const { window } = useApp();
+	const { window, rank } = useApp();
+	const byTime = useShownKey(q, rank) === "minutes";
 	const { running } = useLookup();
 	// While artists are looked up the tiles fill in below; the drops keep still until the numbers have settled.
 	const settled = useRef<{ period: string; genres: TopGenre[] }>(undefined);
@@ -56,14 +58,19 @@ function InkPanel() {
 	if (list.length < 2) return null;
 	// Six drops, eight colours: each drop gets its own, and the same one as its tile below.
 	const tones = genreTones(list.map((g) => g.name));
-	return <InkGenres items={list.map((g, i) => ({ name: g.name, share: g.share, tone: tones[i] }))} />;
+	return (
+		<InkGenres
+			byTime={byTime}
+			items={list.map((g, i) => ({ name: g.name, share: g.share, both: g.both, tone: tones[i] }))}
+		/>
+	);
 }
 
 /** Only points at the tiles when there are tiles to pick. */
 function GenreHint() {
 	const q = useStat<TopGenre[]>("topGenres", { limit: 50 });
 	if (!q.data?.length) return null;
-	return <p className="note">{t("Pick a genre to see its artists.")}</p>;
+	return <p className="note genre-hint">{t("Pick a genre to see its artists.")}</p>;
 }
 
 export function GenresView() {
@@ -71,7 +78,7 @@ export function GenresView() {
 	useGenresDuringLookup();
 	useEffect(() => clearLookupResult, []);
 	return (
-		<Page title={t("Genres")}>
+		<Page title={t("Genres")} aside={ok && <RankSwitch />}>
 			{ok ? (
 				<>
 					<GenreLookup />

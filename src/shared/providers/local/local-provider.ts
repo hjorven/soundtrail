@@ -12,7 +12,7 @@ import { allArtistRecords } from "../../storage/artists";
 import { countTrackPlays, forEachPlayEventChunk, lastWriteAt, recentPlayEvents } from "../../storage/play-events";
 import type { ArtistRecord, PlayEvent } from "../../types/play-event";
 import { dateKey, PERIOD_IDS, windowDays } from "../periods";
-import type { ArtistDetail, Buckets, DayCount, Provider, QueryArgs, Summary, TopGenre } from "../types";
+import type { ArtistDetail, Buckets, DayCount, Provider, QueryArgs, Summary } from "../types";
 import {
 	type Aggregate,
 	addRows,
@@ -24,6 +24,7 @@ import {
 	streakFrom,
 } from "./aggregate";
 import { canTellNew, comparable } from "./coverage";
+import { genreStats } from "./genre-stats";
 
 /**
  * Where the history comes from. The real source is IndexedDB; the demo
@@ -140,27 +141,6 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		return indexCache;
 	}
 
-	async function genreCounts(agg: Aggregate, rank: QueryArgs["rank"]): Promise<TopGenre[]> {
-		const records = await store.allArtistRecords();
-		const totals = new Map<string, { count: number; ms: number }>();
-		for (const a of agg.artists.values()) {
-			const genres = records.get(a.uri)?.genres ?? [];
-			for (const g of genres) {
-				const t = totals.get(g) ?? { count: 0, ms: 0 };
-				t.count += a.count;
-				t.ms += a.ms;
-				totals.set(g, t);
-			}
-		}
-		const measure = rank === "minutes" ? "ms" : "count";
-		const sum = [...totals.values()].reduce((s, t) => s + t[measure], 0) || 1;
-		return ranked(
-			[...totals].map(([name, t]) => ({ name, ...t })),
-			rank,
-			Number.MAX_SAFE_INTEGER,
-		).map((g, i) => ({ rank: i + 1, name: g.name, count: g.count, durationMs: g.ms, share: g[measure] / sum }));
-	}
-
 	return {
 		id,
 		// In the browser nothing is tracked; this source holds imported history.
@@ -183,7 +163,11 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				);
 				if (newArtists !== undefined && first !== Number.POSITIVE_INFINITY && first >= a.window.start) newArtists++;
 			}
-			const genres = await genreCounts(agg, a.rank).catch(() => []);
+			const genres = await store.allArtistRecords().then(
+				(records) => genreStats(agg, records, a.rank),
+				() => undefined,
+			);
+			const topGenre = genres?.list[0];
 			const total = agg.plays + agg.skips;
 			return {
 				plays: agg.plays,
@@ -200,7 +184,12 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				streak: streakFrom(new Set(idx.daily.keys()), Date.now()),
 				streakToday: idx.daily.has(dateKey(Date.now())),
 				skipRate: total ? agg.skips / total : 0,
-				topGenre: genres[0] ? { name: genres[0].name, share: genres[0].share } : undefined,
+				topGenre: topGenre && {
+					name: topGenre.name,
+					share: topGenre.share,
+					playShare: (topGenre.count ?? 0) / (agg.plays || 1),
+					tagged: genres?.tagged,
+				},
 			};
 		},
 
@@ -249,7 +238,8 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		},
 
 		async topGenres(a) {
-			return (await genreCounts(await forWindow(a), a.rank)).slice(0, a.limit);
+			const [agg, records] = await Promise.all([forWindow(a), store.allArtistRecords()]);
+			return genreStats(agg, records, a.rank).list.slice(0, a.limit);
 		},
 
 		async recent({ limit }) {
