@@ -13,7 +13,8 @@ export default defineConfig({
 	forbidOnly: !!process.env.CI,
 	// A test that only passes the second time is a finding, not a pass.
 	retries: 0,
-	timeout: 60_000,
+	// The longest one opens every page and waits 3.5 s on each: about a minute.
+	timeout: 120_000,
 	reporter: process.env.CI ? [["list"], ["github"]] : "list",
 	use: {
 		locale: "en-US",
