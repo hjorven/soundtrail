@@ -143,3 +143,47 @@ test('phone: "More" keeps the focus inside and gives it back', async ({ open }) 
 	await settled(page);
 	await expect(page.locator("h1")).toBeFocused();
 });
+
+test("an error after Enter in the field is announced and the focus stays in it", async ({ open }) => {
+	const { page, go } = await open({ with: "nothing" });
+	const field = page.locator(".connect-form input:not([type=radio]):not([type=file])").first();
+	const announcer = page.locator("#announcer");
+	await field.focus();
+	await page.keyboard.press("Enter");
+	await expect(field).toBeFocused();
+	await expect(field).toHaveAttribute("aria-invalid", "true");
+	await expect(announcer).toHaveText("Error: Enter your ListenBrainz username.");
+
+	// With the key missing the focus moves on to its field, and only that error is said.
+	await page.locator("input[value=lastfm]").check();
+	await field.fill("someone");
+	await page.keyboard.press("Enter");
+	await expect(page.locator(".connect-form input[aria-invalid=true]")).toBeFocused();
+	await expect(announcer).toHaveText("Error: Enter your Last.fm API key.");
+
+	// The same field on another page.
+	await page.locator(".connect-demo button").click();
+	await go("compare");
+	const name = page.locator("#main form input").first();
+	await name.focus();
+	await page.keyboard.press("Enter");
+	await expect(name).toBeFocused();
+	await expect(announcer).toHaveText(/^Error: ./);
+});
+
+test('phone with large text: every name in "More" is whole', async ({ open }) => {
+	const { page } = await open({ size: { width: 320, height: 568 } });
+	// Stands in for the browser's own text size, which a test can't set in all three browsers.
+	await page.addStyleTag({ content: "html { font-size: 24px } body { font-size: 1rem }" });
+	await page.locator(".bottom-nav button").click();
+	const cut = await page.locator(".sheet-item").evaluateAll((items) =>
+		items
+			.filter((el) => {
+				const text = document.createRange();
+				text.selectNodeContents(el);
+				return text.getBoundingClientRect().right > el.getBoundingClientRect().right;
+			})
+			.map((el) => el.textContent),
+	);
+	expect(cut).toEqual([]);
+});

@@ -15,6 +15,10 @@
 	font-size: 0.8125rem;
 	font-weight: 700;
 }
+/* WebKit keeps a legend above the group, floated or not. Without a box of its own its text stands in the row. */
+.choice.is-segmented > .choice-legend {
+	display: contents;
+}
 .choice-options {
 	display: flex;
 	gap: 6px;
@@ -23,6 +27,7 @@
 .choice-opt {
 	position: relative;
 	flex: none;
+	max-width: 100%;
 	cursor: pointer;
 }
 /* The real radio sits under the face: it keeps focus, arrow keys and form semantics. */
@@ -42,7 +47,6 @@
 	border-radius: 999px;
 	background: var(--elev);
 	font-size: 0.875rem;
-	white-space: nowrap;
 }
 .choice-opt:hover .choice-face {
 	background: var(--hover);
