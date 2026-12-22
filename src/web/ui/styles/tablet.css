@@ -56,11 +56,7 @@ h1:focus {
 	.topbar {
 		padding: 12px var(--gutter);
 	}
-	.switch-wrap {
-		padding-right: 0;
-	}
-	.source-btn-label,
-	.topbar-share {
+	.source-btn-label {
 		display: inline-flex;
 	}
 	.footer {
@@ -79,19 +75,6 @@ h1:focus {
 	}
 	.rank-list .row .is-time {
 		display: none;
-	}
-}
-
-/* The source menu is a sheet on small screens; it has to sit above the tab bar.
-   The sheet lives inside the sticky top bar, whose own layer would otherwise
-   keep it under the tab bar whatever its z-index, so the bar is lifted while
-   a menu is open. */
-@media (max-width: 900px) {
-	.menu {
-		z-index: 40;
-	}
-	.topbar:has(.menu) {
-		z-index: 30;
 	}
 }
 

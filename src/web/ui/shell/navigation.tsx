@@ -1,11 +1,13 @@
 /** Navigation: the sidebar with its source list, and the phone tab bar with the "More" sheet. */
-import { useEffect, useRef } from "react";
+import { useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
 import { BRAND } from "../../brand";
 import { Lockup, SrOnly } from "../components/basics";
+import { upTo } from "../components/format";
 import { Icon } from "../components/icons";
 import { type Route, shareLink } from "../route";
+import { Sheet } from "../sheet";
 import { available, SOURCE_IDS, sourceDetail, sourceName } from "./active-source";
 import { navPage, PAGES, type Page } from "./routes";
 
@@ -14,7 +16,7 @@ import { navPage, PAGES, type Page } from "./routes";
  * navigation: radio buttons with a dot (Apple HIG lists: options get a
  * selection mark, navigation gets a highlight).
  */
-function SourceList({ count }: { count: number | null }) {
+function SourceList({ route, count, dataEnd }: { route: Route; count: number | null; dataEnd: number | null }) {
 	const { providerId, setProvider } = useApp();
 	const ids = SOURCE_IDS.filter((id) => available(id, count));
 	return (
@@ -22,7 +24,7 @@ function SourceList({ count }: { count: number | null }) {
 			<div className="library-head">
 				<h2 id="sources-title">{t("Sources")}</h2>
 				{/* Leads to the Sources page, so it's a "go to" chevron, not a "create here" plus. */}
-				<a className="text-link" href="#/sources">
+				<a className="text-link" href="#/sources" aria-current={route.page === "sources" ? "page" : undefined}>
 					{t("Manage")}
 					<SrOnly>{t(" sources")}</SrOnly>
 					<Icon name="chevron" size={16} />
@@ -39,6 +41,7 @@ function SourceList({ count }: { count: number | null }) {
 							<span className="radio-text">
 								<span className="radio-name">{sourceName(id)}</span>
 								<span className="radio-sub">{sourceDetail(id, count)}</span>
+								{id === "local" && dataEnd !== null && <span className="radio-sub">{upTo(dataEnd)}</span>}
 							</span>
 						</label>
 					))}
@@ -48,25 +51,61 @@ function SourceList({ count }: { count: number | null }) {
 	);
 }
 
-const NAV: Page[] = [
-	"",
-	"year",
-	"tracks",
-	"artists",
-	"albums",
-	"genres",
-	"times",
-	"history",
-	"compare",
-	"datatrail",
-	"settings",
+/**
+ * All pages in their groups, in the one order the sidebar and "More" share. They stay for every
+ * source (Apple: don't hide tabs when content is unavailable); a page the source can't fill
+ * explains why.
+ */
+const GROUPS: { title?: string; pages: Page[] }[] = [
+	{ pages: ["", "year"] },
+	{ title: t("Your music"), pages: ["tracks", "artists", "albums", "genres"] },
+	{ title: t("When and where"), pages: ["times", "history", "datatrail"] },
+	{ title: t("With others"), pages: ["compare", "share"] },
+	{ pages: ["sources", "settings"] },
 ];
 
-/**
- * All pages stay in the navigation for every source (Apple: don't hide tabs
- * when content is unavailable); a page the source can't fill explains why.
- */
-export function Sidebar({ route, count }: { route: Route; count: number | null }) {
+/** The pages with a place of their own in the tab bar; the rest is behind "More". */
+const TABS: Page[] = ["", "tracks", "artists"];
+
+function PageLink({ page, route, className }: { page: Page; route: Route; className: string }) {
+	const current = navPage(route.page, route.params) === page;
+	return (
+		<a
+			className={className}
+			data-page={page}
+			aria-current={current ? (route.page === page ? "page" : "true") : undefined}
+			href={page === "share" ? shareLink(route.page, route.params) : `#/${page}`}
+		>
+			<Icon name={PAGES[page].icon} filled={current} />
+			<span>{PAGES[page].label}</span>
+		</a>
+	);
+}
+
+function PageGroups({ route, className, without = [] }: { route: Route; className: string; without?: Page[] }) {
+	return (
+		<>
+			{GROUPS.map(({ title, pages }) => (
+				// biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls, these are links
+				<div key={pages[0]} className="nav-group" role="group" aria-label={title}>
+					{/* Hidden where there is no height for it; the group keeps its name. */}
+					{title && (
+						<p className="nav-title" aria-hidden="true">
+							{title}
+						</p>
+					)}
+					{pages
+						.filter((p) => !without.includes(p))
+						.map((p) => (
+							<PageLink key={p} page={p} route={route} className={className} />
+						))}
+				</div>
+			))}
+		</>
+	);
+}
+
+export function Sidebar({ route, count, dataEnd }: { route: Route; count: number | null; dataEnd: number | null }) {
 	return (
 		<aside className="sidebar">
 			<nav className="panel nav" aria-label={t("Pages")}>
@@ -74,23 +113,10 @@ export function Sidebar({ route, count }: { route: Route; count: number | null }
 					<Lockup />
 					<SrOnly>{t("{brand} home", { brand: BRAND.name })}</SrOnly>
 				</a>
-				{NAV.map((p) => {
-					const current = navPage(route.page) === p;
-					return (
-						<a
-							key={p}
-							className="nav-item"
-							aria-current={current ? (route.page === p ? "page" : "true") : undefined}
-							href={`#/${p}`}
-						>
-							<Icon name={PAGES[p].icon} filled={current} />
-							<span>{PAGES[p].label}</span>
-						</a>
-					);
-				})}
+				<PageGroups route={route} className="nav-item" />
 			</nav>
 			<div className="panel grow">
-				<SourceList count={count} />
+				<SourceList route={route} count={count} dataEnd={dataEnd} />
 			</div>
 		</aside>
 	);
@@ -98,67 +124,26 @@ export function Sidebar({ route, count }: { route: Route; count: number | null }
 
 /**
  * Four destinations in a thumb-width bar (Material 3: three to five); the
- * rest sit behind "More". "More" opens a modal sheet from the bottom edge it
- * belongs to: a native <dialog>, so Escape closes it, focus stays inside
- * and returns to "More" afterwards. The label stays "More"; the filled icon
- * on a Mint pill says one of its pages is open.
+ * rest sit behind "More". The label stays "More"; the filled icon on a Mint
+ * pill says one of its pages is open.
  */
 export function BottomNav({ route }: { route: Route }) {
-	const dialog = useRef<HTMLDialogElement>(null);
-	const main: Page[] = ["", "tracks", "artists"];
-	const rest: Page[] = [
-		"year",
-		"compare",
-		"albums",
-		"genres",
-		"times",
-		"history",
-		"datatrail",
-		"share",
-		"sources",
-		"settings",
-	];
-	const inRest = rest.includes(route.page);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: close the sheet after navigating
-	useEffect(() => dialog.current?.close(), [route.page]);
+	const [open, setOpen] = useState(false);
+	const more = useRef<HTMLButtonElement>(null);
+	const inMore = !TABS.includes(navPage(route.page, route.params));
 	return (
 		<>
-			<dialog
-				ref={dialog}
-				className="sheet"
-				aria-labelledby="more-title"
-				// A click on the backdrop lands on the dialog element itself.
-				onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-			>
-				<div className="sheet-head">
-					<h2 id="more-title">{t("More pages")}</h2>
-					<button type="button" className="icon-btn" aria-label={t("Close")} onClick={() => dialog.current?.close()}>
-						<Icon name="close" size={20} />
-					</button>
-				</div>
-				<nav aria-label={t("More pages")}>
-					{rest.map((p) => {
-						const current = navPage(route.page) === p;
-						return (
-							<a
-								key={p}
-								className="sheet-item"
-								aria-current={current ? (route.page === p ? "page" : "true") : undefined}
-								href={p === "share" ? shareLink(route.page) : `#/${p}`}
-								// The open page (or one whose link only differs in ?period=) doesn't change
-								// route.page, so the effect below wouldn't close the sheet.
-								onClick={() => dialog.current?.close()}
-							>
-								<Icon name={PAGES[p].icon} filled={current} />
-								{PAGES[p].label}
-							</a>
-						);
-					})}
-				</nav>
-			</dialog>
+			{open && (
+				<Sheet title={t("More pages")} button={more} onClose={() => setOpen(false)}>
+					{/* A link closes the sheet on its way to the page (route.ts). */}
+					<nav className="sheet-pages" aria-label={t("More pages")}>
+						<PageGroups route={route} className="sheet-item" without={TABS} />
+					</nav>
+				</Sheet>
+			)}
 			<nav className="bottom-nav" aria-label={t("Pages")}>
-				{main.map((p) => {
-					const current = navPage(route.page) === p;
+				{TABS.map((p) => {
+					const current = navPage(route.page, route.params) === p;
 					return (
 						<a key={p} aria-current={current ? (route.page === p ? "page" : "true") : undefined} href={`#/${p}`}>
 							<span className="nav-pill">
@@ -169,16 +154,18 @@ export function BottomNav({ route }: { route: Route }) {
 					);
 				})}
 				<button
+					ref={more}
 					type="button"
 					aria-haspopup="dialog"
-					data-active={inRest || undefined}
-					onClick={() => dialog.current?.showModal()}
+					aria-expanded={open}
+					data-active={inMore || undefined}
+					onClick={() => setOpen(true)}
 				>
 					<span className="nav-pill">
-						<Icon name="more" filled={inRest} />
+						<Icon name="more" filled={inMore} />
 					</span>
 					<span>{t("More")}</span>
-					{inRest && <SrOnly>{t(", {page} is open", { page: PAGES[route.page].label })}</SrOnly>}
+					{inMore && <SrOnly>{t(", {page} is open", { page: PAGES[navPage(route.page, route.params)].label })}</SrOnly>}
 				</button>
 			</nav>
 		</>

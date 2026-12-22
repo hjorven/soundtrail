@@ -105,6 +105,7 @@ export const DE: Record<string, string> = {
 	You: "Du",
 	"your friend": "der anderen Person",
 	"The other person": "Die andere Person",
+	"With others": "Mit anderen",
 	"With a friend, or with yourself": "Mit jemand anderem oder mit dir selbst",
 	"See how close your listening is to a friend's, or to your own from another time.":
 		"Sieh, wie nah deine Musik der von jemand anderem ist, oder deiner eigenen aus einer anderen Zeit.",
@@ -774,6 +775,7 @@ export const DE: Record<string, string> = {
 	"What it holds": "Was darin steht",
 	"What it sounded like": "So hat es geklungen",
 	"When a song is right, it stays.": "Wenn ein Song passt, bleibt er.",
+	"When and where": "Wann und wo",
 	"When offline mode was used": "Wann der Offline-Modus genutzt wurde",
 	"When the play stopped": "Wann der Play endete",
 	"Where are your plays?": "Wo sind deine Plays?",
@@ -827,6 +829,7 @@ export const DE: Record<string, string> = {
 	"Your data": "Deine Daten",
 	"Your entries only name the system, not the model.": "Deine Einträge nennen nur das System, nicht das Modell.",
 	"Your hours": "Deine Stunden",
+	"Your music": "Deine Musik",
 	"Your music comes out after work.": "Deine Musik kommt nach Feierabend.",
 	"Your music starts before most people's coffee.": "Deine Musik läuft, bevor die meisten ihren ersten Kaffee haben.",
 	"Your name (optional)": "Dein Name (optional)",
