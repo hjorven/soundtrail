@@ -335,7 +335,9 @@ export function OptionsCard({
 							systemReduced
 								? t("Off, because your system asks for reduced motion.")
 								: lite && motion
-									? t("On, in a lighter version because this device is busy: no physics, no page crossfade.")
+									? t(
+											"On, in a lighter version because this device is busy: no physics, no movement when you change page.",
+										)
 									: `${t("Charts and numbers move in once. Off shows everything right away.")}${
 											vibrates ? ` ${t("With it on, this phone vibrates briefly when you change page.")}` : ""
 										}`

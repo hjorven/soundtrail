@@ -4,46 +4,74 @@ How the web app is put together, what each source can and can't do, and how it g
 
 ## From source to page
 
-1. [`src/web/main.tsx`](../src/web/main.tsx) imports [`shim.ts`](../src/web/shim.ts) first. The shared code was written for Spicetify and reads a global `Spicetify` object. The shim provides React, a toast, the clipboard and links that open the Spotify web player. Everything Spotify-internal (player, Liked Songs, playlists) stays undefined, and the code already treats that as "not available on this client".
+1. [`src/web/main.tsx`](../src/web/main.tsx) imports [`shim.ts`](../src/web/shim.ts) first, loads the German texts when the app speaks German, and only then [`start.tsx`](../src/web/start.tsx), because every text is picked when its module loads. Nothing `main.tsx` imports directly may call `t()`. The shared code was written for Spicetify and reads a global `Spicetify` object. The shim provides React, a toast, the clipboard and links that open the Spotify web player. Everything Spotify-internal (player, Liked Songs, playlists) stays undefined, and the code already treats that as "not available on this client".
 2. The UI in [`src/web/ui/`](../src/web/ui/) asks the active provider one small question per widget through hooks in [`data.ts`](../src/web/ui/data.ts). Results go through the query cache from `src/app/query/`. Switching periods keeps the old numbers on screen, marked as updating, until the new ones arrive.
 3. The provider ([`src/shared/providers/`](../src/shared/providers/)) turns that question into API calls, or into a query on imported plays for the local source.
 
-The contract is [`types.ts`](../src/shared/providers/types.ts): `summary`, `topTracks`, `topArtists`, `topAlbums`, `topGenres`, `recent`, `hourly`, `weekday`, `daily` and `playCount`. A provider that can't answer one leaves the method out. `supports(provider, name)` tells the UI to show something else instead.
+The contract is [`types.ts`](../src/shared/providers/types.ts): `summary`, `topTracks`, `topArtists`, `topAlbums`, `topGenres`, `recent`, `hourly`, `weekday`, `daily`, `monthly`, `playCount`, and for sources that keep or count every play `artistDetail`, `trackDetail`, `albumDetail`, `memories`, `yearNews`, `habits`, `playDots` and `timeline`. A provider that can't answer one leaves the method out. `supports(provider, name)` tells the UI to show something else instead.
+
+Rules that keep the parts apart:
+
+- **Pages** are files of their own. A new one goes into `LOAD` in [`shell/pages.tsx`](../src/web/ui/shell/pages.tsx) and is never imported by the start code, or every visit downloads it.
+- **Address and history** change only through [`route.ts`](../src/web/ui/route.ts) (`navigate`, `setParams`), never through `location.hash` or `history.replaceState`. A free period is written `period=2024-03-01..2024-05-31`, first and last day included.
+- **Plays** are written only through [`play-events.ts`](../src/shared/storage/play-events.ts), so the compact copy (see Storage) knows it is out of date.
+- **Menus** are [`sheet.tsx`](../src/web/ui/sheet.tsx) (`PickMenu`, `Sheet`): a sheet from the bottom on phones, a menu at its button elsewhere.
+- **Charts** read through `useReadout()` ([`readout.tsx`](../src/web/ui/components/readout.tsx)): one tab stop, arrow keys, the value above the mark. The peak comes from `soleWinner()` ([`winner.ts`](../src/web/ui/winner.ts)), which names none on a tie or under 5 plays.
+- **Focus and announcements:** `focusHeading()` and `announce()` in [`a11y.ts`](../src/web/ui/a11y.ts).
+- **Placeholders** ([`shapes.tsx`](../src/web/ui/components/shapes.tsx)) use the classes of the real thing, so nothing jumps when it arrives.
+- **Share cards:** no text under 31 px on the 1080 px square (36 px in the lineup). What doesn't fit is left out instead of getting smaller.
+
+Layout: phones up to 600 px have a tab bar at the bottom. From 601 to 1199 px the pages are a rail on the left (88 px), from 1200 px a sidebar with the source list. Up to 1199 px wide and 500 px high (a phone held sideways, from 561 px wide) the tab bar is a column on the left. The content is at most 1,400 px wide and grows to 1,840 px on windows wider than 1,945 px (`--stage`).
 
 ## Sources
 
 | | ListenBrainz | stats.fm | Last.fm | Spotify export |
 | --- | --- | --- | --- | --- |
 | Needs | Username | Public profile | Username and API key | The zip from Spotify |
-| Periods | 7 (no "Last 6 months") | 8 | 8 | 8 |
+| Periods | 7 (no "Last 6 months") | 8 | 8 and any days | 8 and any days |
 | Listening time | No | Yes | No | Yes |
 | Rank by minutes | No | stats.fm Plus only | No | Yes |
 | Play counts per item | Yes | stats.fm Plus only | Yes | Yes |
-| Genres | No | Yes | No | Looked up on request through stats.fm's public search (only artist names are sent) |
+| Genres | No | Yes | No | Looked up through stats.fm's public search when allowed (only artist names are sent) |
 | Covers and artist photos | Covers yes, photos looked up | Yes | Looked up (Last.fm only sends a placeholder) | Looked up |
 | Code | `listenbrainz/` | `statsfm/` | `lastfm/` | `local/`, `src/shared/io/` |
 
-**Covers** ([`art.ts`](../src/shared/enrichment/art.ts), [`with-art.ts`](../src/shared/enrichment/with-art.ts)). The web build fills in pictures a source didn't bring, only for the first 50 items of a list on screen, straight from the browser: covers of songs and albums with a Spotify track id through Spotify's oEmbed endpoint, otherwise a MusicBrainz search by name and the Cover Art Archive. Artist photos come from stats.fm's search by exact name when stats.fm is allowed, otherwise from MusicBrainz and the image Wikidata lists (Wikimedia Commons). MusicBrainz gets at most one request a second. Results and misses are kept in the IndexedDB database `soundtrail-art`, misses are asked again after 30 days, and the reset deletes it. The setting "Load covers and artist photos" (on by default) turns all of it off. An item with no match keeps its initial.
+The sample data (`demo/`) answers everything the Spotify export does.
+
+**Covers** ([`art.ts`](../src/shared/enrichment/art.ts), [`with-art.ts`](../src/shared/enrichment/with-art.ts)). The web build fills in pictures a source didn't bring, only for the first 50 items of a list on screen, straight from the browser: covers of songs and albums with a Spotify track id through Spotify's oEmbed endpoint; without an id, or when Spotify no longer has the song, a MusicBrainz search by name and the Cover Art Archive. Artist photos come from stats.fm's search by exact name when stats.fm is allowed, otherwise from MusicBrainz and the image Wikidata lists (Wikimedia Commons), whose author and licence are shown on the artist page. When several artists share a name, up to five album names help to pick the right one. MusicBrainz gets at most one request a second. Results and misses are kept in the IndexedDB database `soundtrail-art`, misses are asked again after 30 days, and the reset deletes it. The setting "Load covers and artist photos" (on by default) turns all of it off, and a running search stops at once. Pictures already found stay visible and load from their servers. An item with no match keeps its initial.
+
+**Genres** ([`artists.ts`](../src/shared/enrichment/artists.ts)). For a Spotify export stats.fm's search is asked for every artist, most played first, six at a time with a pause in between. The lookup shows its progress, can be stopped and goes on where it was. A genre's share is its part of all plays, and an artist can have several genres, so the shares can add up to more than 100%.
+
+**Songs** are counted by title and artist in an export and the sample data, not by Spotify id: single and album version are one row, live versions and remixes stay their own.
 
 Notes per source:
 
-- **ListenBrainz** ([`client.ts`](../src/shared/providers/listenbrainz/client.ts), [`listenbrainz-provider.ts`](../src/shared/providers/listenbrainz/listenbrainz-provider.ts)). Public reads need no token. The API allows about 30 requests per 10 seconds. The client runs at most 4 at a time and pauses when the `X-RateLimit-Remaining` header gets low. Stats endpoints answer 204 until a user's stats are computed. Precomputed ranges (`this_week`, `this_month`, `month`, `this_year`, `all_time`) are used only when their start date matches the chosen period. Otherwise plays are counted from listens, 1,000 per page, at most 10 pages, and the result is marked partial past that. Stats days are UTC days and periods are local, so a play near midnight can land on the neighbouring day.
+- **ListenBrainz** ([`client.ts`](../src/shared/providers/listenbrainz/client.ts), [`listenbrainz-provider.ts`](../src/shared/providers/listenbrainz/listenbrainz-provider.ts)). Public reads need no token. The API allows about 30 requests per 10 seconds. The client runs at most 4 at a time and pauses when the `X-RateLimit-Remaining` header gets low. Stats endpoints answer 204 until a user's stats are computed. Precomputed ranges (`this_week`, `this_month`, `month`, `this_year`, `all_time`) are used only when their start date matches the chosen period. Otherwise plays are counted from listens, 1,000 per page, at most 10 pages. Past that, charts say from which day they count, and the totals and top lists wait for ListenBrainz's own numbers instead of showing a part as the whole. Stats days are UTC days and periods are local, so a play near midnight can land on the neighbouring day.
 - **stats.fm** ([`statsfm/client.ts`](../src/shared/providers/statsfm/client.ts)). Only public profile data, no login. Every period is sent as an explicit `after`/`before` window. Connecting fails with a clear message if the profile hides its stats.
-- **Last.fm** ([`lastfm/client.ts`](../src/shared/providers/lastfm/client.ts)). Last.fm reports rate limits as HTTP 200 with error 29. `bodyError` in [`http.ts`](../src/shared/net/http.ts) turns that into a failure so the circuit breaker notices. At most 4 calls run at once. Hour, weekday and calendar data come from paging through scrobbles, 200 per page, at most 15 pages. Since 1 December 2026 Last.fm only accepts API keys whose owner has Last.fm Pro, and the connect screen says so when a key is rejected.
-- **Spotify export** ([`formats.ts`](../src/shared/io/formats.ts), [`zip.ts`](../src/shared/io/zip.ts), [`import.ts`](../src/shared/io/import.ts)). Reads `Streaming_History_Audio_*.json` (and older `endsong_*.json`) from the zip with the browser's `DecompressionStream`, no zip library. Limits: 300 MB per file, 200 entries, 200 MB per unpacked entry, 2 GB unpacked in total. The same import also takes one of those JSON files on its own, CSV play history from Listening Stats and JSON backups. A play counts as a duplicate when the same track already has a play starting within 90 seconds. Imported files have no covers and no artist ids, so pictures are looked up (see Covers below). The same files hold more than the play: the device, the country, the IP address, why a play started and ended, shuffle, offline and private session. The web build counts these into the data trail while it imports ([`data-trail.ts`](../src/shared/io/data-trail.ts)). For that it also reads `Streaming_History_Video_*.json`, which add no plays. What is kept of it is listed under Storage.
+- **Last.fm** ([`lastfm/client.ts`](../src/shared/providers/lastfm/client.ts)). Last.fm reports rate limits as HTTP 200 with error 29. `bodyError` in [`http.ts`](../src/shared/net/http.ts) turns that into a failure so the circuit breaker notices. At most 4 calls run at once. Hour, weekday and calendar data come from paging through scrobbles, 200 per page, at most 15 pages (3,000 plays); a chart that stops there says so. Totals per month are one small request each and always complete. Since 1 December 2026 Last.fm only accepts API keys whose owner has Last.fm Pro, and the connect screen says so when a key is rejected.
+- **Spotify export** ([`formats.ts`](../src/shared/io/formats.ts), [`zip.ts`](../src/shared/io/zip.ts), [`import.ts`](../src/shared/io/import.ts)). Reads `Streaming_History_Audio_*.json` (and older `endsong_*.json`) from the zip with the browser's `DecompressionStream`, no zip library. Limits: 300 MB per file, 200 entries, 200 MB per unpacked entry, 2 GB unpacked in total. The same import also takes one of those JSON files on its own, CSV files from Soundtrail and Listening Stats, and JSON backups. A file that can't be read is reported and skipped, the others are still imported. A play counts as a duplicate when the same track already has a play starting within 90 seconds. Imported files have no covers and no artist ids, so pictures are looked up (see Covers above). The same files hold more than the play: the device, the country, the IP address, why a play started and ended, shuffle, offline and private session. The web build adds these to the data trail while it imports ([`data-trail.ts`](../src/shared/io/data-trail.ts)). For that it also reads `Streaming_History_Video_*.json`, which add no plays. What is kept of it is listed under Storage.
 
-All HTTP goes through `getJson` in [`http.ts`](../src/shared/net/http.ts) (ListenBrainz has its own fetch for the 204 case). It adds a 15-second timeout, typed errors (`offline`, `rate-limited`, `auth` and so on) and a circuit breaker per host: after 3 failures in a row the host is left alone for a minute.
+All HTTP goes through `getJson` in [`http.ts`](../src/shared/net/http.ts) (ListenBrainz has its own fetch for the 204 case). It adds a 15-second timeout, typed errors (`offline`, `rate-limited`, `auth` and so on) and a circuit breaker per host: after 3 failures in a row the host is left alone for a minute, or as long as its `Retry-After` header says. "Try again" and coming back online lift the pause.
 
 ## Storage
 
 Everything stays in the browser:
 
-- Connections and settings: `localStorage`, keys starting with `listening-stats:`.
+- Connections and settings: `localStorage`, keys starting with `listening-stats:` (from the shared code) and `soundtrail:` (motion, sound and other choices of the web app). `sessionStorage` holds small things for one tab, such as the place on a page you come back to.
 - A copy of the stats.fm and Last.fm connection (including the Last.fm API key) and the active source: IndexedDB database `listening-stats-credentials` ([`credential-mirror.ts`](../src/shared/storage/credential-mirror.ts)). Listening Stats added it because some Spotify updates cleared `localStorage`; it is restored from there at startup.
-- Imported plays: IndexedDB database `listening-stats-v3`.
-- The data trail (web build only): one record of totals, about 13 KB, under the key `data-trail` in the `meta` store of `listening-stats-v3` ([`storage/data-trail.ts`](../src/shared/storage/data-trail.ts)). It holds counts per device, country, network and reason, the stays away from the home country, and up to 12 sample entries. IP addresses are cut before saving (IPv4 to the first two numbers, IPv6 to the first two groups); whole addresses are only counted while the file is read. Nothing is looked up, so an address never becomes a place or a provider. There is no log per play, and the username and user agent of older exports are not copied. Plays from private sessions are never sample entries; their five most played titles are kept and shown only on request. The record is in no backup file, "Delete Spotify export" and "Reset" remove it, and an export imported before the page existed has no trail until it is imported once more.
-- Removing a source in the app deletes its saved connection in both places.
-- The Settings page exports a JSON backup (plays and settings) or the plays as CSV; the Sources page imports both again.
+- Imported plays and the genres looked up for them: IndexedDB database `listening-stats`. Plays from private sessions carry `incognito: true`. The first start puts a one-time copy of the plays that were there into `listening-stats-backup`; the web app never reads it.
+- A compact copy of all plays, so a visit doesn't read every row again: key `fast-history` in the `meta` store of `listening-stats-v3` ([`fast-history.ts`](../src/shared/storage/fast-history.ts)). It is only valid for the exact state of the rows it was made from. Exports and backups read the rows, never this copy.
+- Results of online sources, at most 150, in the `cache` store of `listening-stats-v3`, so the last state can be read offline ([`cache.ts`](../src/app/query/cache.ts)). Results from a Spotify export aren't copied.
+- Pictures found, as addresses: IndexedDB database `soundtrail-art`.
+- The data trail (web build only): three keys in the `meta` store of `listening-stats-v3` ([`storage/data-trail.ts`](../src/shared/storage/data-trail.ts)). `data-trail-entries` keeps every entry of the export in short form, podcasts and private sessions included, so files imported one after another add up and none counts twice. `data-trail` holds the totals counted from them. `data-trail-key` is a random HMAC key that can't be read out. IP addresses are cut before saving (IPv4 to the first two numbers, IPv6 to the first two groups); a code made with that key only says whether the same address comes up again. Nothing is looked up, so an address never becomes a place or a provider. The username and user agent of older exports are not copied. Titles from private sessions are shown only on request.
+- The service worker keeps the app's own files (see Build and deploy).
+
+What removes it:
+
+- "Disconnect" deletes a saved connection in both places, everything kept from that source, and the pictures found so far (they are looked up again when a page needs them).
+- "Delete Spotify export" removes the plays with their copies, the data trail, the genres and the pictures that were looked up. "Reset" removes everything above except the app's own files.
+- The Settings page exports a JSON backup or the plays as CSV; the Sources page imports both again. The backup holds plays, settings and the data trail's entries (field `trail`: cut addresses and their codes, never the key). On import it never switches on a lookup or the language by itself; it asks.
+- After an import the app asks the browser to keep its storage (`navigator.storage.persist`).
 
 The `listening-stats` names come from the original project and were kept so backups stay compatible.
 
@@ -53,32 +81,45 @@ One set of rules for everything that moves, so new pieces feel like the old ones
 
 **What may move**
 
-- Data, not chrome. Charts, numbers, the calendar and the share card may move. Controls change colour (120 ms); the one exception is the knob of a switch, which slides (0.15 s).
-- Once, or as an answer. A piece plays when it first comes into view (`Enter`, through an `IntersectionObserver`) or when you do something (hover, drag, import, change slide). Nothing loops, except loading signs while something actually loads (the "Updating" dots, the load bar and an import's progress bar).
-- One showpiece per page: the ink on Genres, the orbit on Artists, the trail on the connect screen, the story in Your year, the single play on Data trail. Everything else is a short entrance.
-- Up and in. Entrances rise or grow from their base and ease out, most with a small overshoot (for example `cubic-bezier(0.3, 1.4, 0.5, 1)`); lines that draw use `cubic-bezier(0.4, 0, 0.2, 1)`. New rows in a re-sorted list slide in from the left (`useFlip`). No blur, no gradients, no shadows.
-- Mint marks the one thing that matters in the moment (the peak bar, the ring on the latest value). Motion never adds a second Mint mark.
+- Data, not chrome. Charts, numbers, the calendar and the share card may move. Controls change colour (120 ms). Exceptions: the knob of a switch slides (0.15 s), and the sheet from the bottom of a phone comes up in 0.25 s and follows the finger when dragged down. Menus at a button open without moving.
+- Once, or as an answer. A piece plays when 40 px of it come into view (`Enter`, through an `IntersectionObserver`) or when you do something (hover, drag, import, change slide or period). It plays once per visit: coming back to a page shows the finished picture until the data changes. Nothing loops, except loading signs while something actually loads (the "Updating" dots, the load bar and an import's progress bar).
+- One showpiece per page: the trail on the connect screen, every play a dot on Home, the story in Your year, the orbit on Artists, "Your trail together" on an artist's page, the ink on Genres, the dial on Listening times, the trail on History, the two rings on Compare, the single play on Data trail, the card itself on Share. Tracks, Albums, the pages of a song or an album, Sources and Settings have none. Everything else is a short entrance.
+- Up and in. Entrances rise or grow from their base and ease out. New motion takes one of the four curves and three times in [`numbers-roll.css`](../src/web/ui/styles/numbers-roll.css): `--ease-glide` (moves to a new place), `--ease-grow` (bars), `--ease-pop` (dots, small overshoot), `--ease-draw` (lines); `--time-short` 0.36 s, `--time-mid` 0.55 s, `--time-long` 0.75 s. In a re-sorted list rows glide to their new place, new ones fade in from the left (`useFlip`). No blur, no gradients, no shadows.
+- Mint marks the one thing that matters in the moment (the peak bar, the ring on the latest value). Motion never adds a second Mint mark. The ring you read a chart with is Paper; in a ranking only the biggest climb is Mint.
+- No View Transitions: the browser drops every click and scroll until they are over. The page change animates the new page itself ([`page-change.ts`](../src/web/ui/shell/page-change.ts)). A link with `data-fly` takes its picture along into the page and back.
 
 **Timing**
 
 | Piece | Duration | Stagger |
 | --- | --- | --- |
-| Bars, rows | 0.6 to 0.75 s | 22 to 45 ms per item |
-| Lines that draw (year trail, week trail) | 0.8 to 1.6 s | with or right after the dots |
+| Bars, rows appearing | 0.55 to 0.75 s | 22 to 45 ms per item |
+| Bars, list bars and lines going to new values | 0.36 to 0.55 s | none |
+| Page change | 0.26 s, the picture 0.3 s | none |
+| Lines that draw (week, history, artist) | 0.8 to 1.2 s | with or right after the dots |
+| Year trail | 1.45 s walk, then 0.5 s to the biggest month | month by month |
+| Hour dial | 1.7 s once round, lands on the strongest hour | 46 ms |
+| Home's dots | 1 s to appear, 0.65 s to a new order | spread over 0.22 s and 0.45 s |
 | Dots and rings popping in | 0.26 to 0.5 s | 30 to 120 ms |
-| Numbers rolling up (`Roll`) | 0.7 s | per digit |
-| Receipt printing | 140 ms per line, at most 2.2 s | line by line |
+| Numbers rolling up (`Roll`) | 0.75 s | per digit |
+| Orbit going to new places | 0.6 s; a thrown spin ends within 2 s | none |
+| Compare's rings | 0.75 s to a new distance, 1.1 s at first | none |
+| Slides in Your year | 0.3 s out, 0.45 s in | none |
+| Data trail map: another view, a journey | 0.65 s, about 1.3 s | dot by dot |
 | Data trail entry printing | 120 ms per line, about 2.1 s | line by line |
-| Share video | 5 s in total | content from 0.65 s to about 3.6 s, then the finished card holds |
+| Receipt printing | 140 ms per line, at most 2.2 s | line by line |
+| Lineup arriving (preview) | 1.8 s | line by line, headliner last |
+| Loading: one dot per page fetched | 0.25 s | none |
+| Placeholders taking their colours | 0.24 s | 30 ms, at most 24 |
+| Share video | 5 s in total | lists count down, number one from 2.6 s; other cards from 0.65 s to 3.05 s, then the finished card holds |
 
-Keep a whole entrance at about 2 seconds or less (the year trail's ring, the longest, lands at 2.3 s). `Enter`'s `hold` must be longer than the last delay plus its duration, or the end of the entrance is cut.
+Keep a whole entrance at about 2 seconds or less (the year trail is done at 2.2 s). `Enter`'s `hold` must be longer than the last delay plus its duration, or the end of the entrance is cut.
 
 **Switches and gates**
 
-- The Animations switch in Settings and the system's reduced-motion setting turn the motion off. Every piece then shows its end state at once. (Two small things follow only the system setting: colour transitions on controls and the trail on the connect screen, which shows before Options exist.) In CSS, gate with `@media (prefers-reduced-motion: no-preference)` plus either `:root[data-motion="on"]` or the `.fx-wait`, `.fx-in`, `.fx-done` classes that `Enter` only sets while motion is on. In code, use `useMotion()`.
-- Haptics (`haptic()`) belong to the same switch: a single 8 ms tick on page and slide changes, touch screens only.
-- Sound is its own switch and off by default (`sound.ts`). It only answers a hover.
-- Weak devices get a lighter version (`isLite()`, `useLite()`): two cores or fewer, 2 GB of memory or less, Data Saver, or most of 90 frames slower than 40 ms, sampled once 4 s after start (stalls over 250 ms don't count). Short entrances stay. Physics (ink and orbit snap instead of spring, and the ink is computed at half resolution), big staggered grids (`Enter heavy`, the calendar) and the page crossfade are skipped. Options says so under Animations.
+- The Animations switch in Settings and the system's reduced-motion setting turn the motion off. Every piece then shows its end state at once. (Three things follow only the system setting, not the switch: the colour change on controls, the knob of a switch, and the logo that draws itself in `index.html` while the app loads. The logo is pure HTML and CSS, and no script has read the switch by then.) In CSS, gate with `@media (prefers-reduced-motion: no-preference)` plus either `:root[data-motion="on"]` or the `.fx-wait`, `.fx-in`, `.fx-done` classes that `Enter` only sets while motion is on. In code, use `useMotion()`.
+- Haptics (`haptic()`) belong to the same switch: a single 8 ms tick on page and slide changes and on the highest bar while a finger reads a chart, touch screens only.
+- Sound is its own switch and off by default (`sound.ts`). It only answers reading a chart (mouse, finger or arrow keys) and pointing at or picking a country, never plays by itself, and goes to sleep after 3 s.
+- Weak devices get a lighter version (`isLite()`, `useLite()`): two cores or fewer, 2 GB of memory or less, Data Saver, or most of 90 frames slower than 40 ms, sampled once 4 s after start (stalls over 250 ms don't count). Short entrances stay. Physics (ink and orbit snap instead of spring, and the ink is computed at half resolution), big staggered grids (`Enter heavy`, the calendar), the page's own entrance, the camera ride on the map and the entrance of Home's dots are skipped. Options says so under Animations.
 
 **Checklist for a new animation**
 
@@ -94,22 +135,28 @@ Keep a whole entrance at about 2 seconds or less (the year trail's ring, the lon
 | --- | --- |
 | `pnpm build:web` | Production build of the web app in `dist-web/` |
 | `pnpm dev:web` | Same, unminified |
-| `pnpm lint` | Biome on `src/` |
+| `pnpm lint` | Biome on `src/` and `test/` |
 | `pnpm typecheck` | `tsc --noEmit` |
-| `pnpm check:i18n` | Every `t()`/`tn()` text has a German line in `src/shared/i18n/de.ts`, and no German line is unused |
-| `pnpm check` | Lint, type check, `check:i18n` and `pnpm build` in one go; run it before a pull request |
+| `pnpm check:i18n` | Every `t()`/`tn()` text has a German line in `src/shared/i18n/de.ts`, and no German line is unused. It also refuses a normal space between a number and "%" or "Plays", words the app says differently (the list is in the script), and a number written right beside `t("plays")` |
+| `pnpm test` | Core tests in `test/`, in four time zones and both languages. One combination: `TEST_TZ=UTC TEST_LANG=de pnpm test` |
+| `pnpm check:size` | After `pnpm build:web`: what a first visit downloads, at most 185 kB of script and 24 kB of styles (gzip) |
+| `pnpm check` | Lint, type check, `check:i18n`, `pnpm test` and `pnpm build` in one go; run it before a pull request |
 | `pnpm build` | The Listening Stats Spicetify app in `dist/` (checked by CI, not deployed) |
 
-`build.mjs --web` bundles `src/web/main.tsx` to `assets/app-[hash].js` and `assets/app-[hash].css` (the font also goes to `assets/` with a hashed name), writes those names into `index.html` and the service worker's precache list, copies [`src/web/_headers`](../src/web/_headers), and writes `.nojekyll` for GitHub Pages. A new release has new file names, so no cache can mix old and new files; only `index.html` is revalidated on every visit.
+Node's version stands in `.node-version`, pnpm's in `package.json` (`packageManager`); CI and Cloudflare read both from there.
+
+`build.mjs --web` bundles `src/web/main.tsx` to `assets/app-[hash].js` and `assets/app-[hash].css`, and every `import()` (the pages, the German texts, the video encoder) to `assets/part-*.js`. The fonts also go to `assets/`. It writes those names into `index.html` and the service worker's precache list, copies [`src/web/_headers`](../src/web/_headers), and writes `.nojekyll` for GitHub Pages. A new release has new file names, so no cache can mix old and new files; only `index.html` is revalidated on every visit. The video encoder ([`mp4.ts`](../src/web/ui/mp4.ts), with [Mediabunny](https://github.com/Vanilagy/mediabunny), MPL-2.0) is loaded with the first video and is not in the precache list.
+
+The service worker ([`sw.js`](../src/web/public/sw.js)) stores a release as a whole and keeps the one before. It asks the network for the page first and takes the stored one after 3 seconds or on a server error. A new release is used from the next page change on ([`update.tsx`](../src/web/ui/shell/update.tsx)), but not while an import runs (`holdUpdate()`).
 
 The version shown in the app and used for release tags is `BRAND.version` in [`src/web/brand.ts`](../src/web/brand.ts) (`0.1.0-beta.1`). `package.json` still says `3.2`, the Listening Stats version, which is why the build prints "Built web v3.2"; that number is also written into exported backups, so it was left alone.
 
-There are no automated tests yet. CI ([`ci.yml`](../.github/workflows/ci.yml)) runs lint, type check, `check:i18n`, the Spicetify build and the web build, and checks that the built files exist.
+CI ([`ci.yml`](../.github/workflows/ci.yml)) runs lint, type check, `check:i18n`, the core tests, the Spicetify build, the web build and `check:size`. Some tests compare with numbers counted by a second program: after changing the test data run `python3 test/expected.py > test/expected.json` (the same for `expected-artist`, `expected-detail` and `expected-genres`), then `npx biome check --write test`.
 
 Two places serve the app:
 
-- **soundtrail.jorven.de**: Cloudflare Workers static assets, configured in [`wrangler.jsonc`](../wrangler.jsonc). Cloudflare builds and deploys every push to `main` (set up in the Cloudflare dashboard, not in this repo). Pull requests get a "Workers Builds" check but no preview URL (`preview_urls: false`). `_headers` sets the security headers here. Its `connect-src` and `img-src` must allow outside `https:` hosts, otherwise the browser blocks every source and cover.
-- **hjorven.github.io/soundtrail**: GitHub Pages, from [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) on pushes to `main` and `beta`. GitHub Pages ignores `_headers`.
+- **soundtrail.jorven.de**: Cloudflare Workers static assets, configured in [`wrangler.jsonc`](../wrangler.jsonc). Cloudflare builds and deploys every push to `main` (set up in the Cloudflare dashboard, not in this repo). Pull requests get a "Workers Builds" check but no preview URL (`preview_urls: false`). The deploy doesn't wait for CI, so merge only when the checks are green, and look at "Workers Builds" on `main` afterwards. `_headers` sets the security headers here. Its `connect-src` and `img-src` name every service the app talks to; a new service needs its host there, otherwise the browser blocks it (`test/headers.test.ts`).
+- **hjorven.github.io/soundtrail**: GitHub Pages, from [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) once CI has passed on a push to `main`. GitHub Pages ignores `_headers`.
 
 Publishing a GitHub release runs [`release.yml`](../.github/workflows/release.yml), which attaches `soundtrail-web.zip` with a SHA-256 checksum.
 
@@ -120,5 +167,5 @@ Publishing a GitHub release runs [`release.yml`](../.github/workflows/release.ym
 ## Other files in docs/
 
 - [`brand/brand-book.html`](brand/brand-book.html): logo, colours, type and voice for Soundtrail. [`brand/ux-concepts.html`](brand/ux-concepts.html): the UX concepts the pages are built from.
-- `screenshots/`: `home-en.webp`, `home-de.webp` (Home, 1600 x 1000) and `datatrail-map-en.webp`, `datatrail-map-de.webp` (the Data trail's country map) show Soundtrail with sample data and are used in the READMEs. The other images show the original Listening Stats desktop app, not Soundtrail.
+- `screenshots/`: `home-en.webp`, `home-de.webp` (Home, 1600 x 1310 at double resolution) and `datatrail-map-en.webp`, `datatrail-map-de.webp` (the Data trail's country map) show Soundtrail with sample data and are used in the READMEs.
 - `banner.svg`, `hero.webp`: README images, in the app's colours (Night, Paper, Mint).

@@ -1,5 +1,7 @@
 // Checks the German UI text: every literal passed to t() or tn() under src/ must have an entry in
-// src/shared/i18n/de.ts, and every entry there must still be used. Run: node scripts/check-i18n.mjs
+// src/shared/i18n/de.ts, and every entry there must still be used. The German lines are also read for
+// words the app says differently and for places where a line may break inside a number.
+// Run: node scripts/check-i18n.mjs
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -31,13 +33,34 @@ const stripComments = (src) =>
 	);
 const unquote = (q) => (q[0] === '"' ? JSON.parse(q) : JSON.parse(`"${q.slice(1, -1).replace(/\\'/g, "'").replace(/"/g, '\\"')}"`));
 
+// One word per thing in German. Left: what must not be there, right: what the app says.
+const WORDS = [
+	[/API-Schlüssel/i, "API-Key"],
+	[/Bildunterschrift|Text zum Posten/i, "Text"],
+	[/Play-Verlauf/i, "Hörverlauf"],
+	[/Streaming-Verlauf/i, "Streamingverlauf (Spotify's own spelling)"],
+	[/noch einmal/i, "nochmal"],
+	[/importiere(?![\p{L}])/iu, "importier"],
+	[/\bdas Zip\b/i, "die Zip"],
+	[/\bWrapped\b/i, "Dein Jahr"],
+];
+// A number and what it counts stay on one line: "\u00a0" between them, not a space.
+const LOOSE = [
+	[/ %/, "a space before %"],
+	[/(?:\d|\{\w+\}) Plays?(?![\p{L}-])/u, "a space between a number and Play(s)"],
+];
+// "{num(n)} {t("plays")}": the words around the number belong in the text, so German can order them.
+const GLUED = /\}\s*(?:\{" "\}\s*)?\$?\{\s*t\(\s*"(?:plays|days)"\s*\)/g;
+
 const used = new Map();
 const dynamic = [];
+const glued = [];
 for (const file of files(ROOT)) {
 	const src = stripComments(readFileSync(file, "utf8"));
 	if (!/from "[./]*(?:shared\/)?i18n(?:\/i18n)?"|from "\.\/i18n"/.test(src) && !file.endsWith("i18n.ts")) continue;
 	const rel = file.slice(ROOT.length);
 	for (const m of src.matchAll(T_CALL)) used.set(unquote(m[1]), rel);
+	for (const m of src.matchAll(GLUED)) glued.push(`${rel}:${src.slice(0, m.index).split("\n").length}`);
 	if (!file.endsWith("i18n.ts"))
 		for (const m of src.matchAll(T_OTHER)) {
 			const line = src.slice(0, m.index).split("\n").length;
@@ -61,11 +84,15 @@ for (const file of files(ROOT)) {
 const deSrc = readFileSync(DE_FILE, "utf8");
 const keys = new Set();
 const badPlaceholders = [];
+const wording = [];
 const holes = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
 for (const m of deSrc.matchAll(new RegExp(String.raw`^\t(?:${STR}|([A-Za-z_$][\w$]*)):\s*${STR},?$`, "gm"))) {
 	const key = m[1] !== undefined ? unquote(m[1]) : m[2];
 	keys.add(key);
-	if (holes(key) !== holes(unquote(m[3]))) badPlaceholders.push(key);
+	const german = unquote(m[3]);
+	if (holes(key) !== holes(german)) badPlaceholders.push(key);
+	for (const [bad, good] of WORDS) if (bad.test(german)) wording.push(`say "${good}": ${JSON.stringify(german)}`);
+	for (const [bad, what] of LOOSE) if (bad.test(german)) wording.push(`${what}, use \\u00a0: ${JSON.stringify(german)}`);
 }
 
 const missing = [...used].filter(([k]) => !keys.has(k));
@@ -74,5 +101,7 @@ for (const [k, f] of missing) console.error(`missing German text (${f}): ${JSON.
 for (const k of unused) console.error(`unused German text: ${JSON.stringify(k)}`);
 for (const k of badPlaceholders) console.error(`German text has other {placeholders} than: ${JSON.stringify(k)}`);
 for (const at of dynamic) console.error(`t() needs a plain text, not an expression (${at})`);
-console.log(`${used.size} texts, ${missing.length} missing, ${unused.length} unused, ${dynamic.length} not plain, ${badPlaceholders.length} placeholder mismatches, ${keys.size} German entries`);
-if (missing.length || unused.length || dynamic.length || badPlaceholders.length) process.exit(1);
+for (const w of wording) console.error(`German text: ${w}`);
+for (const at of glued) console.error(`a number beside t("plays") or t("days"), use tn() with {n} (${at})`);
+console.log(`${used.size} texts, ${missing.length} missing, ${unused.length} unused, ${dynamic.length} not plain, ${badPlaceholders.length} placeholder mismatches, ${wording.length + glued.length} wording, ${keys.size} German entries`);
+if (missing.length || unused.length || dynamic.length || badPlaceholders.length || wording.length || glued.length) process.exit(1);

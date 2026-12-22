@@ -93,7 +93,6 @@ export function Card({
 	children,
 	focus,
 	className,
-	dropProps,
 }: {
 	title: string;
 	description?: ReactNode;
@@ -103,11 +102,10 @@ export function Card({
 	children: ReactNode;
 	focus?: boolean;
 	className?: string;
-	dropProps?: React.HTMLAttributes<HTMLElement>;
 }) {
 	const ref = useRef<HTMLElement>(null);
 	const id = useId();
-	// Arriving from a welcome card: bring that card into view and put the cursor in its first field.
+	// Arriving from a link to this card: bring that card into view and put the cursor in its first field.
 	useEffect(() => {
 		if (!focus || !ref.current) return;
 		ref.current.scrollIntoView({ block: "start" });
@@ -116,7 +114,7 @@ export function Card({
 		else focusHeading(ref.current);
 	}, [focus]);
 	return (
-		<section className={`source-card${className ? ` ${className}` : ""}`} ref={ref} aria-labelledby={id} {...dropProps}>
+		<section className={`source-card${className ? ` ${className}` : ""}`} ref={ref} aria-labelledby={id}>
 			<div className="source-head">
 				<div>
 					<h2 id={id}>{title}</h2>

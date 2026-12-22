@@ -1202,7 +1202,6 @@ function Fields({ trail }: { trail: DataTrail }) {
  */
 function NoTrail({ importer }: { importer: ReturnType<typeof useImport> }) {
 	const input = useRef<HTMLInputElement>(null);
-	const [over, setOver] = useState(false);
 	const [count] = usePlayCount();
 	const { busy, msg, pick: pickFile } = importer;
 	const pick = async (files: FileList | null | undefined) => {
@@ -1210,20 +1209,7 @@ function NoTrail({ importer }: { importer: ReturnType<typeof useImport> }) {
 		if (input.current) input.current.value = "";
 	};
 	return (
-		<section
-			className={`empty-page dt-empty${over ? " is-drop" : ""}`}
-			aria-label={t("Import your Spotify export")}
-			onDragOver={(e) => {
-				e.preventDefault();
-				setOver(true);
-			}}
-			onDragLeave={() => setOver(false)}
-			onDrop={(e) => {
-				e.preventDefault();
-				setOver(false);
-				void pick(e.dataTransfer.files);
-			}}
-		>
+		<section className="empty-page dt-empty" aria-label={t("Import your Spotify export")}>
 			<p className="dt-empty-lead">
 				{t(
 					"Spotify's export says more than what you played. Every entry also has your device, your country and your IP address, and why the play started and stopped.",

@@ -5,8 +5,7 @@
 	.source-btn,
 	.btn.is-small,
 	.btn-outline.is-small,
-	.btn-danger.is-small,
-	.badge {
+	.btn-danger.is-small {
 		min-height: 44px;
 	}
 	/* A chip that only says "3" would be narrower than a fingertip. */
