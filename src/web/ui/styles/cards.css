@@ -49,21 +49,6 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-/* "Opens in Spotify" marker, top-right like a link leaving the page; shown on hover or focus. */
-.open-badge {
-	position: absolute;
-	top: 8px;
-	right: 8px;
-	display: grid;
-	place-items: center;
-	width: 32px;
-	height: 32px;
-	border-radius: 50%;
-	background: var(--bg);
-	color: var(--text);
-	visibility: hidden;
-}
-
 .art {
 	display: block;
 	width: 40px;

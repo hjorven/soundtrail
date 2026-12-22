@@ -15,7 +15,7 @@ import { ANY_WINDOW_SOURCES, PERIOD_IDS, type PeriodId } from "../../shared/prov
 import { activeProviderId, PROVIDERS } from "../../shared/providers/registry";
 import { getSetting, setSetting } from "../../shared/settings/registry";
 import { haptic } from "./fx/motion";
-import { rememberPortrait } from "./shell/page-change";
+import { rememberPicture } from "./shell/page-change";
 import { NO_PERIOD, PAGES, type Page } from "./shell/routes";
 import { placeTop, scrollPage } from "./shell/scroll";
 import { openingYear } from "./year-core";
@@ -35,8 +35,11 @@ export interface Place {
 	top: number;
 	/** The link that was opened from there; the focus returns to it. */
 	link?: string;
-	/** `Route.from` of that entry. */
+	/** Which one, where several links lead there (a song heard twice). */
+	nth?: number;
+	/** `Route.from` and `Route.steps` of that entry. */
 	from?: string;
+	steps?: number;
 }
 
 export interface Route {
@@ -49,6 +52,8 @@ export interface Route {
 	note: LinkNote | null;
 	/** The page this one was opened from, for its way back. Going on from artist to artist keeps it. */
 	from?: string;
+	/** How many history entries back that page is. */
+	steps?: number;
 }
 
 /* ---------------- reading and writing an address ---------------- */
@@ -67,8 +72,8 @@ export function addressOf(page: Page, params: URLSearchParams): string {
 	return `#/${page}${query ? `?${query}` : ""}`;
 }
 
-/** Parameters that make it another page (another artist, genre or friend) rather than another look at the same one. */
-const CONTENT = ["name", "genre", "t"];
+/** Parameters that make it another page (another artist, song, genre or friend) rather than another look at the same one. */
+const CONTENT = ["name", "artist", "genre", "t"];
 
 /** Whether a link leads to what is already open: it asks for nothing that isn't there. */
 export function isSameView(link: string, here: Pick<Address, "page" | "params">): boolean {
@@ -100,6 +105,8 @@ export function shareLink(from: Page, params?: URLSearchParams, now = new Date()
 	}
 	if (from === "artists" && params?.has("genre")) return "#/share?what=genres";
 	if (from === "tracks" || from === "albums" || from === "genres") return `#/share?what=${from}`;
+	if (from === "track") return "#/share?what=tracks";
+	if (from === "album") return "#/share?what=albums";
 	return from === "times" ? "#/share?what=numbers" : "#/share";
 }
 
@@ -149,7 +156,9 @@ const MAX_PLACES = 60;
 let route: Route = { page: "", params: new URLSearchParams(), visit: "", place: null, note: null };
 let places = new Map<string, Place>();
 /** The last link clicked on this page. */
-let opened: string | undefined;
+let opened: { link: string; nth: number; el: Element } | undefined;
+/** Set while a way-back link is followed: the period chosen by now stays. */
+let keepPeriod = false;
 let started = false;
 /** Closes the open sheet or menu, while there is one. */
 let held: (() => void) | null = null;
@@ -204,7 +213,8 @@ function writeAddress(): void {
 function rememberPlace(): void {
 	places.delete(route.visit);
 	// Left by Forward, the entry keeps the link that was opened from it before.
-	places.set(route.visit, { top: placeTop(), link: opened ?? route.place?.link, from: route.from });
+	const { link, nth } = opened ?? route.place ?? {};
+	places.set(route.visit, { top: placeTop(), link, nth, from: route.from, steps: route.steps });
 	for (const old of places.keys()) {
 		if (places.size <= MAX_PLACES) break;
 		places.delete(old);
@@ -222,6 +232,7 @@ export function forgetPlaces(): void {
 	opened = undefined;
 	route.place = null;
 	route.from = undefined;
+	route.steps = undefined;
 	try {
 		sessionStorage.removeItem(PLACES_KEY);
 	} catch {
@@ -238,11 +249,22 @@ function readPlaces(): Map<string, Place> {
 }
 
 /** Where the open page leads back to. Without the period: that one is chosen for all pages. */
-function wayBack(to: Page): string | undefined {
-	if (route.page === "artist" && to === "artist") return route.from;
+function wayBack(to: Page): Pick<Route, "from" | "steps"> {
+	if (route.page === "artist" && to === "artist") return { from: route.from, steps: (route.steps ?? 0) + 1 };
 	const params = new URLSearchParams(route.params);
 	params.delete("period");
-	return addressOf(route.page, params);
+	return { from: addressOf(route.page, params), steps: 1 };
+}
+
+/**
+ * Follows the way back through the history, so the page is as it was left: at the same spot, with
+ * the picture flying home. False when this page wasn't opened from another one.
+ */
+export function goBack(): boolean {
+	if (!route.from || !route.steps) return false;
+	keepPeriod = true;
+	history.go(-route.steps);
+	return true;
 }
 
 const visitOf = (state: unknown) => (state as { visit?: string } | null)?.visit;
@@ -258,19 +280,22 @@ function arrive(): void {
 		return;
 	}
 	if (started) rememberPlace();
+	const clicked = opened?.el;
 	opened = undefined;
+	const keep = keepPeriod;
+	keepPeriod = false;
 
 	const id = activeProviderId();
 	const { page, params, period, note } = follow(parseAddress(location.hash), PROVIDERS[id]);
 	// The period is set before the page is shown, so nothing is loaded for the one before. On a
 	// reload without a period of your own, the address only holds the one the app had picked.
 	const saved = getSetting("periodByProvider");
-	const picked = started || !known || saved[id] !== undefined;
+	const picked = !keep && (started || !known || saved[id] !== undefined);
 	if (period && picked && saved[id] !== period) setSetting("periodByProvider", { ...saved, [id]: period });
 
 	if (started) {
 		if (page !== route.page) haptic();
-		rememberPortrait(page === "artist");
+		rememberPicture(clicked);
 	}
 	const place = (known && places.get(known)) || null;
 	show({
@@ -278,10 +303,23 @@ function arrive(): void {
 		params,
 		visit: known ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
 		place,
-		from: place ? place.from : started ? wayBack(page) : undefined,
+		...(place ? { from: place.from, steps: place.steps } : started ? wayBack(page) : undefined),
 		note,
 	});
 	writeAddress();
+}
+
+/** The links on the page that lead to an address. */
+const linksTo = (link: string) =>
+	[...document.querySelectorAll<HTMLElement>('#main a[href^="#/"]')].filter(
+		(a) => plainLink(a.getAttribute("href") ?? "") === link,
+	);
+
+/** The link on this page that was opened before you came back. */
+export function openedLink({ link, nth = 0 }: Pick<Place, "link" | "nth">): HTMLElement | undefined {
+	if (!link) return undefined;
+	const all = linksTo(link);
+	return all[nth] ?? all[0];
 }
 
 const linkAt = (target: EventTarget | null) =>
@@ -318,7 +356,10 @@ function onClick(e: MouseEvent): void {
 	} else if (isSameView(href, route)) {
 		e.preventDefault();
 		scrollPage(0, true);
-	} else opened = plainLink(href);
+	} else {
+		const to = plainLink(href);
+		opened = { link: to, nth: Math.max(0, linksTo(to).indexOf(link)), el: link };
+	}
 }
 
 /** Reads the first address. Runs before the first render, which then already has the right page, period and source. */

@@ -7,8 +7,10 @@
  * shows a different widget in that slot.
  */
 import type { ProviderId, RankMode } from "../settings/registry";
+import type { AlbumDetail } from "./local/album-detail";
 import type { Habits } from "./local/habits";
 import type { PlayDots } from "./local/plays";
+import type { TrackDetail } from "./local/track-detail";
 import type { PeriodId, PeriodWindow } from "./periods";
 
 export interface QueryArgs {
@@ -202,6 +204,9 @@ export interface Provider {
 	monthly?(a: { window: PeriodWindow; signal?: AbortSignal }): Promise<MonthCount[]>;
 	/** One artist, all time, matched by name. null = never played. */
 	artistDetail?(a: { name: string; signal?: AbortSignal }): Promise<ArtistDetail | null>;
+	/** One song and one album, all time, matched by title and artist. null = never played. */
+	trackDetail?(a: { name: string; artist: string; signal?: AbortSignal }): Promise<TrackDetail | null>;
+	albumDetail?(a: { name: string; artist: string; signal?: AbortSignal }): Promise<AlbumDetail | null>;
 	/** How someone listens (style, sentences on Home), from sources that keep the plays themselves. */
 	habits?(a: QueryArgs): Promise<Habits>;
 	/** Every play of the period as a dot, at most `limit` of them (Home). */
