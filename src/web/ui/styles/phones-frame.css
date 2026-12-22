@@ -45,10 +45,3 @@
 		position: static;
 	}
 }
-/* The story still counts the tab bar as standing below it (year.tsx). Until it asks tabBarHeight(),
-   the slide gets its height here: the screen less the strokes above and the buttons below. */
-@media (max-width: 1199px) and (max-height: 480px) and (min-width: 561px) {
-	.story-stage {
-		min-height: calc(100dvh - 84px);
-	}
-}

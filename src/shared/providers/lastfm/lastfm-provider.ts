@@ -11,6 +11,7 @@
 
 import { t } from "../../i18n/i18n";
 import { withSpotify } from "../../spotify/resolve";
+import { dayInYear } from "../local/memories";
 import { once } from "../once";
 import { PERIOD_IDS } from "../periods";
 import { bucketCounts, dayCounts, monthsOf } from "../play-days";
@@ -114,6 +115,24 @@ async function buckets(a: QueryArgs, kind: "hour" | "weekday"): Promise<Buckets>
 	return out;
 }
 
+/** Plays on a finished day, kept for this visit: the refresh every few minutes needn't ask again. */
+const pastDays = new Map<string, Promise<number>>();
+
+function pastDay(from: number, to: number): Promise<number> {
+	const c = cfg();
+	const key = `${c.username}|${c.apiKey}|${from}`;
+	let p = pastDays.get(key);
+	if (!p) {
+		p = totalIn(from, to);
+		p.catch(() => pastDays.delete(key));
+		pastDays.set(key, p);
+	}
+	return p;
+}
+
+const userInfo = (signal?: AbortSignal) =>
+	shared<{ user?: { artist_count?: string; registered?: { unixtime?: string } } }>("user.getinfo", {}, cfg(), signal);
+
 export const lastFmProvider: Provider = {
 	id: "lastfm",
 	name: "Last.fm",
@@ -127,12 +146,7 @@ export const lastFmProvider: Provider = {
 		const [plays, info] = await Promise.all([
 			totalIn(w.from, w.to, a.signal),
 			isAllTime(a)
-				? shared<{ user?: { artist_count?: string; registered?: { unixtime?: string } } }>(
-						"user.getinfo",
-						{},
-						c,
-						a.signal,
-					).then(({ user }) => ({
+				? userInfo(a.signal).then(({ user }) => ({
 						artists: count(user?.artist_count) || undefined,
 						since: count(user?.registered?.unixtime) * 1000 || undefined,
 					}))
@@ -291,6 +305,39 @@ export const lastFmProvider: Provider = {
 
 	daily: ({ days, end, signal }): Promise<DayCount[]> =>
 		dayCounts(days, end, (from, to) => scrobbles(sec(from), Math.ceil(to / 1000), signal)),
+
+	/** One small request per year since the account was made. */
+	async memories({ signal }) {
+		const now = Date.now();
+		const thisYear = new Date(now).getFullYear();
+		const since = count((await userInfo(signal)).user?.registered?.unixtime) * 1000;
+		const first = since ? new Date(since).getFullYear() : thisYear - 1;
+		const years = Array.from({ length: Math.max(0, thisYear - first) }, (_, i) => thisYear - 1 - i);
+		const days = await Promise.all(
+			years.map(async (year) => {
+				const day = dayInYear(year, now);
+				return { year, count: await pastDay(sec(day.start), sec(day.end)) };
+			}),
+		);
+		return { days: days.filter((d) => d.count > 0) };
+	},
+
+	/** The first scrobble of a year that has only just begun; a longer one doesn't fit on one page. */
+	async yearNews({ window, signal }) {
+		const w = win({ window } as QueryArgs);
+		const { recenttracks: r } = await lfmCall<RecentPage>(
+			"user.getrecenttracks",
+			{ ...w, limit: PAGE_SIZE },
+			cfg(),
+			signal,
+		);
+		const first = asArray(r?.track)
+			.filter((x) => x.date?.uts)
+			.pop();
+		if (!first || lfmCount(r?.["@attr"]?.totalPages) > 1) return {};
+		const artistName = lfmArtistName(first.artist);
+		return { firstPlay: { uri: "", name: first.name, artistName, playedAt: Number(first.date?.uts) * 1000 } };
+	},
 
 	monthly: ({ window, signal }): Promise<MonthCount[]> =>
 		Promise.all(

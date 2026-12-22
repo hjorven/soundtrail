@@ -37,6 +37,7 @@ import { canTellNew, comparable } from "./coverage";
 import { rowsInHand, timelineOf } from "./daily";
 import { genreStats } from "./genre-stats";
 import { emptyLog, habitsOf, logPlay, type PlayLog } from "./habits";
+import { daysLikeToday, MemoryLog } from "./memories";
 import { playDots } from "./plays";
 import { counted, leavesOutPrivate, privateStamp } from "./private-plays";
 import { readTrack } from "./track-detail";
@@ -71,6 +72,7 @@ interface AllTimeIndex {
 	lastEntryAt: number | undefined;
 	artistFirstSeen: Map<string, number>;
 	daily: Map<string, { count: number; ms: number }>;
+	memories: MemoryLog;
 	log: PlayLog;
 }
 
@@ -150,6 +152,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 					lastEntryAt: undefined,
 					artistFirstSeen: new Map(),
 					daily: new Map(),
+					memories: new MemoryLog(),
 					log: emptyLog(),
 				};
 				const leavesOut = leavesOutPrivate();
@@ -158,6 +161,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 						idx.lastEntryAt = e.startedAt;
 						if (!isPlay(e) || (leavesOut && e.incognito)) continue;
 						idx.firstPlayAt ??= e.startedAt;
+						idx.memories.add(e);
 						const ak = artistKey(e);
 						if (!idx.artistFirstSeen.has(ak)) idx.artistFirstSeen.set(ak, e.startedAt);
 						logPlay(idx.log, e);
@@ -319,6 +323,17 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				out.push({ date: key, count: d?.count ?? 0, durationMs: d?.ms ?? 0 });
 			}
 			return out;
+		},
+
+		async memories() {
+			const { firstPlayAt, daily, memories } = await allTimeIndex();
+			if (firstPlayAt === undefined) return { days: [] };
+			return { days: daysLikeToday(daily, firstPlayAt, Date.now()), milestone: memories.milestone(Date.now()) };
+		},
+
+		async yearNews({ window: w }) {
+			const [agg, idx] = await Promise.all([aggregateRange(w.start, stableEnd(w.end)), allTimeIndex()]);
+			return idx.memories.yearNews(w, agg.artists.values(), canTellNew(w, idx.firstPlayAt));
 		},
 
 		async artistDetail({ name }) {

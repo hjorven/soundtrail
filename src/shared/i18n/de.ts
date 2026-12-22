@@ -628,6 +628,18 @@ export const DE: Record<string, string> = {
 	Offline: "Offline",
 	On: "An",
 	"On Spotify's privacy page, tick": "Wähl auf Spotifys Datenschutzseite den Export",
+	"Your {n}th play was {artist}.": "Dein {n}. Play war {artist}.",
+	"You've now listened to {artist} for {n} hours.": "Du hast {artist} jetzt {n} Stunden gehört.",
+	"A year ago today you heard {artist} for the first time.":
+		"Heute vor einem Jahr hast du {artist} zum ersten Mal gehört.",
+	"{n} years ago today you heard {artist} for the first time.":
+		"Heute vor {n} Jahren hast du {artist} zum ersten Mal gehört.",
+	"Around this time a year ago you heard {artist} for the first time.":
+		"Vor einem Jahr um diese Zeit hast du {artist} zum ersten Mal gehört.",
+	"Around this time {n} years ago you heard {artist} for the first time.":
+		"Vor {n} Jahren um diese Zeit hast du {artist} zum ersten Mal gehört.",
+	"mostly {artist}": "am meisten {artist}",
+	Milestone: "Meilenstein",
 	"On this day": "An diesem Tag",
 	"On weekends your music starts about an hour earlier.": "Am Wochenende fängt deine Musik etwa eine Stunde früher an.",
 	"On weekends your music starts about an hour later.": "Am Wochenende fängt deine Musik etwa eine Stunde später an.",
@@ -1083,6 +1095,28 @@ export const DE: Record<string, string> = {
 	"Your type:": "Dein Hörstil:",
 	"Your video is ready.": "Dein Video ist fertig.",
 	"Your year": "Dein Jahr",
+	"still to come": "kommt noch",
+	"not in your data": "nicht in deinen Daten",
+	"Your {year} has begun: {plays} so far.": "Dein {year} hat angefangen: bisher {plays}.",
+	"First song": "Erster Song",
+	"The first song of your {year}": "Der erste Song deines Jahres {year}",
+	"Your year grows with every play. Come back in a few weeks for the first look back.":
+		"Dein Jahr wächst mit jedem Play. Komm in ein paar Wochen wieder, dann gibt es den ersten Rückblick.",
+	"What's next": "Wie es weitergeht",
+	"To be continued": "Fortsetzung folgt",
+	"Look back at {year}": "Auf {year} zurückblicken",
+	"About as much as in {year} by {date}.": "Etwa so viel wie {year} bis zum {date}.",
+	"About as much as in {year}.": "Etwa so viel wie {year}.",
+	"{time} more than in {year} by {date}.": "{time} mehr als {year} bis zum {date}.",
+	"{time} more than in {year}.": "{time} mehr als {year}.",
+	"{time} less than in {year} by {date}.": "{time} weniger als {year} bis zum {date}.",
+	"{time} less than in {year}.": "{time} weniger als {year}.",
+	"The one you played most: {plays} since {date}.": "Davon am meisten gehört: {plays} seit dem {date}.",
+	"New in your year": "Neu in deinem Jahr",
+	"No single hour stands out.": "Keine Stunde sticht heraus.",
+	"No single month stands out.": "Kein Monat sticht heraus.",
+	"artist heard for the first time": "Künstler zum ersten Mal gehört",
+	"artists heard for the first time": "Künstler zum ersten Mal gehört",
 	"Your year as a trail": "Dein Jahr als Spur",
 	"Your year, traced": "Dein Jahr, nachgezeichnet",
 	"Your {year}": "Dein Jahr {year}",
@@ -1285,7 +1319,8 @@ export const DE: Record<string, string> = {
 	"{source} username": "{source}-Name",
 	"{s} s": "{s} s",
 	"{year} from {source}. Tap or use the arrow keys.": "{year} aus {source}. Tippen oder Pfeiltasten nutzen.",
-	"{year} from {source}. Tap to go through it.": "{year} aus {source}. Tippe, um weiterzublättern.",
+	"{year} from {source}. Tap or swipe to go through it.":
+		"{year} aus {source}. Tippe oder wische, um weiterzublättern.",
 	"This CSV isn't a play history export from Soundtrail.": "Diese CSV ist kein Play-Verlauf aus Soundtrail.",
 	'This is the short history from "Account data" (one year, no song ids). Request "Extended streaming history" from Spotify and import that zip.':
 		"Das ist der kurze Verlauf aus den „Kontodaten“ (ein Jahr, ohne Song-IDs). Beantrage bei Spotify den „Erweiterten Streaming-Verlauf“ und importiere diese Zip.",
@@ -1354,8 +1389,8 @@ export const DE: Record<string, string> = {
 	"times that year.": "Mal in dem Jahr.",
 	"Your busiest hour": "Deine stärkste Stunde",
 	"Your year so far": "Dein Jahr bis jetzt",
-	"{year} from your Spotify export. Tap to go through it.":
-		"{year} aus deinem Spotify-Export. Tippe, um weiterzublättern.",
+	"{year} from your Spotify export. Tap or swipe to go through it.":
+		"{year} aus deinem Spotify-Export. Tippe oder wische, um weiterzublättern.",
 	"{year} from your Spotify export. Tap or use the arrow keys.":
 		"{year} aus deinem Spotify-Export. Tippen oder Pfeiltasten nutzen.",
 	"Which year": "Welches Jahr",
