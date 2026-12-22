@@ -59,6 +59,9 @@ test("long names break between syllables, never beside one or two letters", () =
 			p.join("-"),
 		);
 	}
+	// A word that fits into the next line goes there whole.
+	assert.equal(softName("Tyler, The Creator"), "Tyler, The Creator");
+	assert.ok(parts("Die Fantastischen Vier").length > 1);
 	// A short last word never stands alone.
 	assert.equal(softName("Artist A"), "Artist\u00a0A");
 	assert.equal(softName("Prinz Pi"), "Prinz\u00a0Pi");
