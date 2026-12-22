@@ -12,6 +12,8 @@ export const SECRET = {
 };
 
 const LONG = "An Orchestra With An Exceptionally Long Name And Several Guests From Everywhere";
+/** 95 characters, played on today's date a year ago: "On this day" has little room for a name. */
+const LONGEST = "The Symphony Orchestra And Combined Choirs Of The Northern Coast With Their Many Invited Guests";
 export const TOP_ARTIST = "AC/DC";
 const ARTISTS = [
 	TOP_ARTIST,
@@ -52,6 +54,9 @@ export function history(days = 420): string {
 			}),
 		);
 	}
+	const today = new Date();
+	const yearAgo = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate(), 12).getTime();
+	for (let i = 0; i < 12; i++) plays.push(entry(yearAgo + i * 240_000, `Movement ${i % 3}`, LONGEST));
 	// Often enough to be in every top list if they counted there.
 	for (let i = 0; i < 60; i++)
 		plays.push(

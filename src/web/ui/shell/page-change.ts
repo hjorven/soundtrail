@@ -4,6 +4,7 @@
  * Both animate the new page itself. A View Transition would show pictures of the page
  * instead, and the browser drops every click and scroll until those are gone.
  */
+import type { Tone } from "../../brand";
 import { isLite } from "../fx/motion";
 
 /** Parts that are the same before and after a page change: they stand still. */
@@ -16,6 +17,7 @@ const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 
 let from: DOMRect | null = null;
 let picture: string | undefined;
+let tone: Tone | undefined;
 /** The parts of the page before. */
 let before = new Set<Element>();
 
@@ -38,10 +40,14 @@ export function rememberPicture(link: Element | undefined): void {
 	before = new Set(document.getElementById("main")?.children);
 	const img = link && (art instanceof HTMLImageElement ? art : art?.querySelector("img"));
 	picture = img?.complete && img.naturalWidth > 0 ? img.src : undefined;
+	const tile = link && art?.matches(".is-empty") ? (art as HTMLElement).style : undefined;
+	tone = tile && ({ bg: tile.background, ink: tile.color } as Tone);
 }
 
 /** The picture the opening page was clicked with: shown until its own is there. */
 export const clickedPicture = (): string | undefined => picture;
+/** The colour of the tile it was clicked with: a list shifts colours so that neighbours differ. */
+export const clickedTone = (): Tone | undefined => tone;
 
 /** Everything rises in, except a flying portrait and what it sits in: that would bend its path. */
 function rise(part: Element, portrait: Element | null): void {

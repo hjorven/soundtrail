@@ -2,7 +2,7 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
-import { type FixedPeriod, type PeriodId, periodLabel } from "../../../shared/providers/periods";
+import { type FixedPeriod, freeDays, type PeriodId, periodLabel } from "../../../shared/providers/periods";
 import { announce } from "../a11y";
 import { Choice, SrOnly } from "../components/basics";
 import { upTo } from "../components/format";
@@ -118,6 +118,8 @@ function PeriodPicker({ dataEnd }: { dataEnd: number | null }) {
 		}, 400);
 		return () => clearTimeout(settled);
 	}, [periodId, busy]);
+	// Days picked on the time ruler stand first, so the menu shows what is chosen.
+	const inMenu: PeriodId[] = freeDays(periodId) && year === null ? [periodId, ...provider.periods] : provider.periods;
 	const end = providerId === "local" && dataEnd !== null ? upTo(dataEnd) : undefined;
 	return (
 		<div className="period" ref={room}>
@@ -138,7 +140,7 @@ function PeriodPicker({ dataEnd }: { dataEnd: number | null }) {
 						note={end}
 						className="source-btn period-btn"
 						value={year === null ? periodId : null}
-						options={provider.periods.map((p) => ({ value: p, label: periodLabel(p) }))}
+						options={inMenu.map((p) => ({ value: p, label: periodLabel(p) }))}
 						onPick={pick}
 					>
 						<SrOnly>{t("Period")}: </SrOnly>

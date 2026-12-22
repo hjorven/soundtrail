@@ -215,6 +215,8 @@ export const DE: Record<string, string> = {
 	"Let go to import": "Loslassen zum Importieren",
 	"There is no zip, JSON or CSV file in the folder “{folder}”.":
 		"Im Ordner „{folder}“ liegt keine Zip-, JSON- oder CSV-Datei.",
+	"The folder “{folder}” holds too many files to search. Drop only the folder from Spotify's zip.":
+		"Der Ordner „{folder}“ hat zu viele Dateien zum Durchsuchen. Zieh nur den Ordner aus Spotifys Zip hierher.",
 	"Each line is a run of plays from abroad, with the countries in the order they first appeared.":
 		"Jede Zeile ist eine Folge von Plays aus dem Ausland, mit den Ländern in der Reihenfolge, in der sie zuerst auftauchten.",
 	early: "früh",
@@ -401,6 +403,8 @@ export const DE: Record<string, string> = {
 	"Your plays can't be read right now.": "Deine Plays sind gerade nicht lesbar.",
 	"Your plays spread over {n} genres.": "Deine Plays verteilen sich auf {n} Genres.",
 	"Go to your stats": "Zu deinen Stats",
+	"Compare with {name}": "Mit {name} vergleichen",
+	"Back to the compare link": "Zurück zum Vergleichslink",
 	"since {date}": "seit {date}",
 	"{n} artist": "{n} Künstler",
 	"{n} artists": "{n} Künstler",
@@ -439,7 +443,7 @@ export const DE: Record<string, string> = {
 	"Last play before": "Letzter Play davor",
 	"Last played": "Zuletzt gehört",
 	"Last played: {when}": "Zuletzt gehört: {when}",
-	"You play it most around {hour}.": "Meistens hörst du ihn um {hour}.",
+	"You play it most around {hour}.": "Am häufigsten hörst du ihn um {hour}.",
 	"Skipped {n} time.": "{n}-mal übersprungen.",
 	"Skipped {n} times.": "{n}-mal übersprungen.",
 	"Plays per month": "Plays pro Monat",
@@ -586,6 +590,10 @@ export const DE: Record<string, string> = {
 	"No plays in this period yet. Pick a wider period above to compare.":
 		"In diesem Zeitraum noch keine Plays. Wähl oben einen längeren Zeitraum zum Vergleichen.",
 	"No plays in this period.": "Keine Plays in diesem Zeitraum.",
+	"All plays in this account are from private sessions, and those are left out.":
+		"Alle Plays in diesem Konto sind aus Private Sessions, und die bleiben gerade weg.",
+	"All plays in this period are from private sessions, and those are left out.":
+		"Alle Plays in diesem Zeitraum sind aus Private Sessions, und die bleiben gerade weg.",
 	"No plays yet": "Noch keine Plays",
 	"Your stats": "Deine Stats",
 	"There are no plays in this account yet.": "In diesem Konto sind noch keine Plays.",
@@ -636,6 +644,11 @@ export const DE: Record<string, string> = {
 	"Not found on ListenBrainz": "Bei ListenBrainz nicht gefunden",
 	"Not found on {host}": "Bei {host} nicht gefunden",
 	"not in the top 200": "nicht in den Top 200",
+	"Your data starts after this period ({period})": "Deine Daten beginnen nach diesem Zeitraum („{period}“)",
+	"{source} only gives numbers for your top 50 of each period. Try another period.":
+		"{source} nennt nur Zahlen zu deinen Top 50 je Zeitraum. Probier einen anderen Zeitraum.",
+	"stats.fm only gives play counts and listening time per song and album with Plus.":
+		"stats.fm nennt Plays und Hörzeit pro Song und Album nur mit Plus.",
 	"Your data ends before this period ({period})": "Deine Daten enden vor diesem Zeitraum („{period}“)",
 	"Not in your top 50 for {period}.": "Nicht in deinen Top 50 für „{period}“.",
 	"Not heard in this period ({period})": "In diesem Zeitraum nicht gehört („{period}“)",
@@ -1248,8 +1261,8 @@ export const DE: Record<string, string> = {
 	"or drop it anywhere on this page": "oder irgendwo auf dieser Seite ablegen",
 	"place down": "Platz runter",
 	"place up": "Platz hoch",
-	"{n} place up.": "{n} Platz hoch.",
-	"{n} places up.": "{n} Plätze hoch.",
+	"({n} place up).": "({n} Platz hoch).",
+	"({n} places up).": "({n} Plätze hoch).",
 	"{n} other climbed as far.": "{n} weiterer stieg genauso weit.",
 	"{n} others climbed as far.": "{n} weitere stiegen genauso weit.",
 	"{n} is new.": "{n} ist neu.",
@@ -1290,6 +1303,7 @@ export const DE: Record<string, string> = {
 	"the month before": "im Monat davor",
 	"the matching days before": "im gleichen Abschnitt davor",
 	"as many days before": "in ebenso vielen Tagen davor",
+	"the day before": "am Tag davor",
 	"nothing by this time yesterday": "Gestern um diese Zeit noch keine Plays",
 	"nothing by this point last week": "Letzte Woche bis dahin keine Plays",
 	"nothing by this point last month": "Letzten Monat bis dahin keine Plays",
@@ -1299,6 +1313,7 @@ export const DE: Record<string, string> = {
 	"nothing in the 6 months before": "Keine Plays in den 6 Monaten davor",
 	"nothing on the matching days before": "Keine Plays im gleichen Abschnitt davor",
 	"nothing in as many days before": "Keine Plays in ebenso vielen Tagen davor",
+	"nothing the day before": "Keine Plays am Tag davor",
 	"Up to {date}": "Stand: {date}",
 	"this point last month": "zum selben Zeitpunkt letzten Monat",
 	"this point last week": "zum selben Zeitpunkt letzte Woche",
@@ -1393,6 +1408,8 @@ export const DE: Record<string, string> = {
 	"{plays} in all.": "Insgesamt {plays}.",
 	"{plays}, too few for a pattern": "{plays}, zu wenig für ein Muster",
 	"Several tied at {plays}": "Mehrere gleichauf mit {plays}",
+	"{month} isn't over yet: {plays} so far.": "{month} läuft noch: bisher {plays}.",
+	"{month} isn't complete: your data ends on {date}.": "{month} ist nicht vollständig: Deine Daten enden am {date}.",
 	"{plays} so far": "{plays} bisher",
 	"{plays} so far. Here's where they took you.": "Bisher {plays}. So klingt dein Jahr.",
 	"{plays}. Here's where they took you.": "{plays}. So klang dein Jahr.",

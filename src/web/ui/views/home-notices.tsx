@@ -2,7 +2,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { useApp } from "../../../app/state";
 import { LOCALE, t } from "../../../shared/i18n/i18n";
-import { ANY_WINDOW_SOURCES, yearWindow } from "../../../shared/providers/periods";
+import { ANY_WINDOW_SOURCES, periodWindow, yearWindow } from "../../../shared/providers/periods";
 import type { Summary } from "../../../shared/providers/types";
 import { focusHeading } from "../a11y";
 import { Icon } from "../components/icons";
@@ -71,8 +71,14 @@ export function MonthNotice() {
 	});
 	const now = new Date();
 	const key = `${now.getFullYear()}-${now.getMonth()}`;
-	if (now.getDate() > 7 || dismissed === key || periodId === "last-month" || !provider.periods.includes("last-month"))
-		return null;
+	const off =
+		now.getDate() > 7 || dismissed === key || periodId === "last-month" || !provider.periods.includes("last-month");
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another month is another window
+	const win = useMemo(() => periodWindow("last-month"), [key]);
+	// An older export can end before that month: then there is nothing to show.
+	const summary = useStat<Summary>("summary", { window: win, off });
+	const waiting = summary.data === undefined && summary.status !== "error";
+	if (off || (!waiting && !summary.data?.plays)) return null;
 	const month = new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleDateString(LOCALE, { month: "long" });
 	const close = () => {
 		try {
@@ -83,7 +89,7 @@ export function MonthNotice() {
 		requestAnimationFrame(() => focusHeading());
 	};
 	return (
-		<section className="notice" aria-labelledby="recap-title">
+		<section className={`notice${waiting ? " is-waiting" : ""}`} aria-labelledby="recap-title">
 			<span>
 				<strong id="recap-title">{t("{month} is done.", { month })}</strong> {t("See what you played most.")}
 			</span>

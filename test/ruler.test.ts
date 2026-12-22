@@ -92,6 +92,12 @@ test("a free period is called by its days", () => {
 	assert.equal(comparisonId("2026-12-01..2026-12-21"), "free");
 	assert.equal(comparisonId("2026-12-01..2026-12-21", NOW), "part");
 	assert.ok(formatDelta(9e7, 6e7, "free"));
+	assert.equal(comparisonId("2026-03-29..2026-03-29"), "day");
+	assert.equal(comparisonId("2026-03-29..2026-03-29", NOW), "part");
+	assert.equal(
+		plain(formatDelta(9e7, 6e7, "day")?.text ?? ""),
+		LANG === "de" ? "50 % mehr als am Tag davor" : "50% more than the day before",
+	);
 });
 
 function history(rows: PlayEvent[]) {

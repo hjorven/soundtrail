@@ -47,11 +47,21 @@ test("links: a year on Share rules out a period, and must be one the source has"
 		"all-time",
 		"year",
 	]);
-	assert.deepEqual(go("#/share?year=2026"), ["#/share", null, "year"]);
+	assert.deepEqual(go("#/share?year=2027"), ["#/share", null, "year"]);
 	assert.deepEqual(go("#/share?year=abc&what=genres"), ["#/share?what=genres", null, null]);
 	assert.deepEqual(go("#/year?year=2023&slide=genres"), ["#/year?year=2023&slide=genres", null, null]);
 	const at = (query: string) => shareYear(parseAddress(`#/share?${query}`), "demo", 2026);
 	assert.deepEqual([at("year=2025"), at("year=1990"), at("year=2025.5"), at("")], [2025, null, null, null]);
+});
+
+test("links: the running year on Share opens as this year, where the source has it", () => {
+	assert.deepEqual(go("#/share?year=2026"), ["#/share?period=this-year", "this-year", null]);
+	assert.deepEqual(go("#/share?what=genres&year=2026&period=today"), [
+		"#/share?what=genres&period=this-year",
+		"this-year",
+		null,
+	]);
+	assert.deepEqual(go("#/share?year=2026", LISTENBRAINZ), ["#/share", null, "year"]);
 });
 
 test("links to the open page are told from links to another", () => {

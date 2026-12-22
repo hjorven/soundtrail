@@ -4,6 +4,7 @@ import { readAlbum } from "../src/shared/providers/local/album-detail";
 import { type HistoryStore, makeHistoryProvider } from "../src/shared/providers/local/local-provider";
 import { readTrack } from "../src/shared/providers/local/track-detail";
 import { periodWindow } from "../src/shared/providers/periods";
+import { setSetting } from "../src/shared/settings/registry";
 import type { PlayEvent } from "../src/shared/types/play-event";
 import { playsIn } from "../src/web/ui/artist-core";
 import { isSameView, parseAddress, shareLink } from "../src/web/ui/route";
@@ -83,6 +84,41 @@ test("an album's page: only this artist's album of that name, with every song he
 	}
 	const onArtist = await provider.artistDetail?.({ name: "Even" });
 	assert.equal(onArtist?.albums?.find((x) => x.name === "Late Album")?.count, d.plays);
+});
+
+test("private sessions left out: they aren't counted, but the data still reaches to them", async () => {
+	const DAY = 86_400_000;
+	const now = Date.now();
+	const row = (ago: number, more: Partial<PlayEvent> = {}): PlayEvent => ({
+		...rows[1],
+		trackName: "One",
+		artistName: "A",
+		albumName: "Record",
+		type: "play",
+		startedAt: now - ago * DAY,
+		...more,
+	});
+	const all = [row(50, { incognito: true }), row(40), row(12), row(0.1, { incognito: true })];
+	const { artistDetail, trackDetail, albumDetail } = makeHistoryProvider(
+		{ ...store, forEachPlayEventChunk: async (_from, _to, onChunk) => onChunk(all) },
+		"local",
+		"Test",
+	);
+	setSetting("countPrivate", false);
+	try {
+		for (const d of [
+			await artistDetail?.({ name: "A" }),
+			await trackDetail?.({ name: "One", artist: "A" }),
+			await albumDetail?.({ name: "Record", artist: "A" }),
+		]) {
+			assert.equal(d?.plays, 2);
+			assert.equal(d.dataUntil, undefined, "the history reaches to today");
+			assert.equal(d.dataFrom, now - 50 * DAY);
+			assert.equal(d.lastPlayAt, now - 12 * DAY);
+		}
+	} finally {
+		setSetting("countPrivate", true);
+	}
 });
 
 test("songs and albums nobody played have no page of numbers", async () => {

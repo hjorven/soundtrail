@@ -1,9 +1,9 @@
 /** What the imported history holds, for the moment an import lands: counted as the pages count it. */
-import { forEachPlayEventChunk } from "../../storage/play-events";
 import { getV2Db, PLAY_EVENTS, playIndex } from "../../storage/v2-db";
 import type { PlayEvent } from "../../types/play-event";
 import { addRows, emptyAggregate, isPlay } from "./aggregate";
-import { leavesOutPrivate } from "./private-plays";
+import { counted, leavesOutPrivate } from "./private-plays";
+import { storedHistory } from "./stored-history";
 
 export interface ImportSummary {
 	plays: number;
@@ -13,7 +13,7 @@ export interface ImportSummary {
 	years: { year: number; plays: number /** Of these, new with the last import. */; added: number }[];
 }
 
-/** Start of the oldest play, or null without any. Known at once; counting the whole history takes a moment. */
+/** Start of the oldest play that counts, or null without any. Known at once; counting the whole history takes a moment. */
 export async function firstPlayAt(): Promise<number | null> {
 	const db = await getV2Db();
 	const cursor = playIndex(db.transaction(PLAY_EVENTS).objectStore(PLAY_EVENTS), "startedAt").openCursor();
@@ -23,24 +23,40 @@ export async function firstPlayAt(): Promise<number | null> {
 			const c = cursor.result;
 			if (!c) return resolve(null);
 			const row = c.value as PlayEvent;
-			if (isPlay(row)) return resolve(row.startedAt);
+			if (isPlay(row) && counted([row]).length) return resolve(row.startedAt);
 			c.continue();
 		};
 	});
 }
 
-/** `imported`: rows the last import stored, skips included. Rows are numbered in the order they came in, so those are the highest. */
+/** The number of every row, in order of their start. Only the index is read, not the rows. */
+async function rowIds(): Promise<number[]> {
+	const db = await getV2Db();
+	const ids = playIndex(db.transaction(PLAY_EVENTS).objectStore(PLAY_EVENTS), "startedAt").getAllKeys();
+	return new Promise((resolve, reject) => {
+		ids.onerror = () => reject(ids.error);
+		ids.onsuccess = () => resolve(ids.result as number[]);
+	});
+}
+
+/**
+ * Counted from the fast copy, which is made here for the pages that come next: the history is read
+ * once, not twice. The copy has no row numbers; it has the rows in the order of `rowIds`.
+ *
+ * `imported`: rows the last import stored, skips included. Rows are numbered in the order they came in, so those are the highest.
+ */
 export async function importSummary(imported: number): Promise<ImportSummary> {
 	const agg = emptyAggregate();
 	const rows: { id: number; year: number }[] = [];
-	const ids: number[] = [];
+	const ids = await rowIds();
+	let i = 0;
 	const leavesOut = leavesOutPrivate();
-	await forEachPlayEventChunk(0, Number.MAX_SAFE_INTEGER, (chunk) => {
+	await storedHistory.forEachPlayEventChunk(0, Number.MAX_SAFE_INTEGER, (chunk) => {
 		addRows(agg, chunk, leavesOut);
 		for (const e of chunk) {
-			ids.push(e.id as number);
+			const id = ids[i++];
 			if (!isPlay(e) || (leavesOut && e.incognito)) continue;
-			rows.push({ id: e.id as number, year: new Date(e.startedAt).getFullYear() });
+			rows.push({ id, year: new Date(e.startedAt).getFullYear() });
 		}
 	});
 	const newest = Float64Array.from(ids).sort();

@@ -8,7 +8,7 @@ import { useApp } from "../../app/state";
 import { t, tn } from "../../shared/i18n/i18n";
 import type { TrackDetail } from "../../shared/providers/local/track-detail";
 import type { TopTrack } from "../../shared/providers/types";
-import { sameArtist } from "./artist-core";
+import { habitHour, sameArtist } from "./artist-core";
 import { Loaded } from "./components/basics";
 import { ArtistName, albumHref, useCredited, useMeasure } from "./components/cards";
 import { formatHour } from "./components/format";
@@ -25,7 +25,6 @@ import {
 	useShownPeriod,
 } from "./detail";
 import { DetailTiles, ListTiles } from "./detail-tiles";
-import { soleWinner } from "./winner";
 
 export function TrackView({ name, artist }: { name: string; artist: string }) {
 	if (!name.trim())
@@ -85,7 +84,7 @@ function TrackPage({ name, artist }: { name: string; artist: string }) {
 				>
 					{(x) => x && <WholeStory d={x} skips={providerId === "demo" ? 0 : x.skips} />}
 				</Loaded>
-				{!detail.supported && top && <ListTiles x={top} period={list.old?.of} />}
+				{!detail.supported && list.data && <ListTiles x={top} period={list.old?.of} />}
 			</div>
 		</>
 	);
@@ -93,7 +92,7 @@ function TrackPage({ name, artist }: { name: string; artist: string }) {
 
 function WholeStory({ d, skips }: { d: TrackDetail; skips: number }) {
 	const [h24] = useSetting("use24HourTime");
-	const hour = soleWinner(d.hours);
+	const hour = habitHour(d.hours);
 	const habits = [
 		hour >= 0 && t("You play it most around {hour}.", { hour: formatHour(hour, h24) }),
 		skips > 0 && tn(skips, "Skipped {n} time.", "Skipped {n} times."),

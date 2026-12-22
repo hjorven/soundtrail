@@ -11,7 +11,7 @@
  * Motion only happens in answer to typing or connecting; with reduced motion
  * the trail just shows its end state.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../../app/state";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import {
@@ -34,7 +34,7 @@ import { type ImportOutcome, importState, markSeen, startImport, useCountError, 
 import { useRoute } from "./route";
 import { PAGES, type Page } from "./shell/routes";
 import { scrollPage } from "./shell/scroll";
-import { canDrop, ImportCount, useImportSummary } from "./sources/import";
+import { canDrop, friendLink, ImportCount, useImportSummary } from "./sources/import";
 import { ImportProgressBar, ImportReport, toneClass } from "./sources/import-report";
 import { Field } from "./sources/parts";
 
@@ -159,6 +159,44 @@ function Trail({
 	);
 }
 
+/* ---------------- the account form ---------------- */
+
+/**
+ * What was typed and how the check goes. Kept outside the screen: whoever looks at another page
+ * meanwhile finds the name, the running check or its error when they come back.
+ */
+interface Account {
+	source: SourceKey;
+	name: string;
+	key: string;
+	errors: { name?: string; key?: string };
+	state: "idle" | "busy" | "done";
+	doneText: string;
+}
+
+const EMPTY: Account = { source: "listenbrainz", name: "", key: "", errors: {}, state: "idle", doneText: "" };
+let account = EMPTY;
+/** One while the screen is open. */
+const subs = new Set<() => void>();
+
+function setAccount(next: Partial<Account>): void {
+	account = { ...account, ...next };
+	for (const fn of subs) fn();
+}
+
+const useAccount = (): Account =>
+	useSyncExternalStore(
+		(fn) => {
+			subs.add(fn);
+			return () => {
+				subs.delete(fn);
+				// Connected and on to the stats: the next account starts empty.
+				if (account.state === "done") account = EMPTY;
+			};
+		},
+		() => account,
+	);
+
 /* ---------------- the screen ---------------- */
 
 const date = (at: number) =>
@@ -166,21 +204,29 @@ const date = (at: number) =>
 
 const FEEDS = new Set<Page>(["year", "tracks", "artists", "albums", "genres", "times", "history"]);
 
+const hasProblems = (o: ImportOutcome) => o.tone !== "ok" || !!o.result?.settingsLeft.length;
+
 /**
  * An import that brought plays, in the place of the form: how many, since when, what they hold.
- * It stays until the button is pressed or another page is opened.
+ * It stays until the button is pressed or another page is opened. `later` is how a file went that
+ * was dropped here afterwards and brought nothing new.
  */
-function Landed({ outcome, onGo }: { outcome: ImportOutcome; onGo: () => void }) {
+function Landed({ outcome, later, onGo }: { outcome: ImportOutcome; later: ImportOutcome | null; onGo: () => void }) {
 	const summary = useImportSummary(outcome);
 	const [first, setFirst] = useState<number | null>(null);
 	const go = useRef<HTMLButtonElement>(null);
+	const back = useRef<HTMLAnchorElement>(null);
+	const friend = friendLink(back, "btn");
+	const laterRef = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		// The trail and the number are at the top, also on a phone that was scrolled to the file button.
 		scrollPage(0);
-		go.current?.focus({ preventScroll: true });
+		(back.current ?? go.current)?.focus({ preventScroll: true });
 		firstPlayAt().then(setFirst, () => {});
 	}, []);
-	const wrong = outcome.tone !== "ok" || !!outcome.result?.settingsLeft.length;
+	useEffect(() => {
+		if (later) laterRef.current?.scrollIntoView({ block: "nearest" });
+	}, [later]);
 	const note = outcome.tone === "error" ? outcome.text : outcome.rest;
 	return (
 		<div className="connect-landed">
@@ -194,10 +240,20 @@ function Landed({ outcome, onGo }: { outcome: ImportOutcome; onGo: () => void })
 				</span>
 			</p>
 			{note && <p className={`note${outcome.tone === "ok" ? "" : toneClass(outcome)}`}>{note}</p>}
-			<button ref={go} type="button" className="btn" onClick={onGo}>
-				{t("Go to your stats")}
-			</button>
-			{wrong && <ImportReport outcome={outcome} />}
+			<div className="button-row">
+				{friend}
+				<button ref={go} type="button" className={friend ? "btn-outline" : "btn"} onClick={onGo}>
+					{t("Go to your stats")}
+				</button>
+			</div>
+			<ImportProgressBar />
+			<div ref={laterRef} className="connect-later">
+				<p className={later ? `note${toneClass(later)}` : "sr-only"} role="status">
+					{later?.text}
+				</p>
+				{later && hasProblems(later) && <ImportReport outcome={later} />}
+			</div>
+			{hasProblems(outcome) && <ImportReport outcome={outcome} />}
 		</div>
 	);
 }
@@ -221,15 +277,16 @@ function StorageProblemNote({ error }: { error: unknown }) {
 export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	const { setProvider } = useApp();
 	const { page, visit } = useRoute();
+	const { name, key, errors, state, doneText } = useAccount();
 	const [source, setSource] = useState<SourceKey>(() =>
-		// Only the export fills the Data trail.
-		importState().busy || importState().outcome || page === "datatrail" ? "import" : "listenbrainz",
+		// Only the export fills the Data trail. An account that is being checked, or whose check failed, comes first.
+		state === "idle" &&
+		!errors.name &&
+		!errors.key &&
+		(importState().busy || importState().outcome || page === "datatrail")
+			? "import"
+			: account.source,
 	);
-	const [name, setName] = useState("");
-	const [key, setKey] = useState("");
-	const [errors, setErrors] = useState<{ name?: string; key?: string }>({});
-	const [state, setState] = useState<"idle" | "busy" | "done">("idle");
-	const [doneText, setDoneText] = useState("");
 	const nameRef = useRef<HTMLInputElement>(null);
 	const keyRef = useRef<HTMLInputElement>(null);
 	const fileRef = useRef<HTMLInputElement>(null);
@@ -251,7 +308,11 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	const landed = outcome === hidden ? null : outcome;
 	// Plays came in: the result stays until you go on, by its button or by opening another page.
 	const [released, setReleased] = useState<ImportOutcome | null>(null);
-	const arrived = !!landed && landed.added > 0 && released !== landed && !importing;
+	// A file that brings nothing new doesn't take its place, and neither does one that is still being read.
+	const [kept, setKept] = useState<ImportOutcome | null>(null);
+	const result = landed && landed.added > 0 ? landed : landed || importing ? kept : null;
+	if (kept !== result) setKept(result);
+	const arrived = !!result && released !== result;
 	const chooseRef = useRef<HTMLButtonElement>(null);
 	const outcomeRef = useRef<HTMLDivElement>(null);
 	const info = SOURCES.find((s) => s.value === source) ?? SOURCES[0];
@@ -271,7 +332,8 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 			? Math.min(2, letters) + (keyLen >= 32 ? 2 : keyLen > 0 ? 1 : 0)
 			: Math.min(typed, letters);
 
-	const holding = importing || arrived;
+	// Whoever went on to the stats isn't held up by the next file; its outcome is told there.
+	const holding = arrived || (importing && !result);
 	useEffect(() => onBusy(holding), [holding, onBusy]);
 	useEffect(() => () => onBusy(false), [onBusy]);
 	// Dropped anywhere, the files are an export, whatever was selected.
@@ -284,6 +346,8 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		if (!landed || (!arrived && !isImport)) return;
 		markSeen();
 		if (arrived) {
+			// How a later file went is in a status region of its own.
+			if (landed !== result) return;
 			const spotify = !!landed.result?.format.startsWith("Spotify");
 			announce(
 				landed.tone === "error"
@@ -300,7 +364,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	const [openedOn, setOpenedOn] = useState(visit);
 	if (openedOn !== visit) {
 		setOpenedOn(visit);
-		if (arrived) setReleased(landed);
+		if (arrived) setReleased(result);
 		if (page === "datatrail" && state === "idle" && !importing && !name) setSource("import");
 	}
 	useEffect(() => {
@@ -308,11 +372,17 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		return () => holdDrops(false);
 	}, [state]);
 
+	/** The screen is still open. The check goes on without it. */
+	const isOpen = () => subs.size > 0;
+
 	/** Success: hold the screen long enough for the trail to run home, then show the stats. */
 	const finish = (id: ProviderId, text: string) => {
 		setProvider(id);
-		setDoneText(text);
-		setState("done");
+		if (!isOpen()) {
+			account = EMPTY;
+			return announce(text);
+		}
+		setAccount({ state: "done", doneText: text });
 		onBusy(true);
 		// Long enough to see the ring light up, short enough not to feel like waiting.
 		setTimeout(() => onBusy(false), 1100);
@@ -327,7 +397,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 
 	const chooseSource = (v: SourceKey) => {
 		setSource(v);
-		setErrors({});
+		setAccount({ source: v, errors: {} });
 		setLinkNote("");
 		setHidden(outcome);
 	};
@@ -337,7 +407,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		const link = parseProfileLink(text);
 		if (!link || link.source === source) return false;
 		chooseSource(link.source);
-		setName(link.name);
+		setAccount({ name: link.name });
 		const label = SOURCES.find((s) => s.value === link.source)?.label ?? "";
 		setLinkNote(t("That link is from {source}, so {source} is selected now.", { source: label }));
 		return true;
@@ -351,11 +421,11 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		const label = info.label;
 		if (!name.trim()) next.name = t("Enter your {source} username.", { source: label });
 		if (source === "lastfm" && !key.trim()) next.key = t("Enter your Last.fm API key.");
-		setErrors(next);
+		setAccount({ source, errors: next });
 		if (next.name) return nameRef.current?.focus();
 		if (next.key) return keyRef.current?.focus();
 		setLinkNote("");
-		setState("busy");
+		setAccount({ state: "busy" });
 		try {
 			if (source === "listenbrainz") {
 				const who = await connectListenBrainz(name);
@@ -368,12 +438,12 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 				finish("lastfm", t("Connected as {name}.", { name: who }));
 			}
 		} catch (err) {
-			setState("idle");
 			const text = connectErrorText(err, label);
 			// Put the message on the field it's about.
 			const field = source === "lastfm" && /key/i.test(text) ? "key" : "name";
-			setErrors({ [field]: text });
 			focusNext.current = field;
+			setAccount({ state: "idle", errors: { [field]: text } });
+			if (!isOpen()) announce(text);
 		}
 	};
 
@@ -383,7 +453,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	};
 
 	// One thing at a time: an account being checked, an import, or the moment after either.
-	const locked = state !== "idle" || holding;
+	const locked = state !== "idle" || importing || arrived;
 	const said = state === "done" ? doneText : linkNote;
 
 	return (
@@ -392,7 +462,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 				<Trail
 					lit={lit}
 					busy={state === "busy"}
-					done={state === "done" || arrived}
+					done={state === "done" || (arrived && !importing)}
 					target={over && !importing}
 					share={importing ? (progress?.share ?? 0) : null}
 				/>
@@ -402,7 +472,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 				<h1 tabIndex={-1}>
 					{!arrived
 						? t("Bring your listening.")
-						: landed.tone === "ok"
+						: result.tone === "ok"
 							? t("Your listening is here.")
 							: t("Part of your listening is here.")}
 				</h1>
@@ -410,10 +480,11 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 			{arrived && (
 				<div className="connect-form">
 					<Landed
-						key={landed.text}
-						outcome={landed}
+						key={result.text}
+						outcome={result}
+						later={landed !== result ? landed : null}
 						onGo={() => {
-							setReleased(landed);
+							setReleased(result);
 							requestAnimationFrame(() => focusHeading());
 						}}
 					/>
@@ -468,7 +539,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 							{importing ? <Busy text={t("Importing")} /> : t("Choose a zip, JSON or CSV file")}
 						</button>
 						{canDrop() && <span className="muted">{t("or drop it anywhere on this page")}</span>}
-						<ImportProgressBar />
+						{!arrived && <ImportProgressBar />}
 						<div ref={outcomeRef} className={`connect-outcome${landed ? "" : " is-empty"}`}>
 							<p className={landed ? `note${toneClass(landed)}` : "sr-only"} role="status">
 								{!arrived && landed?.text}
@@ -518,9 +589,8 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 								const text = e.target.value;
 								// More than one letter at once is a paste. Not while typing: "stats.fm/a" is a link already.
 								if (text.length > name.length + 1 && takeLink(text)) return;
-								setName(text);
+								setAccount({ name: text, errors: { ...errors, name: undefined } });
 								setLinkNote("");
-								if (errors.name) setErrors({ ...errors, name: undefined });
 							}}
 						/>
 						{source === "lastfm" && (
@@ -534,8 +604,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 								value={key}
 								disabled={locked}
 								onChange={(e) => {
-									setKey(e.target.value);
-									if (errors.key) setErrors({ ...errors, key: undefined });
+									setAccount({ key: e.target.value, errors: { ...errors, key: undefined } });
 								}}
 							/>
 						)}

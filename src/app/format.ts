@@ -83,6 +83,7 @@ export const PREVIOUS_LABEL: Record<string, string> = {
 	"this-year": t("this point last year"),
 	part: t("the matching days before"),
 	free: t("as many days before"),
+	day: t("the day before"),
 };
 
 /** Instead of a comparison, when nothing was played back then. */
@@ -96,6 +97,7 @@ const NOTHING_BEFORE: Record<string, string> = {
 	"this-year": t("nothing by this point last year"),
 	part: t("nothing on the matching days before"),
 	free: t("nothing in as many days before"),
+	day: t("nothing the day before"),
 };
 
 /**
@@ -103,9 +105,10 @@ const NOTHING_BEFORE: Record<string, string> = {
  * fixed length, only that part is compared, so it can't be called "the 4 weeks before".
  */
 export function comparisonId(periodId: string, dataUntil?: number): string {
-	const free = freeDays(periodId) !== null;
-	if (dataUntil !== undefined && (free || periodId.startsWith("last-"))) return "part";
-	return free ? "free" : periodId;
+	const days = freeDays(periodId);
+	if (dataUntil !== undefined && (days || periodId.startsWith("last-"))) return "part";
+	if (!days) return periodId;
+	return days.first.getTime() === days.last.getTime() ? "day" : "free";
 }
 
 /** Less than this before is too little for a comparison: listening time in ms, and plays. */
