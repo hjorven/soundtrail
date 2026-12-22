@@ -1,7 +1,7 @@
 /** One share card on a canvas: header, title, footer, and the content by kind. */
 import { toneOf } from "../data";
 import type { Persona } from "../insights";
-import { fit, font, loadImage, logo, palette } from "./canvas";
+import { fit, font, loadImage, logo, palette, wrap } from "./canvas";
 import { drawLineup } from "./card-lineup";
 import { drawGenres, drawRows } from "./card-lists";
 import { drawFacts, drawTotal } from "./card-numbers";
@@ -44,8 +44,10 @@ export interface CardBox {
 	h: number;
 	/** How many pieces (rows, bars, items) the content has; the video reveals one band per piece. */
 	pieces: number;
-	/** The pieces' exact strips (top, bottom) where the layout knows them; otherwise equal bands. */
+	/** The pieces' exact strips (top, bottom) where the layout knows them, in the order they arrive; otherwise equal bands. */
 	bands?: [number, number][];
+	/** How far a band rises, as a share of its height, where a longer way would cut into its letters. */
+	lift?: number;
 	/** The receipt slip, so it can be printed line by line instead of rising in bands. */
 	print?: Print;
 	bg: string;
@@ -82,16 +84,21 @@ export async function draw(
 	ctx.fillText("soundtrail", P + 82 * u, P + 46 * u);
 
 	// Title block. In the wide format it sits left of the content, otherwise above it.
-	const colW = wide ? W * 0.38 : W - 2 * P;
-	let y = P + (wide ? 220 : 190) * u;
+	// The square receipt stands beside its title too: a slip needs the height.
+	const beside = wide || (format === "square" && Boolean(card.receipt));
+	const colW = wide ? W * 0.38 : beside ? 340 * u : W - 2 * P;
+	let y = P + (beside ? 220 : 190) * u;
 	ctx.font = font(700, 34 * u);
 	ctx.fillStyle = p.sub;
 	ctx.fillText(fit(ctx, card.kicker, colW), P, y);
 	y += 84 * u;
 	ctx.fillStyle = p.fg;
-	const titleSize = (format === "story" ? 92 : 78) * u;
+	let titleSize = (format === "story" ? 92 : 78) * u;
 	ctx.font = font(900, titleSize);
 	const words = card.title.split(" ");
+	const longest = Math.max(...words.map((w) => ctx.measureText(w).width));
+	if (longest > colW) titleSize *= colW / longest;
+	ctx.font = font(900, titleSize);
 	let line = "";
 	for (const w of words) {
 		const next = line ? `${line} ${w}` : w;
@@ -107,15 +114,20 @@ export async function draw(
 	if (wide && card.numbers) drawTotal(ctx, card.numbers, P, y + 96 * u, colW, 150 * u, u, 1.3, p);
 
 	// Footer.
-	ctx.font = font(700, 28 * u);
+	ctx.font = font(700, (format === "square" ? 31 : 28) * u);
 	ctx.fillStyle = p.sub;
-	ctx.fillText(fit(ctx, card.footer, wide ? colW : W - 2 * P), P, H - P);
+	// In the narrow column its parts stand below each other.
+	const foot =
+		beside && !wide ? card.footer.split(" · ").flatMap((part) => wrap(ctx, part, colW)) : [fit(ctx, card.footer, colW)];
+	foot.forEach((part, i) => {
+		ctx.fillText(part, P, H - P - (foot.length - 1 - i) * 42 * u);
+	});
 
 	// Content box.
-	const bx = wide ? P + colW + 64 * u : P;
-	const by = wide ? P : y + 64 * u;
+	const bx = beside ? P + colW + (wide ? 64 : 36) * u : P;
+	const by = beside ? P : y + 64 * u;
 	const bw = W - bx - P;
-	const bh = (wide ? H - P : H - P - 72 * u) - by;
+	const bh = (beside ? H - P : H - P - 72 * u) - by;
 	// The tall story format has room: rows and type grow to use it instead of leaving the lower half empty.
 	const k = format === "story" ? 1.55 : 1;
 	const box: CardBox = {
@@ -141,7 +153,8 @@ export async function draw(
 	} else if (card.persona) {
 		drawPersona(ctx, card.persona, bx, by, bw, bh, u, k, p, format === "story");
 	} else if (card.lineup?.length) {
-		drawLineup(ctx, card.lineup, bx, by, bw, bh, u * k, p);
+		box.bands = drawLineup(ctx, card.lineup, bx, by, bw, bh, u, p);
+		box.lift = 0.09;
 	} else if (card.receipt?.items.length) {
 		box.print = drawReceipt(ctx, card.receipt, bx, by, bw, bh, u);
 	} else if (card.numbers) {
