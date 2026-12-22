@@ -156,7 +156,8 @@ function writeAddress(): void {
 
 function rememberPlace(): void {
 	places.delete(route.visit);
-	places.set(route.visit, { top: pageTop(), link: opened });
+	// Left by Forward, the entry keeps the link that was opened from it before.
+	places.set(route.visit, { top: pageTop(), link: opened ?? route.place?.link });
 	for (const old of places.keys()) {
 		if (places.size <= MAX_PLACES) break;
 		places.delete(old);
