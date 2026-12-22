@@ -102,8 +102,8 @@ function fromTotals({ summary: s, top, hourly, genreCount }: StyleInput): StyleN
 	const share = g && (g.playShare ?? g.share);
 	const tagged = g?.tagged ?? 1;
 	return {
-		// Hours from only a part of the period say nothing about all of it.
-		hours: hourly && !hourly.partial ? hourly.counts : [],
+		// Hours from only a part of the period say nothing about all of it, and a shifted one names the wrong part of the day.
+		hours: hourly && !hourly.partial && !hourly.approx ? hourly.counts : [],
 		top: top?.count !== undefined ? { name: top.name, share: top.count / s.plays } : undefined,
 		perSong: month && s.uniqueTracks ? s.plays / s.uniqueTracks : undefined,
 		genre:

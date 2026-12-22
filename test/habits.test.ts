@@ -333,12 +333,12 @@ test("7 days and 20 plays are the least for a style", () => {
 	assert.equal(early(0, 1), null, "an empty period has its own text");
 });
 
-test("sources with totals only: repeats need about four weeks, partial hours say nothing", () => {
-	const from = (s: Partial<Summary>, partial?: boolean) =>
+test("sources with totals only: repeats need about four weeks, partial or shifted hours say nothing", () => {
+	const from = (s: Partial<Summary>, partial?: boolean, approx?: boolean) =>
 		listenerPersona({
 			summary: summary(s),
 			top: undefined,
-			hourly: { counts: EVENING, durationMs: [], partial },
+			hourly: { counts: EVENING, durationMs: [], partial, approx },
 			genreCount: undefined,
 			habits: undefined,
 		});
@@ -346,6 +346,7 @@ test("sources with totals only: repeats need about four weeks, partial hours say
 	assert.notEqual(from({ uniqueTracks: 200, windowDays: 183 })?.name, NAMES.repeat);
 	assert.ok(from({}));
 	assert.equal(from({}, true), null);
+	assert.equal(from({}, false, true), null);
 	assert.ok(!from({ uniqueTracks: 200 }, true)?.facts.some(([, v]) => v === "17:00"));
 });
 
