@@ -1,64 +1,26 @@
 /** Genres page and grid. */
-import { useState } from "react";
+import { useEffect, useRef } from "react";
 import { useApp } from "../../../app/state";
-import { enrichArtists, statsFmGenresAllowed } from "../../../shared/enrichment/artists";
-import { t, tn } from "../../../shared/i18n/i18n";
+import { clearLookupResult } from "../../../shared/enrichment/artists";
+import { t } from "../../../shared/i18n/i18n";
 import type { TopGenre } from "../../../shared/providers/types";
-import { setSetting } from "../../../shared/settings/registry";
 import { Loaded } from "../components/basics";
 import { GenreTile } from "../components/cards";
-import { num } from "../components/format";
-import { genreTones, refreshAll, useStat, useSupports } from "../data";
+import { GenreLookup, useGenresDuringLookup, useLookup } from "../components/genre-lookup";
+import { genreTones, useStat, useSupports } from "../data";
 import { InkGenres } from "../fx/ink-genres";
 import { isEmpty, Page, Unavailable, useGridColumns } from "./shared";
-
-/** Imported history has no genres until its artists are looked up; offer that instead of an empty box. */
-function GenresMissing() {
-	const { providerId } = useApp();
-	const [busy, setBusy] = useState(false);
-	const [msg, setMsg] = useState<string | null>(null);
-	if (providerId !== "local") return <span>{t("No genres for this period.")}</span>;
-	const allowed = statsFmGenresAllowed();
-	return (
-		<span>
-			{allowed
-				? t("Genres come from looking up your artists. ")
-				: t("Genres come from looking up your artists through stats.fm's public search. Only artist names are sent. ")}
-			<button
-				type="button"
-				className="link"
-				disabled={busy}
-				onClick={async () => {
-					setBusy(true);
-					try {
-						// The button names stats.fm and what is sent: pressing it is the go-ahead.
-						if (!allowed) setSetting("genresViaStatsFm", true);
-						const n = await enrichArtists(undefined, undefined, undefined, { failLoudly: true });
-						setMsg(
-							n
-								? tn(n, "Found genres for {n} artist.", "Found genres for {n} artists.", num(n))
-								: t("No new genres found."),
-						);
-						refreshAll();
-					} catch {
-						setMsg(t("The lookup didn't finish. Try again later."));
-					} finally {
-						setBusy(false);
-					}
-				}}
-			>
-				{busy ? t("Looking up…") : allowed ? t("Look up genres now") : t("Look up with stats.fm")}
-			</button>
-			{msg && <span className="block">{msg}</span>}
-		</span>
-	);
-}
 
 export function GenreGrid({ limit, shelf }: { limit: number; shelf?: boolean }) {
 	const [cols, gridRef] = useGridColumns();
 	const q = useStat<TopGenre[]>("topGenres", { limit });
-	return (
-		<Loaded q={q} empty={isEmpty} emptyText={<GenresMissing />} skeleton={<div className="genres skeleton-row" />}>
+	const grid = (
+		<Loaded
+			q={q}
+			empty={isEmpty}
+			emptyText={t("No genres for this period.")}
+			skeleton={<div className="genres skeleton-row" />}
+		>
 			{(d) => {
 				const tones = genreTones(d.map((g) => g.name));
 				// On Home, whole rows only: eight tiles in seven columns left one alone.
@@ -73,12 +35,24 @@ export function GenreGrid({ limit, shelf }: { limit: number; shelf?: boolean }) 
 			}}
 		</Loaded>
 	);
+	// The Genres page has its own, above the grid.
+	return (
+		<>
+			{grid}
+			{shelf && q.data?.length === 0 && <GenreLookup />}
+		</>
+	);
 }
 
 /** The Genres page's one showpiece: the top six as ink you can pour together. */
 function InkPanel() {
 	const q = useStat<TopGenre[]>("topGenres", { limit: 50 });
-	const list = q.data?.slice(0, 6) ?? [];
+	const { window } = useApp();
+	const { running } = useLookup();
+	// While artists are looked up the tiles fill in below; the drops keep still until the numbers have settled.
+	const settled = useRef<{ period: string; genres: TopGenre[] }>(undefined);
+	if (!running && q.data) settled.current = { period: window.id, genres: q.data };
+	const list = (settled.current?.period === window.id ? settled.current.genres : []).slice(0, 6);
 	if (list.length < 2) return null;
 	// Six drops, eight colours: each drop gets its own, and the same one as its tile below.
 	const tones = genreTones(list.map((g) => g.name));
@@ -94,10 +68,13 @@ function GenreHint() {
 
 export function GenresView() {
 	const ok = useSupports("topGenres");
+	useGenresDuringLookup();
+	useEffect(() => clearLookupResult, []);
 	return (
 		<Page title={t("Genres")}>
 			{ok ? (
 				<>
+					<GenreLookup />
 					<InkPanel />
 					<GenreHint />
 					<GenreGrid limit={50} />
