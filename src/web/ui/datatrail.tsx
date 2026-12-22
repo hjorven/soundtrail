@@ -38,10 +38,11 @@ import { Busy, Progress, SrOnly } from "./components/basics";
 import { ChartFigure } from "./components/charts";
 import { duration, num } from "./components/format";
 import { Icon } from "./components/icons";
+import { mouseMoved, useRowReadout } from "./components/readout";
 import { DATA_CHANGED } from "./data";
 import { Enter, haptic, useMotion } from "./fx/motion";
 import { frameFor, needsTrip, onMap, viewsOf } from "./map-camera";
-import { pluck } from "./sound";
+import { freshStrike, pluck } from "./sound";
 import { useImport, usePlayCount } from "./sources/import";
 import { Tile } from "./views/shared";
 import { type MapTrip, WorldMap } from "./worldmap";
@@ -385,26 +386,36 @@ function NamedBars({
 	hold?: number;
 }) {
 	const max = Math.max(1, ...items.map((x) => x.value));
+	const read = useRowReadout({
+		count: items.length,
+		rest: 0,
+		top: 0,
+		tip: (i) => items[i]?.tip ?? "",
+		height: (i) => items[i].value / max,
+		row: ".hbar-row",
+		track: ".hbar-track",
+		bar: ".hbar",
+		end: (i) => items[i].value / max,
+	});
 	return (
-		<Enter className="hbars dt-bars" aria-hidden="true" hold={hold}>
-			{items.map((x, i) => (
-				<div
-					key={x.key}
-					className="hbar-row"
-					title={x.tip}
-					onPointerEnter={(e) => e.pointerType === "mouse" && pluck(x.value / max)}
-				>
-					<span className="hbar-label">{x.label}</span>
-					<span className="hbar-track">
-						<span
-							className={`hbar${i === 0 && x.value > 0 ? " is-peak" : ""}`}
-							style={{ width: `${(x.value / max) * 100}%`, "--i": i } as CSSProperties}
-						/>
-					</span>
-					<span className="hbar-value">{x.text}</span>
-				</div>
-			))}
-		</Enter>
+		<div className="readout" ref={read.ref} {...read.bind}>
+			<Enter className="hbars dt-bars" aria-hidden="true" hold={hold}>
+				{items.map((x, i) => (
+					<div key={x.key} className={`hbar-row${i === read.index ? " is-read" : ""}`} data-tip={x.tip}>
+						<span className="hbar-label">{x.label}</span>
+						<span className="hbar-track">
+							<span
+								className={`hbar${i === 0 && x.value > 0 ? " is-peak" : ""}`}
+								style={{ width: `${(x.value / max) * 100}%`, "--i": i } as CSSProperties}
+							/>
+							{i === read.index && <span className="read-ring" style={{ "--at": x.value / max } as CSSProperties} />}
+						</span>
+						<span className="hbar-value">{x.text}</span>
+					</div>
+				))}
+			</Enter>
+			{read.value}
+		</div>
 	);
 }
 
@@ -555,10 +566,25 @@ function Countries({
 		};
 	}, [open, onLeave, mapRef]);
 
+	// The country that sounded last: a mouse hears it on the way in, a finger or a key when it picks.
+	const heard = useRef<string | null>(null);
+	const note = (code: string) => {
+		if (heard.current === code) return;
+		heard.current = code;
+		const i = list.findIndex((c) => c.code === code);
+		if (i >= 0 && freshStrike(`country ${code}`)) pluck(list[i].plays / Math.max(1, list[0].plays), i === 0);
+	};
+	const point = (code: string | null) => {
+		setHover(code);
+		if (code) note(code);
+		else heard.current = null;
+	};
+
 	if (list.length === 0) return null;
 	const shown = all ? items : items.slice(0, SHORT_PLACES);
 	const away = trip !== null || visited !== null || wide;
 	const pick = (code: string) => {
+		note(code);
 		onLeave();
 		if (code === picked) {
 			setPicked(null);
@@ -618,12 +644,11 @@ function Countries({
 								width={width}
 								trip={trip}
 								lifted={hover ?? picked}
-								onHover={(code) => {
-									setHover(code);
-									const c = code ? list.find((x) => x.code === code) : undefined;
-									if (c) pluck(c.plays / Math.max(1, list[0].plays));
+								onHover={point}
+								onPick={(code) => {
+									if (code) note(code);
+									setPicked(code === picked ? null : code);
 								}}
-								onPick={(code) => setPicked(code === picked ? null : code)}
 							/>
 						</Enter>
 					</div>
@@ -650,8 +675,8 @@ function Countries({
 									className={`dt-place${i === 0 ? " is-top" : ""}${(hover ?? picked) === c.code ? " is-on" : ""}`}
 									aria-pressed={picked === c.code}
 									onClick={() => pick(c.code)}
-									onPointerEnter={(e) => e.pointerType === "mouse" && setHover(c.code)}
-									onPointerLeave={(e) => e.pointerType === "mouse" && setHover(null)}
+									onPointerMove={(e) => mouseMoved(e) && hover !== c.code && point(c.code)}
+									onPointerLeave={(e) => e.pointerType === "mouse" && point(null)}
 									onFocus={(e) => e.target.matches(":focus-visible") && setHover(c.code)}
 									onBlur={() => setHover(null)}
 								>
@@ -855,9 +880,22 @@ function Devices({ trail }: { trail: DataTrail }) {
 	const [all, setAll] = useState(false);
 	const [axis, width] = useWidth<HTMLSpanElement>();
 	const list = trail.devices;
-	if (list.length === 0) return null;
 	const shown = all ? list : list.slice(0, SHORT_LANES);
 	const span = Math.max(1, trail.last - trail.first);
+	const about = (d: TrailDevice) => [deviceName(d), deviceCode(d), deviceDetail(d)].filter(Boolean).join(", ");
+	const tip = (d: TrailDevice) => `${about(d)}: ${plays(d.plays)}, ${months(d.first, d.last)}`;
+	const read = useRowReadout({
+		count: shown.length,
+		rest: 0,
+		top: 0,
+		tip: (i) => (shown[i] ? tip(shown[i]) : ""),
+		height: (i) => shown[i].plays / Math.max(1, list[0].plays),
+		row: ".dt-lane",
+		track: ".dt-lane-track",
+		bar: ".dt-span",
+		end: (i) => (shown[i].last - trail.first) / span,
+	});
+	if (list.length === 0) return null;
 	const named = list.filter((d) => d.model && d.family !== "other");
 	// A label where a year starts, as many as fit side by side, counted back from the newest.
 	const firstYear = new Date(trail.first).getFullYear();
@@ -878,10 +916,7 @@ function Devices({ trail }: { trail: DataTrail }) {
 			title={t("Devices")}
 			summary={t("{n} since {date}", { n: num(trail.deviceCount), date: monthFmt.format(trail.first) })}
 			head={[t("Device"), t("Plays")]}
-			rows={list.map((d) => [
-				[deviceName(d), deviceCode(d), deviceDetail(d)].filter(Boolean).join(", "),
-				`${num(d.plays)} · ${months(d.first, d.last)}`,
-			])}
+			rows={list.map((d) => [about(d), `${num(d.plays)} · ${months(d.first, d.last)}`])}
 		>
 			<div className="dt-lane is-axis" aria-hidden="true">
 				<span />
@@ -895,32 +930,37 @@ function Devices({ trail }: { trail: DataTrail }) {
 				</span>
 				<span />
 			</div>
-			<Enter className="dt-lanes" aria-hidden="true" hold={1500}>
-				{shown.map((d, i) => {
-					const left = ((d.first - trail.first) / span) * 100;
-					const width = Math.max(0, ((d.last - d.first) / span) * 100);
-					const about = [deviceName(d), deviceCode(d), deviceDetail(d)].filter(Boolean).join(", ");
-					return (
-						<div
-							key={`${d.family}${d.model ?? ""}`}
-							className="dt-lane"
-							title={`${about}: ${plays(d.plays)}, ${months(d.first, d.last)}`}
-						>
-							<span className="dt-lane-name">
-								<span>{deviceName(d)}</span>
-								{deviceDetail(d) && <small>{deviceDetail(d)}</small>}
-							</span>
-							<span className="dt-lane-track">
-								<span
-									className={`dt-span${i === 0 ? " is-peak" : ""}`}
-									style={{ marginLeft: `${left}%`, width: `${width}%`, "--i": Math.min(i, 18) } as CSSProperties}
-								/>
-							</span>
-							<span className="dt-lane-value">{num(d.plays)}</span>
-						</div>
-					);
-				})}
-			</Enter>
+			<div className="readout" ref={read.ref} {...read.bind}>
+				<Enter className="dt-lanes" aria-hidden="true" hold={1500}>
+					{shown.map((d, i) => {
+						const left = ((d.first - trail.first) / span) * 100;
+						const width = Math.max(0, ((d.last - d.first) / span) * 100);
+						return (
+							<div
+								key={`${d.family}${d.model ?? ""}`}
+								className={`dt-lane${i === read.index ? " is-read" : ""}`}
+								data-tip={tip(d)}
+							>
+								<span className="dt-lane-name">
+									<span>{deviceName(d)}</span>
+									{deviceDetail(d) && <small>{deviceDetail(d)}</small>}
+								</span>
+								<span className="dt-lane-track">
+									<span
+										className={`dt-span${i === 0 ? " is-peak" : ""}`}
+										style={{ marginLeft: `${left}%`, width: `${width}%`, "--i": Math.min(i, 18) } as CSSProperties}
+									/>
+									{i === read.index && (
+										<span className="read-ring" style={{ "--at": (d.last - trail.first) / span } as CSSProperties} />
+									)}
+								</span>
+								<span className="dt-lane-value">{num(d.plays)}</span>
+							</div>
+						);
+					})}
+				</Enter>
+				{read.value}
+			</div>
 			{list.length > SHORT_LANES && (
 				<button
 					type="button"
