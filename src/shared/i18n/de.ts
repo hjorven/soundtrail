@@ -83,8 +83,8 @@ export const DE: Record<string, string> = {
 	"Away from home": "Nicht zu Hause",
 	Back: "Zurück",
 	"Backup (JSON)": "Backup (JSON)",
-	"Bars in charts play a soft plucked note when you point at them. Taller bars sound higher.":
-		"Balken in Diagrammen spielen einen leisen gezupften Ton, wenn du darauf zeigst. Höhere Balken klingen höher.",
+	"Charts and the country map play a soft plucked note when you point at them. Higher values sound higher.":
+		"Diagramme und die Länderkarte spielen einen leisen gezupften Ton, wenn du darauf zeigst. Höhere Werte klingen höher.",
 	"Based on your most recent plays only.": "Nur aus deinen neuesten Plays.",
 	"These hours are approximate and can be off by one hour.":
 		"Diese Stunden sind ungefähr und können um eine Stunde daneben liegen.",
@@ -113,8 +113,8 @@ export const DE: Record<string, string> = {
 	Car: "Auto",
 	"Charts and numbers move in once. Off shows everything right away.":
 		"Diagramme und Zahlen bewegen sich einmal herein. Aus zeigt alles sofort.",
-	"With it on, this phone vibrates briefly when you change page.":
-		"Ist es an, vibriert dieses Handy kurz, wenn du die Seite wechselst.",
+	"With it on, this phone vibrates briefly when you change page or slide and when you touch the highest value.":
+		"Ist es an, vibriert dieses Handy kurz, wenn du die Seite oder Folie wechselst und wenn du den höchsten Wert berührst.",
 	Checking: "Wird geprüft",
 	"Choose a zip, JSON or CSV file": "Zip-, JSON- oder CSV-Datei wählen",
 	"Choose another source": "Andere Quelle wählen",
@@ -141,6 +141,8 @@ export const DE: Record<string, string> = {
 	"Two periods of your own: what stayed and what changed. You can change both afterwards.":
 		"Zwei eigene Zeiträume: was geblieben ist und was sich geändert hat. Beide kannst du danach ändern.",
 	"{a} and {b}": "{a} und {b}",
+	"Your plays are too few for two different periods. Come back when there are more.":
+		"Deine Plays reichen noch nicht für zwei verschiedene Zeiträume. Schau wieder vorbei, wenn es mehr sind.",
 	"You, first period": "Du, erster Zeitraum",
 	"You, second period": "Du, zweiter Zeitraum",
 	Years: "Jahre",
@@ -202,6 +204,10 @@ export const DE: Record<string, string> = {
 	Dismiss: "Ausblenden",
 	Download: "Herunterladen",
 	"Download your imported plays.": "Lade deine importierten Plays herunter.",
+	"No plays are imported right now, so there is nothing to save.":
+		"Gerade sind keine Plays importiert, also gibt es nichts zu sichern.",
+	"Nothing is imported right now, so there is nothing to delete.":
+		"Gerade ist nichts importiert, also gibt es nichts zu löschen.",
 	"Drag one genre into another to add them up.": "Zieh ein Genre in ein anderes, um sie zusammenzurechnen.",
 	"Drop the zip here as it is. No need to unpack it.": "Zieh die Zip-Datei einfach hierher. Entpacken ist nicht nötig.",
 	"Let go to import": "Loslassen zum Importieren",
@@ -433,7 +439,8 @@ export const DE: Record<string, string> = {
 	"Link copied. Send it to a friend.": "Link kopiert. Schick ihn an jemanden.",
 	"Linux computer": "Linux-Rechner",
 	"ListenBrainz asked us to slow down": "ListenBrainz bittet um eine Pause",
-	"ListenBrainz has no {period} stats for {name} yet.": "ListenBrainz hat für {name} noch keine Stats für „{period}“.",
+	"ListenBrainz has no stats for {name} yet ({period}).":
+		"ListenBrainz hat für {name} noch keine Stats für „{period}“.",
 	"ListenBrainz is busy right now. Try again in a minute.":
 		"ListenBrainz ist gerade ausgelastet. Versuch es in einer Minute nochmal.",
 	"ListenBrainz isn't answering properly right now. Try again later.":
@@ -712,7 +719,12 @@ export const DE: Record<string, string> = {
 	"Private sessions": "Private Sessions",
 	"Count private sessions": "Private Sessions mitzählen",
 	"Leave them out": "Weglassen",
-	"No imported play is marked as a private session.": "Kein importierter Play ist als Private Session markiert.",
+	"Plays from private sessions count in lists, numbers, share cards and compare links.":
+		"Plays aus Private Sessions zählen in Listen, Zahlen, Share-Karten und Vergleichslinks mit.",
+	"Plays from private sessions are left out, for lookups too. The data trail and your backup keep them.":
+		"Plays aus Private Sessions bleiben weg, auch beim Nachschlagen. Datenspur und Backup behalten sie.",
+	"No imported play is marked as a private session, so this changes nothing right now.":
+		"Kein importierter Play ist als Private Session markiert, also ändert das gerade nichts.",
 	"Older imports and CSV files don't say which plays were private. Import Spotify's zip once more to add that. No play is counted twice.":
 		"Ältere Importe und CSV-Dateien sagen nicht, welche Plays privat waren. Importier die Zip von Spotify nochmal, um das nachzutragen. Kein Play zählt doppelt.",
 	"{n} play from a private session counts here.": "{n}\u00a0Play aus einer Private Session zählt hier mit.",
@@ -824,6 +836,11 @@ export const DE: Record<string, string> = {
 		"Dein Name dort, dein API-Key und der Zeitraum, den du ansiehst.",
 	"Picture servers of these services": "Bildserver dieser Dienste",
 	"The address of every picture you see.": "Die Adresse jedes Bildes, das du siehst.",
+	"Pictures already found or brought along by an import still load.":
+		"Schon gefundene Bilder und solche aus einem Import laden weiter.",
+	"Switched off, pictures already found still load from their servers.":
+		"Ist es aus, laden schon gefundene Bilder weiter von ihren Servern.",
+	"Only on Compare": "Nur beim Vergleichen",
 	"Every service also sees your IP address, as any website does. The requests are counted by your browser.":
 		"Jeder Dienst sieht auch deine IP-Adresse, wie jede Website. Die Anfragen zählt dein Browser.",
 	"{n} request this visit": "{n} Anfrage bei diesem Besuch",
@@ -999,6 +1016,8 @@ export const DE: Record<string, string> = {
 	"This isn't a zip file.": "Das ist keine Zip-Datei.",
 	"This month": "Dieser Monat",
 	"This part couldn't be shown.": "Dieser Teil ließ sich nicht anzeigen.",
+	"Soundtrail couldn't start. Check your connection and reload the page. If that doesn't help, try another browser.":
+		"Soundtrail konnte nicht starten. Prüf deine Verbindung und lade die Seite neu. Hilft das nicht, nimm einen anderen Browser.",
 	"This page couldn't be loaded.": "Diese Seite konnte nicht geladen werden.",
 	"Check your internet connection, then load it again.": "Prüf deine Internetverbindung und lade sie dann neu.",
 	"This period": "Dieser Zeitraum",
@@ -1084,6 +1103,8 @@ export const DE: Record<string, string> = {
 	"To try, from {name}": "Zum Ausprobieren, von {name}",
 	"In {name}'s top {n}, but not in yours. You may know some of them.":
 		"In den Top {n} von {name}, aber nicht in deinen. Einige kennst du vielleicht.",
+	"In {name}'s top {n}, and not among your counted plays. Private sessions are left out.":
+		"In den Top {n} von {name} und nicht unter deinen gezählten Plays. Private Sessions sind ausgenommen.",
 	"In {name}'s top {n}, and nowhere in your history.": "In den Top {n} von {name} und nirgends in deinem Hörverlauf.",
 	"In {name}'s top {n}, and not among your {m} most played artists of all time.":
 		"In den Top {n} von {name} und nicht unter deinen {m} meistgehörten Künstlern insgesamt.",
@@ -1376,13 +1397,19 @@ export const DE: Record<string, string> = {
 	"This link is older and doesn't say which days it covers. They may not be the same as yours.":
 		"Dieser Link ist älter und sagt nicht, welche Tage er umfasst. Es sind vielleicht andere als bei dir.",
 	"Your side now covers the same days as the link.": "Deine Seite umfasst jetzt dieselben Tage wie der Link.",
-	"Use my plays from {dates}": "Meine Plays vom {dates} nehmen",
+	"Use my plays from {dates}": "Meine Plays aus dem Zeitraum {dates} nehmen",
 	"Back to {period}": "Zurück zu {period}",
 	"{period} up to {date}": "{period} bis {date}",
 	"This link was made with sample data, so the artists in it are made up.":
 		"Dieser Link stammt aus Beispieldaten, die Künstler darin sind erfunden.",
 	"You're looking at sample data. The link says so to whoever opens it.":
 		"Du siehst gerade Beispieldaten. Wer den Link öffnet, erfährt das.",
+	"The link holds your top 50 artists for {period} in their order, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.":
+		"Der Link enthält deine Top 50 Künstler aus {period} in ihrer Reihenfolge, deine Top-Genres, die Daten des Zeitraums und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
+	"stats.fm without Plus only tells the order of your artists, not how often you played them. That's why the place in the list counts here, for both sides.":
+		"stats.fm ohne Plus nennt nur die Reihenfolge deiner Künstler, nicht, wie oft du sie gehört hast. Deshalb zählt hier auf beiden Seiten der Platz in der Liste.",
+	"This link only holds the order of the artists, not how often each was played. That's why the place in the list counts here, for both sides.":
+		"Dieser Link enthält nur die Reihenfolge der Künstler, nicht, wie oft sie gehört wurden. Deshalb zählt hier auf beiden Seiten der Platz in der Liste.",
 	"The link holds your top 50 artists for {period} and how much you played each, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.":
 		"Der Link enthält deine Top 50 Künstler aus {period} und wie viel du sie gehört hast, deine Top-Genres, die Daten des Zeitraums und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
 	"Switch to {period}": "Zu {period} wechseln",

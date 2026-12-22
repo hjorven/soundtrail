@@ -11,10 +11,9 @@ import { getSetting } from "../../settings/registry";
 import { trailEntries } from "../../storage/data-trail";
 import { forgetFastHistory } from "../../storage/fast-history";
 import { txDone } from "../../storage/idb";
-import { forEachPlayEventChunk, lastWriteAt } from "../../storage/play-events";
+import { lastWriteAt } from "../../storage/play-events";
 import { getV2Db, PLAY_EVENTS, playIndex } from "../../storage/v2-db";
 import type { PlayEvent } from "../../types/play-event";
-import { isPlay } from "./aggregate";
 
 export const leavesOutPrivate = (): boolean => !getSetting("countPrivate");
 
@@ -90,14 +89,5 @@ export async function markPrivatePlays(again = false): Promise<number> {
 	} catch {
 		// Storage full: looked at again on the next visit.
 	}
-	return n;
-}
-
-/** Imported plays from private sessions, whether they count or not. */
-export async function countPrivatePlays(): Promise<number> {
-	let n = 0;
-	await forEachPlayEventChunk(0, Number.MAX_SAFE_INTEGER, (rows) => {
-		for (const e of rows) if (e.incognito && isPlay(e)) n++;
-	});
 	return n;
 }
