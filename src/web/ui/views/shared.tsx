@@ -4,7 +4,7 @@ import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
 import { PERIOD_LABELS } from "../../../shared/providers/periods";
 import type { Summary } from "../../../shared/providers/types";
-import { Choice, SrOnly } from "../components/basics";
+import { Choice, NoteSlot, SrOnly, useNoteSlot } from "../components/basics";
 import type { Move } from "../components/cards";
 import { comparisonId, MIN_PLAYS } from "../components/format";
 import { itemKey, type Query, useStat } from "../data";
@@ -206,6 +206,7 @@ export function Page({
 	children: React.ReactNode;
 }) {
 	const { periodId } = useApp();
+	const [slot, slotEl] = useNoteSlot();
 	return (
 		<>
 			<header className="page-head">
@@ -214,13 +215,16 @@ export function Page({
 						<span className="kicker">
 							{kicker ?? PERIOD_LABELS[periodId]}
 							<SrOnly>: </SrOnly>
+							{slot}
 						</span>
 						<span className={titleIsName ? "is-genre" : undefined}>{title}</span>
 					</h1>
 				</div>
 				{aside}
 			</header>
-			<div className="content">{children}</div>
+			<div className="content">
+				<NoteSlot.Provider value={slotEl}>{children}</NoteSlot.Provider>
+			</div>
 		</>
 	);
 }
