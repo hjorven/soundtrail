@@ -56,8 +56,6 @@ const GLUED = /\}\s*(?:\{" "\}\s*)?\$?\{\s*t\(\s*"(?:plays|days)"\s*\)/g;
 const COUNTED = /\bt\(\s*"((?:plays|times|days|weeks|months|years|hours|songs|skips)\b[^"]*)"\s*[,)]/g;
 // Written before this rule and still without a form for one. Nothing new goes here.
 const COUNTED_BEFORE = new Set([
-	"times this year.",
-	"times that year.",
 	"times the app quit during a play or a pause",
 	"plays, reported once you were back online",
 	"plays, logged anyway",
