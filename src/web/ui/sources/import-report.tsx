@@ -1,13 +1,13 @@
 /** The running import, what became of each file, and the settings a backup would change. */
 import { useEffect, useRef, useState } from "react";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
-import { applySettings, type FileResult, type SettingDifference } from "../../../shared/io/import";
-import type { SettingName } from "../../../shared/settings/registry";
+import { applySettings, type FileResult, type RestoredName, type SettingDifference } from "../../../shared/io/import";
+import { asksListenBrainz } from "../../../shared/io/web-choices";
 import { num } from "../components/format";
 import { startLookup } from "../components/genre-lookup";
 import { Icon } from "../components/icons";
 import { refreshAll } from "../data";
-import { entryProblemText } from "../import-errors";
+import { entryProblemText, leftOutText } from "../import-errors";
 import { type ImportOutcome, markSeen, stopImport, useImportState } from "../import-store";
 import { yearList } from "../import-years";
 import { coversSend, genresSend } from "./sends";
@@ -86,14 +86,18 @@ export function ImportProgressBar() {
 	);
 }
 
-/** "3,000 new plays, 120 skips, 40 already there" */
+/** Something in the file counts as a play, new or known. */
+const hasPlays = (f: FileResult) => f.imported > f.skips || f.duplicates > 0;
+
+/** "3,000 new plays, 120 skips, 40 already there, left out: 3 podcasts" */
 function counts(f: FileResult): string {
+	if (f.imported + f.duplicates + f.ignored + f.errors === 0) return t("No entries");
 	const plays = f.imported - f.skips;
 	return [
 		tn(plays, "{n} new play", "{n} new plays", num(plays)),
 		f.skips && tn(f.skips, "{n} skip", "{n} skips", num(f.skips)),
 		f.duplicates && tn(f.duplicates, "{n} already there", "{n} already there", num(f.duplicates)),
-		f.ignored && tn(f.ignored, "{n} podcast or video left out", "{n} podcasts or videos left out", num(f.ignored)),
+		f.ignored && t("left out: {list}", { list: leftOutText(f.leftOut ?? {}) }),
 	]
 		.filter(Boolean)
 		.join(", ");
@@ -109,14 +113,14 @@ function FileLine({ f }: { f: FileResult }) {
 	const bad = f.status === "failed";
 	return (
 		<li className={bad || f.errors > 0 ? "is-bad" : undefined}>
-			<Icon name={bad ? "close" : f.status === "skipped" ? "chevron" : "check"} size={16} />
+			<Icon name={bad ? "close" : hasPlays(f) ? "check" : "chevron"} size={16} />
 			<span>
 				<span className="import-file">{f.name}</span>
 				<span className="block">
 					{bad
 						? `${t("Not read")}: ${f.reason ?? ""}`
 						: f.status === "skipped"
-							? t("Left out, it holds no plays")
+							? t("Not opened: not a zip, JSON or CSV file")
 							: counts(f)}
 				</span>
 				{f.errors > 0 && <span className="block import-bad">{problems(f)}</span>}
@@ -165,7 +169,9 @@ export function ImportReport({ outcome }: { outcome: ImportOutcome }) {
 				(long ? (
 					<details>
 						<summary>
-							{tn(good.length, "{n} file without problems", "{n} files without problems", num(good.length))}
+							{good.some(hasPlays)
+								? tn(good.length, "{n} file without problems", "{n} files without problems", num(good.length))
+								: tn(good.length, "{n} file without plays", "{n} files without plays", num(good.length))}
 						</summary>
 						<ul>{good.map(line)}</ul>
 					</details>
@@ -178,7 +184,7 @@ export function ImportReport({ outcome }: { outcome: ImportOutcome }) {
 }
 
 /** The settings this page has, by name. A backup from the desktop app holds others, which do nothing here. */
-function settingLabel(name: SettingName): string | null {
+function settingLabel(name: RestoredName): string | null {
 	switch (name) {
 		case "language":
 			return t("Language");
@@ -194,12 +200,28 @@ function settingLabel(name: SettingName): string | null {
 			return t("Count private sessions");
 		case "genresViaStatsFm":
 			return t("Look up genres for your Spotify export");
+		case "thresholdMs":
+			return t("When an entry counts as a play");
+		case "motion":
+			return t("Animations");
+		case "sound":
+			return t("Sound");
+		case "compareWith":
+			return t("Who you compare with");
 		default:
 			return null;
 	}
 }
 
-function settingValue(v: unknown): string {
+const seconds = (ms: unknown) => String(Number(ms) / 1000);
+
+function settingValue(name: RestoredName, v: unknown): string {
+	if (name === "thresholdMs") return t("from {s} s on", { s: seconds(v) });
+	if (name === "motion" || name === "sound") return v === "on" ? t("On") : t("Off");
+	if (name === "compareWith") {
+		if (asksListenBrainz(v)) return `${v.slice(3)} (ListenBrainz)`;
+		return !v ? t("Nobody") : String(v).startsWith("me:") ? t("Yourself") : t("A friend's link");
+	}
 	switch (v) {
 		case true:
 			return t("On");
@@ -222,19 +244,25 @@ function settingValue(v: unknown): string {
 	}
 }
 
-/** Switching one of these on sends something out, so it says what before anyone agrees. */
-function sendsText(d: SettingDifference): string | null {
+/** What follows from taking it over, for what sends something out or changes the numbers. */
+function effectText(d: SettingDifference): string | null {
+	if (d.name === "thresholdMs")
+		return t(
+			"Files you import from then on count every entry of {s} s or more as a play. Plays that are already here stay as they are. There is no switch for this: only a reset, which deletes everything here, undoes it.",
+			{ s: seconds(d.saved) },
+		);
+	if (d.name === "compareWith" && d.sends) return t("The Compare page then asks ListenBrainz about this name.");
 	if (d.saved !== true) return null;
 	if (d.name === "coverLookup") return coversSend();
 	if (d.name === "genresViaStatsFm") return genresSend();
 	return null;
 }
 
-function BackupSettings({ restored, left }: { restored: SettingName[]; left: SettingDifference[] }) {
+function BackupSettings({ restored, left }: { restored: RestoredName[]; left: SettingDifference[] }) {
 	const asked = left.filter((d) => settingLabel(d.name));
 	const back = restored.map(settingLabel).filter(Boolean);
-	// What sends something starts unticked: only the user turns that on.
-	const [chosen, setChosen] = useState(() => new Set(asked.filter((d) => !sendsText(d)).map((d) => d.name)));
+	// What sends something or changes the numbers starts unticked: only the user turns that on.
+	const [chosen, setChosen] = useState(() => new Set(asked.filter((d) => !effectText(d)).map((d) => d.name)));
 	const [answer, setAnswer] = useState("");
 	const apply = () => {
 		const list = asked.filter((d) => chosen.has(d.name));
@@ -271,11 +299,11 @@ function BackupSettings({ restored, left }: { restored: SettingName[]; left: Set
 								<strong>{settingLabel(d.name)}</strong>
 								<span className="block">
 									{t("Now: {now}. In the backup: {saved}.", {
-										now: settingValue(d.current),
-										saved: settingValue(d.saved),
+										now: settingValue(d.name, d.current),
+										saved: settingValue(d.name, d.saved),
 									})}
 								</span>
-								{sendsText(d) && <span className="block">{sendsText(d)}</span>}
+								{effectText(d) && <span className="block">{effectText(d)}</span>}
 							</span>
 						</label>
 					))}
