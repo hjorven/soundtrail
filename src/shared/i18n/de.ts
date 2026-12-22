@@ -311,6 +311,10 @@ export const DE: Record<string, string> = {
 	"My top albums": "Meine Top-Alben",
 	"My top artists": "Meine Top-Künstler",
 	"My top tracks": "Meine Top-Songs",
+	"At a glance": "Auf einen Blick",
+	"{what}, mostly around {hour}": "{what}, am meisten um {hour}",
+	"Since {month}": "Seit {month}",
+	"{from} to {to}": "{from} bis {to}",
 	"My username": "Mein Name",
 	"Needs your own API key, and Last.fm now only issues keys to Last.fm Pro accounts.":
 		"Braucht einen eigenen API-Key, und Last.fm gibt Keys nur noch an Last.fm-Pro-Konten.",
@@ -387,6 +391,7 @@ export const DE: Record<string, string> = {
 	"Only them": "Nur bei der anderen Person",
 	"Only you": "Nur bei dir",
 	"Only {name}": "Nur bei {name}",
+	"Open artist page": "Künstlerseite öffnen",
 	"Open in Spotify": "In Spotify öffnen",
 	Options: "Optionen",
 	"Options and your data": "Optionen und deine Daten",
@@ -612,6 +617,7 @@ export const DE: Record<string, string> = {
 	"Too many requests right now. Try again in a minute.":
 		"Gerade zu viele Anfragen. Versuch es in einer Minute nochmal.",
 	"Top artist": "Top-Künstler",
+	"Top tracks": "Top-Songs",
 	"Top five": "Top fünf",
 	"Top genre": "Top-Genre",
 	"Top track": "Top-Song",
@@ -696,7 +702,8 @@ export const DE: Record<string, string> = {
 	"Your orbit": "Dein Orbit",
 	"Your plays are already here, but these details weren't kept until now. Import the zip from Spotify once more; plays you already have are skipped.":
 		"Deine Plays sind schon da, aber diese Angaben wurden bisher nicht behalten. Importier die Zip-Datei von Spotify noch einmal; vorhandene Plays werden übersprungen.",
-	"Your top artists in orbit. Arrow keys spin it.": "Deine Top-Künstler im Orbit. Mit den Pfeiltasten drehst du ihn.",
+	"Your top artists in orbit. Arrow keys go from artist to artist, Enter opens the artist's page.":
+		"Deine Top-Künstler im Orbit. Mit den Pfeiltasten gehst du von Künstler zu Künstler, Enter öffnet die Künstlerseite.",
 	"Your top genre has 15% of your plays or less.": "Dein Top-Genre hat höchstens 15 % deiner Plays.",
 	"Your trail": "Deine Spur",
 	"Your type": "Dein Hörstil",
@@ -908,7 +915,7 @@ export const DE: Record<string, string> = {
 	"You heard {a} of your {b} artists for the first time.": "{a} deiner {b} Künstler hast du zum ersten Mal gehört.",
 	"You heard at least 40% of your artists for the first time.":
 		"Mindestens 40 % deiner Künstler hast du zum ersten Mal gehört.",
-	"via your Spotify export": "über deinen Spotify-Export",
+	"via Spotify export": "über Spotify-Export",
 	"This browser can't copy text here. Select the caption and copy it by hand.":
 		"Dieser Browser kann hier keinen Text kopieren. Markier die Bildunterschrift und kopier sie von Hand.",
 	"Last.fm now only issues API keys to Last.fm Pro accounts.":
