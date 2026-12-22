@@ -12,12 +12,50 @@ import { saveDataTrail } from "../storage/data-trail";
 import { bulkAddPlayEvents, forEachPlayEventChunk } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
 import { DataTrailCollector } from "./data-trail";
-import { type Parsed, parseImport } from "./formats";
-import { syntheticUris } from "./synthetic-uris";
+import { ImportLimitError, type Parsed, parseImport } from "./formats";
+import { pacer } from "./pause";
+import { uriMaker } from "./synthetic-uris";
 import { cleanEvent } from "./validate";
 
 export const MAX_FILE_BYTES = 300 * 1024 * 1024;
 const SAME_PLAY_MS = 90_000;
+
+/** What became of one file: a picked file, or a history file inside the zip. */
+export interface FileResult {
+	name: string;
+	/** "skipped": not a kind of file that holds plays (Spotify's ReadMe PDF), so it wasn't opened. */
+	status: "read" | "failed" | "skipped";
+	/** Why it failed, as a sentence in the page's language. */
+	reason?: string;
+	/** Rows stored from it, skips included. */
+	imported: number;
+	skips: number;
+	duplicates: number;
+	ignored: number;
+	/** Single entries that couldn't be read. */
+	errors: number;
+}
+
+/** A setting in a backup that differs from the one in use and was left alone. */
+export interface SettingDifference {
+	name: SettingName;
+	current: unknown;
+	saved: unknown;
+	/** It decides what leaves this device: ask in plain words before applying it. */
+	sends: boolean;
+}
+
+export interface ImportProgress {
+	step: "reading" | "saving";
+	/** The file being worked on. */
+	file: string;
+	/** Of everything that was picked, 0 to 1. Never goes back. */
+	share: number;
+}
+
+export interface ImportOptions {
+	onProgress?: (p: ImportProgress) => void;
+}
 
 export interface ImportResult {
 	format: string;
@@ -26,14 +64,44 @@ export interface ImportResult {
 	skips: number;
 	duplicates: number;
 	ignored: number;
+	/** Entries that couldn't be read, plus one for every file that couldn't. `files` tells them apart. */
 	errors: number;
 	/** First few rejection reasons, for the UI. */
 	errorDetails: string[];
+	/** One result per file, in the order they were read. */
+	files: FileResult[];
 	/** Settings restored from a v3 backup. */
 	settings: number;
+	/** Settings of a v3 backup that were not applied; `applySettings` does it once the user agrees. */
+	settingsLeft: SettingDifference[];
 	/** The file was a Spotify export and its data trail was saved (web app only). */
 	trail: boolean;
 }
+
+const fileResult = (name: string, status: FileResult["status"], reason?: string): FileResult => ({
+	name,
+	status,
+	...(reason && { reason }),
+	imported: 0,
+	skips: 0,
+	duplicates: 0,
+	ignored: 0,
+	errors: 0,
+});
+
+const emptyResult = (format = ""): ImportResult => ({
+	format,
+	imported: 0,
+	skips: 0,
+	duplicates: 0,
+	ignored: 0,
+	errors: 0,
+	errorDetails: [],
+	files: [],
+	settings: 0,
+	settingsLeft: [],
+	trail: false,
+});
 
 /**
  * Index of start times per track, bucketed by 90 s, so a duplicate check only
@@ -59,7 +127,8 @@ function remember(index: Index, e: PlayEvent): void {
 	else index.set(key, [e.startedAt]);
 }
 
-const breathe = () => new Promise((r) => setTimeout(r, 0));
+/** Rows per transaction: small enough that handing them to the database doesn't hold up the page. */
+const SAVE_ROWS = 1000;
 
 /** A play down to the millisecond: only an exact copy has the same key. */
 const exactKey = (e: PlayEvent) => `${e.trackUri}|${e.startedAt}|${e.type ?? "play"}`;
@@ -68,42 +137,50 @@ const exactKey = (e: PlayEvent) => `${e.trackUri}|${e.startedAt}|${e.type ?? "pl
  * `seen`: exact keys of the plays this run already stored from files of the same format.
  * Several files picked at once are one history in parts, so they are compared like one file.
  */
-export async function importRows(parsed: Parsed, seen = new Set<string>()): Promise<ImportResult> {
-	const res: ImportResult = {
-		format: parsed.format,
-		imported: 0,
-		skips: 0,
-		duplicates: 0,
-		ignored: parsed.ignored,
-		errors: 0,
-		errorDetails: [],
-		settings: 0,
-		trail: false,
-	};
-	const clean: PlayEvent[] = [];
-	for (let i = 0; i < parsed.rows.length; i++) {
-		const e = cleanEvent(parsed.rows[i]);
-		if (typeof e === "string") {
+export async function importRows(
+	parsed: Parsed,
+	seen = new Set<string>(),
+	/** 0 to 1, over checking and saving. */
+	onSaved?: (file: string, share: number) => void,
+): Promise<ImportResult> {
+	const res = emptyResult(parsed.format);
+	res.ignored = parsed.ignored;
+	const pause = pacer();
+	const uris = uriMaker();
+	const clean: { e: PlayEvent; file: FileResult }[] = [];
+	let i = 0;
+	for (const f of parsed.files) {
+		const file = fileResult(f.name, f.error ? "failed" : "read", f.error);
+		file.ignored = f.ignored;
+		res.files.push(file);
+		if (f.error) {
 			res.errors++;
-			if (res.errorDetails.length < 5) res.errorDetails.push(`Row ${i + 1}: ${e}`);
-			continue;
+			if (res.errorDetails.length < 5) res.errorDetails.push(`${f.name}: ${f.error}`);
 		}
-		// Rows without uris get the same stand-in ids v2 used, so they group by song.
-		if (!e.trackUri || !e.artistUri) {
-			const s = await syntheticUris(e.trackName, e.artistName, e.albumName);
-			e.trackUri ||= s.trackUri;
-			e.artistUri ||= s.artistUri;
-			e.albumUri ||= s.albumUri;
+		for (const end = i + f.rows; i < end; i++) {
+			if (pause.due()) await pause.now();
+			const e = cleanEvent(parsed.rows[i]);
+			if (typeof e === "string") {
+				res.errors++;
+				file.errors++;
+				if (res.errorDetails.length < 5) res.errorDetails.push(`Row ${i + 1}: ${e}`);
+				continue;
+			}
+			// Rows without uris get the same stand-in ids v2 used, so they group by song.
+			if (!e.trackUri || !e.artistUri) {
+				e.trackUri ||= await uris.track(e.trackName, e.artistName, e.albumName);
+				e.artistUri ||= await uris.artist(e.artistName);
+				e.albumUri ||= await uris.album(e.artistName, e.albumName);
+			}
+			clean.push({ e, file });
 		}
-		clean.push(e);
-		if (i % 5000 === 4999) await breathe();
 	}
 	if (clean.length === 0) return res;
 
 	// Existing rows in the import's time span, indexed by track.
 	let min = Number.POSITIVE_INFINITY;
 	let max = 0;
-	for (const e of clean) {
+	for (const { e } of clean) {
 		min = Math.min(min, e.startedAt);
 		max = Math.max(max, e.startedAt);
 	}
@@ -116,31 +193,47 @@ export async function importRows(parsed: Parsed, seen = new Set<string>()): Prom
 	// tracked live and then imported from Spotify starts a little apart). Inside
 	// one export only exact copies are duplicates: a skip and a replay a few
 	// seconds later, or a short track on repeat, are separate plays.
-	const fresh: PlayEvent[] = [];
-	for (let i = 0; i < clean.length; i++) {
-		const e = clean[i];
-		if (i % 5000 === 4999) await breathe();
-		const exact = exactKey(e);
-		if (seen.has(exact) || isDuplicate(index, e)) {
+	const fresh: typeof clean = [];
+	for (const row of clean) {
+		if (pause.due()) await pause.now();
+		const exact = exactKey(row.e);
+		if (seen.has(exact) || isDuplicate(index, row.e)) {
 			res.duplicates++;
+			row.file.duplicates++;
 			continue;
 		}
 		seen.add(exact);
-		fresh.push(e);
+		fresh.push(row);
 	}
 	// Insert in slices so one huge import doesn't hold a single giant transaction.
-	res.skips = fresh.filter((e) => e.type === "skip").length;
-	for (let i = 0; i < fresh.length; i += 5000) res.imported += await bulkAddPlayEvents(fresh.slice(i, i + 5000));
+	for (let from = 0; from < fresh.length; from += SAVE_ROWS) {
+		const slice = fresh.slice(from, from + SAVE_ROWS);
+		onSaved?.(slice[0].file.name, from / fresh.length);
+		res.imported += await bulkAddPlayEvents(slice.map((row) => row.e));
+		for (const { e, file } of slice) {
+			file.imported++;
+			if (e.type !== "skip") continue;
+			file.skips++;
+			res.skips++;
+		}
+	}
 	return res;
 }
 
+/** Turning one of these on sends names to other services: only the user does that, never a file. */
+const SENDS = new Set<SettingName>(["coverLookup", "genresViaStatsFm", "autoCrashReports"]);
+
+/** The page only changes its language when it loads again, so a file doesn't switch it unasked either. */
+const ASK_FIRST = new Set<SettingName>([...SENDS, "language"]);
+
 /**
- * Puts back the settings a v3 backup carries. Only keys the settings registry
- * owns, and only values its codec accepts; anything else in the file is ignored.
+ * The settings a v3 backup carries. Only keys the settings registry owns, and
+ * only values its codec accepts; anything else in the file is ignored.
+ * A setting never chosen in this browser is restored. One that was chosen
+ * here, the language and every setting that sends something stay and are reported.
  */
-function restoreSettings(saved: Record<string, unknown> | undefined): number {
-	if (!saved) return 0;
-	let n = 0;
+function restoreSettings(saved: Record<string, unknown> | undefined, res: ImportResult): void {
+	if (!saved) return;
 	for (const name of Object.keys(SETTINGS) as SettingName[]) {
 		// The source needs its account, which a backup never holds.
 		if (name === "activeProvider") continue;
@@ -148,10 +241,30 @@ function restoreSettings(saved: Record<string, unknown> | undefined): number {
 		if (typeof raw !== "string") continue;
 		const value = (SETTINGS[name].codec as { parse(raw: string): unknown }).parse(raw);
 		if (value === undefined) continue;
+		const current = getSetting(name);
+		if (JSON.stringify(value) === JSON.stringify(current)) continue;
+		if (ASK_FIRST.has(name) || isChosen(name)) {
+			// The last period looked at is a memory, not a choice worth asking about.
+			if (name !== "periodByProvider") res.settingsLeft.push({ name, current, saved: value, sends: SENDS.has(name) });
+			continue;
+		}
 		setSetting(name, value as never);
-		n++;
+		res.settings++;
 	}
-	return n;
+}
+
+/** Whether this browser holds its own value for the setting. */
+function isChosen(name: SettingName): boolean {
+	try {
+		return localStorage.getItem(SETTINGS[name].key) !== null;
+	} catch {
+		return false;
+	}
+}
+
+/** Takes over settings from a backup after the user agreed to them. */
+export function applySettings(list: SettingDifference[]): void {
+	for (const d of list) setSetting(d.name, d.saved as never);
 }
 
 /** In percent mode there is no track length to apply it to, so 30 s stands in; a set 0 s stays 0. */
@@ -161,46 +274,78 @@ export function playThreshold(): number {
 
 type FileLike = { name: string; size: number; arrayBuffer(): Promise<ArrayBuffer> };
 
+/** Turns the steps of each file into one share that only grows, at most every 100 ms. */
+function progressOf(files: FileLike[], tell: ImportOptions["onProgress"]) {
+	const total = files.reduce((sum, f) => sum + f.size, 0) || 1;
+	let before = 0;
+	let last = Number.NEGATIVE_INFINITY;
+	let shown = "";
+	// Reading a file takes about a third of the time, checking and saving its plays the rest.
+	const READING = 0.35;
+	return {
+		at(size: number, step: ImportProgress["step"], file: string, part: number) {
+			const now = performance.now();
+			if (!tell || (now - last < 100 && shown === `${step}${file}`)) return;
+			last = now;
+			shown = `${step}${file}`;
+			const within = step === "reading" ? part * READING : READING + part * (1 - READING);
+			tell({ step, file, share: (before + size * within) / total });
+		},
+		done(size: number) {
+			before += size;
+		},
+	};
+}
+
 /**
- * Several files at once (Safari unpacks Spotify's zip into its JSON files, or
+ * One file or several at once (Safari unpacks Spotify's zip into its JSON files, or
  * someone picks them all). Plays are imported file by file, but the data trail
  * is built once from all of them: each file holds only part of the history.
+ *
+ * A file that can't be read is in `files` with its reason and doesn't lose what the others
+ * brought. When no file brought anything, the first reason is thrown instead.
  */
-export async function importFiles(files: FileLike[]): Promise<ImportResult> {
-	if (files.length === 1) return importFile(files[0]);
+export async function importFiles(files: FileLike[], options: ImportOptions = {}): Promise<ImportResult> {
+	// The data trail is a page of the web app; the desktop app keeps ignoring those fields.
 	const collector = IS_WEB ? new DataTrailCollector() : undefined;
-	const total: ImportResult = {
-		format: "",
-		imported: 0,
-		skips: 0,
-		duplicates: 0,
-		ignored: 0,
-		errors: 0,
-		errorDetails: [],
-		settings: 0,
-		trail: false,
-	};
-	// Safari unpacks more than the history (a ReadMe PDF, other JSON files): those are left out, and
-	// one file that can't be read doesn't lose what the others brought or the trail built from them.
-	const wanted = files.filter((f) => /\.(json|zip|csv)$/i.test(f.name));
+	const total = emptyResult();
+	// Safari unpacks more than the history (a ReadMe PDF): those are left out. A single file is always tried.
+	const wanted = files.filter((f) => files.length === 1 || /\.(json|zip|csv)$/i.test(f.name));
+	const progress = progressOf(wanted, options.onProgress);
 	let firstError: unknown = null;
+	let trailComplete = true;
 	const seen = new Map<string, Set<string>>();
-	for (const file of wanted) {
+	for (const file of files) {
+		if (!wanted.includes(file)) {
+			total.files.push(fileResult(file.name, "skipped"));
+			continue;
+		}
 		let parsed: Parsed;
+		progress.at(file.size, "reading", file.name, 0);
 		try {
 			if (file.size > MAX_FILE_BYTES)
 				throw new Error(t("That file is over 300 MB. Split it or import the zip from Spotify instead."));
-			parsed = await parseImport(file.name, await file.arrayBuffer(), playThreshold(), { collector });
+			// Spotify's extended export does carry a "skipped" flag, but it is often empty and means
+			// "pressed next", not "barely heard". Plays and skips follow the user's own play threshold,
+			// as for plays tracked live, so every source counts the same way.
+			parsed = await parseImport(file.name, await file.arrayBuffer(), playThreshold(), {
+				collector,
+				onProgress: (name, share) => progress.at(file.size, "reading", name, share),
+			});
 		} catch (err) {
 			firstError ??= err;
+			if (err instanceof ImportLimitError) trailComplete = false;
+			const reason = err instanceof Error ? err.message : String(err);
+			total.files.push(fileResult(file.name, "failed", reason));
 			total.errors++;
-			if (total.errorDetails.length < 5)
-				total.errorDetails.push(`${file.name}: ${err instanceof Error ? err.message : String(err)}`);
+			if (total.errorDetails.length < 5) total.errorDetails.push(`${file.name}: ${reason}`);
+			progress.done(file.size);
 			continue;
 		}
 		const stored = seen.get(parsed.format) ?? new Set<string>();
 		seen.set(parsed.format, stored);
-		const one = await importRows(parsed, stored);
+		const one = await importRows(parsed, stored, (name, share) => progress.at(file.size, "saving", name, share));
+		progress.done(file.size);
 		total.format ||= one.format;
 		total.imported += one.imported;
 		total.skips += one.skips;
@@ -208,31 +353,15 @@ export async function importFiles(files: FileLike[]): Promise<ImportResult> {
 		total.ignored += one.ignored;
 		total.errors += one.errors;
 		total.errorDetails.push(...one.errorDetails.slice(0, 5 - total.errorDetails.length));
-		total.settings += restoreSettings(parsed.settings);
+		total.files.push(...one.files);
+		restoreSettings(parsed.settings, total);
 	}
-	const trail = collector?.finish();
+	const trail = trailComplete ? collector?.finish() : null;
 	if (trail) total.trail = await saveDataTrail(trail).catch(() => false);
-	// Nothing came of any file: say why, as for a single file.
+	// Nothing came of any file: say why.
 	if (firstError && total.imported === 0 && total.duplicates === 0 && !total.trail) throw firstError;
 	return total;
 }
 
-export async function importFile(file: {
-	name: string;
-	size: number;
-	arrayBuffer(): Promise<ArrayBuffer>;
-}): Promise<ImportResult> {
-	if (file.size > MAX_FILE_BYTES)
-		throw new Error(t("That file is over 300 MB. Split it or import the zip from Spotify instead."));
-	// Spotify's extended export does carry a "skipped" flag, but it is often empty and means
-	// "pressed next", not "barely heard". Plays and skips follow the user's own play threshold,
-	// as for plays tracked live, so every source counts the same way.
-	// The data trail is a page of the web app; the desktop app keeps ignoring those fields.
-	const parsed = await parseImport(file.name, await file.arrayBuffer(), playThreshold(), {
-		trail: IS_WEB,
-	});
-	const res = await importRows(parsed);
-	res.settings = restoreSettings(parsed.settings);
-	if (parsed.trail) res.trail = await saveDataTrail(parsed.trail).catch(() => false);
-	return res;
-}
+export const importFile = (file: FileLike, options?: ImportOptions): Promise<ImportResult> =>
+	importFiles([file], options);
