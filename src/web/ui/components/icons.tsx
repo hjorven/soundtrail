@@ -16,7 +16,7 @@ const ICONS = {
 	rhythm: "M4 21V12M9.3 21V4M14.7 21v-7M20 21V8",
 	history: "M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5M12 7v5l3 2",
 	// Sources: a plug. A three-line icon would read as a menu.
-	sources: "M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0ZM12 17v5",
+	sources: "M9 3v4M15 3v4M6 7h12v4a6 6 0 0 1-12 0ZM12 17v4",
 	// Three dots drawn as rings of the same stroke, so they weigh what the other icons weigh.
 	more: "M5 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0ZM11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0ZM17 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0Z",
 	// Opens on open.spotify.com in a new tab: the arrow points up and out of the page.

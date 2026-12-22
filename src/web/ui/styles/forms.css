@@ -35,9 +35,6 @@
 	border: 2px dashed var(--bar);
 	border-radius: var(--radius-tile);
 }
-.source-card.is-drop .drop-zone {
-	border-color: var(--accent);
-}
 .confirm-q {
 	float: left;
 	flex-basis: 100%;

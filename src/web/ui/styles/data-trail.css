@@ -574,9 +574,6 @@ button.dt-journey[aria-pressed="true"] {
 .dt-empty .drop-zone {
 	justify-self: stretch;
 }
-.dt-empty.is-drop .drop-zone {
-	border-color: var(--accent);
-}
 .dt-empty .progress-wrap {
 	justify-self: stretch;
 }

@@ -45,7 +45,7 @@ test("tour: every play counts in its own month, months to come stay open", async
 		["Last Hour", "quiet", "Clock Change", "Now", ...Array(8).fill("open")],
 	);
 	assert.deepEqual(stops.map((s) => Boolean(s.best)).indexOf(true), 2);
-	assert.equal(stops[2].value, LANG === "de" ? "9 Plays" : "9 plays");
+	assert.equal(stops[2].value, LANG === "de" ? "9\u00a0Plays" : "9 plays");
 	assert.equal(stops[0].when, "Jan");
 });
 

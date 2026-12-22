@@ -1,6 +1,6 @@
 name: Idea or wish
 description: Suggest something for Soundtrail
-labels: [idea]
+labels: [enhancement]
 body:
   - type: textarea
     id: idea

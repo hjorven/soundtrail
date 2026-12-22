@@ -18,7 +18,8 @@ const PAPER = "#f3f5f2";
 /**
  * Data colours as solid fill + text ink. Night text reaches at least 5:1 on
  * the first six; Slate and Plum are dark enough that Paper does (4.7, 4.9).
- * Used for genre tiles and placeholders only, never as page backgrounds.
+ * Used for genre tiles, placeholders, share cards and the artist slide in Your year, never as
+ * a page background.
  */
 export const TONES = [
 	{ name: "Ember", bg: "#e8613c", ink: NIGHT },

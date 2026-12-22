@@ -33,22 +33,6 @@
 		animation: fx-bloom var(--time-mid) var(--ease-glide) both;
 		animation-delay: var(--d);
 	}
-	/* The one loop: three trail dots while something is loading. */
-	:root[data-motion="on"] .updating::before {
-		content: "";
-		display: inline-block;
-		width: 4px;
-		height: 4px;
-		margin-right: 16px;
-		border-radius: 50%;
-		background: var(--accent);
-		vertical-align: middle;
-		box-shadow:
-			7px 0 0 var(--bar),
-			14px 0 0 var(--bar);
-		transform: translateX(-10px);
-		animation: fx-walk 0.9s steps(1) infinite;
-	}
 }
 @keyframes fx-rise {
 	from {
@@ -69,27 +53,6 @@
 	55% {
 		transform: scale(1.2);
 		border-radius: 50%;
-	}
-}
-/* Solid colours only, so the dots swap places instead of fading. */
-@keyframes fx-walk {
-	0% {
-		background: var(--accent);
-		box-shadow:
-			7px 0 0 var(--bar),
-			14px 0 0 var(--bar);
-	}
-	33% {
-		background: var(--bar);
-		box-shadow:
-			7px 0 0 var(--accent),
-			14px 0 0 var(--bar);
-	}
-	66% {
-		background: var(--bar);
-		box-shadow:
-			7px 0 0 var(--bar),
-			14px 0 0 var(--accent);
 	}
 }
 @media (max-width: 900px) {

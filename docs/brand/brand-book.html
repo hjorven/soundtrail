@@ -18,7 +18,7 @@
 	--ember: #e8613c;
 	--lilac: #8e6cf0;
 	--sky: #3c9be8;
-	--sun: #f2c94c;
+	--sun: #c99a1e;
 	--rose: #e8507a;
 	--moss: #5fa35a;
 	--slate: #5b6f86;
@@ -226,7 +226,7 @@ a { color: var(--mint); }
 .t-hero { font-size: clamp(2.5rem, 7vw, 4.5rem); font-weight: 900; letter-spacing: -0.045em; line-height: 1; }
 .t-page { font-size: 2.25rem; font-weight: 900; letter-spacing: -0.04em; line-height: 1.05; }
 .t-shelf { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
-.t-stat { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.t-stat { font-size: 1.625rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .t-body { font-size: 1rem; font-weight: 500; }
 .t-meta { font-size: 0.875rem; color: var(--mist); }
 .t-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mist); }
@@ -298,7 +298,7 @@ a { color: var(--mint); }
 .stat { background: var(--raised); border-radius: 12px; padding: 14px; display: grid; gap: 2px; }
 .stat .up { color: var(--mint); font-size: 0.8125rem; }
 .bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 120px; }
-.bars div { background: #4f5551; border-radius: 2px 2px 0 0; }
+.bars div { background: #737a75; border-radius: 2px 2px 0 0; }
 .bars .top { background: var(--mint); }
 .bar-labels { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-size: 0.6875rem; color: var(--mist); margin-top: 6px; }
 
@@ -507,12 +507,12 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 			</div>
 
 			<h3 style="margin:40px 0 6px;font-size:1.25rem;font-weight:800">Data colours</h3>
-			<p class="muted" style="margin-bottom:16px;max-width:40rem">Solid fills for genre tiles and missing artwork, nowhere else. Each name gets one of the eight, so a genre keeps its colour; neighbours in a list never share one. Text uses the ink shown: Night on the first six (5:1 or more), Paper on Slate and Plum.</p>
+			<p class="muted" style="margin-bottom:16px;max-width:40rem">Solid fills for genre tiles and missing artwork. Two places use one as the whole surface, because they show a single name like a poster: the artist slide in Your year and the coloured share cards. Never as the background of a page. Each name gets one of the eight, so a genre keeps its colour; neighbours in a list never share one. Text uses the ink shown: Night on the first six (5:1 or more), Paper on Slate and Plum.</p>
 			<div class="data-row">
 				<div style="background:var(--ember);color:var(--night)">Ember<span class="mono">#E8613C</span></div>
 				<div style="background:var(--lilac);color:var(--night)">Lilac<span class="mono">#8E6CF0</span></div>
 				<div style="background:var(--sky);color:var(--night)">Sky<span class="mono">#3C9BE8</span></div>
-				<div style="background:#c99a1e;color:var(--night)">Sun<span class="mono">#C99A1E</span></div>
+				<div style="background:var(--sun);color:var(--night)">Sun<span class="mono">#C99A1E</span></div>
 				<div style="background:var(--rose);color:var(--night)">Rose<span class="mono">#E8507A</span></div>
 				<div style="background:var(--moss);color:var(--night)">Moss<span class="mono">#5FA35A</span></div>
 				<div style="background:var(--slate)">Slate<span class="mono">#5B6F86</span></div>
@@ -530,9 +530,9 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 			</div>
 			<div class="tile">
 				<div class="specimen"><span class="mono">Hero · 900<br>−4.5% · 72/72</span><span class="t-hero">Christian Gates</span></div>
-				<div class="specimen"><span class="mono">Page · 900<br>−4% · 36</span><span class="t-page">Listening times</span></div>
+				<div class="specimen"><span class="mono">Page · 900<br>−4% · 36 to 56</span><span class="t-page">Listening times</span></div>
 				<div class="specimen"><span class="mono">Shelf · 800<br>−2% · 24</span><span class="t-shelf">Artists</span></div>
-				<div class="specimen"><span class="mono">Stat · 800<br>tabular · 28</span><span class="t-stat">3 days 10 hr · 1,660 plays</span></div>
+				<div class="specimen"><span class="mono">Stat · 800<br>tabular · 26, main 36</span><span class="t-stat">3 days 10 hr · 1,660 plays</span></div>
 				<div class="specimen"><span class="mono">Body · 500<br>16 / 1.55</span><span class="t-body">Import the streaming history Spotify sends you. It stays in this browser.</span></div>
 				<div class="specimen"><span class="mono">Meta · 400<br>14</span><span class="t-meta">#2 · 237 plays · 4 min</span></div>
 				<div class="specimen"><span class="mono">Label · 700<br>+8% caps · 12</span><span class="t-label">Listening time</span></div>
@@ -593,8 +593,30 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 			</div>
 			<div class="grid g3" style="margin-top:16px">
 				<div class="tile"><h3>Radius</h3><p class="muted">Frame panels 8 px, tiles 12 px, logo 13/48, covers 4–6 px, artists round, controls fully round.</p></div>
-				<div class="tile"><h3>Spacing</h3><p class="muted">4 px grid. 8 between panels, 16 inside lists, 24 page gutter (16 on phones), 32 between shelves.</p></div>
-				<div class="tile"><h3>Motion</h3><p class="muted">Controls change colour only, 120 ms. Data may move: charts, the calendar and numbers play in once when they first appear, then only answer what you do. One showpiece per page at most. Nothing loops except loading signs. Entrances rise and take about two seconds at most. The Animations switch and the system's reduced-motion setting turn it off; weak devices get a lighter version without physics. The full rules are in docs/README.md under Motion.</p></div>
+				<div class="tile"><h3>Spacing</h3><p class="muted">4 px grid. 8 between panels, 16 inside lists, 24 page gutter (16 on phones), 36 between shelves.</p></div>
+				<div class="tile"><h3>Motion</h3><p class="muted">Controls change colour only, 120 ms. Data may move: charts, the calendar and numbers play in once when they first appear, then only answer what you do. One showpiece per page at most (see the table below). Nothing loops except loading signs. Entrances rise and take about two seconds at most, once per visit. The Animations switch and the system's reduced-motion setting turn it off; weak devices get a lighter version without physics. The full rules are in docs/README.md under Motion.</p></div>
+			</div>
+
+			<h3 style="margin:40px 0 6px;font-size:1.25rem;font-weight:800">Pages and their showpieces</h3>
+			<p class="muted" style="margin-bottom:16px;max-width:40rem">One piece per page may play. It always says something about the data: a sum, a distance, a change, a peak, a record. A page without one stays calm on purpose.</p>
+			<div class="table-wrap">
+				<table class="compare decisions">
+					<thead><tr><th scope="col">Page</th><th scope="col">Showpiece</th><th scope="col">What it says</th></tr></thead>
+					<tbody>
+						<tr><td>Connect</td><td>The logo's trail fills in while you type, connect or import</td><td>How far you are</td></tr>
+						<tr><td>Home</td><td>Every play a dot, ordered by date, time of day or artist (Spotify export, sample data)</td><td>What the period is made of</td></tr>
+						<tr><td>Your year</td><td>The story itself, one movement per slide</td><td>One fact at a time</td></tr>
+						<tr><td>Artists</td><td>Your top ten in orbit around "you"</td><td>How close each one is</td></tr>
+						<tr><td>One artist</td><td>"Your trail together": one line from the first play to now (Spotify export, sample data)</td><td>How long you've known each other</td></tr>
+						<tr><td>Genres</td><td>Drops of ink you drag together</td><td>What two genres share</td></tr>
+						<tr><td>Listening times</td><td>The day as a dial, the ring on one hour</td><td>When you listen</td></tr>
+						<tr><td>History</td><td>The latest plays as a trail with its pauses</td><td>What belonged together</td></tr>
+						<tr><td>Compare</td><td>Two rings, you in Mint, them in Paper</td><td>How far apart your tastes are</td></tr>
+						<tr><td>Data trail</td><td>One play, printed field by field</td><td>What one entry holds</td></tr>
+						<tr><td>Share</td><td>The card itself: the receipt prints, the lineup arrives, the video plays along</td><td>What you are about to post</td></tr>
+						<tr><td style="white-space:normal">Tracks, Albums, one song, one album, Sources, Settings</td><td>None</td><td>Lists and forms are for reading</td></tr>
+					</tbody>
+				</table>
 			</div>
 		</div>
 	</section>
@@ -612,15 +634,15 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 					<div class="no"><small>Not</small>Top Artist Analytics: Justice ranks #1 in your monthly listening metrics!</div>
 				</div>
 				<div class="say">
-					<div><small>Say</small>This week is too short for a pattern, so this shows the last 4 weeks.</div>
+					<div><small>Say</small>This week is too short for a pattern. Showing the last 4 weeks instead.</div>
 					<div class="no"><small>Not</small>Insufficient data for the selected range.</div>
 				</div>
 				<div class="say">
-					<div><small>Say</small>Couldn't reach stats.fm. Check your connection and try again.</div>
+					<div><small>Say</small>stats.fm couldn't be reached. Check your connection and try again.</div>
 					<div class="no"><small>Not</small>Oops! Something went wrong 😢</div>
 				</div>
 				<div class="say">
-					<div><small>Say</small>Added 1,204 plays. 37 were already there.</div>
+					<div><small>Say</small>Added 1,204 plays. 37 entries were already there.</div>
 					<div class="no"><small>Not</small>Import completed successfully.</div>
 				</div>
 				<div class="say">
@@ -649,7 +671,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 						<tr><td>Look</td><td>Dark frame, bold type, pills, big artwork</td><td>Copy Spotify's logo, icons, Circular font or exact layouts</td></tr>
 						<tr><td>Colour</td><td><span class="dot" style="background:var(--mint)"></span>Mint <code>#2CE5A0</code></td><td><span class="dot" style="background:#1ed760"></span>Spotify green <code>#1ED760</code></td></tr>
 						<tr><td>Name</td><td>"Soundtrail", "open in Spotify"</td><td>"Spotify Stats", "Spotify Wrapped", Spotify in our name</td></tr>
-						<tr><td>Links</td><td>Tracks and artists open on open.spotify.com</td><td>Pretend to play music in the app</td></tr>
+						<tr><td>Links</td><td>Names lead to Soundtrail's own pages; from there a song, an artist or an album opens on open.spotify.com</td><td>Pretend to play music in the app</td></tr>
 						<tr><td>Your data</td><td>Show what stands in your own export, under Spotify's field names, and say that it is your file</td><td>Guess what Spotify does with it, look an address up, or call it spying</td></tr>
 						<tr><td>Credit</td><td>"Built on Listening Stats by Xndr (MIT)" with links on the welcome screen, in every footer and the README, plus "Not affiliated with Spotify."</td><td>Hide where the code comes from or drop Xndr's name</td></tr>
 					</tbody>
@@ -669,29 +691,32 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 				<table class="compare decisions">
 					<thead><tr><th scope="col">Element</th><th scope="col">Decision</th><th scope="col">Why</th></tr></thead>
 					<tbody>
-						<tr><td>Page names</td><td>Home, Your year, Tracks, Artists, Albums, Genres, Listening times, History, Compare, Data trail, Share, Sources, Settings. The same word in the sidebar, the phone tab bar and the tab title.</td><td>One thing, one name. The period already says "top", so "Top tracks" repeats it.</td></tr>
+						<tr><td>Page names</td><td>Home, Your year, Tracks, Artists, Albums, Genres, Listening times, History, Data trail, Compare, Share, Sources, Settings, in groups: "Your music", "When and where", "With others". The same word in the sidebar, the phone tab bar and the tab title.</td><td>One thing, one name. The period already says "top", so "Top tracks" repeats it.</td></tr>
 						<tr><td>Source switch</td><td>Top right, "Source stats.fm ⌄". The chevron points down; the menu drops down and aligns to the button's right edge. On phones it rises as a sheet from the bottom.</td><td>It's a choice, so it looks like one. A trigger at the right edge opens into the page, not past the window. Phones are used with the thumb.</td></tr>
 						<tr><td>"Manage ›" in Sources</td><td>A chevron pointing right, not a plus.</td><td>It goes to another page. A plus would promise "add here".</td></tr>
-						<tr><td>Period chips</td><td>A radio group shaped as chips. The chosen one is Mint with a ✓. On phones the row runs to the screen edge and keeps the chosen chip in view.</td><td>Mint means "this one". A row cut at the edge reads as scrollable.</td></tr>
-						<tr><td>Cards and rows</td><td>The whole card or row is the link. On hover a ↗ appears top right. No play triangle.</td><td>Soundtrail doesn't play music; it opens Spotify in a new tab. The arrow pointing up and out is the sign for "leaves this page".</td></tr>
+						<tr><td>Period chips</td><td>A radio group shaped as chips where all of them fit on one line. The chosen one is Mint with a ✓. Where they don't fit, and always on phones, one button names the period and opens the choice.</td><td>Mint means "this one". A cut row hides choices, and a second line pushes the page down. The top bar stays one line everywhere.</td></tr>
+						<tr><td>Time ruler</td><td>The whole history as one line above the page. The chosen period is the solid stretch that ends in the ring; drag it, its ends, or draw a new one. Only for sources that can answer for any days.</td><td>It's the logo's trail as a control: dotted is your history, solid is what you're looking at.</td></tr>
+						<tr><td>Cards and rows</td><td>The whole card or row is the link and leads to the page of that song, artist or album. The artist's name under a title is a link of its own. No play triangle. The way to Spotify is a button with ↗ on that page.</td><td>The first click stays in the app and says more. Soundtrail doesn't play music, so nothing promises that. ↗ is the sign for "leaves this page".</td></tr>
 						<tr><td>Change vs. before</td><td>"↑ 20% more than the 4 weeks before". Up is Mint, down is Mist.</td><td>Triangles look like sort or expand controls. The sentence names what it's compared with. Listening less isn't an error, so it isn't red.</td></tr>
 						<tr><td>"Show all ›"</td><td>Only when the shelf filled its limit.</td><td>A link must lead to more. A link to the same items is a dead end.</td></tr>
 						<tr><td>Columns and tiles</td><td>A column or tile only exists when the source has the value.</td><td>A made-up zero is wrong, not empty. stats.fm Free has no per-track counts; Last.fm has no time.</td></tr>
 						<tr><td>Rank by Plays / Time</td><td>Next to every list it changes. Disabled with the reason when the source can't do it.</td><td>A switch buried in settings, or one that silently does nothing, hides cause and effect.</td></tr>
-						<tr><td>List bars</td><td>A thin bar under each title shows the distance to #1; #1's bar is Mint.</td><td>Ranks alone don't say whether #1 is far ahead or barely ahead.</td></tr>
+						<tr><td>List bars</td><td>A thin bar under each title shows the distance to #1; #1's bar is Mint. On Artists the bars stay neutral, because Mint marks the biggest climb there.</td><td>Ranks alone don't say whether #1 is far ahead or barely ahead. One Mint mark per list.</td></tr>
 						<tr><td>Short periods in charts</td><td>Under two weeks, hour and weekday charts show the last 4 weeks and say so once, above both charts.</td><td>One day gives one bar, which reads as broken. Saying it once is enough.</td></tr>
-						<tr><td>Calendar</td><td>Five solid steps, Mon/Wed/Fri and month labels, a Less–More legend.</td><td>A heatmap without a scale can't be read. Steps instead of opacity keep colours clean.</td></tr>
-						<tr><td>Genre tiles</td><td>Links to the artists tagged with that genre. Hover shows an outline.</td><td>Tiles look clickable, so they do something useful. An outline marks focus without a fake lift.</td></tr>
-						<tr><td>Changing period</td><td>The old numbers stay until the new ones arrive, with a quiet "Updating".</td><td>Flashing empty boxes on every click makes the page feel broken.</td></tr>
-						<tr><td>Destructive actions</td><td>"Disconnect", "Delete", "Reset" are outlined in Ember, below a line, and ask "Sure?" in place with Confirm and Cancel.</td><td>They look like actions, sit apart from safe ones, and the question appears where you're looking.</td></tr>
+						<tr><td>Calendar</td><td>Four solid green steps and a neutral one for no plays, Mon/Wed/Fri and month labels, a Less–More legend.</td><td>A heatmap without a scale can't be read. Steps instead of opacity keep colours clean, and even the first step stands out at 3:1.</td></tr>
+						<tr><td>Genre tiles</td><td>Links to the artists tagged with that genre. Pointing at a tile underlines its name; the outline is for keyboard focus.</td><td>Tiles look clickable, so they do something useful. Two signs for two things.</td></tr>
+						<tr><td>Reading a chart</td><td>Point, draw a finger across or use the arrow keys: a Paper ring jumps to the nearest mark with its value above.</td><td>Mint stays on the chart's own "this one", the peak. A tie, or fewer than 5 plays, has no peak and no Mint.</td></tr>
+						<tr><td>Rank changes</td><td>Small marks with ↑, ↓ or "New". Only the biggest climb is Mint, the others are neutral.</td><td>If every climb were Mint, none would be "this one".</td></tr>
+						<tr><td>Changing period</td><td>The old numbers stay until the new ones arrive, marked as old, with a quiet "Updating".</td><td>Flashing empty boxes on every click makes the page feel broken. Old numbers under a new period must not pass for the new ones.</td></tr>
+						<tr><td>Destructive actions</td><td>"Disconnect", "Delete", "Reset" are outlined in Ember, below a line, and ask in place what will be lost ("Delete 41,203 plays (2016 to 2026)?") with the same word again and Cancel. A backup is offered beside the question.</td><td>They look like actions, sit apart from safe ones, and the question appears where you're looking. "Delete" on the button says more than "Confirm".</td></tr>
 						<tr><td>Empty states</td><td>"No plays in this period. Show all time"</td><td>Every dead end offers the next step.</td></tr>
 						<tr><td>Forms</td><td>Visible labels above fields, the hint on its own line under the label, no placeholder.</td><td>Placeholders vanish while typing and read as a filled-in value. A hint that stays visible helps while you type.</td></tr>
 						<tr><td>Notices</td><td>A notice is one Raised panel with a sentence and at most one action: sample data, the beta note, the year recap. No stripe down one side, no tinted background, no icon badge. A form error is said in words above the field, and the field's border turns Ember and thickens.</td><td>A coloured stripe on the edge of a box is a stock template look and says nothing the words don't. Mint stays for "this one". For an error, the words and the thicker border carry it, so it doesn't hang on colour alone.</td></tr>
-						<tr><td>Focus</td><td>Every control shows a 2 px Mint ring when reached by keyboard.</td><td>If you can't see where you are, you can't use the page without a mouse.</td></tr>
+						<tr><td>Focus</td><td>Every control shows a 2 px ring when reached by keyboard: Mint, or Paper on Mint surfaces.</td><td>If you can't see where you are, you can't use the page without a mouse.</td></tr>
 						<tr><td>Numbers</td><td>Formatted in the UI language: 1,660 and 3 hr 12 min in English, 1.660 and 3 Std. 12 Min. in German.</td><td>The UI is English or German (browser language, or the Language option). A German 1.660 inside English text reads as one point six six, so numbers always follow the text around them.</td></tr>
 						<tr><td>Connect screen</td><td>Pick the source first (radio chips: ListenBrainz, stats.fm, Spotify export, Last.fm), then only that source's fields appear. Each typed letter lights a dot of the logo's trail; connecting draws the line home to the ring.</td><td>Four forms stacked down a page make you read all of them to find yours. The order puts free sources that keep up on their own first and Last.fm, which now needs Pro, last. The trail explains the logo while you wait.</td></tr>
-						<tr><td>Play</td><td>Genres: drops of ink you drag together to add their shares. Artists: your top ten in orbit around "you". Stat numbers roll when the period changes; bars rise once and wobble on hover; the calendar soaks in from your biggest day. Data trail: one play prints field by field down a trail of dots.</td><td>Each one says something about the data (a sum, a distance, a change, a peak, a record), so it isn't decoration. One per page keeps it from becoming noise; the period trail, trail cursor, year trail and share card from the concept page were left out for that reason.</td></tr>
-						<tr><td>Phone tab bar</td><td>Home, Tracks, Artists, More. "More" opens a modal sheet with the other pages; its label never changes.</td><td>Four targets fit a thumb's reach; every page stays reachable; a label that changes is hard to find again.</td></tr>
+						<tr><td>Play</td><td>Every page has at most one showpiece; the table in chapter 05 lists them. Around it, stat numbers roll when the period changes, bars rise once and answer when you read them, the calendar soaks in from your biggest day.</td><td>Each one says something about the data, so it isn't decoration. One per page keeps it from becoming noise; the trail cursor from the concept page was left out for that reason.</td></tr>
+						<tr><td>Phone tab bar</td><td>Home, Tracks, Artists, More. "More" opens a sheet with the other pages in their groups; its label never changes. A phone held sideways has the bar as a column at the left edge, a tablet the pages as a rail.</td><td>Four targets fit a thumb's reach; every page stays reachable; a label that changes is hard to find again. Sideways, height is what is missing.</td></tr>
 						<tr><td>Data trail: name</td><td>The page about what Spotify's export keeps besides the song is called "Data trail". "What Spotify knows about you" stands small above the title and is not the name.</td><td>It's our name turned around: Soundtrail draws the trail of your music, this page the one you left while listening. Spotify stays out of our names.</td></tr>
 						<tr><td>Data trail: one play</td><td>One entry of the file, printed field by field as a trail of dots that ends in the Mint ring, "Filed under: your account". Spotify's field name stands next to each line, and the number of details beside the list in Hero type.</td><td>One real play says more than a total. The field names show it is the file talking, not Soundtrail guessing. The ring is the logo's "here": everything in the entry leads to you.</td></tr>
 						<tr><td>Data trail: addresses</td><td>IP addresses are cut before anything is saved and shown cut: the first two numbers or groups, dots over the rest. Never looked up, never shown whole.</td><td>Enough to recognise your own networks, too little to find you. A page about what is kept on you must not keep it too.</td></tr>
@@ -719,10 +744,10 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 						<tr><td>One choice, all options visible</td><td>Radio buttons: a ring with a dot</td><td>Active source in the sidebar</td><td><a href="https://design-system.service.gov.uk/components/radios/">GOV.UK radios</a>, <a href="https://www.w3.org/WAI/ARIA/apg/patterns/radio/">APG radio group</a></td></tr>
 						<tr><td>Several choices</td><td>Checkboxes: a square with a check</td><td>Share: Pictures, My username; never for single choices</td><td><a href="https://design-system.service.gov.uk/components/checkboxes/">GOV.UK checkboxes</a>, <a href="https://www.nngroup.com/articles/checkboxes-vs-radio-buttons/">NN/g</a></td></tr>
 						<tr><td>One choice of 2–5, compact</td><td>Segmented control, the chosen segment shows ✓</td><td>Rank by Plays / Time, week start</td><td><a href="https://developer.android.com/develop/ui/compose/components/segmented-button">Material 3</a>, <a href="https://developer.apple.com/design/human-interface-guidelines/segmented-controls">Apple</a></td></tr>
-						<tr><td>Filtering the same page, more than 5 options</td><td>Single-select filter chips with ✓, one scrolling row on phones</td><td>Period</td><td><a href="https://developer.android.com/develop/ui/compose/components/chip">Material 3 chips</a></td></tr>
+						<tr><td>Filtering the same page, more than 5 options</td><td>Single-select filter chips with ✓ while they fit on one line, else a button that opens the list</td><td>Period</td><td><a href="https://developer.android.com/develop/ui/compose/components/chip">Material 3 chips</a></td></tr>
 						<tr><td>On/off that applies immediately</td><td>Switch; the whole row is its label</td><td>Settings</td><td><a href="https://www.nngroup.com/articles/toggle-switch-guidelines/">NN/g</a>, <a href="https://www.w3.org/WAI/ARIA/apg/patterns/switch/">APG switch</a></td></tr>
 						<tr><td>Choice inside a menu</td><td>Leading ✓ on the current item; arrow keys, Esc returns focus</td><td>Source switcher</td><td><a href="https://developer.apple.com/design/human-interface-guidelines/menus">Apple menus</a>, <a href="https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/">APG menu button</a></td></tr>
-						<tr><td>Where am I</td><td>Navigation: filled icon plus indicator on the current page, outline elsewhere</td><td>Sidebar, phone tab bar</td><td><a href="https://developer.android.com/develop/ui/compose/components/navigation-bar">Material 3 navigation bar</a>, <a href="https://developer.apple.com/design/human-interface-guidelines/tab-bars">Apple tab bars</a></td></tr>
+						<tr><td>Where am I</td><td>Navigation: the current page has Paper text and a ground of its own (hover grey in the sidebar, a Mint pill in the phone tab bar), with the filled icon where there is one; outline elsewhere</td><td>Sidebar, phone tab bar</td><td><a href="https://developer.android.com/develop/ui/compose/components/navigation-bar">Material 3 navigation bar</a>, <a href="https://developer.apple.com/design/human-interface-guidelines/tab-bars">Apple tab bars</a></td></tr>
 						<tr><td>More pages than fit</td><td>A "More" tab opening a modal sheet: close button, Esc, focus kept inside</td><td>Phone tab bar</td><td><a href="https://www.nngroup.com/articles/bottom-sheet/">NN/g bottom sheets</a>, <a href="https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/">APG dialog</a></td></tr>
 						<tr><td>Text input</td><td>Label above, hint under it, error between hint and field, no placeholder</td><td>Connect forms</td><td><a href="https://design-system.service.gov.uk/components/text-input/">GOV.UK text input</a>, <a href="https://design-system.service.gov.uk/components/error-message/">error message</a></td></tr>
 						<tr><td>A button can't work yet</td><td>Keep it enabled; say what's missing on submit</td><td>Connect</td><td><a href="https://design-system.service.gov.uk/components/button/">GOV.UK button</a></td></tr>
@@ -730,7 +755,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 						<tr><td>Destructive action</td><td>Named button, asks in place, focus on Cancel, Esc cancels</td><td>Disconnect, Delete, Reset</td><td><a href="https://www.nngroup.com/articles/confirmation-dialog/">NN/g confirmations</a>, <a href="https://design-system.service.gov.uk/components/button/">GOV.UK warning button</a></td></tr>
 						<tr><td>Link to another site</td><td>Opens a new tab and says so to screen readers; ↗ after the text</td><td>Spotify links, GitHub</td><td><a href="https://www.w3.org/WAI/WCAG22/Techniques/general/G201">WCAG G201</a></td></tr>
 						<tr><td>Cards and rows</td><td>The title is the link and covers the item; the rest is read as text</td><td>Artists, albums, tracks</td><td><a href="https://inclusive-components.design/cards/">Inclusive Components</a></td></tr>
-						<tr><td>Charts</td><td>A one-line summary plus "Show as table" with the exact numbers</td><td>Listening times</td><td><a href="https://www.w3.org/WAI/tutorials/images/complex/">W3C complex images</a></td></tr>
+						<tr><td>Charts</td><td>A one-line summary, values you can read with mouse, finger or arrow keys, plus "Show as table" with the exact numbers</td><td>Listening times, Home, Data trail</td><td><a href="https://www.w3.org/WAI/tutorials/images/complex/">W3C complex images</a></td></tr>
 						<tr><td>Messages</td><td>Announced from a status area that's always there</td><td>Errors, import results</td><td><a href="https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22">WCAG ARIA22</a></td></tr>
 						<tr><td>Touch targets</td><td>At least 44 px where fingers are the pointer</td><td>Chips, buttons, icon buttons</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html">WCAG 2.5.8</a>, Apple 44 pt</td></tr>
 						<tr><td>Focus</td><td>2 px ring; Paper on Mint surfaces so it never disappears; never hidden under sticky bars</td><td>Everywhere</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance.html">WCAG 2.4.13</a>, <a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html">2.4.11</a></td></tr>
@@ -738,8 +763,8 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 				</table>
 			</div>
 			<div class="grid g3" style="margin-top:16px">
-				<div class="tile"><h3>Icons</h3><p class="muted">One set: 24 px grid, drawn inside 3–21, 2 px stroke, round ends. Outline by default; the current page gets the filled version of the same shape on an indicator. No mixing of styles in one bar.</p></div>
-				<div class="tile"><h3>Charts</h3><p class="muted">One mark grid: 14 px marks, 4 px gaps, 4 px rounding on the free end. Hour bars stand, weekday bars lie, calendar cells are 14 px squares. Nothing stretches to fill a panel.</p></div>
+				<div class="tile"><h3>Icons</h3><p class="muted">One set: 24 px grid, drawn inside 3–21, 2 px stroke, round ends. Outline by default; the current page gets the filled version of the same shape. Icons whose detail would vanish when filled (clock hands, arrows, single lines: History, Listening times, Your year, Compare, Share) stay outline there too; the ground behind them and the Paper text mark the page.</p></div>
+				<div class="tile"><h3>Charts</h3><p class="muted">One mark grid: 14 px marks, 4 px gaps, 4 px rounding on the free end. The day is a dial of 24 dots, weekday bars lie, months stand, calendar cells are squares. The peak is Mint, every other mark one neutral (<code>#737A75</code>), light enough to be seen at 3:1.</p></div>
 				<div class="tile"><h3>The one translucent colour</h3><p class="muted">The scrim behind a modal sheet is Night at 60%. It's the only exception to "solid colours only": a modal has to show the page is still there, but locked.</p></div>
 			</div>
 		</div>

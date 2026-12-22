@@ -56,18 +56,6 @@
 	color: var(--bar);
 	cursor: not-allowed;
 }
-.badge {
-	flex: none;
-	display: inline-flex;
-	align-items: center;
-	min-height: 32px;
-	padding: 0 14px;
-	border-radius: 999px;
-	background: var(--accent);
-	color: var(--bg);
-	font-size: 0.8125rem;
-	font-weight: 800;
-}
 .link {
 	padding: 0;
 	border: 0;

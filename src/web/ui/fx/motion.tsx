@@ -1,15 +1,15 @@
 /**
  * Motion and play. The rules that keep it from becoming too much:
- * - One showpiece per page at most (ink on Genres, orbit on Artists, the
- *   trail on the connect screen). Everything else is a short entrance.
+ * - One showpiece per page at most (the list is in the brand book).
+ *   Everything else is a short entrance.
  * - Motion plays once when something first appears, or answers what you do.
- *   Nothing loops except the "Updating" dots while something is loading.
+ *   Nothing loops except loading signs while something is loading.
  * - One switch (Options, "Animations") and the system's reduced-motion
  *   setting turn all of it off; every piece then shows its end state.
  * - Coming back to a page shows it finished. It plays again when its data
  *   changed. The curves are the four variables in styles/numbers-roll.css.
  * - Weak devices get the light version: short entrances stay, physics,
- *   big staggered grids and the page crossfade don't. See docs/README.md#motion.
+ *   big staggered grids and the page's own entrance don't. See docs/README.md#motion.
  */
 import { type CSSProperties, Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DATA_CHANGED } from "../data";
