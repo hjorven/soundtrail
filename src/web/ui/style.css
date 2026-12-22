@@ -57,5 +57,8 @@
 @import "./styles/forced-colors.css";
 @import "./styles/update-notice.css";
 @import "./styles/import-report.css";
+@import "./styles/hour-ring.css";
+@import "./styles/history-trail.css";
+@import "./styles/dots.css";
 @import "./styles/settings.css";
 @import "./styles/detail.css";

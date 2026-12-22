@@ -43,7 +43,7 @@ function findPlace(main: HTMLElement): Place | null {
 	return null;
 }
 
-export function useKeepPlace(): void {
+export function useTurnPlace(): void {
 	useEffect(() => {
 		let place: Place | null = null;
 		let width = innerWidth;

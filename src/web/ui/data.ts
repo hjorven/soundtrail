@@ -23,7 +23,16 @@ import { isPlayableUri, type MonthCount, type Provider, type QueryArgs, supports
 import { getSetting } from "../../shared/settings/registry";
 import { TONES, type Tone } from "../brand";
 
-type PeriodQuery = "topTracks" | "topArtists" | "topAlbums" | "topGenres" | "summary" | "hourly" | "weekday" | "habits";
+type PeriodQuery =
+	| "topTracks"
+	| "topArtists"
+	| "topAlbums"
+	| "topGenres"
+	| "summary"
+	| "hourly"
+	| "weekday"
+	| "habits"
+	| "playDots";
 
 export interface Query<T> extends QueryResult<T> {
 	/** False when the current source can't answer this query at all. */
@@ -99,15 +108,6 @@ export function useRecent<T>(limit: number): Query<T> {
 		fn ? (signal) => fn.call(provider, { limit, signal }) as Promise<T> : null,
 		`${source}:recent`,
 	);
-}
-
-/**
- * Whole Monday-to-Sunday weeks ending today, so the calendar's last column is
- * the current week. The date is in the key so the grid rolls over at midnight.
- */
-export function calendarDays(weeks = 26): number {
-	const todayIdx = (new Date().getDay() + 6) % 7;
-	return (weeks - 1) * 7 + todayIdx + 1;
 }
 
 export function useDaily<T>(days: number, opts: { end?: number; off?: boolean } = {}): Query<T> {

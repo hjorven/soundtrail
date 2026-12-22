@@ -9,6 +9,7 @@
 import type { ProviderId, RankMode } from "../settings/registry";
 import type { AlbumDetail } from "./local/album-detail";
 import type { Habits } from "./local/habits";
+import type { PlayDots } from "./local/plays";
 import type { TrackDetail } from "./local/track-detail";
 import type { PeriodId, PeriodWindow } from "./periods";
 
@@ -208,6 +209,8 @@ export interface Provider {
 	albumDetail?(a: { name: string; artist: string; signal?: AbortSignal }): Promise<AlbumDetail | null>;
 	/** How someone listens (style, sentences on Home), from sources that keep the plays themselves. */
 	habits?(a: QueryArgs): Promise<Habits>;
+	/** Every play of the period as a dot, at most `limit` of them (Home). */
+	playDots?(a: QueryArgs): Promise<PlayDots>;
 	/** How often one track was played, all time or inside `window`. null = unknown. */
 	playCount?(a: {
 		track: { uri: string; name: string; artistName: string };
