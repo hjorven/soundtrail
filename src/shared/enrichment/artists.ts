@@ -10,11 +10,12 @@
  */
 import { LOG_PREFIX } from "../constants/app";
 import { IS_WEB } from "../constants/env";
-import { getJson } from "../net/http";
+import { getJson, HttpError } from "../net/http";
+import { isPlay } from "../providers/local/aggregate";
 import { isConnected } from "../providers/registry";
-import { getSetting } from "../settings/registry";
+import { getSetting, onSettingChange } from "../settings/registry";
 import { allArtistRecords, putArtistRecords } from "../storage/artists";
-import { forEachPlayEventChunk } from "../storage/play-events";
+import { forEachPlayEventChunk, lastWriteAt } from "../storage/play-events";
 import type { ArtistRecord } from "../types/play-event";
 import { norm } from "./art";
 
@@ -69,18 +70,68 @@ export async function fetchArtists(ids: string[]): Promise<WebArtist[]> {
 	return (body.artists ?? []).filter((a): a is WebArtist => !!a && typeof a.id === "string");
 }
 
-async function artistsNeedingLookupWithNames(now = Date.now(), since = 0): Promise<Map<string, string>> {
-	const records = await allArtistRecords();
-	const want = new Map<string, string>();
-	await forEachPlayEventChunk(since, now + 1, (rows) => {
+interface Tally {
+	name: string;
+	plays: number;
+}
+type Range = { start: number; end: number };
+
+/** Artists that can be looked up, with their plays in the range. Skips never show up in a genre, so they don't count. */
+async function tallyArtists(start: number, end: number): Promise<Map<string, Tally>> {
+	const out = new Map<string, Tally>();
+	await forEachPlayEventChunk(start, end, (rows) => {
 		for (const e of rows) {
+			if (!isPlay(e)) continue;
+			const seen = out.get(e.artistUri);
+			if (seen) {
+				seen.plays++;
+				continue;
+			}
 			// Imported Spotify histories have no artist ids, only stand-ins (matched by name on stats.fm).
 			if (!SPOTIFY_ARTIST.test(e.artistUri) && !e.artistUri.startsWith("listening-stats:artist:")) continue;
-			const r = records.get(e.artistUri);
-			if (!r || now - r.updatedAt > STALE_MS) want.set(e.artistUri, e.artistName.trim());
+			const name = e.artistName.trim();
+			if (name) out.set(e.artistUri, { name, plays: 1 });
 		}
 	});
-	return want;
+	return out;
+}
+
+let allTime: { stamp: number; tally: Promise<Map<string, Tally>> } | null = null;
+
+/** Every artist in the history. Reading all plays takes a moment, so it's kept until the plays change. */
+function allArtists(): Promise<Map<string, Tally>> {
+	const stamp = lastWriteAt();
+	if (allTime?.stamp !== stamp) {
+		const tally = tallyArtists(0, Number.MAX_SAFE_INTEGER);
+		allTime = { stamp, tally };
+		tally.catch(() => {
+			allTime = null;
+		});
+	}
+	return allTime.tally;
+}
+
+/** Artists to look up, most played first; with a period, the ones played most in it come before the rest. */
+async function artistsNeedingLookup(period?: Range): Promise<{ need: Map<string, string>; total: number }> {
+	const now = Date.now();
+	const [records, all, inPeriod] = await Promise.all([
+		allArtistRecords(),
+		allArtists(),
+		period ? tallyArtists(period.start, period.end) : new Map<string, Tally>(),
+	]);
+	const want = [...all].filter(([uri]) => {
+		const r = records.get(uri);
+		return !r || now - r.updatedAt > STALE_MS;
+	});
+	const recent = (uri: string) => inPeriod.get(uri)?.plays ?? 0;
+	want.sort(([a, x], [b, y]) => recent(b) - recent(a) || y.plays - x.plays);
+	return { need: new Map(want.map(([uri, a]) => [uri, a.name])), total: all.size };
+}
+
+/** How many of the history's artists have been looked up, whether or not they turned out to have genres. */
+export async function lookupCoverage(): Promise<{ done: number; total: number }> {
+	const [records, all] = await Promise.all([allArtistRecords(), allArtists()]);
+	return { done: [...all.keys()].filter((uri) => records.has(uri)).length, total: all.size };
 }
 
 function toRecord(a: WebArtist, now: number): ArtistRecord {
@@ -106,10 +157,11 @@ interface SfmSearchArtist {
 	externalIds?: { spotify?: string[] };
 }
 
-async function searchStatsFm(name: string): Promise<SfmSearchArtist[]> {
+async function searchStatsFm(name: string, signal?: AbortSignal): Promise<SfmSearchArtist[]> {
 	const qs = new URLSearchParams({ query: name, type: "artist", limit: "10" });
 	const body = await getJson<{ items?: { artists?: SfmSearchArtist[] } }>(
 		`https://api.stats.fm/api/v1/search/elastic?${qs}`,
+		{ signal },
 	);
 	return body?.items?.artists ?? [];
 }
@@ -121,8 +173,8 @@ const byName = (hits: SfmSearchArtist[], name: string) => hits.find((a) => norm(
  * One artist through stats.fm search, accepted only on an exact Spotify id
  * match, or on an exact name match for imports that carry no artist id.
  */
-export async function lookupViaStatsFm(uri: string, name: string): Promise<ArtistRecord> {
-	const hits = await searchStatsFm(name);
+export async function lookupViaStatsFm(uri: string, name: string, signal?: AbortSignal): Promise<ArtistRecord> {
+	const hits = await searchStatsFm(name, signal);
 	const hit = SPOTIFY_ARTIST.test(uri)
 		? hits.find((a) => a.externalIds?.spotify?.includes(uri.slice("spotify:artist:".length)))
 		: byName(hits, name);
@@ -142,64 +194,233 @@ export async function statsFmArtistImage(name: string): Promise<string | null | 
 	return byName(await searchStatsFm(name), name)?.image ?? null;
 }
 
-const STATSFM_PER_RUN = 60;
+/** The desktop app looks on its own every half hour, a little each time. The browser goes on until every artist is asked. */
+const STATSFM_PER_RUN = IS_WEB ? Number.POSITIVE_INFINITY : 60;
+const PACKET = 6;
+/** Pause between packets, so a long history doesn't flood a free public search. */
+const GAP_MS = 200;
+/** getJson leaves a failing host alone for a minute; wait that long when stats.fm names no time itself. */
+const BREAK_MS = 60_000;
+/** A longer break than this isn't worth waiting for: stop and say so. */
+const LONGEST_BREAK_MS = 5 * 60_000;
+const MAX_BREAKS = 3;
+
+export interface LookupState {
+	running: boolean;
+	/** stats.fm asked for a break; the lookup goes on by itself. */
+	waiting: boolean;
+	/** Artists looked up so far, out of all in the history. */
+	done: number;
+	total: number;
+	/** Artists this run found genres for. */
+	found: number;
+	/** How the last run ended. */
+	outcome: "done" | "stopped" | "failed" | null;
+	error?: unknown;
+}
+
+const IDLE: LookupState = { running: false, waiting: false, done: 0, total: 0, found: 0, outcome: null };
+let state = IDLE;
+const watchers = new Set<() => void>();
+
+function update(next: Partial<LookupState>): void {
+	state = { ...state, ...next };
+	for (const fn of watchers) fn();
+}
+
+export const lookupState = (): LookupState => state;
+
+export function watchLookup(fn: () => void): () => void {
+	watchers.add(fn);
+	return () => watchers.delete(fn);
+}
+
+/** Forgets the last run's result once it has been read. */
+export function clearLookupResult(): void {
+	if (!state.running && state.outcome) update(IDLE);
+}
+
+interface Run {
+	ctrl: AbortController;
+	/** Asked for again meanwhile (an import finished): check for new artists before ending. */
+	again: boolean;
+	result: Promise<{ found: number; error?: unknown }>;
+}
+let current: Run | null = null;
 
 /**
- * Looks up at most `maxBatches` Spotify batches, then (when allowed) up to
- * 60 more artists through stats.fm. Returns how many artists were saved.
+ * Ends a running lookup at once: requests under way are cancelled, no further name is sent.
+ * Resolves when nothing more will be written either.
+ */
+export async function stopLookup(): Promise<void> {
+	const run = current;
+	run?.ctrl.abort();
+	await run?.result.catch(() => {});
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+	return new Promise((resolve) => {
+		if (signal.aborted) return resolve();
+		const end = () => {
+			clearTimeout(timer);
+			signal.removeEventListener("abort", end);
+			resolve();
+		};
+		const timer = setTimeout(end, ms);
+		signal.addEventListener("abort", end);
+	});
+}
+
+/** How long to wait when an error means "slow down", or null for any other error. */
+function breakAfter(err: unknown): number | null {
+	if (!(err instanceof HttpError) || (err.kind !== "rate-limited" && err.kind !== "circuit-open")) return null;
+	return err.retryAfterMs ?? BREAK_MS;
+}
+
+interface LookupOptions {
+	/** A person pressed a button and waits for an answer: reject when stats.fm couldn't be reached. */
+	failLoudly?: boolean;
+	/** Artists played in this period come first. */
+	period?: Range;
+	gapMs?: number;
+}
+
+/**
+ * Looks up at most `maxBatches` Spotify batches, then (when allowed) the
+ * remaining artists through stats.fm, most played first. Returns how many
+ * artists genres were found for. Only one lookup runs at a time: a second
+ * call joins it. Turning the setting off ends it.
  */
 export async function enrichArtists(
 	maxBatches = 4,
 	lookup = fetchArtists,
 	viaStatsFm = lookupViaStatsFm,
-	/** A person pressed a button and waits for an answer: say when stats.fm couldn't be reached at all. */
-	opts: { failLoudly?: boolean } = {},
+	opts: LookupOptions = {},
 ): Promise<number> {
-	const need = await artistsNeedingLookupWithNames();
-	const uris = [...need.keys()].filter((u) => SPOTIFY_ARTIST.test(u));
-	const standIns = [...need.keys()].filter((u) => !SPOTIFY_ARTIST.test(u));
-	let saved = 0;
-	let next = 0;
-	// The browser build has no Spotify session token; only stats.fm can answer there.
-	if (!IS_WEB && Date.now() >= pausedUntil) {
-		for (; next < uris.length && next / BATCH < maxBatches; next += BATCH) {
-			const ids = uris.slice(next, next + BATCH).map((u) => u.slice("spotify:artist:".length));
+	let run = current;
+	if (run && !run.ctrl.signal.aborted) run.again = true;
+	else {
+		const before = run?.result;
+		const ctrl = new AbortController();
+		const next: Run = { ctrl, again: false, result: Promise.resolve({ found: 0 }) };
+		const unlisten = onSettingChange("genresViaStatsFm", () => {
+			if (!statsFmGenresAllowed()) ctrl.abort();
+		});
+		next.result = (async () => {
+			// A lookup that was just stopped finishes first, so two never overlap.
+			await before?.catch(() => {});
 			try {
-				const now = Date.now();
-				const found = await lookup(ids);
-				await putArtistRecords(found.map((a) => toRecord(a, now)));
-				saved += found.length;
-			} catch (err) {
-				if (err instanceof RateLimited) {
-					pausedUntil = Date.now() + err.retryAfterMs;
-					console.info(`${LOG_PREFIX} artist lookup paused: ${err.message}`);
-					break;
-				}
-				throw err;
+				return await lookUpAll(next, maxBatches, lookup, viaStatsFm, opts);
+			} finally {
+				unlisten();
+				if (current === next) current = null;
 			}
-		}
+		})();
+		current = next;
+		run = next;
 	}
-	if (!statsFmGenresAllowed()) return saved;
-	const rest = [...uris.slice(next), ...standIns].slice(0, STATSFM_PER_RUN);
-	let failed = 0;
-	let lastError: unknown = null;
-	for (let i = 0; i < rest.length; i += 6) {
-		const batch = await Promise.all(
-			rest.slice(i, i + 6).map((u) =>
-				viaStatsFm(u, need.get(u) ?? "").catch((err: unknown) => {
-					failed++;
-					lastError = err;
-					return null;
-				}),
-			),
-		);
-		const ok = batch.filter((r): r is ArtistRecord => !!r);
-		await putArtistRecords(ok);
-		saved += ok.length;
+	const { found, error } = await run.result;
+	if (error !== undefined && opts.failLoudly) throw error;
+	return found;
+}
+
+async function lookUpAll(
+	run: Run,
+	maxBatches: number,
+	lookup: typeof fetchArtists,
+	viaStatsFm: typeof lookupViaStatsFm,
+	opts: LookupOptions,
+): Promise<{ found: number; error?: unknown }> {
+	const { signal } = run.ctrl;
+	const tried = new Set<string>();
+	let found = 0;
+	let reached = false;
+	const save = async (records: ArtistRecord[]) => {
+		await putArtistRecords(records);
+		found += records.filter((r) => r.genres.length > 0).length;
+	};
+	const end = (outcome: LookupState["outcome"], error?: unknown) => {
+		update({ running: false, waiting: false, found, outcome, error });
+		return { found, error };
+	};
+	if (signal.aborted) return { found };
+	update({ ...IDLE, running: true });
+	try {
+		do {
+			run.again = false;
+			const { need, total } = await artistsNeedingLookup(opts.period);
+			for (const uri of tried) need.delete(uri);
+			const uris = [...need.keys()].filter((u) => SPOTIFY_ARTIST.test(u));
+			const asked = new Set<string>();
+			// The browser build has no Spotify session token; only stats.fm can answer there.
+			if (!IS_WEB && Date.now() >= pausedUntil) {
+				for (let next = 0; next < uris.length && next / BATCH < maxBatches; next += BATCH) {
+					const batch = uris.slice(next, next + BATCH);
+					try {
+						const now = Date.now();
+						const hits = await lookup(batch.map((u) => u.slice("spotify:artist:".length)));
+						await save(hits.map((a) => toRecord(a, now)));
+						for (const u of batch) asked.add(u);
+					} catch (err) {
+						if (err instanceof RateLimited) {
+							pausedUntil = Date.now() + err.retryAfterMs;
+							console.info(`${LOG_PREFIX} artist lookup paused: ${err.message}`);
+							break;
+						}
+						throw err;
+					}
+				}
+			}
+			const queue = [...need.keys()].filter((u) => !asked.has(u)).slice(0, STATSFM_PER_RUN);
+			let done = total - need.size + asked.size - tried.size;
+			update({ done, total, found });
+			let breaks = 0;
+			while (queue.length > 0) {
+				// Asked before every packet: the setting is the permission to send names, and another tab can take it back too.
+				if (signal.aborted || !statsFmGenresAllowed()) return end("stopped");
+				const packet = queue.splice(0, PACKET);
+				const answers = await Promise.all(
+					packet.map((uri) =>
+						viaStatsFm(uri, need.get(uri) ?? "", signal).then(
+							(record) => ({ uri, record, error: undefined as unknown }),
+							(error: unknown) => ({ uri, record: null, error }),
+						),
+					),
+				);
+				if (signal.aborted) return end("stopped");
+				const ok = answers.flatMap((a) => (a.record ? [a.record] : []));
+				await save(ok);
+				done += ok.length;
+				update({ done, found });
+				if (ok.length > 0) {
+					breaks = 0;
+					reached = true;
+				}
+
+				const failed = answers.filter((a) => !a.record);
+				const pauses = failed.flatMap((a) => breakAfter(a.error) ?? []);
+				if (pauses.length > 0) {
+					const wait = Math.max(...pauses);
+					const slowDown = failed.find((a) => breakAfter(a.error) !== null)?.error;
+					// Paused before this run got anything (stats.fm was down a moment ago): say so instead of making someone wait.
+					const down = !reached && slowDown instanceof HttpError && slowDown.kind === "circuit-open";
+					if (!IS_WEB || down || wait > LONGEST_BREAK_MS || breaks >= MAX_BREAKS) return end("failed", slowDown);
+					breaks++;
+					queue.unshift(...failed.map((a) => a.uri));
+					update({ waiting: true });
+					await sleep(wait + 250, signal);
+					update({ waiting: false });
+					continue;
+				}
+				for (const a of failed) tried.add(a.uri);
+				// One artist failing is fine; a whole packet failing means stats.fm can't be reached.
+				if (ok.length === 0 && (packet.length > 1 || !reached)) return end("failed", failed[0].error);
+				if (queue.length > 0) await sleep(opts.gapMs ?? GAP_MS, signal);
+			}
+		} while (run.again && !signal.aborted);
+		return end(signal.aborted ? "stopped" : "done");
+	} catch (err) {
+		end("failed", err);
+		throw err;
 	}
-	// One artist failing is fine; every one failing means stats.fm couldn't be reached,
-	// which the caller should say instead of "no new genres".
-	if (opts.failLoudly && rest.length > 0 && failed === rest.length)
-		throw lastError ?? new Error("stats.fm lookup failed");
-	return saved;
 }

@@ -1,8 +1,8 @@
 /** Settings page: options and your data. */
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
-import { enrichArtists } from "../../../shared/enrichment/artists";
+import { clearLookupResult, stopLookup } from "../../../shared/enrichment/artists";
 import { LANG, t } from "../../../shared/i18n/i18n";
 import { buildCsvExport, buildJsonExport, saveFile } from "../../../shared/io/export";
 import { fallbackSource } from "../../../shared/providers/connections";
@@ -11,6 +11,7 @@ import { clearDataTrail } from "../../../shared/storage/data-trail";
 import { clearPlayEvents } from "../../../shared/storage/play-events";
 import { wipeEverything } from "../../../shared/storage/wipe";
 import { Choice, SrOnly } from "../components/basics";
+import { GenreLookup, startLookup } from "../components/genre-lookup";
 import { refreshAll } from "../data";
 import { setMotionPref, useLite, useMotionPref } from "../fx/motion";
 import { canPlaySound, setSoundPref, useSoundPref } from "../sound";
@@ -68,6 +69,7 @@ function Options() {
 	const [motion, systemReduced] = useMotionPref();
 	const lite = useLite();
 	const sound = useSoundPref();
+	useEffect(() => clearLookupResult, []);
 	return (
 		<Card title={t("Options")}>
 			<SwitchRow
@@ -93,20 +95,27 @@ function Options() {
 					onChange={setSoundPref}
 				/>
 			)}
-			<SwitchRow
-				label={t("Look up genres for your Spotify export")}
-				hint={
-					forced
-						? t("On, because stats.fm is connected.")
-						: t("Sends artist names, never your account, to stats.fm's public search.")
-				}
-				checked={genres || forced}
-				disabled={forced}
-				onChange={(v) => {
-					setGenres(v);
-					if (v) void enrichArtists().then(refreshAll, () => {});
-				}}
-			/>
+			{/* One entry, so the line below it stays under the progress and the result. */}
+			<div className="option">
+				<div className="progress-wrap">
+					<SwitchRow
+						label={t("Look up genres for your Spotify export")}
+						hint={
+							forced
+								? t("On, because stats.fm is connected.")
+								: t("Sends artist names, never your account, to stats.fm's public search.")
+						}
+						checked={genres || forced}
+						disabled={forced}
+						onChange={(v) => {
+							setGenres(v);
+							// Switching off ends a running lookup by itself.
+							if (v) startLookup();
+						}}
+					/>
+					<GenreLookup settings />
+				</div>
+			</div>
 			<SwitchRow
 				label={t("Load covers and artist photos")}
 				hint={t(
@@ -208,6 +217,8 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 						confirm={t("Delete all imported plays from this browser?")}
 						disabled={!count}
 						onConfirm={async () => {
+							await stopLookup();
+							clearLookupResult();
 							await clearPlayEvents();
 							await clearDataTrail();
 							// The export was the active source: show a connected account instead of nothing.
@@ -229,6 +240,7 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 						label={t("Reset")}
 						confirm={t("Delete all plays, accounts and settings in this browser?")}
 						onConfirm={async () => {
+							await stopLookup();
 							await wipeEverything();
 							location.hash = "";
 							location.reload();
