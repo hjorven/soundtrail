@@ -35,11 +35,24 @@ export type Reach = Days;
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const long = (d: Days) => d.to - d.from + 1;
 
+type Span = Pick<PeriodWindow, "id" | "start" | "end">;
+
+/** All days of a window, those before the first play too. Only everything begins with that play. */
+export const allDaysOf = (w: Span, reach: Reach): Days =>
+	w.id === "all-time" ? reach : { from: dayNumber(w.start), to: dayNumber(w.end - 1) };
+
 /** The days of a window that lie on the ruler. */
-export function daysOf(w: Pick<PeriodWindow, "id" | "start" | "end">, reach: Reach): Days {
-	const to = clamp(dayNumber(w.end - 1), reach.from, reach.to);
-	return { from: w.id === "all-time" ? reach.from : clamp(dayNumber(w.start), reach.from, to), to };
+export function daysOf(w: Span, reach: Reach): Days {
+	const d = allDaysOf(w, reach);
+	const to = clamp(d.to, reach.from, reach.to);
+	return { from: clamp(d.from, reach.from, to), to };
 }
+
+/** As many days as these, from the first one on the ruler: where a period from before the plays comes in. */
+export const firstOnRuler = (d: Days, reach: Reach): Days => ({
+	from: reach.from,
+	to: Math.min(reach.to, reach.from + long(d) - 1),
+});
 
 /** The period with these days. Everything is "all time", which also grows with tomorrow. */
 export function periodOf(d: Days, reach: Reach): PeriodId {
@@ -99,36 +112,54 @@ export function wholeMonths(d: Days): number {
 	return first === 1 && next === 1 ? (y2 - y) * 12 + m2 - m : 0;
 }
 
-/** Moves the chosen days along and keeps how many they are; whole months stay whole months. */
-export function moveBy(d: Days, by: number, reach: Reach): Days {
-	const months = wholeMonths(d);
-	if (months) {
-		const [y, m] = parts(d.from);
-		const moved = Math.round(by / 30.44);
-		for (let i = moved; i !== 0; i -= Math.sign(moved)) {
-			const next = { from: monthDay(y, m + i), to: monthDay(y, m + i + months) - 1 };
-			if (next.from >= reach.from && next.to <= reach.to) return next;
-		}
-		return d;
+/**
+ * Where so many whole months can stand. The month that still runs, and the one the plays begin in,
+ * aren't whole: there the nearest months move on to the end of the ruler and keep their days.
+ */
+function monthStops(months: number, reach: Reach): Days[] {
+	const [y, m] = parts(reach.from);
+	const stops: Days[] = [];
+	for (let i = 0; ; i++) {
+		const stop = { from: monthDay(y, m + i), to: monthDay(y, m + i + months) - 1 };
+		if (stop.to > reach.to) break;
+		if (stop.from >= reach.from) stops.push(stop);
 	}
-	const shift = clamp(by, reach.from - d.from, reach.to - d.to);
-	return { from: d.from + shift, to: d.to + shift };
+	if (!stops.length) return stops;
+	const first = stops[0];
+	const last = stops[stops.length - 1];
+	if (first.from > reach.from) stops.unshift({ from: reach.from, to: reach.from + long(first) - 1 });
+	if (last.to < reach.to) stops.push({ from: reach.to - long(last) + 1, to: reach.to });
+	return stops;
+}
+
+/**
+ * Moves the chosen days along and keeps how many they are; whole months stay whole months.
+ * `months`: how many they were before they were moved to the end of the ruler, so they become whole again.
+ */
+export function moveBy(d: Days, by: number, reach: Reach, months = wholeMonths(d)): Days {
+	const at = d.from + by;
+	const stops = months ? monthStops(months, reach) : [];
+	if (stops.length) return stops.reduce((a, b) => (Math.abs(b.from - at) < Math.abs(a.from - at) ? b : a));
+	return moveDays(d, by, reach);
 }
 
 export type Part = "from" | "to" | "all";
 
-/** What a key does to an edge or to the whole; null for keys that aren't ours. */
-export function keyMove(d: Days, part: Part, key: string, reach: Reach): Days | null {
+/** What a key does to an edge or to the whole; null for keys that aren't ours. `months` as in `moveBy`. */
+export function keyMove(d: Days, part: Part, key: string, reach: Reach, months = wholeMonths(d)): Days | null {
 	const sign = { ArrowLeft: -1, ArrowDown: -1, PageDown: -1, ArrowRight: 1, ArrowUp: 1, PageUp: 1 }[key];
 	const page = key.startsWith("Page");
 	if (part === "all") {
-		if (key === "Home") return moveBy(d, reach.from - d.from, reach);
-		if (key === "End") return moveBy(d, reach.to - d.to, reach);
+		if (key === "Home") return moveBy(d, -long(reach), reach, months);
+		if (key === "End") return moveBy(d, long(reach), reach, months);
 		if (!sign) return null;
 		if (!page) return moveDays(d, sign, reach);
 		// By its own length: from November to October, from these 28 days to the 28 before.
-		const months = wholeMonths(d);
-		return moveBy(d, sign * (months ? months * 30.44 : long(d)), reach);
+		if (!months) return moveBy(d, sign * long(d), reach);
+		// From the end of the ruler, where they aren't whole, to the first ones that are.
+		const [y, m, day] = parts(d.from);
+		const next = day === 1 ? m + sign * months : sign < 0 ? m : m + 1;
+		return moveBy(d, monthDay(y, next) - d.from, reach, months);
 	}
 	let to: number;
 	if (key === "Home") to = reach.from;
@@ -142,7 +173,7 @@ export function keyMove(d: Days, part: Part, key: string, reach: Reach): Days | 
 	return part === "from" ? { ...d, from: clamp(to, reach.from, d.to) } : { ...d, to: clamp(to, d.from, reach.to) };
 }
 
-/** One day on, also for whole months. */
+/** Some days on, also for whole months. */
 function moveDays(d: Days, by: number, reach: Reach): Days {
 	const shift = clamp(by, reach.from - d.from, reach.to - d.to);
 	return { from: d.from + shift, to: d.to + shift };
