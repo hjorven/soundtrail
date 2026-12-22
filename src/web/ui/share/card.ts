@@ -70,6 +70,9 @@ export interface Countdown {
 	u: number;
 }
 
+/** The strip of one piece: top and bottom, with left and right where pieces stand side by side. */
+export type Band = [top: number, bottom: number, left?: number, right?: number];
+
 /** Where the content sits on the card, so the video can bring it in piece by piece. */
 export interface CardBox {
 	x: number;
@@ -79,7 +82,7 @@ export interface CardBox {
 	/** How many pieces (rows, bars, items) the content has; the video reveals one band per piece. */
 	pieces: number;
 	/** The pieces' exact strips (top, bottom) where the layout knows them, in the order they arrive; otherwise equal bands. */
-	bands?: [number, number][];
+	bands?: Band[];
 	/** How far a band rises, as a share of its height, where a longer way would cut into its letters. */
 	lift?: number;
 	/** The receipt slip, so it can be printed line by line instead of rising in bands. */
@@ -123,6 +126,14 @@ export function describe(card: Card): string {
 	}
 	if (card.numbers) body.push(`${card.numbers.big} ${card.numbers.bigLabel}`, ...card.numbers.facts.map(fact));
 	return `${card.title}, ${card.kicker}. ${body.map((x) => (/[.!?…]$/.test(x) ? x : `${x}.`)).join(" ")} ${card.footer}`;
+}
+
+/** The footer on one line. Where it is too long the first part (the username) is cut, never the address at the end. */
+export function footerLine(ctx: CanvasRenderingContext2D, footer: string, max: number): string {
+	const [first, ...others] = footer.split(" · ");
+	const rest = others.map((part) => ` · ${part}`).join("");
+	const room = max - ctx.measureText(rest).width;
+	return room > 0 ? fit(ctx, first, room) + rest : fit(ctx, footer, max);
 }
 
 /** Pictures that aren't here yet show as letter tiles; `loadPictures` fetches them. */
@@ -199,7 +210,9 @@ export async function draw(
 	ctx.fillStyle = p.sub;
 	// In the narrow column its parts stand below each other.
 	const foot =
-		beside && !wide ? card.footer.split(" · ").flatMap((part) => wrap(ctx, part, colW)) : [fit(ctx, card.footer, colW)];
+		beside && !wide
+			? card.footer.split(" · ").flatMap((part) => wrap(ctx, part, colW))
+			: [footerLine(ctx, card.footer, colW)];
 	foot.forEach((part, i) => {
 		ctx.fillText(part, P, H - P - (foot.length - 1 - i) * 42 * u);
 	});

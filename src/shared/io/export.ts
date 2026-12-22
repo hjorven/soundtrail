@@ -4,6 +4,7 @@
  * Neither ever contains provider credentials.
  */
 import { APP_VERSION } from "../constants/app";
+import { IS_WEB } from "../constants/env";
 import { V2_KEYS } from "../constants/storage-keys";
 import { t } from "../i18n/i18n";
 import { SETTINGS } from "../settings/registry";
@@ -11,14 +12,20 @@ import { trailEntries } from "../storage/data-trail";
 import { allPlayEvents, countPlayEvents } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
 import { csvField } from "./csv";
+import { CSV_PRIVATE, V2_CSV } from "./formats";
 import { writeTrail } from "./trail-backup";
+import { CHOICES } from "./web-choices";
 
 /**
  * Only real settings go into a backup: every key the settings registry owns,
- * plus v2's preferences blob. Credentials, the device id, caches and health
+ * plus v2's preferences blob and what the web app's pages remember. Credentials, the device id, caches and health
  * data stay on the device.
  */
-const EXPORTED_KEYS = new Set<string>([...Object.values(SETTINGS).map((d) => d.key), V2_KEYS.PREFERENCES]);
+const EXPORTED_KEYS = new Set<string>([
+	...Object.values(SETTINGS).map((d) => d.key),
+	...(IS_WEB ? Object.values(CHOICES).map((d) => d.key) : []),
+	V2_KEYS.PREFERENCES,
+]);
 const NEVER = new Set<string>([V2_KEYS.LASTFM_API_KEY, V2_KEYS.LASTFM_CONFIG, V2_KEYS.STATSFM_CONFIG]);
 
 export interface V3Export {
@@ -84,8 +91,9 @@ async function jsonOf(rows: PlayEvent[]): Promise<V3Export> {
 }
 
 function csvOf(events: PlayEvent[]): string {
-	const head =
-		"Track,Artist,Album,Duration (ms),Played (ms),Started At,Ended At,Type,Track URI,Artist URI,Album URI,Album Art";
+	// v2 only reads its own columns, so the extra one is there only when it says something.
+	const hasPrivate = events.some((e) => e.incognito);
+	const head = hasPrivate ? `${V2_CSV},${CSV_PRIVATE}` : V2_CSV;
 	const rows = events.map((e) =>
 		[
 			csvField(e.trackName),
@@ -100,6 +108,7 @@ function csvOf(events: PlayEvent[]): string {
 			csvField(e.artistUri),
 			csvField(e.albumUri),
 			csvField(e.albumArt ?? ""),
+			...(hasPrivate ? [e.incognito ? "yes" : ""] : []),
 		].join(","),
 	);
 	return `${head}\n${rows.join("\n")}\n`;

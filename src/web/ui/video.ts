@@ -13,6 +13,7 @@
  */
 import { loadPictures, within } from "./share/canvas";
 import {
+	type Band,
 	type Card,
 	type CardBox,
 	type Countdown,
@@ -194,20 +195,21 @@ export function bandFrame(ctx: CanvasRenderingContext2D, full: HTMLCanvasElement
 	const top = box.y - 24 * u;
 	const bottom = Math.min(full.height, box.y + box.h + 24 * u);
 	const n = Math.max(1, Math.min(box.bands?.length ?? box.pieces, 16));
-	const strips: [number, number][] =
+	const strips: Band[] =
 		box.bands?.slice(0, n) ??
 		Array.from({ length: n }, (_, i) => [box.y + (box.h / n) * i, box.y + (box.h / n) * (i + 1)]);
 	const highest = Math.min(...strips.map((s) => s[0]));
 	const lowest = Math.max(...strips.map((s) => s[1]));
 	// Bands stay in the content's own column: in the wide format the title sits beside it on the same rows.
-	const left = Math.max(0, box.x - 24 * u);
-	const cw = Math.min(full.width, box.x + box.w + 24 * u) - left;
+	const edges = [Math.max(0, box.x - 24 * u), Math.min(full.width, box.x + box.w + 24 * u)];
 	const piece = PIECE_MS / CONTENT_SPAN;
 	strips.forEach((s, i) => {
 		const e = easeOut((progress - (n === 1 ? 0 : ((1 - piece) * i) / (n - 1))) / piece);
 		if (e <= 0) return;
 		const y0 = s[0] === highest ? Math.min(top, s[0]) : s[0];
 		const y1 = s[1] === lowest ? Math.max(bottom, s[1]) : s[1];
+		const left = s[2] ?? edges[0];
+		const cw = (s[3] ?? edges[1]) - left;
 		const way = box.lift === undefined ? rise : Math.min(rise, (s[1] - s[0]) * box.lift);
 		ctx.save();
 		ctx.beginPath();

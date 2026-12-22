@@ -345,12 +345,22 @@ export const DE: Record<string, string> = {
 	"{n} skip": "{n} Skip",
 	"{n} skips": "{n} Skips",
 	"{n} already there": "{n} schon da",
-	"{n} podcast or video left out": "{n} Podcast oder Video ausgelassen",
-	"{n} podcasts or videos left out": "{n} Podcasts oder Videos ausgelassen",
+	"left out: {list}": "ausgelassen: {list}",
+	"{n} podcast": "{n} Podcast",
+	"{n} podcasts": "{n} Podcasts",
+	"{n} from an audiobook": "{n} aus einem Hörbuch",
+	"{n} from audiobooks": "{n} aus Hörbüchern",
+	"{n} video": "{n} Video",
+	"{n} videos": "{n} Videos",
+	"{n} entry with 0 s": "{n} Eintrag mit 0\u00a0s",
+	"{n} entries with 0 s": "{n} Einträge mit 0\u00a0s",
+	"{n} entry without a title": "{n} Eintrag ohne Titel",
+	"{n} entries without a title": "{n} Einträge ohne Titel",
+	"No entries": "Keine Einträge",
 	"{n} not readable": "{n} nicht lesbar",
 	"{n} of 100 plays": "{n} von 100\u00a0Plays",
 	"Not read": "Nicht gelesen",
-	"Left out, it holds no plays": "Ausgelassen, enthält keine Plays",
+	"Not opened: not a zip, JSON or CSV file": "Nicht geöffnet: keine Zip-, JSON- oder CSV-Datei",
 	"The files cover {from} to {to}.": "Die Dateien reichen vom {from} bis zum {to}.",
 	"The first play of a typical day. A day begins at {hour} here.":
 		"Der erste Play an einem typischen Tag. Ein Tag beginnt hier um {hour} Uhr.",
@@ -359,6 +369,20 @@ export const DE: Record<string, string> = {
 	"{n} more files with problems": "{n} weitere Dateien mit Problemen",
 	"{n} file without problems": "{n} Datei ohne Probleme",
 	"{n} files without problems": "{n} Dateien ohne Probleme",
+	"{n} file without plays": "{n} Datei ohne Plays",
+	"{n} files without plays": "{n} Dateien ohne Plays",
+	"When an entry counts as a play": "Ab wann ein Eintrag als Play zählt",
+	"from {s} s on": "ab {s}\u00a0s",
+	"Files you import from then on count every entry of {s} s or more as a play. Plays that are already here stay as they are. There is no switch for this: only a reset, which deletes everything here, undoes it.":
+		"In Dateien, die du danach importierst, zählt jeder Eintrag ab {s}\u00a0s als Play. Was schon hier ist, bleibt, wie es ist. Dafür gibt es keinen Schalter: Rückgängig geht es nur mit „Zurücksetzen“, und das löscht hier alles.",
+	"Who you compare with": "Mit wem du dich vergleichst",
+	Nobody: "Niemand",
+	Yourself: "Du selbst",
+	"A friend's link": "Link einer anderen Person",
+	"The Compare page then asks ListenBrainz about this name.":
+		"Die Seite „Vergleichen“ fragt ListenBrainz dann nach diesem Namen.",
+	"Then try again.": "Versuch es danach nochmal.",
+	"Unknown artist": "Unbekannter Künstler",
 	"{n} setting taken from the backup.": "{n} Einstellung aus dem Backup übernommen.",
 	"{n} settings taken from the backup.": "{n} Einstellungen aus dem Backup übernommen.",
 	"Also restored from the backup: {list}.": "Auch aus dem Backup wiederhergestellt: {list}.",
@@ -502,8 +526,8 @@ export const DE: Record<string, string> = {
 	"My tour": "Meine Tour",
 	"My top artist, month by month": "Mein Top-Künstler, Monat für Monat",
 	"No plays": "Keine Plays",
-	"The tour always covers a calendar year, whatever period you picked.":
-		"Die Tour zeigt immer ein Kalenderjahr, egal welcher Zeitraum gewählt ist.",
+	"The tour always covers a calendar year, here {year}. For another one, pick days from it above.":
+		"Die Tour zeigt immer ein Kalenderjahr, hier {year}. Für ein anderes wähl oben Tage daraus.",
 	"Voided (skips)": "Storno (Skips)",
 	"My listening type": "Mein Hörstil",
 	"My top albums": "Meine Top-Alben",
@@ -561,6 +585,10 @@ export const DE: Record<string, string> = {
 	"No plays in this period yet. Pick a wider period above to compare.":
 		"In diesem Zeitraum noch keine Plays. Wähl oben einen längeren Zeitraum zum Vergleichen.",
 	"No plays in this period.": "Keine Plays in diesem Zeitraum.",
+	"All plays in this account are from private sessions, and those are left out.":
+		"Alle Plays in diesem Konto sind aus Private Sessions, und die bleiben gerade weg.",
+	"All plays in this period are from private sessions, and those are left out.":
+		"Alle Plays in diesem Zeitraum sind aus Private Sessions, und die bleiben gerade weg.",
 	"No plays yet": "Noch keine Plays",
 	"Your stats": "Deine Stats",
 	"There are no plays in this account yet.": "In diesem Konto sind noch keine Plays.",
@@ -1000,6 +1028,10 @@ export const DE: Record<string, string> = {
 	"The track before failed": "Der Song davor ließ sich nicht abspielen",
 	"The zip file is damaged.": "Die Zip-Datei ist beschädigt.",
 	"The zip file is incomplete. Download it again.": "Die Zip-Datei ist unvollständig. Lade sie nochmal herunter.",
+	"The zip has a password. Unpack it and pick the files inside.":
+		"Die Zip hat ein Passwort. Entpack sie und wähl die Dateien darin aus.",
+	"The zip has {n} history files; at most {max} are read.":
+		"Die Zip hat {n} Dateien mit Hörverlauf, gelesen werden höchstens {max}.",
 	"The zip has {n} files; at most {max} are read.": "Die Zip hat {n} Dateien, gelesen werden höchstens {max}.",
 	"Their public stats, read straight from ListenBrainz.": "Öffentliche Stats, direkt von ListenBrainz gelesen.",
 	"Its songs in your top 100": "Songs daraus in deinen Top 100",
@@ -1220,8 +1252,8 @@ export const DE: Record<string, string> = {
 	"or drop it anywhere on this page": "oder irgendwo auf dieser Seite ablegen",
 	"place down": "Platz runter",
 	"place up": "Platz hoch",
-	"{n} place up.": "{n} Platz hoch.",
-	"{n} places up.": "{n} Plätze hoch.",
+	"({n} place up).": "({n} Platz hoch).",
+	"({n} places up).": "({n} Plätze hoch).",
 	"{n} other climbed as far.": "{n} weiterer stieg genauso weit.",
 	"{n} others climbed as far.": "{n} weitere stiegen genauso weit.",
 	"{n} is new.": "{n} ist neu.",
@@ -1443,8 +1475,10 @@ export const DE: Record<string, string> = {
 		"Dieser Browser kann hier keinen Text kopieren. Markier den Text und kopier ihn von Hand.",
 	"Last.fm now only issues API keys to Last.fm Pro accounts.":
 		"Last.fm gibt API-Keys inzwischen nur noch an Last.fm-Pro-Konten aus.",
-	"{file} has no music plays, only podcasts or videos. Pick the Streaming_History_Audio files or the whole zip.":
-		"{file} enthält keine Musik-Plays, nur Podcasts oder Videos. Wähl die Dateien Streaming_History_Audio oder die ganze Zip.",
+	"{file} has nothing that counts as a play: {list}. Pick every Streaming_History_Audio file or the whole zip.":
+		"{file} enthält nichts, das als Play zählt: {list}. Wähl alle Dateien Streaming_History_Audio oder die ganze Zip.",
+	"{file} has no music plays, only podcasts, audiobooks or videos. Pick the Streaming_History_Audio files or the whole zip.":
+		"{file} enthält keine Musik-Plays, nur Podcasts, Hörbücher oder Videos. Wähl die Dateien Streaming_History_Audio oder die ganze Zip.",
 	"{n} skip under {s} s not counted": "{n} Skip unter {s} s nicht gezählt",
 	"{n} skips under {s} s not counted": "{n} Skips unter {s} s nicht gezählt",
 	"Import the zip here. A Soundtrail backup (the JSON file from Settings) or one from the Listening Stats desktop app works too.":

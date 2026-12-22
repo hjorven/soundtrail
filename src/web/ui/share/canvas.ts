@@ -77,7 +77,7 @@ export const within = (p: Promise<unknown> | null, ms: number): Promise<unknown>
 	p ? Promise.race([p, new Promise((r) => setTimeout(r, ms))]) : Promise.resolve();
 
 /** What a reader sees as one character: an emoji or an accented letter is never cut in half. */
-function characters(text: string): string[] {
+export function characters(text: string): string[] {
 	if (typeof Intl.Segmenter !== "function") return Array.from(text);
 	return Array.from(new Intl.Segmenter().segment(text), (s) => s.segment);
 }
