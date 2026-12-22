@@ -15,6 +15,7 @@ import { DataTrailView } from "../datatrail";
 import { ShareView } from "../share/view";
 import { SourcesView } from "../sources/page";
 import { SettingsView } from "../sources/settings";
+import { StatusLine } from "../status-line";
 import { AlbumsView } from "../views/albums";
 import { ArtistsView } from "../views/artists";
 import { GenresView } from "../views/genres";
@@ -207,6 +208,7 @@ export function Main({ route, count }: { route: Route; count: number | null }) {
 			<LoadBar />
 			{!welcome && <DemoBanner />}
 			{showBar && <TopBar count={count} />}
+			{!welcome && <StatusLine page={route.page} />}
 			{welcome ? (
 				<Connect onBusy={setHolding} />
 			) : (

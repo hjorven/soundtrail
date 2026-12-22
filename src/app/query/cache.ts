@@ -4,9 +4,14 @@
  * also saved to IndexedDB: when a request fails with nothing on screen yet
  * (stats.fm down, offline), that saved copy is shown with the error.
  *
+ * When a service or the network fails, one timer for the whole page asks again:
+ * first with a single request, and with the rest once that one got an answer.
+ *
  * Entries are replaced (never mutated) so useSyncExternalStore sees changes.
  */
-import { v3Get, v3Put } from "../../shared/storage/v3-db";
+import { HttpError, liftPauses } from "../../shared/net/http";
+import { req, txDone } from "../../shared/storage/idb";
+import { getV3Db, v3Get, v3Put } from "../../shared/storage/v3-db";
 
 export type Status = "loading" | "success" | "error";
 
@@ -26,6 +31,8 @@ interface Slot {
 	inflight?: Promise<void>;
 	fetcher?: (signal: AbortSignal) => Promise<unknown>;
 	persist: boolean;
+	/** Name of the saved copy. */
+	saveAs?: string;
 	stale: boolean;
 	/** Bumped by every invalidation; a fetch that started before a bump is outdated. */
 	gen: number;
@@ -35,6 +42,8 @@ const slots = new Map<string, Slot>();
 const LOADING: Entry = { status: "loading", refreshing: false };
 /** Fresh data younger than this isn't refetched just because a widget mounted. */
 const FRESH_MS = 60_000;
+/** Results kept in memory; the ones on screen always stay. */
+const MAX_SLOTS = 120;
 
 function slot(key: string): Slot {
 	let s = slots.get(key);
@@ -49,6 +58,7 @@ function set(key: string, entry: Entry): void {
 	const s = slot(key);
 	s.entry = entry;
 	for (const l of s.listeners) l();
+	changed();
 }
 
 export function getEntry<T>(key: string): Entry<T> {
@@ -58,7 +68,11 @@ export function getEntry<T>(key: string): Entry<T> {
 export function subscribe(key: string, fn: () => void): () => void {
 	const s = slot(key);
 	s.listeners.add(fn);
-	return () => s.listeners.delete(fn);
+	changed();
+	return () => {
+		s.listeners.delete(fn);
+		changed();
+	};
 }
 
 async function run(key: string): Promise<void> {
@@ -75,21 +89,25 @@ async function run(key: string): Promise<void> {
 			// Invalidated while this request ran (e.g. a play was recorded): the
 			// result is already outdated, so keep it stale and fetch again below.
 			s.stale = s.gen !== startGen;
+			const failedBefore = s.entry.error !== undefined;
 			set(key, { status: "success", data, fetchedAt: Date.now(), refreshing: s.stale });
-			if (s.persist) void v3Put("cache", { data, at: Date.now() }, key).catch(() => {});
+			if (failedBefore) recoveredAt = Date.now();
+			if (s.persist) void save(s.saveAs ?? key, data);
 		} catch (error) {
 			// Keep showing the last good data, or fall back to the saved copy; the
 			// widget shows the error next to it.
 			const saved =
 				s.persist && s.entry.data === undefined
-					? await v3Get<{ data: unknown; at: number }>("cache", key).catch(() => undefined)
+					? await v3Get<Saved>("cache", s.saveAs ?? key).catch(() => undefined)
 					: undefined;
 			const cur = slot(key).entry;
 			if (saved && cur.data === undefined)
 				set(key, { status: "success", data: saved.data, fetchedAt: saved.at, error, refreshing: false });
 			else set(key, { ...cur, status: cur.data !== undefined ? "success" : "error", error, refreshing: false });
+			if (s.listeners.size > 0 && isTemporary(error)) planRetry(error);
 		} finally {
 			s.inflight = undefined;
+			changed();
 		}
 		if (s.gen !== startGen && s.listeners.size > 0) await run(key);
 	})();
@@ -97,10 +115,20 @@ async function run(key: string): Promise<void> {
 }
 
 /** Registers the fetcher for `key` and starts it if needed. */
-export function ensure(key: string, fetcher: (signal: AbortSignal) => Promise<unknown>, persist: boolean): void {
+export function ensure(
+	key: string,
+	fetcher: (signal: AbortSignal) => Promise<unknown>,
+	persist: boolean,
+	saveAs?: string,
+): void {
 	const s = slot(key);
 	s.fetcher = fetcher;
 	s.persist = persist;
+	s.saveAs = saveAs;
+	// Last in the map = used last, so the first ones are the ones to drop.
+	slots.delete(key);
+	slots.set(key, s);
+	dropOldSlots();
 	const e = s.entry;
 	const fresh = e.status === "success" && !s.stale && Date.now() - (e.fetchedAt ?? 0) < FRESH_MS;
 	if (fresh || s.inflight) return;
@@ -111,6 +139,8 @@ export function refetch(key: string): Promise<void> {
 	const s = slot(key);
 	s.stale = true;
 	s.gen++;
+	// Asked for by hand: a paused host gets one more chance.
+	if (s.entry.error !== undefined) liftPauses();
 	if (s.entry.status === "error") set(key, { ...LOADING, refreshing: false });
 	return run(key);
 }
@@ -123,4 +153,166 @@ export function invalidate(match: (key: string) => boolean): void {
 		s.gen++;
 		if (s.listeners.size > 0) void run(key);
 	}
+}
+
+function dropOldSlots(): void {
+	if (slots.size <= MAX_SLOTS) return;
+	for (const [key, s] of slots) {
+		if (slots.size <= MAX_SLOTS) return;
+		if (s.listeners.size === 0 && !s.inflight) slots.delete(key);
+	}
+}
+
+// --- saved copies -------------------------------------------------------------
+
+interface Saved {
+	data: unknown;
+	at: number;
+}
+
+/** Saved copies of web results; the oldest go first. */
+export const MAX_SAVED = 150;
+/** Copies of data this browser holds anyway: saved by earlier versions, never needed. */
+const OWN_DATA = /^web:(local|demo)\b/;
+let saves = 0;
+
+async function save(name: string, data: unknown): Promise<void> {
+	try {
+		await v3Put("cache", { data, at: Date.now() } satisfies Saved, name);
+		// Once per visit and every now and then.
+		if (saves++ % 40 === 0) await tidySaved();
+	} catch {
+		// Without storage there is simply no copy for later.
+	}
+}
+
+export async function tidySaved(): Promise<void> {
+	const db = await getV3Db();
+	const tx = db.transaction("cache", "readwrite");
+	const done = txDone(tx);
+	const store = tx.objectStore("cache");
+	const range = IDBKeyRange.bound("web:", "web;", false, true);
+	const [keys, values] = await Promise.all([req(store.getAllKeys(range)), req(store.getAll(range))]);
+	const saved = keys.map((key, i) => ({ key: String(key), at: (values[i] as Saved | undefined)?.at ?? 0 }));
+	const own = saved.filter((x) => OWN_DATA.test(x.key));
+	const rest = saved.filter((x) => !OWN_DATA.test(x.key)).sort((a, b) => b.at - a.at);
+	for (const x of [...own, ...rest.slice(MAX_SAVED)]) store.delete(x.key);
+	await done;
+}
+
+// --- failures and the next try --------------------------------------------------
+
+/** Failures that pass on their own; a wrong name or a private profile doesn't. */
+const TEMPORARY = new Set(["offline", "timeout", "rate-limited", "server", "bad-response", "circuit-open"]);
+export const isTemporary = (e: unknown): e is HttpError => e instanceof HttpError && TEMPORARY.has(e.kind);
+
+const FIRST_WAIT_MS = 60_000;
+/** No connection often lasts only a moment. */
+const FIRST_WAIT_OFFLINE_MS = 15_000;
+const LONGEST_WAIT_MS = 5 * 60_000;
+
+let retry: { from: number; at: number; timer: ReturnType<typeof setTimeout> } | null = null;
+let trying = false;
+/** Tries in a row that failed; each doubles the wait. */
+let misses = 0;
+let recoveredAt = 0;
+
+const onScreen = () => [...slots].filter(([, s]) => s.listeners.size > 0);
+const failing = () => onScreen().filter(([, s]) => isTemporary(s.entry.error));
+
+function planRetry(error: HttpError): void {
+	const now = Date.now();
+	const first = error.kind === "offline" ? FIRST_WAIT_OFFLINE_MS : FIRST_WAIT_MS;
+	const wait = Math.min(first * 2 ** misses, LONGEST_WAIT_MS);
+	// While a try is planned only a pause that lasts longer moves it: the time on screen is a promise.
+	const asked = Math.max(error.retryAfterMs ?? 0, error.pausedForMs ?? 0);
+	const at = now + (retry || error.kind === "circuit-open" ? asked : Math.max(wait, asked));
+	if (retry && at <= retry.at) return;
+	if (retry) clearTimeout(retry.timer);
+	const timer = setTimeout(() => void retryFailed(), Math.max(0, at - now));
+	// Node's timers keep a test run alive.
+	(timer as { unref?: () => void }).unref?.();
+	retry = { from: retry?.from ?? now, at, timer };
+	changed();
+}
+
+/** Asks again for everything on screen that failed: one request first, the rest when it got through. */
+export async function retryFailed(byHand = false): Promise<void> {
+	if (trying) return;
+	if (retry) clearTimeout(retry.timer);
+	retry = null;
+	if (byHand) {
+		liftPauses();
+		misses = 0;
+	}
+	const todo = (byHand ? onScreen().filter(([, s]) => s.entry.error !== undefined) : failing()).map(([key]) => key);
+	const [first, ...rest] = todo;
+	if (first === undefined) {
+		misses = 0;
+		return changed();
+	}
+	trying = true;
+	changed();
+	try {
+		if (!byHand) misses++;
+		await run(first);
+		if (isTemporary(slots.get(first)?.entry.error)) return;
+		misses = 0;
+		await Promise.all(rest.filter((key) => (slots.get(key)?.listeners.size ?? 0) > 0).map(run));
+	} finally {
+		trying = false;
+		changed();
+	}
+}
+
+/** What the page as a whole knows about its requests, for one line instead of one message per block. */
+export interface Health {
+	/** On screen, with an error; `data` is then an older copy. */
+	failed: Entry[];
+	/** When the oldest and the newest data on screen were fetched. */
+	oldest?: number;
+	newest?: number;
+	/** Something on screen is being asked for right now. */
+	pending: boolean;
+	/** The next try, and since when it is waited for. */
+	retry: { from: number; at: number } | null;
+	trying: boolean;
+	/** When a query that had failed last got its answer. */
+	recoveredAt: number;
+}
+
+export function health(match: (key: string) => boolean): Health {
+	const seen = onScreen().filter(([key]) => match(key));
+	const times = seen.flatMap(([, s]) => (s.entry.fetchedAt === undefined ? [] : [s.entry.fetchedAt]));
+	return {
+		failed: seen.map(([, s]) => s.entry).filter((e) => e.error !== undefined),
+		oldest: times.length ? Math.min(...times) : undefined,
+		newest: times.length ? Math.max(...times) : undefined,
+		pending: seen.some(([, s]) => s.inflight !== undefined),
+		retry: retry && { from: retry.from, at: retry.at },
+		trying,
+		recoveredAt,
+	};
+}
+
+let version = 0;
+let told = true;
+const watchers = new Set<() => void>();
+
+/** Many entries change together; whoever watches the whole page hears about it once. */
+function changed(): void {
+	if (!told) return;
+	told = false;
+	queueMicrotask(() => {
+		told = true;
+		version++;
+		for (const w of watchers) w();
+	});
+}
+
+export const healthVersion = () => version;
+
+export function onHealth(fn: () => void): () => void {
+	watchers.add(fn);
+	return () => watchers.delete(fn);
 }
