@@ -169,14 +169,21 @@
 	visibility: hidden;
 }
 @media (prefers-reduced-motion: no-preference) {
+	/* The dots stay until the line has run over them. */
 	:root[data-motion="on"] .is-closed .sl-dot {
-		visibility: visible;
+		animation: sl-gone 0.5s;
 	}
 	:root[data-motion="on"] .is-closed .sl-line {
 		animation: sl-draw 0.55s var(--ease-draw) both;
 	}
 	:root[data-motion="on"] .is-closed .sl-ring {
 		animation: sl-pop 0.3s 0.5s var(--ease-pop) both;
+	}
+}
+@keyframes sl-gone {
+	from,
+	to {
+		visibility: visible;
 	}
 }
 @keyframes sl-draw {

@@ -13,6 +13,7 @@ import { duration, formatDelta, formatHour, MIN_PLAYS, num, percentFits, upTo } 
 import { spotifyHref, useStat, useSupports } from "../data";
 import { homeInsights, listenerPersona } from "../insights";
 import { OnThisDay } from "../onthisday";
+import { soleWinner } from "../winner";
 import { AlbumGrid } from "./albums";
 import { ArtistGrid } from "./artists";
 import { GenreGrid } from "./genres";
@@ -166,7 +167,7 @@ function StatTiles() {
 				const delta = s.durationMs !== undefined ? formatDelta(s.durationMs, s.previousDurationMs, comparedId) : null;
 				const until = s.dataUntil ? upTo(s.dataUntil) : undefined;
 				const counts = hourly.data?.partial ? undefined : hourly.data?.counts;
-				const peak = counts?.some((c) => c > 0) ? counts.indexOf(Math.max(...counts)) : -1;
+				const peak = counts ? soleWinner(counts) : -1;
 				// Every tile is built first, so the last one can stretch over the
 				// columns its row would leave empty (4 across, 3 on small laptops, 2 on phones).
 				const tiles: React.ReactElement[] = [];
