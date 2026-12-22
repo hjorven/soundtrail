@@ -228,20 +228,21 @@ const ORBIT: [number, number, number][] = [
 /** The Artists page's one showpiece: the top ten in orbit. Uses the list the grid already loaded. */
 function OrbitPanel() {
 	const q = useStat<TopArtist[]>("topArtists", { limit: LIMIT });
-	const byTime = useApp().rank === "minutes";
+	// Until the new order is there, the list and its numbers both stay the ones before.
+	const rank = useShownKey(q, useApp().rank) as RankMode;
 	const list = q.data?.slice(0, 10) ?? [];
 	if (q.data === undefined && q.status === "loading")
 		return (
 			<StageShapes
 				title={t("Your orbit")}
-				aside={orbitHint(byTime)}
+				aside={orbitHint(rank === "minutes")}
 				className="orbit-panel"
 				stage="orbit-stage"
 				discs={ORBIT}
 			/>
 		);
 	if (list.length < 3) return null;
-	return <ArtistOrbit artists={apart(list)} tones={tonesFor(list.map((a) => a.name))} />;
+	return <ArtistOrbit artists={apart(list)} tones={tonesFor(list.map((a) => a.name))} rank={rank} />;
 }
 
 export function ArtistsView({ genre }: { genre?: string }) {
