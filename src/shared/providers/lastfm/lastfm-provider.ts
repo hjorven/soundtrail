@@ -64,9 +64,14 @@ function totalIn(from: number, to: number, signal?: AbortSignal): Promise<number
 }
 
 type Scrobble = { at: number };
-type RecentPage = { recenttracks?: { track?: LfmTrack | LfmTrack[]; "@attr"?: { totalPages?: string } } };
+type RecentPage = {
+	recenttracks?: { track?: LfmTrack | LfmTrack[]; "@attr"?: { total?: string; totalPages?: string } };
+};
 
-/** Pages count back from one fixed moment, so the same page never moves while more are loaded. */
+/**
+ * Pages count back from one fixed moment, so new plays don't move them. Late ones, from before that
+ * moment, still do; the total tells by how many.
+ */
 const scrobblePages = (c: LastFmConfig): PlaySource<Scrobble> => ({
 	maxPages: MAX_PAGES,
 	pageSize: PAGE_SIZE,
@@ -89,6 +94,7 @@ const scrobblePages = (c: LastFmConfig): PlaySource<Scrobble> => ({
 				.map((x) => ({ at: Number(x.date?.uts) })),
 			pages,
 			end: page + pages >= total,
+			total: count(got[0].recenttracks?.["@attr"]?.total) || undefined,
 		};
 	},
 });
