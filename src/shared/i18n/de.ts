@@ -700,6 +700,7 @@ export const DE: Record<string, string> = {
 	"Offline.": "Offline.",
 	"Back online. Loading your stats.": "Wieder online. Deine Stats werden geladen.",
 	"Nothing is saved for this view yet.": "Für diese Ansicht ist noch nichts gespeichert.",
+	"No numbers for this period yet.": "Für diesen Zeitraum noch keine Zahlen.",
 	"As of {time}.": "Stand: {time}.",
 	"yesterday, {time}": "gestern, {time}",
 	Status: "Status",
