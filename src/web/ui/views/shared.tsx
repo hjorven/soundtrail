@@ -83,7 +83,7 @@ export function usePreviousRanks(
 }
 
 /** full: the previous list hit its limit, so a missing item may just have ranked lower. */
-type Ranks = Map<string, number> & {
+export type Ranks = Map<string, number> & {
 	full?: boolean;
 	/** That list itself, for what is missing from the new one. */
 	before?: { rank: number; name: string }[];
@@ -94,6 +94,23 @@ export function moveOf(prev: Ranks | null | undefined, uri: string, rank: number
 	const was = prev.get(uri);
 	if (was === undefined) return prev.full ? undefined : "new";
 	return was - rank;
+}
+
+/** What a ranked list can be narrowed to, by its marks. */
+export type MoveFilter = "all" | "new" | "up";
+
+/**
+ * The filters the comparison can answer. None without a period before; no "New" when the list before
+ * was cut off, because then nobody knows what is new. While it is on its way, all of them.
+ */
+export function moveFilters(prev: Ranks | null | undefined): MoveFilter[] {
+	if (prev === null) return [];
+	return prev?.full ? ["all", "up"] : ["all", "new", "up"];
+}
+
+export function passes(filter: MoveFilter, move: Move): boolean {
+	if (filter === "new") return move === "new";
+	return filter === "all" || (typeof move === "number" && move > 0);
 }
 
 /** "Show all" only when the shelf filled its limit, so the link leads somewhere new. */

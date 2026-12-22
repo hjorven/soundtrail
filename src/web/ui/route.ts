@@ -40,6 +40,8 @@ export interface Place {
 	/** `Route.from` and `Route.steps` of that entry. */
 	from?: string;
 	steps?: number;
+	/** What the page itself wants to find again, see `keepOnLeave`. */
+	kept?: unknown;
 }
 
 export interface Route {
@@ -66,7 +68,15 @@ export function parseAddress(hash: string): Address {
 	const cut = text.indexOf("?");
 	const path = (cut < 0 ? text : text.slice(0, cut)).replace(/^\/+|\/+$/g, "").toLowerCase();
 	const known = Object.hasOwn(PAGES, path);
-	return { page: (known ? path : "") as Page, params: new URLSearchParams(cut < 0 ? "" : text.slice(cut + 1)), known };
+	const params = new URLSearchParams(cut < 0 ? "" : text.slice(cut + 1));
+	const genre = path === "artists" && params.get("genre");
+	if (genre) {
+		// Where the artists of a genre were before it had a page of its own: saved links go on.
+		params.delete("genre");
+		params.set("name", genre);
+		return { page: "genre", params, known };
+	}
+	return { page: (known ? path : "") as Page, params, known };
 }
 
 export function addressOf(page: Page, params: URLSearchParams): string {
@@ -75,7 +85,7 @@ export function addressOf(page: Page, params: URLSearchParams): string {
 }
 
 /** Parameters that make it another page (another artist, song, genre or friend) rather than another look at the same one. */
-const CONTENT = ["name", "artist", "genre", "t"];
+const CONTENT = ["name", "artist", "t"];
 
 /** Whether a link leads to what is already open: it asks for nothing that isn't there. */
 export function isSameView(link: string, here: Pick<Address, "page" | "params">): boolean {
@@ -97,6 +107,16 @@ export function shareYear(
 	return Number.isInteger(year) && year > 1990 && year < thisYear ? year : null;
 }
 
+/** Sources that can answer for a single day of the past. */
+export const DAY_SOURCES: readonly string[] = [...ANY_WINDOW_SOURCES, "listenbrainz"];
+
+/** The past day a memory card is about ("#/share?what=memory&day=2023-12-22"), as its first moment. */
+export function shareDay(at: Pick<Address, "page" | "params">, providerId: string, now = new Date()): number | null {
+	const day = at.params.get("day");
+	const start = at.page === "share" && DAY_SOURCES.includes(providerId) ? freeDays(`${day}..${day}`)?.first : null;
+	return start && start.getTime() < new Date(now).setHours(0, 0, 0, 0) ? start.getTime() : null;
+}
+
 /** The Share link of a page opens on the card that shows the same thing; `params` are the page's own. */
 export function shareLink(from: Page, params?: URLSearchParams, now = new Date()): string {
 	if (from === "") return "#/share?what=glance";
@@ -105,7 +125,7 @@ export function shareLink(from: Page, params?: URLSearchParams, now = new Date()
 		const year = Number(params?.get("year")) || openingYear([thisYear, thisYear - 1], now);
 		return `#/share?what=glance&${year === thisYear ? "period=this-year" : `year=${year}`}`;
 	}
-	if (from === "artists" && params?.has("genre")) return "#/share?what=genres";
+	if (from === "genre") return "#/share?what=genres";
 	if (from === "tracks" || from === "albums" || from === "genres") return `#/share?what=${from}`;
 	if (from === "track") return "#/share?what=tracks";
 	if (from === "album") return "#/share?what=albums";
@@ -167,6 +187,8 @@ let opened: { link: string; nth: number; el: Element } | undefined;
 /** Set while a way-back link is followed: the period chosen by now stays. */
 let keepPeriod = false;
 let started = false;
+/** What the open page wants to find again, asked when it is left. */
+let toKeep: (() => unknown) | null = null;
 /** Closes the open sheet or menu, while there is one. */
 let held: (() => void) | null = null;
 /** The code of the next page is on its way; the page before stays until it is there. */
@@ -237,7 +259,9 @@ function rememberPlace(): void {
 	places.delete(route.visit);
 	// Left by Forward, the entry keeps the link that was opened from it before.
 	const { link, nth } = opened ?? route.place ?? {};
-	places.set(route.visit, { top: placeTop(), link, nth, from: route.from, steps: route.steps });
+	// Left before it was complete, the page keeps what it was to find.
+	const kept = toKeep ? toKeep() : route.place?.kept;
+	places.set(route.visit, { top: placeTop(), link, nth, from: route.from, steps: route.steps, kept });
 	for (const old of places.keys()) {
 		if (places.size <= MAX_PLACES) break;
 		places.delete(old);
@@ -247,6 +271,17 @@ function rememberPlace(): void {
 	} catch {
 		// private mode without storage: only a reload forgets the place
 	}
+}
+
+/**
+ * A page that can be left in a state no address holds (the turned orbit) says here what to remember.
+ * Back, Forward and a reload find it in `Route.place.kept`; it has to survive JSON. Returns the undo.
+ */
+export function keepOnLeave(what: () => unknown): () => void {
+	toKeep = what;
+	return () => {
+		if (toKeep === what) toKeep = null;
+	};
 }
 
 /** The places hold the links that were opened, artist names included: deleting the plays drops them too. */
@@ -369,10 +404,10 @@ function arrive(waited = false): void {
 	writeAddress();
 }
 
-/** The links on the page that lead to an address. */
+/** The links on the page that lead to an address. In a drawing they have `data-href`, see `openFrom`. */
 const linksTo = (link: string) =>
-	[...document.querySelectorAll<HTMLElement>('#main a[href^="#/"]')].filter(
-		(a) => plainLink(a.getAttribute("href") ?? "") === link,
+	[...document.querySelectorAll<HTMLElement>('#main a[href^="#/"], #main [data-href]')].filter(
+		(a) => plainLink(a.getAttribute("href") ?? a.dataset.href ?? "") === link,
 	);
 
 /** The link on this page that was opened before you came back. */
@@ -416,10 +451,21 @@ function onClick(e: MouseEvent): void {
 	} else if (isSameView(href, route)) {
 		e.preventDefault();
 		scrollPage(0, true);
-	} else {
-		const to = plainLink(href);
-		opened = { link: to, nth: Math.max(0, linksTo(to).indexOf(link)), el: link };
-	}
+	} else rememberLink(link, href);
+}
+
+/** Remembers which link is followed, for the way back to it. */
+function rememberLink(link: HTMLElement | SVGElement, href: string): void {
+	const to = plainLink(href);
+	opened = { link: to, nth: Math.max(0, (linksTo(to) as Element[]).indexOf(link)), el: link };
+}
+
+/** Follows a link that is part of a drawing and no `<a>`: an element with `data-href`. */
+export function openFrom(el: HTMLElement | SVGElement): void {
+	const { href } = el.dataset;
+	if (!href) return;
+	rememberLink(el, href);
+	navigate(href);
 }
 
 /** Reads the first address. Runs before the first render, which then already has the right page, period and source. */

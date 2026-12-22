@@ -1,19 +1,18 @@
 /** The Artists page's showpiece. Rules for everything that moves: motion.tsx. */
-import { useEffect, useRef, useState } from "react";
-import { useApp } from "../../../app/state";
+import { useLayoutEffect, useRef, useState } from "react";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import type { TopArtist } from "../../../shared/providers/types";
+import type { RankMode } from "../../../shared/settings/registry";
 import type { Tone } from "../../brand";
 import { announce } from "../a11y";
 import { duration } from "../components/format";
 import { initial } from "../components/initial";
 import { itemKey } from "../data";
+import { currentRoute, keepOnLeave, openFrom } from "../route";
 import { isLite, useMotion } from "./motion";
 import { coast, orbitPlaces, type Place, shortWay, swing } from "./orbit-math";
 
 const NS = "http://www.w3.org/2000/svg";
-const MINT = "#2ce5a0";
-const LINE = "#2b312d";
 /** Artists move to their new orbit, or the picked one to the top, in this time (ms). */
 const GLIDE_MS = 600;
 /** A press that moves less than this (px) is a pick, not a drag. */
@@ -70,17 +69,30 @@ interface Node {
 	target: SVGCircleElement;
 }
 
-/** Draws the orbit into `svg` and answers pointer and keys, until `stop`. */
-function createOrbit(stage: HTMLElement, svg: SVGSVGElement, calm: () => boolean, onPick: (key?: string) => void) {
+/** How the orbit was left: who was picked and how far it was turned. */
+interface Left {
+	picked?: string;
+	spin: number;
+	turn: number;
+}
+
+/** Draws the orbit into `svg` and answers pointer and keys, until `stop`. It starts as it was `left`. */
+function createOrbit(
+	stage: HTMLElement,
+	svg: SVGSVGElement,
+	calm: () => boolean,
+	onPick: (key?: string) => void,
+	was?: Left,
+) {
 	const ac = new AbortController();
 	const on = { signal: ac.signal };
 	const orbits = sv("g", {}, svg);
 	const centre = sv("g", {}, svg);
-	sv("circle", { r: 15, fill: MINT }, centre);
-	sv("circle", { r: 5.4, fill: "#1f2421" }, centre);
+	sv("circle", { class: "orbit-you", r: 15 }, centre);
+	sv("circle", { class: "orbit-hole", r: 5.4 }, centre);
 	sv(
 		"text",
-		{ y: 31, "text-anchor": "middle", fill: "#a7b0ab", "font-size": 12, "font-weight": 700 },
+		{ class: "orbit-label", y: 31, "text-anchor": "middle", "font-size": 12, "font-weight": 700 },
 		centre,
 	).textContent = t("you");
 	const arts = sv("g", { "aria-hidden": "true" }, svg);
@@ -90,11 +102,11 @@ function createOrbit(stage: HTMLElement, svg: SVGSVGElement, calm: () => boolean
 	let H = 0;
 	let nodes: Node[] = [];
 	let leaving: Node[] = [];
-	let picked: string | undefined;
+	let picked = was?.picked;
 	// Two turns: `spin` is the play (inner artists go faster), `turn` moves all of them as one.
-	let spin = 0;
+	let spin = was?.spin ?? 0;
 	let v = 0;
-	let turn = 0;
+	let turn = was?.turn ?? 0;
 	let turning: { from: number; by: number; at: number } | null = null;
 	let movingSince: number | null = null;
 	let raf = 0;
@@ -179,8 +191,7 @@ function createOrbit(stage: HTMLElement, svg: SVGSVGElement, calm: () => boolean
 	const mark = () => {
 		for (const n of nodes) {
 			const is = n.item.key === picked;
-			n.orb.setAttribute("stroke", is ? MINT : LINE);
-			n.ring.setAttribute("stroke", is ? MINT : "none");
+			for (const e of [n.orb, n.ring]) e.classList.toggle("is-picked", is);
 			if (is) arts.append(n.art);
 		}
 		// One tab stop: the picked artist, or the first one.
@@ -211,7 +222,7 @@ function createOrbit(stage: HTMLElement, svg: SVGSVGElement, calm: () => boolean
 		if (i < 0) return;
 		if (e.key === "Enter") {
 			e.preventDefault();
-			location.hash = nodes[i].item.href;
+			openFrom(nodes[i].link);
 			return;
 		}
 		const to: Record<string, number> = {
@@ -253,17 +264,17 @@ function createOrbit(stage: HTMLElement, svg: SVGSVGElement, calm: () => boolean
 		if (n.photo) set(n.photo, { x: -size, y: -size, width: size * 2, height: size * 2 });
 		// At least 44 px to touch; the visible circle stays its true size.
 		n.target.setAttribute("r", String(Math.max(22, size + 4)));
-		n.link.setAttribute("aria-label", item.label);
+		set(n.link, { "aria-label": item.label, "data-href": item.href });
 	};
 	const create = (item: OrbitItem, place: Place): Node => {
 		const orb = sv(
 			"circle",
-			{ fill: "none", stroke: LINE, "stroke-width": 3, "stroke-linecap": "round", "stroke-dasharray": "0.01 10" },
+			{ class: "orbit-path", "stroke-width": 3, "stroke-linecap": "round", "stroke-dasharray": "0.01 10" },
 			orbits,
 		);
 		const art = sv("g", {}, arts);
-		const ring = sv("circle", { fill: "none", stroke: "none", "stroke-width": 2 }, art);
-		const disc = sv("circle", {}, art);
+		const ring = sv("circle", { class: "orbit-ring", "stroke-width": 2 }, art);
+		const disc = sv("circle", { class: "orbit-disc" }, art);
 		const letter = sv("text", { "text-anchor": "middle", "dominant-baseline": "central", "font-weight": 900 }, art);
 		const link = sv("g", { class: "orbit-node", role: "link", tabindex: -1 });
 		const target = sv("circle", { fill: "none", "pointer-events": "all" }, link);
@@ -274,7 +285,7 @@ function createOrbit(stage: HTMLElement, svg: SVGSVGElement, calm: () => boolean
 		link.addEventListener(
 			"click",
 			(e) => {
-				if (e.detail === 0) location.hash = n.item.href;
+				if (e.detail === 0) openFrom(link);
 			},
 			on,
 		);
@@ -471,6 +482,8 @@ function createOrbit(stage: HTMLElement, svg: SVGSVGElement, calm: () => boolean
 
 	return {
 		show,
+		/** As it stands now, or where a turn under way will end. */
+		left: (): Left => ({ picked, spin, turn: turning ? turning.from + turning.by : turn }),
 		stop() {
 			ac.abort();
 			ro.disconnect();
@@ -484,23 +497,40 @@ function createOrbit(stage: HTMLElement, svg: SVGSVGElement, calm: () => boolean
  * The top artists circling "you": the more plays, the closer and bigger.
  * Drag to spin, pick an artist to see who it is; with the keyboard the arrow
  * keys go from artist to artist and Enter opens the artist's page. The ring in
- * the middle is the logo's "you are here".
+ * the middle is the logo's "you are here". Back from an artist it is as it was left.
  */
-export function ArtistOrbit({ artists, tones }: { artists: TopArtist[]; tones: Tone[] }) {
+export function ArtistOrbit({
+	artists,
+	tones,
+	rank,
+}: {
+	artists: TopArtist[];
+	tones: Tone[];
+	/** The order `artists` are in, which can be the one before while the chosen one loads. */
+	rank: RankMode;
+}) {
 	const motion = useMotion();
 	const motionRef = useRef(motion);
 	motionRef.current = motion;
 	const stageRef = useRef<HTMLDivElement>(null);
 	const svgRef = useRef<SVGSVGElement>(null);
 	const orbit = useRef<ReturnType<typeof createOrbit>>();
-	const [sel, setSel] = useState<string>();
-	const { rank } = useApp();
+	const [was] = useState(() => currentRoute().place?.kept as Left | undefined);
+	const [sel, setSel] = useState(was?.picked);
 	const byTime = rank === "minutes" && artists.some((a) => a.durationMs !== undefined);
 
-	useEffect(() => {
+	// Drawn before the page puts the focus back on what was opened (Main), so it can be found.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `was` never changes
+	useLayoutEffect(() => {
 		if (!stageRef.current || !svgRef.current) return;
-		orbit.current = createOrbit(stageRef.current, svgRef.current, () => !motionRef.current || isLite(), setSel);
-		return () => orbit.current?.stop();
+		const calm = () => !motionRef.current || isLite();
+		const made = createOrbit(stageRef.current, svgRef.current, calm, setSel, was);
+		orbit.current = made;
+		const forget = keepOnLeave(made.left);
+		return () => {
+			forget();
+			made.stop();
+		};
 	}, []);
 
 	const playsOf = (a: TopArtist) =>
@@ -518,7 +548,7 @@ export function ArtistOrbit({ artists, tones }: { artists: TopArtist[]; tones: T
 	}));
 	const content = JSON.stringify(items);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: content stands for the items
-	useEffect(() => orbit.current?.show(items), [content]);
+	useLayoutEffect(() => orbit.current?.show(items), [content]);
 
 	const at = artists.findIndex((a) => itemKey(a) === sel);
 	const picked = artists[at];

@@ -17,7 +17,8 @@ import { LANG, LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { readLastFmConfig } from "../../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/client";
 import type { Habits } from "../../../shared/providers/local/habits";
-import { ANY_WINDOW_SOURCES, periodLabel, yearWindow } from "../../../shared/providers/periods";
+import { dayInYear } from "../../../shared/providers/local/memories";
+import { ANY_WINDOW_SOURCES, dateKey, periodLabel, yearWindow } from "../../../shared/providers/periods";
 import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import { Choice, SrOnly } from "../components/basics";
@@ -26,13 +27,14 @@ import { errorText, type Query, sourceInSentence, spanOf, useReportBusy, useShow
 import { useLite, useMotion } from "../fx/motion";
 import { listenerPersona, noStyle, type StyleInput } from "../insights";
 import { PrivateNote } from "../private-note";
-import { leaveLink, setParams, shareYear, useRoute } from "../route";
+import { leaveLink, setParams, shareDay, shareYear, useRoute } from "../route";
 import { bandFrame, canMakeVideo, makeCardVideo, printFrame, VideoError } from "../video";
 import { busiestHour, skipPercent } from "../winner";
 import { amount, receiptItems } from "./amount";
 import { loadPictures, within } from "./canvas";
 import { type Card, type CardBox, describe, draw, type Format, pictureUrls, SIZES, type Theme } from "./card";
 import { glanceOf } from "./card-glance";
+import { memoryInWords, memoryOf, memoryTitle } from "./card-memory";
 import { loadTour, type TourData, tourColour, tourInWords, tourOf, usualYear, yearOfDays } from "./card-tour";
 import { periodInside, periodText } from "./period-text";
 
@@ -47,6 +49,7 @@ const CONTENTS = [
 	"albums",
 	"genres",
 	"numbers",
+	"memory",
 ] as const;
 type Content = (typeof CONTENTS)[number];
 
@@ -184,6 +187,15 @@ export function ShareView() {
 	const tourSummary = useStat<Summary>("summary", { window: tourWin, off: !tourWin || content !== "tour" });
 	const tour: Query<TourData> = { ...tourQuery, supported: canTour };
 
+	// #/share?what=memory&day=2023-12-22 (from "On this day"): one card about that day, whatever the period above.
+	const day = shareDay(route, providerId);
+	const dayWin = useMemo(() => (day !== null ? dayInYear(new Date(day).getFullYear(), day) : undefined), [day]);
+	const noDay = !dayWin || content !== "memory";
+	const dayTracks = useStat<TopTrack[]>("topTracks", { window: dayWin, limit: 3, off: noDay });
+	const dayHours = useStat<Buckets>("hourly", { window: dayWin, off: noDay });
+	// Only imported history knows about private sessions.
+	const daySummary = useStat<Summary>("summary", { window: dayWin, off: noDay || providerId !== "local" });
+
 	// Only offer what this source can fill.
 	const contents = (
 		[
@@ -197,12 +209,18 @@ export function ShareView() {
 			["albums", t("Albums"), albums.supported],
 			["genres", t("Genres"), genres.supported],
 			["numbers", t("Numbers"), summary.supported],
+			["memory", t("Memory"), dayWin !== undefined],
 		] as const
 	).filter((c) => c[2]);
 	const chosen = contents.some((c) => c[0] === content) ? content : (contents[0]?.[0] ?? "numbers");
 
 	const days = useShownDays();
-	const period = yearWin && year !== null ? String(year) : `${periodLabel(periodId)}${days}`;
+	const ofDay = chosen === "memory" ? dayWin : undefined;
+	const period = ofDay
+		? periodText(ofDay)
+		: yearWin && year !== null
+			? String(year)
+			: `${periodLabel(periodId)}${days}`;
 	const who = showName ? accountName(providerId) : undefined;
 	const n = format === "wide" ? Math.min(Number(count), 5) : Number(count);
 
@@ -219,13 +237,16 @@ export function ShareView() {
 		albums: { needs: albums, uses: [] },
 		genres: { needs: genres, uses: [] },
 		numbers: { needs: summary, uses: [artists, hourly] },
+		memory: { needs: dayTracks, uses: [dayHours, daySummary] },
 	};
-	const win = yearWin ?? appWindow;
+	const win = ofDay ?? yearWin ?? appWindow;
 	const scope = `${source}:${win.id}:${win.start}:${rank}`;
 	const { needs } = inputs[chosen];
 	// Where the data begins or ends is part of the date on the card (an import, all time).
 	const uses =
-		providerId === "local" || win.id === "all-time" ? [...inputs[chosen].uses, summary] : inputs[chosen].uses;
+		!ofDay && (providerId === "local" || win.id === "all-time")
+			? [...inputs[chosen].uses, summary]
+			: inputs[chosen].uses;
 	const settled = isCurrent(needs, scope) && uses.every((q) => !q.supported || isCurrent(q, scope) || failedWithout(q));
 	const failed = failedWithout(needs);
 	useReportBusy(!settled && !failed);
@@ -233,6 +254,8 @@ export function ShareView() {
 	const { start, end } = spanOf(win, [needs, ...uses]);
 	const cardWin = useMemo(() => ({ ...win, start, end }), [win, start, end]);
 
+	// Changes at midnight, while the page is open.
+	const dayTitle = ofDay ? memoryTitle(ofDay.start) : "";
 	const via = sourceInSentence(provider);
 	const built = useMemo<Card | null>(() => {
 		if (!settled) return null;
@@ -265,6 +288,7 @@ export function ShareView() {
 				top: artists.data?.[0],
 				hourly: hourly.data,
 				genreCount: genres.data?.length,
+				genres: genres.data,
 				habits: habits.data,
 			};
 			const per = listenerPersona(input, h24);
@@ -281,6 +305,13 @@ export function ShareView() {
 				lineup: artists.data.map((a) => a.name),
 				colourOf: artists.data[0]?.name,
 			};
+		if (chosen === "memory" && ofDay) {
+			const memory = memoryOf(dayTracks.data, dayHours.data, h24, rank);
+			const kicker = periodText(ofDay);
+			return memory
+				? { ...base, kicker, title: dayTitle, memory, colourOf: memory.song.name }
+				: { ...base, kicker, title: "", rows: [], why: t("Nothing to share here yet.") };
+		}
 		if (chosen === "tour" && tour.data) {
 			const twelve = tourOf(tour.data, rank);
 			// Its own year: the period picked above can be shorter or longer.
@@ -375,6 +406,10 @@ export function ShareView() {
 		hourly.data,
 		habits.data,
 		tour.data,
+		ofDay,
+		dayTracks.data,
+		dayHours.data,
+		dayTitle,
 		h24,
 		rank,
 		settled,
@@ -383,9 +418,11 @@ export function ShareView() {
 	const slug =
 		chosen === "tour" && tour.data
 			? String(tour.data.year)
-			: yearWin && year !== null
-				? String(year)
-				: periodId.replace("..", "-to-");
+			: ofDay
+				? dateKey(ofDay.start)
+				: yearWin && year !== null
+					? String(year)
+					: periodId.replace("..", "-to-");
 	// The same card built again (a cover lookup, a refresh in the background) stays the same object.
 	const last = useRef<{ key: string; shown: Shown | null }>({ key: "", shown: null });
 	const latest = useMemo<Shown | null>(() => {
@@ -525,6 +562,7 @@ export function ShareView() {
 		if (card.glance)
 			return `${stop(`${card.title} (${where}): ${[card.glance.artist, ...card.glance.tracks].map((x) => x.name).join(" · ")}`)}${tail}`;
 		if (card.persona) return `${card.title} (${where}): ${stop(card.persona.name)} ${card.persona.line}${tail}`;
+		if (card.memory) return `${card.title} (${where}). ${memoryInWords(card.memory).map(stop).join(" ")}${tail}`;
 		if (card.tour) return `${stop(`${card.title} (${where}): ${tourInWords(card.tour)}`)}${tail}`;
 		if (card.lineup) return `${stop(`${card.title} (${where}): ${card.lineup.join(" · ")}`)}${tail}`;
 		if (card.receipt)
@@ -733,7 +771,7 @@ export function ShareView() {
 					</span>
 					{t("Share")}
 				</h1>
-				{yearWin && year !== null && (
+				{yearWin && year !== null && !ofDay && (
 					<p className="muted">
 						{t("Cards for all of {year}.", { year: String(year) })}{" "}
 						<button type="button" className="link" onClick={leaveLink}>
@@ -758,6 +796,9 @@ export function ShareView() {
 								year: String(tour.data?.year ?? tourOfYear ?? usualYear()),
 							})}
 						</p>
+					)}
+					{ofDay && (
+						<p className="note">{t("This card is about {date}, whatever period is picked above.", { date: period })}</p>
 					)}
 					<Choice
 						variant="chips"
@@ -788,6 +829,7 @@ export function ShareView() {
 						chosen !== "lineup" &&
 						chosen !== "persona" &&
 						chosen !== "tour" &&
+						chosen !== "memory" &&
 						!empty && (
 							<Choice
 								variant="chips"
@@ -808,10 +850,15 @@ export function ShareView() {
 						chosen === "glance" ||
 						chosen === "tracks" ||
 						chosen === "albums" ||
+						chosen === "memory" ||
 						accountName(providerId)) && (
 						<fieldset className="check-list">
 							<legend className="choice-legend">{t("Show")}</legend>
-							{(chosen === "artists" || chosen === "glance" || chosen === "tracks" || chosen === "albums") && (
+							{(chosen === "artists" ||
+								chosen === "glance" ||
+								chosen === "tracks" ||
+								chosen === "albums" ||
+								chosen === "memory") && (
 								<label className="check-row">
 									<input
 										type="checkbox"
@@ -833,7 +880,7 @@ export function ShareView() {
 							)}
 						</fieldset>
 					)}
-					{!empty && <PrivateNote summary={(chosen === "tour" ? tourSummary : summary).data} />}
+					{!empty && <PrivateNote summary={(ofDay ? daySummary : chosen === "tour" ? tourSummary : summary).data} />}
 					{/* Nothing to share: no buttons that can't do anything. */}
 					{!empty && !failed && (
 						<div className="share-actions">

@@ -27,6 +27,7 @@ import {
 } from "../../shared/providers/periods";
 import { loadProgress, onLoadProgress } from "../../shared/providers/play-log";
 import {
+	type GenreDetail,
 	isPlayableUri,
 	type MonthCount,
 	type PlayTimeline,
@@ -136,7 +137,7 @@ export function useShownDays(always = false): string {
 export function useStat<T>(
 	name: PeriodQuery,
 	/** `part`: tells windows apart that share a period and a start, but not the end. */
-	opts: { limit?: number; window?: PeriodWindow; off?: boolean; part?: string } = {},
+	opts: { limit?: number; window?: PeriodWindow; off?: boolean; part?: string; genre?: string } = {},
 ): Query<T> {
 	const { provider, window: appWin, rank, source } = useApp();
 	const win = opts.window ?? appWin;
@@ -153,13 +154,13 @@ export function useStat<T>(
 				? copySpan(win, saved, at, getSetting("weekStart"))
 				: (saved ?? { start: win.start, end: win.end }),
 	};
-	const tail = `${rank}:${limit}${savedAs(source)}${opts.part ? `:${opts.part}` : ""}`;
+	const tail = `${rank}:${limit}${savedAs(source)}${opts.part ? `:${opts.part}` : ""}${opts.genre ? `:${opts.genre}` : ""}`;
 	return useSourceQuery<T>(
 		name,
 		// With the day: "This month" asks again after midnight, for its days so far and what it is compared with.
 		`web:${source}:${name}:${dayOf(win)}${tail}`,
-		fn ? (signal) => fn.call(provider, { window: win, rank, limit, signal }) : null,
-		`${source}:${name}:${limit}:${opts.window ? "fixed" : "period"}`,
+		fn ? (signal) => fn.call(provider, { window: win, rank, limit, genre: opts.genre, signal }) : null,
+		`${source}:${name}:${limit}:${opts.window ? "fixed" : "period"}${opts.genre ? `:${opts.genre}` : ""}`,
 		{ of: win.id, saveAs: `web:${source}:${name}:${win.id}:${span}:${tail}`, asked },
 	);
 }
@@ -241,6 +242,14 @@ export function useDetail<T>(kind: "track" | "album", name: string, artist: stri
 		fn && name.trim() ? (signal) => fn.call(provider, { name, artist, signal }) : null,
 		`${source}:${id}`,
 	);
+}
+
+/** When one genre was heard, all time (the same sources). */
+export function useGenreDetail(name: string): Query<GenreDetail | null> {
+	const { provider, source } = useApp();
+	const fn = provider.genreDetail;
+	const id = `${source}:genre:${name}`;
+	return useSourceQuery("genreDetail", `web:${id}`, fn ? (signal) => fn.call(provider, { name, signal }) : null, id);
 }
 
 export function useSupports(q: Parameters<typeof supports>[1]): boolean {

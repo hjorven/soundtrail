@@ -98,9 +98,23 @@ async function merge(entries: TrailLedger): Promise<boolean> {
 	const old = await loadDataTrail();
 	const { added, own } = await withCodes(entries);
 	const kept = await v3Get<unknown>("meta", LEDGER).catch(() => undefined);
+	const { all, totals } = await countAll(isTrailLedger(kept) ? [kept, added] : [added], own);
+	const ledger = all.entries();
+	if (!totals || !ledger) return false;
+	// Without room for the entries the totals are still worth keeping.
+	await v3Put("meta", ledger, LEDGER).catch(() => {});
+	// Impossible entries counted in the old totals are gone from the new ones.
+	const reaches = !old || (old.rules ? totals.entries + all.dropped >= old.entries : covers(ledger, totals, old));
+	if (!reaches) return true;
+	await v3Put("meta", totals, KEY);
+	return true;
+}
+
+/** Counts entries with pauses, so the page stays usable. */
+async function countAll(parts: TrailLedger[], own: string) {
 	const all = new DataTrailCollector(own);
 	const pause = pacer();
-	for (const part of isTrailLedger(kept) ? [kept, added] : [added])
+	for (const part of parts)
 		for (let i = 0; i < part.ts.length; i += 1000) {
 			all.addLedger(part, i, i + 1000);
 			if (pause.due()) await pause.now();
@@ -111,16 +125,27 @@ async function merge(entries: TrailLedger): Promise<boolean> {
 		if (pause.due()) await pause.now();
 		step = steps.next();
 	}
-	const totals = step.value;
-	const ledger = all.entries();
-	if (!totals || !ledger) return false;
-	// Without room for the entries the totals are still worth keeping.
-	await v3Put("meta", ledger, LEDGER).catch(() => {});
-	// Impossible entries counted in the old totals are gone from the new ones.
-	const reaches = !old || (old.rules ? totals.entries + all.dropped >= old.entries : covers(ledger, totals, old));
-	if (!reaches) return true;
-	await v3Put("meta", totals, KEY);
-	return true;
+	return { all, totals: step.value };
+}
+
+/**
+ * The trail with the months of each device. One saved before they were counted
+ * is counted again from its entries, once; where those aren't all there it
+ * stays as it is, and only a new import can tell the months.
+ */
+export async function loadTrailWithMonths(): Promise<DataTrail | null> {
+	const saved = await loadDataTrail();
+	if (!saved || saved.devices.every((d) => d.months)) return saved;
+	return withLock("soundtrail-data-trail", async () => {
+		const { entries, trail } = await trailEntries();
+		if (!entries || trail !== "whole") return loadDataTrail();
+		const { own } = await withCodes({ ...entries, addresses: [] });
+		const { totals } = await countAll([entries], own);
+		// Deleted in the meantime, maybe in another tab: it must not come back.
+		if (!totals || !(await loadDataTrail())) return null;
+		await v3Put("meta", totals, KEY).catch(() => {});
+		return totals;
+	}).catch(() => saved);
 }
 
 /** "part": the page shows more than the entries hold, because it comes from an import before they were kept. */

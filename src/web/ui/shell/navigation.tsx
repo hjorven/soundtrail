@@ -72,7 +72,7 @@ const GROUPS: { title?: string; pages: Page[] }[] = [
 const TABS: Page[] = ["", "tracks", "artists"];
 
 function PageLink({ page, route, className }: { page: Page; route: Route; className: string }) {
-	const current = navPage(route.page, route.params) === page;
+	const current = navPage(route.page) === page;
 	return (
 		<a
 			className={className}
@@ -151,7 +151,7 @@ export function Sidebar({ route, count, dataEnd }: { route: Route; count: number
 export function BottomNav({ route }: { route: Route }) {
 	const [open, setOpen] = useState(false);
 	const more = useRef<HTMLButtonElement>(null);
-	const inMore = !TABS.includes(navPage(route.page, route.params));
+	const inMore = !TABS.includes(navPage(route.page));
 	return (
 		<>
 			{open && (
@@ -164,7 +164,7 @@ export function BottomNav({ route }: { route: Route }) {
 			)}
 			<nav className="bottom-nav" aria-label={t("Pages")}>
 				{TABS.map((p) => {
-					const current = navPage(route.page, route.params) === p;
+					const current = navPage(route.page) === p;
 					return (
 						<a key={p} aria-current={current ? (route.page === p ? "page" : "true") : undefined} href={`#/${p}`}>
 							<span className="nav-pill">
@@ -186,7 +186,7 @@ export function BottomNav({ route }: { route: Route }) {
 						<Icon name="more" filled={inMore} />
 					</span>
 					<span>{t("More")}</span>
-					{inMore && <SrOnly>{t(", {page} is open", { page: PAGES[navPage(route.page, route.params)].label })}</SrOnly>}
+					{inMore && <SrOnly>{t(", {page} is open", { page: PAGES[navPage(route.page)].label })}</SrOnly>}
 				</button>
 			</nav>
 		</>

@@ -9,7 +9,7 @@ export { expect };
 export const DESKTOP = { width: 1280, height: 800 };
 export const PHONE = { width: 390, height: 844 };
 
-/** Every page there is. The three detail pages exist in the sample data under these names. */
+/** Every page there is. The detail pages exist in the sample data under these names. */
 const LISTS = [
 	"",
 	"year",
@@ -27,7 +27,7 @@ const LISTS = [
 ];
 const SAMPLE = "?name=Slow%20Bloom&artist=Mara%20Okafor";
 export const PAGES = {
-	sample: [...LISTS, "artist?name=Mara%20Okafor", `track${SAMPLE}`, `album${SAMPLE}`],
+	sample: [...LISTS, "genre?name=electronic", "artist?name=Mara%20Okafor", `track${SAMPLE}`, `album${SAMPLE}`],
 	export: [...LISTS, `artist?name=${encodeURIComponent(TOP_ARTIST)}`],
 };
 

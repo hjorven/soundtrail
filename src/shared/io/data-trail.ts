@@ -75,6 +75,14 @@ export interface TrailDevice {
 	ms: number;
 	first: number;
 	last: number;
+	/** Months with plays as [monthOf, plays], oldest first; absent on trails counted before December 2026. */
+	months?: [number, number][];
+}
+
+/** A calendar month as one number, in local time: neighbours are 1 apart, also over New Year. */
+export function monthOf(ts: number): number {
+	const d = new Date(ts);
+	return d.getFullYear() * 12 + d.getMonth();
 }
 
 export interface TrailCountry {
@@ -814,7 +822,7 @@ export class DataTrailCollector {
 			// One device per family and model: a phone stays one device across system updates.
 			return { ...p, key: `${p.family}|${(p.model ?? "").toLowerCase()}` };
 		});
-		type DeviceAcc = TrailDevice & { key: string };
+		type DeviceAcc = TrailDevice & { key: string; months: [number, number][] };
 		const devices = new Map<string, DeviceAcc>();
 		const perCountry = new Map<number, TrailCountry & { lastDay: number }>();
 		const countryDays: CountryDay[] = [];
@@ -862,12 +870,28 @@ export class DataTrailCollector {
 			if (!dev) {
 				const { key, family, model } = platform;
 				const raw = this.platforms.values[this.platform[i]];
-				dev = { key, family, model, systems: [], systemCount: 0, raw, plays: 0, ms: 0, first: ts, last: ts };
+				dev = {
+					key,
+					family,
+					model,
+					systems: [],
+					systemCount: 0,
+					raw,
+					plays: 0,
+					ms: 0,
+					first: ts,
+					last: ts,
+					months: [],
+				};
 				devices.set(key, dev);
 			}
 			dev.plays++;
 			dev.ms += played;
 			dev.last = ts;
+			const month = monthOf(ts);
+			const latest = dev.months[dev.months.length - 1];
+			if (latest?.[0] === month) latest[1]++;
+			else dev.months.push([month, 1]);
 			if (platform.system && !dev.systems.includes(platform.system)) dev.systems.push(platform.system);
 
 			// Country.

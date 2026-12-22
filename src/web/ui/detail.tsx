@@ -1,6 +1,5 @@
 /** What the pages of one artist, album and song share: the head, where it stands in the period, the lists, the months. */
 import { type ReactNode, useEffect, useState } from "react";
-import { genreTitle } from "../../app/format";
 import { useApp } from "../../app/state";
 import { listen } from "../../shared/constants/events";
 import { ART_FOUND, type ArtWant, artKey, knownArt } from "../../shared/enrichment/art";
@@ -17,18 +16,16 @@ import { Icon } from "./components/icons";
 import { type Query, spotifyHref } from "./data";
 import { goBack, parseAddress, useRoute } from "./route";
 import { clickedPicture, clickedTone } from "./shell/page-change";
-import { LIST_OF, PAGES } from "./shell/routes";
+import { itemOf, PAGES } from "./shell/routes";
 import { MIN_FOR_WINNER, soleWinner } from "./winner";
 
 /** As deep as the list pages go, so it is the same request. */
 export const TOP = 50;
 
 /** Back to where the page was opened from; opened directly, to the whole list. */
-function BackLink({ list }: { list: "artists" | "albums" | "tracks" }) {
+export function BackLink({ list }: { list: "artists" | "albums" | "tracks" | "genres" }) {
 	const { from = `#/${list}` } = useRoute();
 	const { page, params } = parseAddress(from);
-	const genre = page === "artists" ? params.get("genre") : null;
-	const item = LIST_OF[page] ? params.get("name") : null;
 	return (
 		<a
 			className="back-link"
@@ -39,7 +36,7 @@ function BackLink({ list }: { list: "artists" | "albums" | "tracks" }) {
 			}}
 		>
 			<Icon name="back" size={16} />
-			<span className="back-link-name">{genre ? genreTitle(genre) : item || PAGES[page].label}</span>
+			<span className="back-link-name">{itemOf(page, params) || PAGES[page].label}</span>
 		</a>
 	);
 }

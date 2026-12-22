@@ -7,10 +7,12 @@ import { fit, font, logo, NIGHT, palette, pictureOf, wrap } from "./canvas";
 import { drawGlance, type Glance } from "./card-glance";
 import { drawLineup } from "./card-lineup";
 import { drawGenres, drawRows } from "./card-lists";
+import { drawMemory, type Memory, memoryInWords } from "./card-memory";
 import { drawFacts, drawTotal } from "./card-numbers";
 import { drawPersona } from "./card-persona";
 import { drawReceipt, type Print, type Receipt } from "./card-receipt";
 import { drawTour, type Tour } from "./card-tour";
+import { type Box, figureKey } from "./persona-figure";
 
 export type Format = "story" | "square" | "wide";
 export type Theme = "night" | "mint" | "colour";
@@ -50,6 +52,8 @@ export interface Card {
 	receipt?: Receipt;
 	/** A calendar year, month by month: the top artist of each. */
 	tour?: Tour;
+	/** One day of an earlier year: its top song, its hours and its total. */
+	memory?: Memory;
 }
 
 /** Where one ranked entry stands; `at` is the height of its number. */
@@ -89,12 +93,18 @@ export interface CardBox {
 	print?: Print;
 	/** Ranked lists: the places, for the countdown. */
 	countdown?: Countdown;
+	/** The listening type's figure, outside the bands: draws as much of itself as `progress` (0..1) says. */
+	figure?: (ctx: CanvasRenderingContext2D, progress: number) => void;
 	bg: string;
 }
 
 /** Every picture on the card. */
 export const pictureUrls = (card: Card): (string | undefined)[] =>
-	card.glance ? [card.glance.artist.image] : (card.rows?.map((r) => r.image) ?? []);
+	card.glance
+		? [card.glance.artist.image]
+		: card.memory
+			? [card.memory.song.image]
+			: (card.rows?.map((r) => r.image) ?? []);
 
 /** Everything the card shows, in words: the preview's text alternative. */
 export function describe(card: Card): string {
@@ -114,8 +124,12 @@ export function describe(card: Card): string {
 		body.push(`${t("Top tracks")}: ${tracks.map((x, i) => `${i + 1}. ${list([x.name, x.sub])}`).join("; ")}`);
 		body.push(`${big} ${bigLabel}`);
 	}
+	if (card.memory) body.push(...memoryInWords(card.memory));
 	for (const s of card.tour?.stops ?? []) if (!s.open) body.push(fact([s.when, list([s.name, s.value])]));
-	if (card.persona) body.push(card.persona.name, card.persona.line, ...card.persona.facts.map(fact));
+	if (card.persona) {
+		const { name, line, facts, figure } = card.persona;
+		body.push(name, line, ...facts.map(fact), ...(figure ? [figureKey(figure)] : []));
+	}
 	if (card.receipt) {
 		const { column, items } = card.receipt;
 		items.forEach((it, i) => {
@@ -174,11 +188,13 @@ export async function draw(
 	const colW = wide ? W * 0.38 : beside ? 340 * u : W - 2 * P;
 	// Above its title the square card is short of height: everything stands a little closer there.
 	const tight = format === "square" && !beside;
+	// Beside the title of the square card stands the figure of the listening type.
+	const titleW = tight && card.persona?.figure ? 500 * u : colW;
 	let y = P + (beside ? 220 : tight ? 164 : 190) * u;
 	ctx.font = font(700, 34 * u);
 	ctx.fillStyle = p.sub;
 	// A period is a date or two; in a narrow column it takes a second line.
-	const when = wrap(ctx, card.kicker, colW, 2);
+	const when = wrap(ctx, card.kicker, titleW, 2);
 	when.forEach((part, i) => {
 		ctx.fillText(part, P, y + i * 42 * u);
 	});
@@ -188,12 +204,12 @@ export async function draw(
 	ctx.font = font(900, titleSize);
 	const words = card.title.split(" ");
 	const longest = Math.max(...words.map((w) => ctx.measureText(w).width));
-	if (longest > colW) titleSize *= colW / longest;
+	if (longest > titleW) titleSize *= titleW / longest;
 	ctx.font = font(900, titleSize);
 	let line = "";
 	for (const w of words) {
 		const next = line ? `${line} ${w}` : w;
-		if (ctx.measureText(next).width > colW && line) {
+		if (ctx.measureText(next).width > titleW && line) {
 			ctx.fillText(line, P, y);
 			y += titleSize * 1.02;
 			line = w;
@@ -201,8 +217,8 @@ export async function draw(
 	}
 	ctx.fillText(line, P, y);
 
-	// In the wide format the total of the numbers and the glance card belongs to the title: it fills the column under it.
-	const total = card.numbers ?? card.glance;
+	// In the wide format the total of the numbers, the glance and the memory card belongs to the title: it fills the column under it.
+	const total = card.numbers ?? card.glance ?? card.memory?.total;
 	if (wide && total) drawTotal(ctx, total, P, y + 96 * u, colW, 150 * u, u, 1.3, p);
 
 	// Footer.
@@ -247,9 +263,16 @@ export async function draw(
 	} else if (card.genres?.length) {
 		box.bands = drawGenres(ctx, card.genres, theme, format, bx, by, bw, bh, u, p);
 	} else if (card.persona) {
-		box.bands = drawPersona(ctx, card.persona, format, bx, by, bw, bh, u, k, p);
+		const free: Box | undefined = wide
+			? [P, y + 56 * u, colW, H - P - 84 * u - (y + 56 * u)]
+			: tight
+				? [P + titleW + 36 * u, P, bw - titleW - 36 * u, 0]
+				: undefined;
+		Object.assign(box, drawPersona(ctx, card.persona, format, theme, bx, by, bw, bh, free, u, k, p));
 	} else if (card.glance) {
 		box.bands = drawGlance(ctx, card.glance, bitmaps[0], pictures, theme, format, bx, by, bw, bh, u, p);
+	} else if (card.memory) {
+		box.bands = drawMemory(ctx, card.memory, bitmaps[0], pictures, theme, format, bx, by, bw, bh, u, p);
 	} else if (card.lineup?.length) {
 		box.bands = drawLineup(ctx, card.lineup, bx, by, bw, bh, u, p);
 	} else if (card.receipt?.items.length) {

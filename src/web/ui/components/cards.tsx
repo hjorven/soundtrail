@@ -99,6 +99,7 @@ export function useMeasure(shown?: RankMode): (x: { count?: number; durationMs?:
 
 /** Links into the app. With `data-fly` on such a link the picture beside it flies into the page (shell/page-change.ts). */
 export const artistHref = (name: string): string => `#/artist?name=${encodeURIComponent(name)}`;
+export const genreHref = (name: string): string => `#/genre?name=${encodeURIComponent(name)}`;
 export const trackHref = (x: { name: string; artistName: string }): string =>
 	`#/track?name=${encodeURIComponent(x.name)}&artist=${encodeURIComponent(x.artistName)}`;
 export const albumHref = (name: string, artistName: string): string =>
@@ -388,12 +389,15 @@ export function TrackRow({
 	share,
 	tone,
 	move,
+	sayRank,
 }: {
 	t: TopTrack;
 	cols: Columns;
 	share: number;
 	tone?: Tone;
 	move?: Move;
+	/** Where rows are left out, the place in the list isn't the rank: screen readers hear it too. */
+	sayRank?: boolean;
 }) {
 	const albums = useSupports("topAlbums");
 	const artist = useCredited(track.artistName) ?? track.artistName;
@@ -401,6 +405,7 @@ export function TrackRow({
 		<li className="row" style={gridFor(cols)} data-key={itemKey(track)}>
 			<span className="row-rank">
 				<span aria-hidden="true">{track.rank}</span>
+				{sayRank && <SrOnly>{`${t("Rank {n}", { n: track.rank })} `}</SrOnly>}
 				<MoveMark move={move} narrow />
 			</span>
 			<Art src={track.image} name={track.name} tone={tone} />
@@ -460,7 +465,7 @@ export function RowHeader({ cols }: { cols: Columns }) {
 	);
 }
 
-/** Genre tile: a link that lists the artists tagged with this genre, where there are any to list. */
+/** Genre tile: a link to the genre's page, where there are artists to show on it. */
 export function GenreTile({ g, tone, byTime }: { g: TopGenre; tone: Tone; byTime?: boolean }) {
 	const linked = useHasArtists(g.name);
 	const style = { background: tone.bg, color: tone.ink };
@@ -487,7 +492,7 @@ export function GenreTile({ g, tone, byTime }: { g: TopGenre; tone: Tone; byTime
 	return (
 		<li>
 			{linked ? (
-				<a className="genre-tile" href={`#/artists?genre=${encodeURIComponent(g.name)}`} style={style}>
+				<a className="genre-tile" href={genreHref(g.name)} style={style}>
 					{content}
 				</a>
 			) : (

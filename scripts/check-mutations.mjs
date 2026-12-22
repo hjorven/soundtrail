@@ -54,6 +54,7 @@ const RULES = [
 	[`${IO}/zip.ts`, "if (raw.byteLength > ZIP_LIMITS.maxEntryBytes)", "if (false)"],
 	[`${IO}/zip.ts`, "budget.left < 0 || budget.entryLeft < 0", "budget.left < 0"],
 	[`${IO}/trail-backup.ts`, "CODE}${text(a.id, 64) || i}", "CODE}${i}"],
+	[`${UI}/device-lanes-core.ts`, "piece[1] === month - 1", "true"],
 	["src/shared/storage/fast-history.ts", "saved.stamp === stamp &&", ""],
 	["src/shared/storage/fast-history.ts", "&& saved.start.length === rows", ""],
 

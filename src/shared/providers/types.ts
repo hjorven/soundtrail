@@ -17,6 +17,8 @@ export interface QueryArgs {
 	window: PeriodWindow;
 	rank: RankMode;
 	limit: number;
+	/** topTracks: only songs of artists with this genre. For sources with `genreDetail`; others don't look at it. */
+	genre?: string;
 	signal?: AbortSignal;
 }
 
@@ -222,6 +224,16 @@ export interface ArtistDetail {
 	days?: DayCount[];
 }
 
+/** When one genre was heard, all time, from sources that keep the plays themselves. */
+export interface GenreDetail {
+	firstPlayAt: number;
+	lastPlayAt: number;
+	/** As in ArtistDetail. */
+	dataUntil?: number;
+	/** Every month from the first play to now: plays of this genre, and `of` all plays. */
+	months: { key: string; count: number; of: number }[];
+}
+
 export interface Provider {
 	id: ProviderId;
 	name: string;
@@ -253,6 +265,8 @@ export interface Provider {
 	/** One song and one album, all time, matched by title and artist. null = never played. */
 	trackDetail?(a: { name: string; artist: string; signal?: AbortSignal }): Promise<TrackDetail | null>;
 	albumDetail?(a: { name: string; artist: string; signal?: AbortSignal }): Promise<AlbumDetail | null>;
+	/** One genre, all time, by its name as in topGenres. null = no play of it. */
+	genreDetail?(a: { name: string; signal?: AbortSignal }): Promise<GenreDetail | null>;
 	/** How someone listens (style, sentences on Home), from sources that keep the plays themselves. */
 	habits?(a: QueryArgs): Promise<Habits>;
 	/** Every play of the period as a dot, at most `limit` of them (Home). */

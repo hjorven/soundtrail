@@ -62,8 +62,8 @@ export const DE: Record<string, string> = {
 	Album: "Album",
 	"Album: ": "Album: ",
 	Albums: "Alben",
+	All: "Alle",
 	"All artists": "Alle Künstler",
-	"All genres": "Alle Genres",
 	"All time": "Gesamte Zeit",
 	"Always somewhere new.": "Immer irgendwo neu.",
 	"An IP address tells a service which provider you are with and roughly where you are. The network you used most is probably home. Soundtrail never looks an address up.":
@@ -75,7 +75,6 @@ export const DE: Record<string, string> = {
 	"Another entry": "Anderer Eintrag",
 	Artist: "Künstler",
 	Artists: "Künstler",
-	"Artists tagged": "Künstler mit dem Genre",
 	"As in last.fm/user/your-name": "Wie in last.fm/user/dein-name",
 	"As in listenbrainz.org/user/their-name": "Wie in listenbrainz.org/user/name",
 	"As in listenbrainz.org/user/your-name": "Wie in listenbrainz.org/user/dein-name",
@@ -135,6 +134,10 @@ export const DE: Record<string, string> = {
 	"your friend": "der anderen Person",
 	"The other person": "Die andere Person",
 	"The period before": "Der Zeitraum davor",
+	"Show the time before": "Davor zeigen",
+	"Plays before": "Plays davor",
+	"Before: {days}. The light marks: {period}. Hours compare as a share of all plays.":
+		"Davor: {days}. Die hellen Marken: {period}. Stunden im Vergleich als Anteil an allen Plays.",
 	"With others": "Mit anderen",
 	"With a friend, or with yourself": "Mit jemand anderem oder mit dir selbst",
 	"See how close your listening is to a friend's, or to your own from another time.":
@@ -278,7 +281,19 @@ export const DE: Record<string, string> = {
 	"Free, and no Spotify login": "Kostenlos und ohne Spotify-Login",
 	"Last import: {date}.": "Letzter Import: {date}.",
 	"Gathering your plays…": "Deine Plays werden gesammelt…",
+	Genre: "Genre",
 	Genres: "Genres",
+	"No genre picked. Open one from Genres.": "Kein Genre gewählt. Öffne eins unter Genres.",
+	"Rank among your genres": "Platz unter deinen Genres",
+	"Rank {n} of {total} genres": "Platz {n} von {total} Genres",
+	"Often together with": "Oft zusammen mit",
+	"The other genres of these artists, and how much of this one is them too.":
+		"Die anderen Genres dieser Künstler und wie viel von diesem Genre auch dazu gehört.",
+	"{plays}, {share} of all": "{plays}, {share} von allen",
+	"{source} doesn't say when you heard a genre. A Spotify export shows it month by month.":
+		"{source} sagt nicht, wann du ein Genre gehört hast. Ein Spotify-Export zeigt es Monat für Monat.",
+	"None of your artists are tagged {genre}.": "Keiner deiner Künstler hat das Genre {genre}.",
+	"Songs by these artists in your top 100": "Songs dieser Künstler in deinen Top 100",
 	"Genres come from looking up your artists through stats.fm's public search. Only artist names are sent. ":
 		"Genres kommen aus der öffentlichen Suche von stats.fm. Nur Künstlernamen werden gesendet. ",
 	"Genres come from looking up your artists. ": "Genres kommen aus dem Nachschlagen deiner Künstler. ",
@@ -488,6 +503,7 @@ export const DE: Record<string, string> = {
 	"Listening time": "Hörzeit",
 	"Listening time, all time": "Hörzeit, gesamte Zeit",
 	"Of all your listening time": "Anteil an deiner Hörzeit",
+	"Of all your plays": "Anteil an deinen Plays",
 	"Listening times": "Hörzeiten",
 	"Loading your plays, back to {date} so far": "Deine Plays laden, bisher zurück bis {date}",
 	"Only your newest {n} plays, back to {date}.": "Nur deine neuesten {n}\u00a0Plays, zurück bis {date}.",
@@ -525,6 +541,7 @@ export const DE: Record<string, string> = {
 	"Most of your plays start between {from} and {to}.": "Die meisten deiner Plays starten zwischen {from} und {to} Uhr.",
 	"Most in the quarter {months}": "Am meisten im Quartal {months}",
 	"Most played albums, all time": "Meistgespielte Alben, gesamte Zeit",
+	"Most played songs": "Meistgespielte Songs",
 	"Most played songs, all time": "Meistgespielte Songs, gesamte Zeit",
 	"My genres": "Meine Genres",
 	"My lineup": "Mein Lineup",
@@ -532,12 +549,29 @@ export const DE: Record<string, string> = {
 	"My listening receipt": "Mein Kassenbon",
 	Tour: "Tour",
 	"My tour": "Meine Tour",
+	"A year ago today": "Heute vor einem Jahr",
+	"{n} years ago today": "Heute vor {n} Jahren",
+	"A day in my music": "Ein Tag mit meiner Musik",
+	"I listened to": "Gehört habe ich",
+	Memory: "Erinnerung",
+	"This card is about {date}, whatever period is picked above.":
+		"Diese Karte zeigt den {date}, egal welcher Zeitraum oben gewählt ist.",
 	"My top artist, month by month": "Mein Top-Künstler, Monat für Monat",
 	"No plays": "Keine Plays",
 	"The tour always covers a calendar year, here {year}. For another one, pick days from it above.":
 		"Die Tour zeigt immer ein Kalenderjahr, hier {year}. Für ein anderes wähl oben Tage daraus.",
 	"Voided (skips)": "Storno (Skips)",
 	"My listening type": "Mein Hörstil",
+	"Each small dot is 1% of your plays.": "Jeder kleine Punkt ist 1\u00a0% deiner Plays.",
+	"One dot per genre, as large as its plays.": "Ein Punkt je Genre, so groß wie seine Plays.",
+	"Your {n} biggest genres, each as large as its plays.": "Deine {n} größten Genres, jedes so groß wie seine Plays.",
+	"One song, a dot for every play.": "Ein Song, ein Punkt für jeden Play.",
+	"One song, a dot for every {n} plays.": "Ein Song, ein Punkt für je {n}\u00a0Plays.",
+	"100 plays: large dots are different songs, small dots are repeats.":
+		"100\u00a0Plays: große Punkte sind verschiedene Songs, kleine sind Wiederholungen.",
+	"100 artists: the ones you knew inside the ring, the new ones outside.":
+		"100 Künstler: im Ring die bekannten, außerhalb die neuen.",
+	"24 hours, each dot as large as its plays.": "24 Stunden, jeder Punkt so groß wie ihre Plays.",
 	"My top albums": "Meine Top-Alben",
 	"My top artists": "Meine Top-Künstler",
 	"My top tracks": "Meine Top-Songs",
@@ -713,6 +747,7 @@ export const DE: Record<string, string> = {
 	"mostly {artist}": "am meisten {artist}",
 	Milestone: "Meilenstein",
 	"On this day": "An diesem Tag",
+	"Share {date}": "{date} teilen",
 	"On weekends your music starts about an hour earlier.": "Am Wochenende fängt deine Musik etwa eine Stunde früher an.",
 	"On weekends your music starts about an hour later.": "Am Wochenende fängt deine Musik etwa eine Stunde später an.",
 	"On weekends your music starts about {n} hours earlier.":
@@ -749,7 +784,7 @@ export const DE: Record<string, string> = {
 	"yesterday, {time}": "gestern, {time}",
 	Status: "Status",
 	Period: "Zeitraum",
-	"Pick a genre to see its artists.": "Wähl ein Genre, um seine Künstler zu sehen.",
+	"Pick a genre to see its songs and artists.": "Wähl ein Genre, um seine Songs und Künstler zu sehen.",
 	"stats.fm gives only the order here, no play counts.": "stats.fm nennt hier nur die Reihenfolge, keine Plays.",
 	"Pick where your plays are. Soundtrail only reads them and keeps them in your browser.":
 		"Wähl, wo deine Plays sind. Soundtrail liest sie nur und behält sie in deinem Browser.",
@@ -946,6 +981,12 @@ export const DE: Record<string, string> = {
 	"These numbers were counted by an earlier version. Import the zip from Spotify once more to count moves, trips and days correctly.":
 		"Diese Zahlen hat eine frühere Version gezählt. Importier die Zip von Spotify nochmal, damit Umzüge, Reisen und Tage richtig zählen.",
 	"Import again": "Neu importieren",
+	"A lane is filled in every month with plays, however few. Gaps are months without.":
+		"Eine Bahn ist in jedem Monat mit Plays gefüllt, auch wenn es nur einer war. Lücken sind Monate ohne Plays.",
+	"These bars run from the first play to the last, gaps included. Import your Spotify export once more to see the months you used each device.":
+		"Diese Balken laufen vom ersten bis zum letzten Play, auch über Lücken. Importier deinen Spotify-Export nochmal, dann siehst du, in welchen Monaten du jedes Gerät benutzt hast.",
+	"1 month with plays": "1 Monat mit Plays",
+	"{n} months with plays": "{n} Monate mit Plays",
 	Source: "Quelle",
 	Sources: "Quellen",
 	Speaker: "Lautsprecher",
@@ -1152,6 +1193,10 @@ export const DE: Record<string, string> = {
 	"Windows computer": "Windows-Rechner",
 	Yes: "Ja",
 	"You both play": "Ihr hört beide",
+	"The {n} strongest of {all}.": "Die {n} stärksten von {all}.",
+	"The numbers are places. A level line means the same place on both sides.":
+		"Die Zahlen sind Plätze. Eine waagerechte Linie heißt: auf beiden Seiten derselbe Platz.",
+	"In Mint: {name}, who adds most to the match.": "In Mint: {name} trägt am meisten zur Übereinstimmung bei.",
 	"Not in {name}'s top {n}": "Nicht in den Top {n} von {name}",
 	"From your top {n}.": "Aus deinen Top {n}.",
 	"To try, from {name}": "Zum Ausprobieren, von {name}",
@@ -1277,6 +1322,16 @@ export const DE: Record<string, string> = {
 	"({n} places up).": "({n} Plätze hoch).",
 	"{n} other climbed as far.": "{n} weiterer stieg genauso weit.",
 	"{n} others climbed as far.": "{n} weitere stiegen genauso weit.",
+	"Show songs": "Songs zeigen",
+	"Moved up": "Aufsteiger",
+	"No plays in the period before: {n} of {of}.": "Ohne Play im Zeitraum davor: {n} von {of}.",
+	"Higher than in the period before: {n} of {of}.": "Weiter oben als im Zeitraum davor: {n} von {of}.",
+	"None of these songs is new: you played all of them in the period before.":
+		"Keiner dieser Songs ist neu: Alle liefen schon im Zeitraum davor.",
+	"None of these songs is higher than in the period before.":
+		"Keiner dieser Songs steht weiter oben als im Zeitraum davor.",
+	"Songs that were not in the top {n} then carry no mark.":
+		"Songs, die damals nicht in den Top {n} waren, haben keine Marke.",
 	"{n} is new.": "{n} ist neu.",
 	"{n} are new.": "{n} sind neu.",
 	"Not in the list anymore": "Nicht mehr dabei",
@@ -1356,7 +1411,6 @@ export const DE: Record<string, string> = {
 	"{d} days {h} hr": "{d} Tage {h} Std.",
 	"{error}. Check the account under Sources.": "{error}. Prüf das Konto unter Quellen.",
 	"{error}. Check the username under Sources.": "{error}. Prüf den Namen unter Quellen.",
-	"{genre} artists": "{genre}: Künstler",
 	"{host} asked us to slow down": "{host} bittet um eine Pause",
 	"{host} is paused after repeated failures": "{host} ist nach mehreren Fehlern pausiert",
 	"{host} refused access": "{host} hat den Zugriff verweigert",

@@ -1,4 +1,5 @@
 /** The pages: their names and icons, and which of them depend on the period. The address is read in ../route.ts. */
+import { genreTitle } from "../../../app/format";
 import { t } from "../../../shared/i18n/i18n";
 import type { IconName } from "../components/icons";
 
@@ -13,6 +14,7 @@ export const PAGES = {
 	albums: { label: t("Albums"), icon: "albums" },
 	album: { label: t("Album"), icon: "albums" },
 	genres: { label: t("Genres"), icon: "genres" },
+	genre: { label: t("Genre"), icon: "genres" },
 	compare: { label: t("Compare"), icon: "compare" },
 	times: { label: t("Listening times"), icon: "rhythm" },
 	history: { label: t("History"), icon: "history" },
@@ -24,11 +26,21 @@ export const PAGES = {
 export type Page = keyof typeof PAGES;
 
 /** The list each detail page belongs to. */
-export const LIST_OF: Partial<Record<Page, Page>> = { artist: "artists", album: "albums", track: "tracks" };
+export const LIST_OF: Partial<Record<Page, Page>> = {
+	artist: "artists",
+	album: "albums",
+	track: "tracks",
+	genre: "genres",
+};
 
-/** The navigation entry a page belongs to: an artist's page sits under Artists, the artists of a genre under Genres. */
-export const navPage = (page: Page, params: URLSearchParams): Page =>
-	LIST_OF[page] ?? (page === "artists" && params.has("genre") ? "genres" : page);
+/** What a detail page is about, as its heading writes it. */
+export function itemOf(page: Page, params: URLSearchParams): string | null {
+	const name = LIST_OF[page] ? params.get("name") : null;
+	return name && page === "genre" ? genreTitle(name) : name;
+}
+
+/** The navigation entry a page belongs to: an artist's page sits under Artists. */
+export const navPage = (page: Page): Page => LIST_OF[page] ?? page;
 
 /** Pages that show the same thing whatever the period: no period chips, no period in the link or the tab title. */
 export const NO_PERIOD = new Set<Page>(["sources", "settings", "history", "year", "datatrail"]);
