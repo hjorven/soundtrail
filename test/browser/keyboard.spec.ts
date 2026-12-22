@@ -172,7 +172,8 @@ test("an error after Enter in the field is announced and the focus stays in it",
 });
 
 test('phone with large text: every name in "More" is whole', async ({ open }) => {
-	const { page } = await open({ size: { width: 320, height: 568 } });
+	// German has the longest names.
+	const { page } = await open({ size: { width: 320, height: 568 }, locale: "de-DE" });
 	// Stands in for the browser's own text size, which a test can't set in all three browsers.
 	await page.addStyleTag({ content: "html { font-size: 24px } body { font-size: 1rem }" });
 	await page.locator(".bottom-nav button").click();
