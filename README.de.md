@@ -65,7 +65,7 @@ Der Browser spricht aber direkt mit anderen Diensten:
 - **Genres für den Spotify-Export** (aus, außer stats.fm ist verbunden): Künstlernamen gehen an die öffentliche Suche von stats.fm. Schalter: **Einstellungen, Optionen, Genres für deinen Spotify-Export nachschlagen**.
 - **Vergleichen:** Der Link, den du teilst, enthält deine Top-50-Künstler und Top-10-Genres mit ihren Zahlen, den Zeitraum und den Namen, den du eingetragen hast. Beim Vergleich mit einem ListenBrainz-Namen fragt der Browser ListenBrainz nach dessen Statistik. Wer den Link hat, kann sie lesen.
 
-Die Datenspur speichert im Browser Summen, dazu bis zu 12 Beispiel-Einträge für den Kasten, der ein einzelnes Play zeigt, bis zu fünf Songs, die du in Private Sessions am häufigsten gehört hast, und bis zu fünf, die du am häufigsten übersprungen hast. IP-Adressen werden gekürzt, bevor etwas gespeichert wird. Wenn du in den Einstellungen den Spotify-Export löschst, ist alles davon weg.
+Die Datenspur speichert im Browser jeden Eintrag deines Spotify-Exports in Kurzform: wann und wie lange er lief, Titel, Gerät, Land, warum er begann und endete, und ob Shuffle, Überspringen, Offline oder Private Session dabeistand. Das gilt auch für Podcasts und Private Sessions; Titel aus Private Sessions zeigt die Seite nur auf Klick. So zählen nacheinander importierte Dateien zusammen und nichts doppelt. IP-Adressen werden gekürzt, bevor etwas gespeichert wird; statt der ganzen Adresse zeigt ein verschlüsselter Code nur, ob dieselbe wieder vorkommt. In der Backup-Datei steht die Datenspur nicht. Wenn du in den Einstellungen den Spotify-Export löschst, ist alles davon weg.
 
 ## Das Schwierige
 
