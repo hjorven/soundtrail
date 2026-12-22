@@ -388,12 +388,15 @@ export function TrackRow({
 	share,
 	tone,
 	move,
+	sayRank,
 }: {
 	t: TopTrack;
 	cols: Columns;
 	share: number;
 	tone?: Tone;
 	move?: Move;
+	/** Where rows are left out, the place in the list isn't the rank: screen readers hear it too. */
+	sayRank?: boolean;
 }) {
 	const albums = useSupports("topAlbums");
 	const artist = useCredited(track.artistName) ?? track.artistName;
@@ -401,6 +404,7 @@ export function TrackRow({
 		<li className="row" style={gridFor(cols)} data-key={itemKey(track)}>
 			<span className="row-rank">
 				<span aria-hidden="true">{track.rank}</span>
+				{sayRank && <SrOnly>{`${t("Rank {n}", { n: track.rank })} `}</SrOnly>}
 				<MoveMark move={move} narrow />
 			</span>
 			<Art src={track.image} name={track.name} tone={tone} />

@@ -1,10 +1,10 @@
 /** Tracks page and list. */
-import { Fragment } from "react";
+import { Fragment, useMemo, useRef } from "react";
 import { formatShare } from "../../../app/format";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
 import type { Summary, TopTrack } from "../../../shared/providers/types";
-import { Loaded } from "../components/basics";
+import { Choice, Loaded } from "../components/basics";
 import { type Columns, RowHeader, TrackRow } from "../components/cards";
 import { num } from "../components/format";
 import { type HalfLine, halfLine } from "../components/half-line";
@@ -12,25 +12,52 @@ import { rowKeys } from "../components/row-keys";
 import { SongShapes } from "../components/shapes";
 import { itemKey, tonesFor, useStat, useSupports } from "../data";
 import { Enter, useFlip } from "../fx/motion";
-import { EmptyPeriod, isEmpty, moveOf, Page, RankSwitch, usePreviousRanks, useShownKey } from "./shared";
+import { setParams, useRoute } from "../route";
+import {
+	EmptyPeriod,
+	isEmpty,
+	type MoveFilter,
+	moveFilters,
+	moveOf,
+	Page,
+	passes,
+	RankSwitch,
+	usePreviousRanks,
+	useShownKey,
+} from "./shared";
 
 const LIMIT = 50;
 
 export function TrackList({ limit, compact }: { limit: number; compact?: boolean }) {
-	const { provider, rank, periodId, source } = useApp();
+	const { provider, rank, periodId, source, trying } = useApp();
 	const q = useStat<TopTrack[]>("topTracks", { limit });
 	const prev = usePreviousRanks("topTracks", limit);
-	const flip = useFlip<HTMLDivElement>(q.data);
 	const period = `${source}|${periodId}`;
 	const shown = useShownKey(q, `${period}|${rank}`);
-	const byTime = shown.endsWith("|minutes");
+	const { filter, view, filters, counts, cutAt, waiting } = useFilter({
+		now: { data: q.data, prev, shown },
+		settled: prev !== undefined && !trying && shown === `${period}|${rank}`,
+		off: compact,
+	});
+	const rows = useMemo(() => {
+		const keys = rowKeys(view.data ?? []);
+		return (view.data ?? [])
+			.map((track, i) => ({ track, key: keys[i], move: moveOf(view.prev, itemKey(track), track.rank) }))
+			.filter((r) => passes(filter, r.move));
+	}, [view.data, view.prev, filter]);
+	const flip = useFlip<HTMLDivElement>(rows);
+	const byTime = view.shown.endsWith("|minutes");
 	// Only sources that hold the plays themselves count list and total by the same rules.
 	const counted = useSupports("artistDetail");
 	const summary = useStat<Summary>("summary", { off: compact || !counted });
 	const fits = useShownKey(summary, period) === shown.slice(0, shown.lastIndexOf("|"));
-	return (
+	const list = (
 		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<SongShapes n={limit} />}>
-			{(d) => {
+			{(loaded) => {
+				// Which rows stay is only known with the period before.
+				if (waiting) return <SongShapes n={limit} />;
+				if (!rows.length) return null;
+				const d = view.data ?? loaded;
 				// A column only exists when the source fills it.
 				const hasTime = d.some((t) => t.durationMs);
 				const cols: Columns = {
@@ -42,9 +69,8 @@ export function TrackList({ limit, compact }: { limit: number; compact?: boolean
 				const measure = (t: TopTrack) => (byTime ? (t.durationMs ?? 0) : (t.count ?? 0));
 				const top = Math.max(1, ...d.map(measure));
 				const hasMeasure = d.some((t) => measure(t) > 0);
-				const tones = tonesFor(d.map((t) => t.name));
-				const keys = rowKeys(d);
-				const total = !compact && !byTime && fits ? summary.data?.plays : undefined;
+				const tones = tonesFor(rows.map((r) => r.track.name));
+				const total = !compact && !byTime && fits && filter === "all" ? summary.data?.plays : undefined;
 				const half = halfLine(
 					d.map((t) => t.count),
 					total,
@@ -53,15 +79,16 @@ export function TrackList({ limit, compact }: { limit: number; compact?: boolean
 					<div className={`rank-list${cols.by === "time" ? " is-by-time" : ""}`} ref={flip}>
 						<RowHeader cols={cols} />
 						<Enter as="ol" className="rows" hold={1100}>
-							{d.map((t, i) => (
-								<Fragment key={keys[i]}>
+							{rows.map(({ track, key, move }, i) => (
+								<Fragment key={key}>
 									<TrackRow
-										t={t}
+										t={track}
 										cols={cols}
 										tone={tones[i]}
-										move={moveOf(prev, itemKey(t), t.rank)}
+										move={move}
+										sayRank={filter !== "all"}
 										// Without counts (stats.fm Free) the rank is all we know: bars step down by position.
-										share={hasMeasure ? measure(t) / top : 1 - i / Math.max(d.length, 1)}
+										share={hasMeasure ? measure(track) / top : 1 - (track.rank - 1) / Math.max(d.length, 1)}
 									/>
 									{half && "after" in half && half.after === i + 1 && <HalfMark half={half} songs={d.length} />}
 								</Fragment>
@@ -72,6 +99,93 @@ export function TrackList({ limit, compact }: { limit: number; compact?: boolean
 				);
 			}}
 		</Loaded>
+	);
+	if (compact) return list;
+	return (
+		<>
+			{filters.length > 0 && q.data?.length !== 0 && q.status !== "error" && (
+				<FilterBar filter={filter} filters={filters} counts={counts} of={view.data?.length ?? 0} cutAt={cutAt} />
+			)}
+			{list}
+		</>
+	);
+}
+
+interface View {
+	data: TopTrack[] | undefined;
+	prev: ReturnType<typeof usePreviousRanks>;
+	/** What `data` was asked for (`useShownKey`). */
+	shown: string;
+}
+
+/**
+ * The filter picked on this page (it stands in the address), and the list it applies to. A filtered list needs
+ * the marks: until those of a new period are there, and while the time ruler is dragged, the last one stays.
+ */
+function useFilter({ now, settled, off }: { now: View; settled: boolean; off?: boolean }) {
+	const asked = useRoute().params.get("show");
+	const last = useRef<View>();
+	if (settled) last.current = now;
+	const marked = settled ? now : last.current;
+	const filters = off ? [] : moveFilters(marked ? marked.prev : now.prev);
+	const filter = filters.find((f) => f === asked) ?? "all";
+	const view = filter === "all" ? now : (marked ?? now);
+	const { data, prev } = marked ?? {};
+	const counts = useMemo(() => {
+		// Only numbers that fit the rows on screen.
+		if (!data || !prev || data !== view.data) return undefined;
+		const moves = data.map((x) => moveOf(prev, itemKey(x), x.rank));
+		const count = (f: MoveFilter) => moves.filter((m) => passes(f, m)).length;
+		return { new: count("new"), up: count("up") };
+	}, [data, prev, view.data]);
+	const cutAt = prev?.full ? prev.before?.length : undefined;
+	return { filter, view, filters, counts, cutAt, waiting: filter !== "all" && !marked };
+}
+
+/** All, only what is new, or only what climbed, and in one sentence what is left. */
+function FilterBar({
+	filter,
+	filters,
+	counts,
+	of,
+	cutAt,
+}: {
+	filter: MoveFilter;
+	filters: MoveFilter[];
+	counts?: { new: number; up: number };
+	of: number;
+	/** How many songs of the period before the service hands out, when there were more. */
+	cutAt?: number;
+}) {
+	const label = { all: t("All"), new: t("New"), up: t("Moved up") };
+	const left = filter !== "all" && counts ? { n: num(counts[filter]), of: num(of) } : undefined;
+	let says = "";
+	if (left && filter === "new")
+		says = counts?.new
+			? t("No plays in the period before: {n} of {of}.", left)
+			: t("None of these songs is new: you played all of them in the period before.");
+	if (left && filter === "up")
+		says = counts?.up
+			? t("Higher than in the period before: {n} of {of}.", left)
+			: t("None of these songs is higher than in the period before.");
+	if (left && cutAt) says += ` ${t("Songs that were not in the top {n} then carry no mark.", { n: num(cutAt) })}`;
+	return (
+		<div className="list-filter">
+			<Choice
+				variant="chips"
+				legend={t("Show songs")}
+				hideLegend
+				value={filter}
+				onChange={(f) => setParams({ show: f === "all" ? null : f })}
+				options={filters.map((f) => ({
+					value: f,
+					label: f === "all" || !counts ? label[f] : `${label[f]} (${num(counts[f])})`,
+				}))}
+			/>
+			<p className="note" role="status">
+				{says}
+			</p>
+		</div>
 	);
 }
 

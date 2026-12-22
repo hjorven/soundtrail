@@ -134,6 +134,25 @@
 	}
 }
 
+/* All, New, Moved up: above the songs, with one sentence about what is left. */
+.list-filter {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 16px;
+	margin-bottom: 12px;
+}
+.list-filter .choice-options {
+	flex-wrap: wrap;
+}
+.list-filter .note {
+	margin: 8px 0;
+}
+/* On a line of its own it takes no room until it says something. */
+.list-filter .note:empty {
+	margin-bottom: -8px;
+}
+
 /* Half of all plays: a line drawn once, ending in a ring, between two songs. */
 .half-mark {
 	list-style: none;

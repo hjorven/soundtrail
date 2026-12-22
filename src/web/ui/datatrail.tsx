@@ -22,17 +22,9 @@ import { Children, type CSSProperties, type ReactNode, useEffect, useMemo, useRe
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
-import type {
-	DataTrail,
-	DeviceFamily,
-	TrailDevice,
-	TrailEntry,
-	TrailJourney,
-	TrailTrack,
-} from "../../shared/io/data-trail";
-import { readableModel } from "../../shared/io/device-names";
+import type { DataTrail, TrailEntry, TrailJourney, TrailTrack } from "../../shared/io/data-trail";
 import { demoDataTrail } from "../../shared/providers/demo/demo-trail";
-import { loadDataTrail } from "../../shared/storage/data-trail";
+import { loadTrailWithMonths } from "../../shared/storage/data-trail";
 import { focusHeading } from "./a11y";
 import { Busy, SrOnly } from "./components/basics";
 import { ChartFigure } from "./components/charts";
@@ -41,6 +33,8 @@ import { Icon } from "./components/icons";
 import { mouseMoved, useRowReadout } from "./components/readout";
 import { TileShapes } from "./components/shapes";
 import { DATA_CHANGED } from "./data";
+import { deviceDetail, deviceName, monthFmt, months, plays, range, useWidth } from "./datatrail-parts";
+import { DeviceLanes } from "./device-lanes";
 import { Enter, haptic, useMotion } from "./fx/motion";
 import { frameFor, needsTrip, onMap, viewsOf } from "./map-camera";
 import { freshStrike, pluck } from "./sound";
@@ -54,7 +48,6 @@ import { type MapTrip, WorldMap } from "./worldmap";
 /* ---------------- words ---------------- */
 
 const dayFmt = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" });
-const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: "short", year: "numeric" });
 const STAMP: Intl.DateTimeFormatOptions = {
 	weekday: "short",
 	day: "numeric",
@@ -69,18 +62,7 @@ const stampFmt = new Intl.DateTimeFormat(LOCALE, { ...STAMP, hourCycle: LANG ===
 /** With "24-hour clock" on in Settings, "13:12:28" in English too. */
 const stamp24Fmt = new Intl.DateTimeFormat(LOCALE, { ...STAMP, hourCycle: "h23" });
 const day = (ts: number) => dayFmt.format(ts);
-/** "Oct 15 – 24, 2026" where the browser can write a range, both dates in full where it can't. */
-function range(fmt: Intl.DateTimeFormat, from: number, to: number): string {
-	try {
-		return fmt.formatRange(from, to);
-	} catch {
-		const a = fmt.format(from);
-		const b = fmt.format(to);
-		return a === b ? a : `${a} – ${b}`;
-	}
-}
 const days = (from: number, to: number) => range(dayFmt, from, to);
-const months = (from: number, to: number) => range(monthFmt, from, to);
 
 let regions: Intl.DisplayNames | undefined;
 try {
@@ -115,35 +97,6 @@ const LEAD = t(
 
 /** The address as it is kept: the start stays, the rest is covered. */
 const maskIp = (prefix: string, v6: boolean) => (v6 ? `${prefix}:••••:…` : `${prefix}.•••.•••`);
-
-const FAMILY: Record<DeviceFamily, string> = {
-	android: t("Android device"),
-	ios: t("iPhone or iPad"),
-	windows: t("Windows computer"),
-	mac: t("Mac"),
-	linux: t("Linux computer"),
-	web: t("Web player"),
-	playstation: "PlayStation",
-	xbox: "Xbox",
-	tv: t("TV"),
-	cast: "Chromecast",
-	speaker: t("Speaker"),
-	car: t("Car"),
-	watch: t("Watch"),
-	unknown: t("Not recorded"),
-	other: t("Other device"),
-};
-
-function deviceName(d: TrailDevice): string {
-	return d.model ? readableModel(d.model) : FAMILY[d.family];
-}
-
-function deviceDetail(d: TrailDevice): string {
-	return [d.model ? FAMILY[d.family] : null, d.systems.join(", ")].filter(Boolean).join(" · ");
-}
-
-/** The model as the file has it, where the page shows a name people know instead. */
-const deviceCode = (d: TrailDevice) => (d.model && deviceName(d) !== d.model ? d.model : null);
 
 /** Soundtrail's reading of Spotify's reason codes. An unknown code is shown as it is. */
 const STARTS: Record<string, string> = {
@@ -219,7 +172,7 @@ function useDataTrail(demo: boolean): Loaded {
 	useEffect(() => {
 		let live = true;
 		const load = () =>
-			void (demo ? demoDataTrail() : loadDataTrail()).then(
+			void (demo ? demoDataTrail() : loadTrailWithMonths()).then(
 				(trail) => live && setState(trail ? { status: "ready", trail } : { status: "none" }),
 				() => live && setState({ status: "none" }),
 			);
@@ -255,20 +208,6 @@ function useSeen<T extends Element>(): [React.RefObject<T>, boolean] {
 		return () => io.disconnect();
 	}, [seen]);
 	return [ref, seen];
-}
-
-/** The element's width in pixels, 0 until it is measured. */
-function useWidth<T extends HTMLElement>(): [React.RefObject<T>, number] {
-	const ref = useRef<T>(null);
-	const [width, setWidth] = useState(0);
-	useEffect(() => {
-		const el = ref.current;
-		if (!el || !("ResizeObserver" in window)) return;
-		const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-		ro.observe(el);
-		return () => ro.disconnect();
-	}, []);
-	return [ref, width];
 }
 
 /** Tiles in full rows, as on the home page: the last one takes the room that would stay empty. */
@@ -427,8 +366,6 @@ function NamedBars({
 		</div>
 	);
 }
-
-const plays = (n: number) => tn(n, "1 play", "{n} plays", num(n));
 
 /** Under a chart that shows the first few: how many rows only the table has. */
 function MoreInTable({ n }: { n: number }) {
@@ -904,131 +841,6 @@ function Addresses({ trail }: { trail: DataTrail }) {
 	);
 }
 
-/** Room for a year under the axis, in pixels, with a gap to the next. */
-const YEAR_PX = 44;
-/** Lanes shown before "Show all". */
-const SHORT_LANES = 8;
-
-/**
- * Devices as lanes on one time axis: each bar runs from the first to the
- * last play Spotify logged on that device, so a new phone shows as one lane
- * ending and the next beginning. Both ends of a bar are values, so both are
- * rounded. Mint marks #1, the device with the most plays, as in every other
- * chart and list, and none when two share the lead; the lanes are in that order. The years stand on top, where
- * the first lane needs them.
- */
-function Devices({ trail }: { trail: DataTrail }) {
-	const [all, setAll] = useState(false);
-	const [axis, width] = useWidth<HTMLSpanElement>();
-	const list = trail.devices;
-	const shown = all ? list : list.slice(0, SHORT_LANES);
-	const span = Math.max(1, trail.last - trail.first);
-	const top = soleWinner(list.map((d) => d.plays));
-	const about = (d: TrailDevice) => [deviceName(d), deviceCode(d), deviceDetail(d)].filter(Boolean).join(", ");
-	const tip = (d: TrailDevice) => `${about(d)}: ${plays(d.plays)}, ${months(d.first, d.last)}`;
-	const read = useRowReadout({
-		label: t("Devices"),
-		count: shown.length,
-		rest: 0,
-		top,
-		tip: (i) => (shown[i] ? tip(shown[i]) : ""),
-		height: (i) => shown[i].plays / Math.max(1, list[0].plays),
-		row: ".dt-lane",
-		track: ".dt-lane-track",
-		bar: ".dt-span",
-		end: (i) => (shown[i].last - trail.first) / span,
-	});
-	if (list.length === 0) return null;
-	const named = list.filter((d) => d.model && d.family !== "other");
-	// A label where a year starts, as many as fit side by side, counted back from the newest.
-	const firstYear = new Date(trail.first).getFullYear();
-	const lastYear = new Date(trail.last).getFullYear();
-	const place = (y: number) => ((new Date(y, 0, 1).getTime() - trail.first) / span) * width;
-	const perYear = (365 * 86_400_000 * width) / span;
-	const every = Math.max(1, Math.ceil(YEAR_PX / Math.max(1, perYear)));
-	const ticks: number[] = [];
-	if (width > 0)
-		for (let y = lastYear; y > firstYear; y -= every) {
-			const x = place(y);
-			// Labels sit centred on their year; the first one starts at the left edge.
-			if (x > YEAR_PX * 1.5 && x < width - 14) ticks.unshift(y);
-		}
-	return (
-		<ChartFigure
-			level={2}
-			title={t("Devices")}
-			summary={t("{n} since {date}", { n: num(trail.deviceCount), date: monthFmt.format(trail.first) })}
-			head={[t("Device"), t("Plays")]}
-			rows={list.map((d) => [about(d), `${num(d.plays)} · ${months(d.first, d.last)}`])}
-		>
-			<div className="dt-lane is-axis" aria-hidden="true">
-				<span />
-				<span ref={axis} className="dt-lane-ticks">
-					<span className="is-first">{firstYear}</span>
-					{ticks.map((y) => (
-						<span key={y} style={{ left: `${place(y)}px` }}>
-							{y}
-						</span>
-					))}
-				</span>
-				<span />
-			</div>
-			<div className="readout" ref={read.ref} {...read.bind}>
-				<Enter className="dt-lanes" aria-hidden="true" hold={1500}>
-					{shown.map((d, i) => {
-						const left = ((d.first - trail.first) / span) * 100;
-						const width = Math.max(0, ((d.last - d.first) / span) * 100);
-						return (
-							<div
-								key={`${d.family}${d.model ?? ""}`}
-								className={`dt-lane${i === read.index ? " is-read" : ""}`}
-								data-tip={tip(d)}
-							>
-								<span className="dt-lane-name">
-									<span>{deviceName(d)}</span>
-									{deviceDetail(d) && <small>{deviceDetail(d)}</small>}
-								</span>
-								<span className="dt-lane-track">
-									<span
-										className={`dt-span${i === top ? " is-peak" : ""}`}
-										style={{ marginLeft: `${left}%`, width: `${width}%`, "--i": Math.min(i, 18) } as CSSProperties}
-									/>
-									{i === read.index && (
-										<span className="read-ring" style={{ "--at": (d.last - trail.first) / span } as CSSProperties} />
-									)}
-								</span>
-								<span className="dt-lane-value">{num(d.plays)}</span>
-							</div>
-						);
-					})}
-				</Enter>
-				{read.value}
-			</div>
-			{list.length > SHORT_LANES && (
-				<button
-					type="button"
-					className="text-link chart-toggle dt-more"
-					aria-expanded={all}
-					onClick={() => setAll(!all)}
-				>
-					<Icon name="chevronDown" size={16} />
-					{all ? t("Show fewer") : t("Show all {n}", { n: num(list.length) })}
-				</button>
-			)}
-			<p className="note">
-				{named.length > 0
-					? t("Some entries name the exact model: {model}. Others only say the system.", {
-							model: named
-								.slice(0, 2)
-								.map((d) => [deviceName(d), d.systems[d.systems.length - 1]].filter(Boolean).join(", "))
-								.join("; "),
-						})
-					: t("Your entries only name the system, not the model.")}
-			</p>
-		</ChartFigure>
-	);
-}
-
 function Reasons({
 	title,
 	codes,
@@ -1423,7 +1235,7 @@ export function DataTrailView() {
 						<OnePlay trail={trail} />
 						<Places trail={trail} />
 						<Addresses trail={trail} />
-						<Devices trail={trail} />
+						<DeviceLanes trail={trail} />
 						<div className="two-col dt-two">
 							<Reasons title={t("Why plays started")} codes={trail.starts} labels={STARTS} />
 							<Reasons title={t("Why plays ended")} codes={trail.ends} labels={ENDS} />
