@@ -65,6 +65,8 @@ for (const [name, size] of Object.entries({ desktop: DESKTOP, phone: PHONE })) {
 		await expect(page.getByRole("menu")).toBeVisible();
 		await page.keyboard.press("Tab");
 		await expect(page.getByRole("menu")).toHaveCount(0);
+		// The dialog is gone at once, the button hears of it a moment later. Enter in between opens nothing.
+		await expect(page.locator(button)).toHaveAttribute("aria-expanded", "false");
 		await page.locator(button).focus();
 		await page.keyboard.press("Enter");
 		await page.keyboard.press("End");
