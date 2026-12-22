@@ -355,7 +355,10 @@ function RowBar({
 /** Rank movement against the period before: positive = climbed. */
 export type Move = number | "new" | undefined;
 
-function MoveMark({ move, most }: { move: Move; most?: boolean }) {
+/** The column of ranks in a list of songs has room for three digits. */
+const MOVE_MAX = 999;
+
+function MoveMark({ move, most, narrow }: { move: Move; most?: boolean; narrow?: boolean }) {
 	if (move === undefined || move === 0) return null;
 	if (move === "new")
 		return (
@@ -364,14 +367,17 @@ function MoveMark({ move, most }: { move: Move; most?: boolean }) {
 				<SrOnly>{t(" in this list, not in the period before")}</SrOnly>
 			</span>
 		);
+	const by = Math.abs(move);
+	const words = move > 0 ? tn(by, "place up", "places up") : tn(by, "place down", "places down");
+	const long = narrow && by > MOVE_MAX;
 	return (
-		<span className={`move ${move > 0 ? "is-up" : "is-down"}${most ? " is-most" : ""}`}>
+		<span
+			className={`move ${move > 0 ? "is-up" : "is-down"}${most ? " is-most" : ""}`}
+			title={long ? `${num(by)} ${words}` : undefined}
+		>
 			{move > 0 ? "↑" : "↓"}
-			{num(Math.abs(move))}
-			<SrOnly>
-				{" "}
-				{move > 0 ? tn(Math.abs(move), "place up", "places up") : tn(Math.abs(move), "place down", "places down")}
-			</SrOnly>
+			{long ? <span aria-hidden="true">{`${MOVE_MAX}+`}</span> : num(by)}
+			<SrOnly>{long ? `${num(by)} ${words}` : ` ${words}`}</SrOnly>
 		</span>
 	);
 }
@@ -395,7 +401,7 @@ export function TrackRow({
 		<li className="row" style={gridFor(cols)} data-key={itemKey(track)}>
 			<span className="row-rank">
 				<span aria-hidden="true">{track.rank}</span>
-				<MoveMark move={move} />
+				<MoveMark move={move} narrow />
 			</span>
 			<Art src={track.image} name={track.name} tone={tone} />
 			<span className="row-main">

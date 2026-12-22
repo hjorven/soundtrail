@@ -76,6 +76,10 @@ h1:focus {
 	.rank-list .row .is-time {
 		display: none;
 	}
+	/* A long climb ("↑999+") is wider than the column: it takes the gaps on both sides. */
+	.rank-list .row-rank {
+		margin-inline: -6px;
+	}
 }
 
 @media (pointer: coarse) {
