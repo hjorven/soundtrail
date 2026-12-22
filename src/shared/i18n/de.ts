@@ -141,6 +141,8 @@ export const DE: Record<string, string> = {
 	"Two periods of your own: what stayed and what changed. You can change both afterwards.":
 		"Zwei eigene Zeiträume: was geblieben ist und was sich geändert hat. Beide kannst du danach ändern.",
 	"{a} and {b}": "{a} und {b}",
+	"Your plays are too few for two different periods. Come back when there are more.":
+		"Deine Plays reichen noch nicht für zwei verschiedene Zeiträume. Schau wieder vorbei, wenn es mehr sind.",
 	"You, first period": "Du, erster Zeitraum",
 	"You, second period": "Du, zweiter Zeitraum",
 	Years: "Jahre",
@@ -431,7 +433,8 @@ export const DE: Record<string, string> = {
 	"Link copied. Send it to a friend.": "Link kopiert. Schick ihn an jemanden.",
 	"Linux computer": "Linux-Rechner",
 	"ListenBrainz asked us to slow down": "ListenBrainz bittet um eine Pause",
-	"ListenBrainz has no {period} stats for {name} yet.": "ListenBrainz hat für {name} noch keine Stats für „{period}“.",
+	"ListenBrainz has no stats for {name} yet ({period}).":
+		"ListenBrainz hat für {name} noch keine Stats für „{period}“.",
 	"ListenBrainz is busy right now. Try again in a minute.":
 		"ListenBrainz ist gerade ausgelastet. Versuch es in einer Minute nochmal.",
 	"ListenBrainz isn't answering properly right now. Try again later.":
@@ -1085,6 +1088,8 @@ export const DE: Record<string, string> = {
 	"To try, from {name}": "Zum Ausprobieren, von {name}",
 	"In {name}'s top {n}, but not in yours. You may know some of them.":
 		"In den Top {n} von {name}, aber nicht in deinen. Einige kennst du vielleicht.",
+	"In {name}'s top {n}, and not among your counted plays. Private sessions are left out.":
+		"In den Top {n} von {name} und nicht unter deinen gezählten Plays. Private Sessions sind ausgenommen.",
 	"In {name}'s top {n}, and nowhere in your history.": "In den Top {n} von {name} und nirgends in deinem Hörverlauf.",
 	"In {name}'s top {n}, and not among your {m} most played artists of all time.":
 		"In den Top {n} von {name} und nicht unter deinen {m} meistgehörten Künstlern insgesamt.",
@@ -1376,13 +1381,19 @@ export const DE: Record<string, string> = {
 	"This link is older and doesn't say which days it covers. They may not be the same as yours.":
 		"Dieser Link ist älter und sagt nicht, welche Tage er umfasst. Es sind vielleicht andere als bei dir.",
 	"Your side now covers the same days as the link.": "Deine Seite umfasst jetzt dieselben Tage wie der Link.",
-	"Use my plays from {dates}": "Meine Plays vom {dates} nehmen",
+	"Use my plays from {dates}": "Meine Plays aus dem Zeitraum {dates} nehmen",
 	"Back to {period}": "Zurück zu {period}",
 	"{period} up to {date}": "{period} bis {date}",
 	"This link was made with sample data, so the artists in it are made up.":
 		"Dieser Link stammt aus Beispieldaten, die Künstler darin sind erfunden.",
 	"You're looking at sample data. The link says so to whoever opens it.":
 		"Du siehst gerade Beispieldaten. Wer den Link öffnet, erfährt das.",
+	"The link holds your top 50 artists for {period} in their order, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.":
+		"Der Link enthält deine Top 50 Künstler aus {period} in ihrer Reihenfolge, deine Top-Genres, die Daten des Zeitraums und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
+	"stats.fm without Plus only tells the order of your artists, not how often you played them. That's why the place in the list counts here, for both sides.":
+		"stats.fm ohne Plus nennt nur die Reihenfolge deiner Künstler, nicht, wie oft du sie gehört hast. Deshalb zählt hier auf beiden Seiten der Platz in der Liste.",
+	"This link only holds the order of the artists, not how often each was played. That's why the place in the list counts here, for both sides.":
+		"Dieser Link enthält nur die Reihenfolge der Künstler, nicht, wie oft sie gehört wurden. Deshalb zählt hier auf beiden Seiten der Platz in der Liste.",
 	"The link holds your top 50 artists for {period} and how much you played each, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.":
 		"Der Link enthält deine Top 50 Künstler aus {period} und wie viel du sie gehört hast, deine Top-Genres, die Daten des Zeitraums und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
 	"Switch to {period}": "Zu {period} wechseln",
