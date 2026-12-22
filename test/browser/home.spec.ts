@@ -33,12 +33,21 @@ test("where a dot is several plays, every column says its number, also an empty 
 	}
 });
 
-test("no notice for a month the export has no plays of", async ({ open }) => {
+test("the notice about last month needs plays in that month", async ({ open }) => {
 	const app = await open({ with: "export" });
 	const { page } = app;
-	await page.clock.setFixedTime(new Date("2031-05-03T10:00:00"));
-	await page.reload();
+	const notice = page.locator(".notice-slot .notice");
+	const openedOn = async (date: Date) => {
+		await page.clock.setFixedTime(date);
+		await page.reload();
+		await settled(page);
+	};
 	await app.go("?period=all-time");
-	await expect(page.locator(".stat").first()).toBeVisible();
-	await expect(page.locator(".notice-slot")).toBeEmpty();
+	// The export ends today: next month it covers last month, five years on it doesn't.
+	const now = new Date();
+	await openedOn(new Date(now.getFullYear() + 5, 4, 3, 10));
+	await expect(page.locator(".stats:not(.shapes)")).toBeVisible();
+	await expect(notice).toHaveCount(0);
+	await openedOn(new Date(now.getFullYear(), now.getMonth() + 1, 3, 10));
+	await expect(notice).toBeVisible();
 });
