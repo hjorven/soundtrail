@@ -45,8 +45,26 @@
 	font-weight: 800;
 	letter-spacing: -0.02em;
 }
-.artist-chart {
-	padding-bottom: 4px;
+.artist-credit {
+	margin: 0;
+	color: var(--sub);
+	font-size: 0.8125rem;
+	overflow-wrap: anywhere;
+}
+.artist-credit a {
+	color: inherit;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.artist-credit a:hover {
+	color: var(--text);
+}
+
+/* Songs and albums side by side where both fit. */
+.artist-lists {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+	column-gap: 32px;
 }
 .artist-tracks {
 	display: grid;
@@ -57,6 +75,7 @@
 	counter-reset: at;
 }
 .artist-tracks li {
+	position: relative;
 	display: grid;
 	grid-template-columns: 28px 40px minmax(0, 1fr) auto;
 	align-items: center;
@@ -71,8 +90,14 @@
 	font-variant-numeric: tabular-nums;
 	text-align: right;
 }
-.artist-tracks li:hover {
+/* Only what opens something reacts. */
+.artist-tracks li:has(.row-link):hover,
+.artist-tracks li:has(.row-link:focus-visible) {
 	background: var(--elev);
+}
+.artist-tracks li:has(.row-link:focus-visible) {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
 }
 .artist-tracks .art {
 	width: 40px;
@@ -83,14 +108,206 @@
 	grid-template-columns: 28px minmax(0, 1fr) auto;
 }
 .artist-track-name {
-	overflow: hidden;
+	color: inherit;
 	font-weight: 700;
-	text-overflow: ellipsis;
+	overflow-wrap: anywhere;
+	text-decoration: none;
+}
+
+/* On to the artists before and after this one. */
+.artist-neighbours {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 32px;
+}
+.artist-next {
+	display: flex;
+	flex: 1 1 260px;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	padding: 12px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+	color: inherit;
+	text-decoration: none;
+}
+.artist-next:hover {
+	background: var(--hover);
+}
+.artist-next.is-after {
+	flex-direction: row-reverse;
+	text-align: right;
+}
+.artist-next .art {
+	flex: none;
+	width: 48px;
+	height: 48px;
+}
+.artist-next > span:last-child {
+	min-width: 0;
+}
+.artist-next-rank {
+	display: block;
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+.artist-next-name {
+	display: block;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+/* ---------- "Your trail together" ---------- */
+
+.ot-line svg {
+	display: block;
+	overflow: visible;
+}
+.ot-line path {
+	fill: none;
+	stroke-width: 4;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.ot-base,
+.ot-cursor {
+	stroke: var(--line);
+	stroke-width: 1;
+}
+.ot-cursor {
+	stroke: var(--sub);
+}
+.ot-dots {
+	stroke: var(--bar);
+	stroke-dasharray: 0 8;
+}
+.ot-dots.is-on {
+	stroke: var(--accent);
+}
+.ot-solid {
+	stroke: var(--accent);
+}
+.ot-mark {
+	fill: var(--elev);
+	stroke: var(--text);
+	stroke-width: 2.5;
+}
+.ot-ring circle {
+	fill: var(--accent);
+}
+.ot-ring .ot-hole {
+	fill: var(--elev);
+}
+.ot-value {
+	fill: var(--text);
+	stroke: var(--elev);
+	stroke-width: 5;
+	stroke-linejoin: round;
+	paint-order: stroke;
+	font-size: 0.75rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+.ot-ticks {
+	position: relative;
+	height: 1.3em;
+	margin-top: 4px;
+	color: var(--sub);
+	font-size: 0.75rem;
+}
+.ot-ticks > span {
+	position: absolute;
 	white-space: nowrap;
+	transform: translateX(-50%);
+}
+.ot-ticks > .is-first {
+	transform: translateX(-14px);
+}
+.ot-ticks > .is-last {
+	transform: translateX(calc(-100% + 14px));
+}
+.ot-stations {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 16px;
+	margin: 20px 0 0;
+	padding: 0;
+	list-style: none;
+}
+.ot-stations li {
+	position: relative;
+	display: grid;
+	align-content: start;
+	gap: 2px;
+	min-width: 0;
+	padding-left: 22px;
+	overflow-wrap: anywhere;
+}
+.ot-stations.is-alone {
+	margin-top: 0;
+}
+/* The same ring as on the line. */
+.ot-stations li::before {
+	content: "";
+	position: absolute;
+	top: 0.2em;
+	left: 0;
+	width: 12px;
+	height: 12px;
+	border: 2.5px solid var(--text);
+	border-radius: 50%;
+}
+.ot-label,
+.ot-sub {
+	color: var(--sub);
+	font-size: 0.8125rem;
+}
+.ot-when {
+	font-weight: 700;
 }
 @media (prefers-reduced-motion: no-preference) {
 	:root[data-motion="on"]::view-transition-group(artist-art) {
 		animation-duration: 0.45s;
 		animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	/* The line draws from left to right, its marks land as it passes, the ring comes last. */
+	.fx-wait .ot-line svg {
+		clip-path: inset(-20px 100% -20px -20px);
+	}
+	.fx-in .ot-line svg {
+		animation: ot-draw 1.2s cubic-bezier(0.4, 0, 0.6, 1) backwards;
+	}
+	.fx-in .ot-mark {
+		transform-box: fill-box;
+		transform-origin: center;
+		animation: st-pop 0.35s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+		animation-delay: calc(var(--at) * 0.9s + 0.15s);
+	}
+	.fx-in .ot-ring > g {
+		transform-box: fill-box;
+		transform-origin: center;
+		animation: st-pop 0.45s cubic-bezier(0.3, 1.7, 0.5, 1) 1.15s backwards;
+	}
+	.fx-in .ot-value {
+		animation: bar-top 0.2s ease-out 1.2s backwards;
+	}
+	.fx-wait .ot-stations li {
+		opacity: 0;
+	}
+	.fx-in .ot-stations li {
+		animation: bar-top 0.25s ease-out backwards;
+		animation-delay: calc(var(--i) * 150ms + 300ms);
+	}
+}
+@keyframes ot-draw {
+	from {
+		clip-path: inset(-20px 100% -20px -20px);
+	}
+	to {
+		clip-path: inset(-20px);
 	}
 }
