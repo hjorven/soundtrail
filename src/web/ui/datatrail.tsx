@@ -34,7 +34,7 @@ import { readableModel } from "../../shared/io/device-names";
 import { demoDataTrail } from "../../shared/providers/demo/demo-trail";
 import { loadDataTrail } from "../../shared/storage/data-trail";
 import { focusHeading } from "./a11y";
-import { Busy, Progress, SrOnly } from "./components/basics";
+import { Busy, SrOnly } from "./components/basics";
 import { ChartFigure } from "./components/charts";
 import { duration, num } from "./components/format";
 import { Icon } from "./components/icons";
@@ -45,8 +45,10 @@ import { Enter, haptic, useMotion } from "./fx/motion";
 import { frameFor, needsTrip, onMap, viewsOf } from "./map-camera";
 import { freshStrike, pluck } from "./sound";
 import { useImport } from "./sources/import";
+import { ImportProgressBar, ImportReport, toneClass } from "./sources/import-report";
 import { usePlayCount } from "./sources/play-count";
 import { Tile } from "./views/shared";
+import { soleWinner } from "./winner";
 import { type MapTrip, WorldMap } from "./worldmap";
 
 /* ---------------- words ---------------- */
@@ -392,10 +394,11 @@ function NamedBars({
 	hold?: number;
 }) {
 	const max = Math.max(1, ...items.map((x) => x.value));
+	const top = soleWinner(items.map((x) => x.value));
 	const read = useRowReadout({
 		count: items.length,
 		rest: 0,
-		top: 0,
+		top,
 		tip: (i) => items[i]?.tip ?? "",
 		height: (i) => items[i].value / max,
 		row: ".hbar-row",
@@ -411,7 +414,7 @@ function NamedBars({
 						<span className="hbar-label">{x.label}</span>
 						<span className="hbar-track">
 							<span
-								className={`hbar${i === 0 && x.value > 0 ? " is-peak" : ""}`}
+								className={`hbar${i === top ? " is-peak" : ""}`}
 								style={{ width: `${(x.value / max) * 100}%`, "--i": i } as CSSProperties}
 							/>
 							{i === read.index && <span className="read-ring" style={{ "--at": x.value / max } as CSSProperties} />}
@@ -441,6 +444,15 @@ function share(part: number, whole: number): string {
 	if (p > 0 && p < 0.0005) return t("under 0.1%");
 	if (p >= 0.995 && p < 1) return t("over 99%");
 	return (p >= 0.1 ? shareBigFmt : shareFmt).format(p);
+}
+
+/** "Antarctica is not on the map.", or nothing when all of them are. */
+function offMap(codes: string[]): string {
+	const names = codes.filter((c) => !onMap(c)).map(countryName);
+	if (names.length === 0) return "";
+	return names.length === 1
+		? t("{country} is not on the map.", { country: names[0] })
+		: t("{countries} are not on the map.", { countries: names.join(", ") });
 }
 
 /** Countries beside the map before "Show all". */
@@ -521,6 +533,7 @@ function Countries({
 	const motion = useMotion();
 	const list = trail.countries;
 	const total = list.reduce((sum, c) => sum + c.plays, 0);
+	const top = soleWinner(list.map((c) => c.plays));
 	const items = useMemo(
 		() =>
 			list.map((c) => ({
@@ -578,8 +591,12 @@ function Countries({
 		if (heard.current === code) return;
 		heard.current = code;
 		const i = list.findIndex((c) => c.code === code);
-		if (i >= 0 && freshStrike(`country ${code}`)) pluck(list[i].plays / Math.max(1, list[0].plays), i === 0);
+		if (i >= 0 && freshStrike(`country ${code}`)) pluck(list[i].plays / Math.max(1, list[0].plays), i === top);
 	};
+	// Put away, however: picking it again sounds again.
+	useEffect(() => {
+		if (picked === null) heard.current = null;
+	}, [picked]);
 	const point = (code: string | null) => {
 		setHover(code);
 		if (code) note(code);
@@ -590,13 +607,13 @@ function Countries({
 	const shown = all ? items : items.slice(0, SHORT_PLACES);
 	const away = trip !== null || visited !== null || wide;
 	const pick = (code: string) => {
-		note(code);
 		onLeave();
 		if (code === picked) {
 			setPicked(null);
 			setVisited(null);
 			return;
 		}
+		note(code);
 		setPicked(code);
 		setVisited(needsTrip(base, code) ? code : null);
 		// Half of it will do: the list stays under the finger while the map is in sight.
@@ -612,9 +629,11 @@ function Countries({
 	};
 	const one = items.find((c) => c.code === (picked ?? visited));
 	const status = journey
-		? `${days(journey.from, journey.to)} · ${journey.stops.map(countryName).join(", ")}`
+		? [`${days(journey.from, journey.to)} · ${journey.stops.map(countryName).join(", ")}`, offMap(journey.stops)]
+				.filter(Boolean)
+				.join(". ")
 		: one && !onMap(one.code)
-			? t("{country} is not on the map.", { country: one.label })
+			? offMap([one.code])
 			: one
 				? `${one.label} · ${one.detail}`
 				: wide
@@ -644,6 +663,7 @@ function Countries({
 						<Enter className="dt-map" hold={1400}>
 							<WorldMap
 								countries={items}
+								top={list[top]?.code ?? null}
 								name={countryName}
 								none={t("No plays from here")}
 								frame={frame}
@@ -652,7 +672,7 @@ function Countries({
 								lifted={hover ?? picked}
 								onHover={point}
 								onPick={(code) => {
-									if (code) note(code);
+									if (code && code !== picked) note(code);
 									setPicked(code === picked ? null : code);
 								}}
 							/>
@@ -678,7 +698,7 @@ function Countries({
 							<li key={c.code}>
 								<button
 									type="button"
-									className={`dt-place${i === 0 ? " is-top" : ""}${(hover ?? picked) === c.code ? " is-on" : ""}`}
+									className={`dt-place${i === top ? " is-top" : ""}${(hover ?? picked) === c.code ? " is-on" : ""}`}
 									aria-pressed={picked === c.code}
 									onClick={() => pick(c.code)}
 									onPointerMove={(e) => mouseMoved(e) && hover !== c.code && point(c.code)}
@@ -894,7 +914,7 @@ const SHORT_LANES = 8;
  * last play Spotify logged on that device, so a new phone shows as one lane
  * ending and the next beginning. Both ends of a bar are values, so both are
  * rounded. Mint marks #1, the device with the most plays, as in every other
- * chart and list; the lanes are in that order. The years stand on top, where
+ * chart and list, and none when two share the lead; the lanes are in that order. The years stand on top, where
  * the first lane needs them.
  */
 function Devices({ trail }: { trail: DataTrail }) {
@@ -903,13 +923,14 @@ function Devices({ trail }: { trail: DataTrail }) {
 	const list = trail.devices;
 	const shown = all ? list : list.slice(0, SHORT_LANES);
 	const span = Math.max(1, trail.last - trail.first);
+	const top = soleWinner(list.map((d) => d.plays));
 	const about = (d: TrailDevice) => [deviceName(d), deviceCode(d), deviceDetail(d)].filter(Boolean).join(", ");
 	const tip = (d: TrailDevice) => `${about(d)}: ${plays(d.plays)}, ${months(d.first, d.last)}`;
 	const read = useRowReadout({
 		label: t("Devices"),
 		count: shown.length,
 		rest: 0,
-		top: 0,
+		top,
 		tip: (i) => (shown[i] ? tip(shown[i]) : ""),
 		height: (i) => shown[i].plays / Math.max(1, list[0].plays),
 		row: ".dt-lane",
@@ -969,7 +990,7 @@ function Devices({ trail }: { trail: DataTrail }) {
 								</span>
 								<span className="dt-lane-track">
 									<span
-										className={`dt-span${i === 0 ? " is-peak" : ""}`}
+										className={`dt-span${i === top ? " is-peak" : ""}`}
 										style={{ marginLeft: `${left}%`, width: `${width}%`, "--i": Math.min(i, 18) } as CSSProperties}
 									/>
 									{i === read.index && (
@@ -1219,7 +1240,7 @@ function Fields({ trail }: { trail: DataTrail }) {
 function NoTrail({ importer }: { importer: ReturnType<typeof useImport> }) {
 	const input = useRef<HTMLInputElement>(null);
 	const [count] = usePlayCount();
-	const { busy, msg, pick: pickFile } = importer;
+	const { busy, outcome, pick: pickFile } = importer;
 	const pick = async (files: FileList | null | undefined) => {
 		await pickFile(files);
 		if (input.current) input.current.value = "";
@@ -1254,10 +1275,11 @@ function NoTrail({ importer }: { importer: ReturnType<typeof useImport> }) {
 				</button>
 				<span className="muted">{t("or drop it here")}</span>
 			</div>
-			{busy && <Progress label={t("Reading your file. Big exports can take a minute.")} />}
-			<p className={msg ? `note ${msg.ok ? "is-ok" : "is-error"}` : "sr-only"} role="status">
-				{msg?.text}
+			<ImportProgressBar />
+			<p className={outcome ? `note${toneClass(outcome)}` : "sr-only"} role="status">
+				{outcome?.text}
 			</p>
+			{outcome && <ImportReport outcome={outcome} />}
 			<a className="text-link" href="#/sources?add=import">
 				{t("How to get the zip")}
 				<Icon name="chevron" size={16} />
@@ -1280,10 +1302,12 @@ export function DataTrailView() {
 	// Held here, not in the import box: the box is gone as soon as its import has filled the page.
 	const importer = useImport();
 	const done = useRef<HTMLParagraphElement>(null);
-	const landed = !!trail && !!importer.msg?.ok;
+	const landed = trail ? importer.outcome : null;
 	useEffect(() => {
-		// The button that had the focus went with the box.
-		if (landed) done.current?.focus({ preventScroll: true });
+		if (!landed) return;
+		// The button that had the focus went with the box. On a phone the page is scrolled past the message by now.
+		done.current?.focus({ preventScroll: true });
+		done.current?.scrollIntoView({ block: "nearest" });
 	}, [landed]);
 	const named = trail?.devices.filter((d) => d.model && d.family !== "other").length ?? 0;
 	const songFields = trail?.fields.filter((f) => /^(master_metadata_|spotify_track_uri$)/.test(f.name)).length ?? 0;
@@ -1311,10 +1335,16 @@ export function DataTrailView() {
 				{state.status === "none" && <NoTrail importer={importer} />}
 				{trail && (
 					<>
+						{/* An import that was running when the page opened. */}
+						<ImportProgressBar />
 						{landed && (
-							<p ref={done} className="note is-ok dt-landed" role="status" tabIndex={-1}>
-								{importer.msg?.text}
-							</p>
+							<div className="dt-landed">
+								<p ref={done} className={`note${toneClass(landed)}`} role="status" tabIndex={-1}>
+									{landed.text}
+								</p>
+								{/* What went wrong or needs an answer; when all is well the page itself is the report. */}
+								{(landed.tone !== "ok" || !!landed.result?.settingsLeft.length) && <ImportReport outcome={landed} />}
+							</div>
 						)}
 						{!trail.rules && providerId !== "demo" && (
 							<p className="note dt-old">

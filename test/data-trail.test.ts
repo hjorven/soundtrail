@@ -1,7 +1,7 @@
 /** The data trail's counting. Expected numbers are written out by hand from how the entries are made. */
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { type DataTrail, DataTrailCollector, parsePlatform } from "../src/shared/io/data-trail";
+import { type DataTrail, DataTrailCollector, parsePlatform, type TrailLedger } from "../src/shared/io/data-trail";
 import { readableModel } from "../src/shared/io/device-names";
 import { buildJsonExport } from "../src/shared/io/export";
 import { importFile, importFiles } from "../src/shared/io/import";
@@ -323,4 +323,82 @@ test("data trail: one odd entry doesn't join two addresses, and none can make it
 	swap.addLedger(ledger([row(0, a)], "own", () => "2"));
 	swap.addLedger(ledger([row(1, a)], "x", () => "1"));
 	assert.equal(swap.finish(1)?.ips.distinct, 1);
+});
+
+/** What a broken or forged file can hold: each breaks one limit of the plays. */
+const impossible = (): Row[] => {
+	const good = (extra: object) => entry(at(2023, 6, 1, 12), "Odd", "A", 60_000, extra);
+	return [
+		good({ ts: "9999-01-01T00:00:00Z" }),
+		good({ ts: "2100-06-01T00:00:00Z" }),
+		good({ ts: "1999-06-01T00:00:00Z" }),
+		good({ ts: new Date(Date.now() + 3 * 86_400_000).toISOString() }),
+		good({ ms_played: 1e300 }),
+		good({ ms_played: -5 }),
+		good({ ms_played: 25 * 3_600_000 }),
+	];
+};
+const eighty = Array.from({ length: 80 }, (_, i) => entry(at(2023, 1, 1 + i, 12), `S${i % 9}`, "A", 60_000));
+const backupText = async () => JSON.stringify(await buildJsonExport());
+
+test("data trail: an impossible date or length costs only its own entry, and a backup keeps the rest", async () => {
+	const r = await importFile(file("Streaming_History_Audio_2023.json", [...eighty, ...impossible()]));
+	assert.equal(r.imported, 80);
+	const t = await saved();
+	assert.deepEqual([t.entries, t.ms], [80, 80 * 60_000]);
+	assert.deepEqual(
+		[ymd(t.first), ymd(t.last)],
+		[
+			[2023, 1, 1],
+			[2023, 3, 21],
+		],
+	);
+
+	const backup = await backupText();
+	await clearPlayEvents();
+	await clearDataTrail();
+	const back = await importFile(file("backup.json", backup));
+	assert.deepEqual([back.trail, back.trailUnread], [true, undefined]);
+	assert.deepEqual({ ...(await saved()), builtAt: 0 }, { ...t, builtAt: 0 });
+});
+
+test("data trail: a backup with a bad entry in it loses that one and says so", async () => {
+	await importFile(file("Streaming_History_Audio_2023.json", eighty));
+	const backup = JSON.parse(await backupText());
+	const restore = async (change: (trail: Record<string, unknown[]>) => unknown) => {
+		const copy = structuredClone(backup);
+		change(copy.trail);
+		await clearPlayEvents();
+		await clearDataTrail();
+		const r = await importFile(file("backup.json", copy));
+		return [r.trailUnread, (await loadDataTrail())?.entries];
+	};
+	const year9999 = Date.UTC(9999, 0, 1);
+	assert.deepEqual(await restore((x) => x.ts.splice(3, 1, year9999)), [1, 79]);
+	assert.deepEqual(await restore((x) => [x.ms.splice(0, 2, 1e300, -1), x.country.splice(2, 1, 99)]), [3, 77]);
+	assert.deepEqual(await restore((x) => x.ms.pop()), ["all", undefined]);
+	// An address that is none is "not recorded", not an empty network.
+	assert.deepEqual(await restore((x) => x.addresses.splice(0, 1, { id: "a", prefix: "evil" })), [undefined, 80]);
+	assert.equal((await saved()).ips.distinct, 0);
+});
+
+test("data trail: one saved with an impossible entry is put right by the next import", async () => {
+	await importFile(file("Streaming_History_Audio_2023.json", eighty));
+	const [ledger, totals] = [await v3Get<TrailLedger>("meta", "data-trail-entries"), await saved()];
+	assert.ok(ledger);
+	// As an earlier version kept it: the last entry in the year 9999, counted in the totals.
+	const far = Date.UTC(9999, 0, 1);
+	ledger.ts[79] = far;
+	await v3Put("meta", ledger, "data-trail-entries");
+	await v3Put("meta", { ...totals, last: far }, "data-trail");
+	await importFile(file("Streaming_History_Audio_2023.json", eighty.slice(0, 5)));
+	const t = await saved();
+	assert.deepEqual([t.entries, ymd(t.last)], [79, [2023, 3, 20]]);
+
+	// The same from before entries were kept.
+	const { rules: _, ...old } = { ...totals, last: far, entries: 200 };
+	await clearDataTrail();
+	await v3Put("meta", old, "data-trail");
+	await importFile(file("Streaming_History_Audio_2023.json", eighty));
+	assert.equal((await saved()).entries, 80);
 });

@@ -12,7 +12,7 @@ import { saveDataTrail } from "../storage/data-trail";
 import { keepStorage } from "../storage/persist";
 import { bulkAddPlayEvents, forEachPlayEventChunk } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
-import { DataTrailCollector } from "./data-trail";
+import { DataTrailCollector, type TrailLedger } from "./data-trail";
 import { ImportFormatError, ImportLimitError, type Parsed, parseImport } from "./formats";
 import { pacer } from "./pause";
 import { uriMaker } from "./synthetic-uris";
@@ -86,6 +86,8 @@ export interface ImportResult {
 	trail: boolean;
 	/** There was a data trail, but this browser couldn't save it. */
 	trailFailed: boolean;
+	/** Entries of a backup's data trail that couldn't be read, or "all" of them. */
+	trailUnread?: number | "all";
 	/** Start of the first and the last readable entry in the files, stored now or before. */
 	first: number | null;
 	last: number | null;
@@ -456,6 +458,10 @@ export async function importFiles(files: FileLike[], options: ImportOptions = {}
 			throw new ImportStoppedError(err.cause, total);
 		}
 		const kept = collector && readTrail(parsed.trail);
+		if (collector && parsed.trail) {
+			const unread = kept ? (parsed.trail as TrailLedger).ts.length - kept.ts.length : "all";
+			if (unread) total.trailUnread = unread;
+		}
 		if (kept) {
 			const pause = pacer();
 			for (let i = 0; i < kept.ts.length; i += 1000) {

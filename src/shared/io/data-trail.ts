@@ -17,8 +17,10 @@
  *   many entries carry them.
  * - Nothing is looked up anywhere. An address is never sent to a geo or
  *   provider service.
- * - Files come from anywhere, so every text is cleaned and capped.
+ * - Files come from anywhere, so every text is cleaned and capped, and an
+ *   entry with an impossible date or length is left out, as among the plays.
  */
+import { possiblePlay } from "./validate";
 
 /** Raising this hides every saved trail until the next import. New fields are optional instead. */
 export const DATA_TRAIL_VERSION = 1;
@@ -556,6 +558,9 @@ export class DataTrailCollector {
 	private end: number[] = [];
 	private shape: number[] = [];
 	private flags: number[] = [];
+	private readonly now = Date.now();
+	/** Kept entries left out because their date or length is impossible. */
+	dropped = 0;
 
 	/** `own` is the name of this browser's key for address codes, where the entries hold codes. */
 	constructor(private own?: string) {}
@@ -568,6 +573,11 @@ export class DataTrailCollector {
 	addLedger(l: TrailLedger, from = 0, to = l.ts.length): void {
 		const end = Math.min(to, l.ts.length);
 		for (let i = from; i < end; i++) {
+			// Kept before such entries were left out.
+			if (!possiblePlay(l.ts[i] - l.ms[i], l.ms[i], this.now)) {
+				this.dropped++;
+				continue;
+			}
 			const item = l.items[l.item[i]];
 			const id = this.itemId(item);
 			const address = l.addresses[l.address[i] - 1];
@@ -688,8 +698,9 @@ export class DataTrailCollector {
 
 	private one(r: Record<string, unknown>): void {
 		const ts = typeof r.ts === "string" ? Date.parse(r.ts) : Number.NaN;
-		if (!Number.isFinite(ts) || ts <= 0) return;
-		const played = typeof r.ms_played === "number" && r.ms_played > 0 ? r.ms_played : 0;
+		const played = typeof r.ms_played === "number" ? r.ms_played : 0;
+		// `ts` is when the play ended.
+		if (!possiblePlay(ts - played, played, this.now)) return;
 
 		// What was played.
 		const item: TrailItem = { kind: "other", title: "", by: "", uri: "" };

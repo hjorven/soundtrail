@@ -153,11 +153,12 @@ test("a trail in a crafted backup is checked: wrong places, lengths and texts ne
 	const good = JSON.parse(json(await buildJsonExport())).trail;
 	assert.equal(readTrail(good)?.ts.length, 4);
 	const bad = (change: object) => readTrail({ ...good, ...change });
-	assert.equal(bad({ item: [0, 1, 2, 99] }), null);
+	// A value out of range costs its own entry, a column that doesn't fit all of them.
+	assert.equal(bad({ item: [0, 1, 2, 99] })?.ts.length, 3);
 	assert.equal(bad({ item: [0, 1] }), null);
 	assert.equal(bad({ ts: ["1", 2, 3, 4] }), null);
 	assert.equal(bad({ ts: [Number.MAX_VALUE, 2, 3, 4] }), null);
-	assert.equal(bad({ flags: [0, 0, 0, -1] }), null);
+	assert.equal(bad({ flags: [0, 0, 0, -1] })?.ts.length, 3);
 	assert.equal(bad({ countries: "DE" }), null);
 	for (const v of [null, 5, "x", {}, [], { v: 2 }]) assert.equal(readTrail(v), null);
 	const odd = bad({
