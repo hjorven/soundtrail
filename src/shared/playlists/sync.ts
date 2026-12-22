@@ -11,7 +11,7 @@
  * looks after.
  */
 import { V2_KEYS } from "../constants/storage-keys";
-import { fromV2PeriodId, PERIOD_LABELS, periodWindow } from "../providers/periods";
+import { fromV2PeriodId, periodLabel, periodWindow } from "../providers/periods";
 import { PROVIDERS } from "../providers/registry";
 import { getSetting } from "../settings/registry";
 import { withLock } from "../storage/idb";
@@ -38,7 +38,7 @@ const PHRASE: Record<string, string> = {
 	"all-time": "of all time",
 };
 
-export const autoName = (c: Pick<PlaylistConfig, "period">) => `Top tracks · ${PERIOD_LABELS[c.period]}`;
+export const autoName = (c: Pick<PlaylistConfig, "period">) => `Top tracks · ${periodLabel(c.period)}`;
 const describe = (c: PlaylistConfig, n: number) =>
 	`Your top ${n} tracks ${PHRASE[c.period] ?? ""}. Updated by Listening Stats.`;
 

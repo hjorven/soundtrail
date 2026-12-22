@@ -18,10 +18,11 @@
 import { LOCALE, t } from "../../shared/i18n/i18n";
 import {
 	dateKey,
+	freeDays,
 	PERIOD_IDS,
-	PERIOD_LABELS,
 	type PeriodId,
 	type PeriodWindow,
+	periodLabel,
 	periodWindow,
 	type WeekStart,
 	yearWindow,
@@ -66,7 +67,8 @@ export function encodeTaste(t: Taste): string {
 	const body = {
 		v: 1,
 		n: t.name?.trim().slice(0, MAX_NAME) || undefined,
-		p: t.period,
+		// Browsers with an older version don't know free periods; the days beside it say which ones are meant.
+		p: freeDays(t.period) ? "last-month" : t.period,
 		f: t.from,
 		u: t.to,
 		s: t.sample ? 1 : undefined,
@@ -267,7 +269,7 @@ function sameDays(a: Span, b: Span): boolean {
  * dates themselves. `known` is false for an old link that names a period but no days.
  */
 export function spanLabel(s: Span, now: number, weekStart: WeekStart): { text: string; known: boolean } {
-	const label = PERIOD_LABELS[s.period];
+	const label = periodLabel(s.period);
 	if (!s.to) return { text: label, known: s.period === "all-time" };
 	if (sameDays(s, spanOf(periodWindow(s.period, now, weekStart)))) return { text: label, known: true };
 	return { text: spanDates(s), known: true };
@@ -275,7 +277,7 @@ export function spanLabel(s: Span, now: number, weekStart: WeekStart): { text: s
 
 /** "Nov 1 – 30, 2026", or "All time up to Dec 3, 2026"; the period's name when the days aren't known. */
 export function spanDates(s: Span): string {
-	const label = PERIOD_LABELS[s.period];
+	const label = periodLabel(s.period);
 	if (!s.to) return label;
 	const medium = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium" });
 	return s.from
@@ -301,7 +303,8 @@ export function windowOfDays(s: Span): PeriodWindow | undefined {
 export type SideId = string;
 
 export function sideWindow(id: SideId, now: number, weekStart: WeekStart): PeriodWindow | null {
-	if ((PERIOD_IDS as readonly string[]).includes(id)) return periodWindow(id as PeriodId, now, weekStart);
+	if ((PERIOD_IDS as readonly string[]).includes(id) || freeDays(id))
+		return periodWindow(id as PeriodId, now, weekStart);
 	const year = /^y(\d{4})$/.exec(id);
 	if (year) return yearWindow(Number(year[1]), now);
 	const month = /^m(\d{4})-(0[1-9]|1[0-2])$/.exec(id);
@@ -315,7 +318,7 @@ export function sideWindow(id: SideId, now: number, weekStart: WeekStart): Perio
 }
 
 export function sideLabel(id: SideId): string {
-	if ((PERIOD_IDS as readonly string[]).includes(id)) return PERIOD_LABELS[id as PeriodId];
+	if ((PERIOD_IDS as readonly string[]).includes(id) || freeDays(id)) return periodLabel(id as PeriodId);
 	if (id[0] === "y") return id.slice(1);
 	return localDate(`${id.slice(1)}-15`).toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
 }

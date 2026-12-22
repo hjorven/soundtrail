@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { LANG, t } from "../../../shared/i18n/i18n";
 import { setDemo } from "../../../shared/providers/demo/demo-provider";
-import { PERIOD_LABELS } from "../../../shared/providers/periods";
+import { periodLabel } from "../../../shared/providers/periods";
 import { setSetting } from "../../../shared/settings/registry";
 import { BRAND } from "../../brand";
 import { announce, focusHeading } from "../a11y";
@@ -21,6 +21,7 @@ import { ImportNotice } from "../sources/import-report";
 import { SourcesView } from "../sources/page";
 import { SettingsView } from "../sources/settings";
 import { StatusLine } from "../status-line";
+import { TimeRuler } from "../timeline";
 import { TrackView } from "../track";
 import { AlbumsView } from "../views/albums";
 import { ArtistsView } from "../views/artists";
@@ -32,6 +33,7 @@ import { TracksView } from "../views/tracks";
 import { YearView } from "../year";
 import { hasAnySource } from "./active-source";
 import { enterPage } from "./page-change";
+import { NO_PERIOD } from "./routes";
 import { returnTo, scrollPage } from "./scroll";
 import { TopBar } from "./topbar";
 
@@ -63,7 +65,7 @@ function DemoBanner() {
 /** Says in one sentence that a link asked for something that isn't there. Laid out like the sample data line. */
 function LinkNotice({ note }: { note: LinkNote }) {
 	const { provider, periodId } = useApp();
-	const shown = PERIOD_LABELS[periodId];
+	const shown = periodLabel(periodId);
 	const text =
 		note.why === "page"
 			? t("This link leads to a page that doesn't exist. You're on Home.")
@@ -72,7 +74,7 @@ function LinkNotice({ note }: { note: LinkNote }) {
 				: note.period
 					? t("{source} doesn't have “{period}”. You're seeing “{shown}”.", {
 							source: provider.name,
-							period: PERIOD_LABELS[note.period],
+							period: periodLabel(note.period),
 							shown,
 						})
 					: t("This link names a period that doesn't exist. You're seeing “{shown}”.", { shown });
@@ -275,6 +277,7 @@ export function Main({ route, count, dataEnd }: { route: Route; count: number | 
 			{showBar && <TopBar count={count} dataEnd={dataEnd} />}
 			{!welcome && route.note && <LinkNotice note={route.note} />}
 			{!welcome && <StatusLine page={route.page} />}
+			{!welcome && !NO_PERIOD.has(route.page) && <TimeRuler />}
 			{welcome ? (
 				<Connect onBusy={setHolding} />
 			) : (

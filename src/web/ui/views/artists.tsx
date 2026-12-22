@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { genreTitle } from "../../../app/format";
 import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
-import { PERIOD_LABELS } from "../../../shared/providers/periods";
+import { periodLabel } from "../../../shared/providers/periods";
 import type { TopArtist } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
 import { Loaded, Shelf } from "../components/basics";
@@ -229,7 +229,7 @@ function GenreArtists({ genre }: { genre: string }) {
 	return (
 		<Page
 			title={title}
-			kicker={`${t("Artists tagged")} · ${PERIOD_LABELS[periodId]}`}
+			kicker={`${t("Artists tagged")} · ${periodLabel(periodId)}`}
 			titleIsName
 			aside={!none && <RankSwitch />}
 		>
