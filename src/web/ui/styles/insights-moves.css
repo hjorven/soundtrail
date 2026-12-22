@@ -7,15 +7,167 @@
 	font-weight: 600;
 	line-height: 1.4;
 }
-.insights p {
-	margin: 0;
-	/* The line length cap sits on the sentences, not the box: the box carries
-	   the page gutter, which grows on wide screens. */
-	max-width: 70ch;
+/* Holds the room of the two lines while they are worked out. */
+.insights.is-waiting {
+	min-height: 72px;
 }
-.insights p + p {
+/* The line length cap sits on the sentences, not the box: the box carries
+   the page gutter, which grows on wide screens. */
+.insights p,
+.claim-text > span {
+	margin: 0;
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
+.insights-early,
+.claim + .claim .claim-text {
 	color: var(--sub);
 	font-weight: 500;
+}
+.claim-text {
+	display: inline-flex;
+	align-items: flex-start;
+	gap: 6px;
+	max-width: 100%;
+	min-height: 32px;
+	padding: 4px 0;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+.claim-text strong {
+	color: var(--text);
+}
+.claim-text .icon {
+	flex: none;
+	margin-top: 0.3em;
+	color: var(--sub);
+}
+.claim-text:hover .icon {
+	color: var(--text);
+}
+.claim-text[aria-expanded="true"] .icon {
+	transform: rotate(180deg);
+}
+.claim-proof {
+	max-width: 560px;
+	margin: 4px 0 8px;
+	padding: 16px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+	font-size: 0.875rem;
+	font-weight: 500;
+}
+.claim-proof .text-link {
+	margin: 8px 0 0 -4px;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+.insights .claim-note {
+	color: var(--sub);
+}
+.proof {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+}
+.proof > div {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 12px;
+}
+.proof.has-bars > div {
+	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 3.5em;
+}
+.proof dt {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.proof dd {
+	margin: 0;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+.proof .is-on dd {
+	font-weight: 800;
+}
+.proof-bar > span {
+	display: block;
+	height: 8px;
+	border-radius: 4px;
+	background: var(--bar);
+	transform-origin: left;
+}
+.proof .is-on .proof-bar > span {
+	background: var(--accent);
+}
+.proof + .claim-note {
+	margin-top: 12px;
+}
+
+/* The listening style on four axes: one dot each, Mint on the one that makes the type. */
+.axes {
+	display: grid;
+	gap: 12px;
+	margin: 16px 0 0;
+	padding: 0;
+	list-style: none;
+}
+.axis {
+	display: grid;
+	grid-template-columns: 6em minmax(0, 1fr) 6em;
+	align-items: center;
+	gap: 2px 12px;
+}
+.axis-to {
+	text-align: right;
+}
+.axis-line {
+	position: relative;
+	height: 2px;
+	margin: 0 7px;
+	background: var(--bar);
+}
+.axis-line > span {
+	position: absolute;
+	top: -6px;
+	width: 14px;
+	height: 14px;
+	margin-left: -7px;
+	border-radius: 50%;
+	background: var(--text);
+}
+.axis.is-on .axis-line > span {
+	background: var(--accent);
+}
+.axis-value {
+	grid-column: 1 / -1;
+	color: var(--sub);
+	font-size: 0.8125rem;
+}
+.axis.is-on .axis-value {
+	color: var(--text);
+}
+@media (prefers-reduced-motion: no-preference) {
+	/* A new period moves the dots to their new place. */
+	:root[data-motion="on"] .axis-line > span {
+		transition: left 0.6s var(--ease-glide) calc(var(--i) * 40ms);
+	}
+	:root[data-motion="on"] .proof-bar > span {
+		animation: fx-grow var(--time-mid) var(--ease-grow) calc(var(--i) * 40ms) both;
+	}
+}
+@media (pointer: coarse) {
+	.claim-text {
+		min-height: 44px;
+		padding: 8px 0;
+	}
 }
 
 /* ---------- rank movement ---------- */

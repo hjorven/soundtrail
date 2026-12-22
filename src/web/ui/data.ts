@@ -23,7 +23,7 @@ import { isPlayableUri, type MonthCount, type Provider, type QueryArgs, supports
 import { getSetting } from "../../shared/settings/registry";
 import { TONES, type Tone } from "../brand";
 
-type PeriodQuery = "topTracks" | "topArtists" | "topAlbums" | "topGenres" | "summary" | "hourly" | "weekday";
+type PeriodQuery = "topTracks" | "topArtists" | "topAlbums" | "topGenres" | "summary" | "hourly" | "weekday" | "habits";
 
 export interface Query<T> extends QueryResult<T> {
 	/** False when the current source can't answer this query at all. */
