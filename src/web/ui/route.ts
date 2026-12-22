@@ -507,7 +507,9 @@ export function setParams(change: Record<string, string | null>): void {
 	}
 	if (params.toString() === route.params.toString()) return;
 	show({ ...route, params });
-	writeAddress();
+	// While the code of the next page is on its way, the address is that page's already: writing this
+	// one's over it would lose the click.
+	if (!waiting || visitOf(history.state) === route.visit) writeAddress();
 }
 
 /** Opens a page from code; the same rules as for a link. */
