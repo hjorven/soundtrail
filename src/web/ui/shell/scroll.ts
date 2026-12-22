@@ -14,6 +14,12 @@ export function scrollPage(top: number, smooth = false): void {
 	window.scrollTo(to);
 }
 
+/** Where the page is on its way back to, while it is. */
+let returning: number | null = null;
+
+/** The position to remember: a page left (or reloaded for an update) before it got back keeps its aim. */
+export const placeTop = (): number => returning ?? pageTop();
+
 /** The content counts as settled after this many frames without a change. */
 const STILL_FRAMES = 20;
 const MAX_WAIT_MS = 6000;
@@ -29,7 +35,9 @@ export function returnTo(top: number, settled: () => void): () => void {
 	let still = 0;
 	let height = -1;
 	const inputs = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+	returning = top;
 	const stop = () => {
+		returning = null;
 		cancelAnimationFrame(frame);
 		for (const name of inputs) window.removeEventListener(name, stop, true);
 	};

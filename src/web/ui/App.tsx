@@ -19,6 +19,7 @@ import { dropBootLogo, keepBootLogo } from "./shell/boot-logo";
 import { Main } from "./shell/main";
 import { BottomNav, Sidebar } from "./shell/navigation";
 import { NO_PERIOD, PAGES } from "./shell/routes";
+import { UpdateNotice } from "./shell/update";
 import { usePlayCount } from "./sources/import";
 
 function Shell() {
@@ -92,6 +93,7 @@ function Shell() {
 			<Sidebar route={route} count={count} />
 			<Main route={route} count={count} />
 			<BottomNav route={route} />
+			<UpdateNotice />
 			<div id={ANNOUNCER_ID} className="sr-only" role="status" />
 		</div>
 	);

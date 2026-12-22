@@ -16,7 +16,7 @@ import { getSetting, setSetting } from "../../shared/settings/registry";
 import { haptic } from "./fx/motion";
 import { rememberPortrait } from "./shell/page-change";
 import { NO_PERIOD, PAGES, type Page } from "./shell/routes";
-import { pageTop, scrollPage } from "./shell/scroll";
+import { placeTop, scrollPage } from "./shell/scroll";
 
 export interface Address {
 	page: Page;
@@ -157,7 +157,7 @@ function writeAddress(): void {
 function rememberPlace(): void {
 	places.delete(route.visit);
 	// Left by Forward, the entry keeps the link that was opened from it before.
-	places.set(route.visit, { top: pageTop(), link: opened ?? route.place?.link });
+	places.set(route.visit, { top: placeTop(), link: opened ?? route.place?.link });
 	for (const old of places.keys()) {
 		if (places.size <= MAX_PLACES) break;
 		places.delete(old);

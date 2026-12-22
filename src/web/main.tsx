@@ -8,6 +8,7 @@ import "./ui/style.css";
 import { createRoot } from "react-dom/client";
 import { LANG } from "../shared/i18n/i18n";
 import { WebApp } from "./ui/App";
+import { watchForUpdates } from "./ui/shell/update";
 
 // Screen readers and hyphenation follow the language the texts are in.
 document.documentElement.lang = LANG;
@@ -15,10 +16,8 @@ document.documentElement.lang = LANG;
 const el = document.getElementById("app");
 if (el) createRoot(el).render(<WebApp />);
 
-// Installable app that opens offline (public/sw.js). Only in production builds,
+// Installable app that opens offline (public/sw.js) and updates itself. Only in production builds,
 // so a development build never serves stale files from the cache.
 if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-	window.addEventListener("load", () => {
-		navigator.serviceWorker.register("sw.js").catch(() => {});
-	});
+	watchForUpdates();
 }
