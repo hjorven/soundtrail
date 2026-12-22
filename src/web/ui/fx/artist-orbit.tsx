@@ -6,6 +6,7 @@ import type { TopArtist } from "../../../shared/providers/types";
 import type { Tone } from "../../brand";
 import { announce } from "../a11y";
 import { duration } from "../components/format";
+import { initial } from "../components/initial";
 import { itemKey } from "../data";
 import { isLite, useMotion } from "./motion";
 import { coast, orbitPlaces, type Place, shortWay, swing } from "./orbit-math";
@@ -248,7 +249,7 @@ function createOrbit(stage: HTMLElement, svg: SVGSVGElement, calm: () => boolean
 		set(n.disc, { r: size, fill: item.tone.bg });
 		set(n.ring, { r: size + 4 });
 		set(n.letter, { fill: item.tone.ink, "font-size": Math.round(size * 0.8) });
-		n.letter.textContent = item.name.trim().charAt(0).toUpperCase();
+		n.letter.textContent = initial(item.name);
 		if (n.photo) set(n.photo, { x: -size, y: -size, width: size * 2, height: size * 2 });
 		// At least 44 px to touch; the visible circle stays its true size.
 		n.target.setAttribute("r", String(Math.max(22, size + 4)));
