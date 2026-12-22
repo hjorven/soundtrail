@@ -10,16 +10,16 @@ import { useUpdateNote } from "../components/basics";
 import { MIN_PLAYS } from "../components/format";
 import { Icon } from "../components/icons";
 import { ShapeText } from "../components/shapes";
-import { itemKey, type Query, useStat } from "../data";
+import { itemKey, type Query, sourceInSentence, useStat } from "../data";
 import {
 	type Axis,
 	listenerPersona,
+	noStyle,
 	type Persona,
 	type Statement,
 	type StyleInput,
 	statement,
 	type TopChange,
-	tooLittle,
 } from "../insights";
 import { MIN_FOR_WINNER } from "../winner";
 import { MOVE_SOURCES, SHELF } from "./shared";
@@ -57,12 +57,12 @@ function topChange([top, second]: TopArtist[], before: TopArtist[] | undefined, 
 interface Said {
 	said: Statement | null;
 	style: Persona | null;
-	/** What there is too little of for a style. */
-	early: ReturnType<typeof tooLittle>;
+	/** Why there is no style, if that can be said. */
+	why?: string;
 }
 
 export function Insights() {
-	const { window: win, rank } = useApp();
+	const { window: win, rank, provider } = useApp();
 	const [h24] = useSetting("use24HourTime");
 	const summary = useStat<Summary>("summary");
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
@@ -86,7 +86,7 @@ export function Insights() {
 		? {
 				said: statement(habits.data, topChange(artists.data ?? [], before.data, rank), summary.data?.plays ?? 0, h24),
 				style: listenerPersona(input, h24),
-				early: tooLittle(input, win.id === "all-time"),
+				why: noStyle(input, win, sourceInSentence(provider)),
 			}
 		: undefined;
 	// The answers for a new period come in one by one. A sentence made of both periods would be
@@ -110,10 +110,10 @@ export function Insights() {
 	);
 }
 
-function Sentences({ said, style, early, dim }: Said & { dim: boolean }) {
+function Sentences({ said, style, why, dim }: Said & { dim: boolean }) {
 	// One at a time, so there is one Mint mark. It stays open over a change of period.
 	const [open, setOpen] = useState<"said" | "style" | null>(null);
-	if (!said && !style && !early) return null;
+	if (!said && !style && !why) return null;
 	const toggle = (which: "said" | "style") => setOpen(open === which ? null : which);
 	return (
 		<div className={dim ? "insights is-old" : "insights"}>
@@ -127,15 +127,7 @@ function Sentences({ said, style, early, dim }: Said & { dim: boolean }) {
 					{t("Your type:")} <strong>{style.name}</strong>. {style.proof}
 				</Claim>
 			) : (
-				early && (
-					<p className="insights-early">
-						{early === "days"
-							? t("This period is too short for your listening style. It takes at least 7 days and 20 plays.")
-							: early === "plays"
-								? t("This period has too few plays for your listening style. It takes at least 20.")
-								: t("There isn't enough data yet for your listening style. It takes at least 7 days and 20 plays.")}
-					</p>
-				)
+				why && <p className="insights-early">{why}</p>
 			)}
 		</div>
 	);

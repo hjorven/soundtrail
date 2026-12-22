@@ -51,15 +51,29 @@ const LOOSE = [
 ];
 // "{num(n)} {t("plays")}": the words around the number belong in the text, so German can order them.
 const GLUED = /\}\s*(?:\{" "\}\s*)?\$?\{\s*t\(\s*"(?:plays|days)"\s*\)/g;
+// t("plays") or t("times this year"): a text that begins with what is counted belongs under a number, wherever
+// that number stands, and needs the form for one as well.
+const COUNTED = /\bt\(\s*"((?:plays|times|days|weeks|months|years|hours|songs|skips)\b[^"]*)"\s*[,)]/g;
+// Written before this rule and still without a form for one. Nothing new goes here.
+const COUNTED_BEFORE = new Set([
+	"times this year.",
+	"times that year.",
+	"times the app quit during a play or a pause",
+	"plays, reported once you were back online",
+	"plays, logged anyway",
+]);
 
 const used = new Map();
 const dynamic = [];
 const glued = [];
+const counted = [];
 for (const file of files(ROOT)) {
 	const src = stripComments(readFileSync(file, "utf8"));
 	if (!/from "[./]*(?:shared\/)?i18n(?:\/i18n)?"|from "\.\/i18n"/.test(src) && !file.endsWith("i18n.ts")) continue;
 	const rel = file.slice(ROOT.length);
 	for (const m of src.matchAll(T_CALL)) used.set(unquote(m[1]), rel);
+	for (const m of src.matchAll(COUNTED))
+		if (!COUNTED_BEFORE.has(m[1])) counted.push(`${rel}:${src.slice(0, m.index).split("\n").length}: ${JSON.stringify(m[1])}`);
 	for (const m of src.matchAll(GLUED)) glued.push(`${rel}:${src.slice(0, m.index).split("\n").length}`);
 	if (!file.endsWith("i18n.ts"))
 		for (const m of src.matchAll(T_OTHER)) {
@@ -103,5 +117,6 @@ for (const k of badPlaceholders) console.error(`German text has other {placehold
 for (const at of dynamic) console.error(`t() needs a plain text, not an expression (${at})`);
 for (const w of wording) console.error(`German text: ${w}`);
 for (const at of glued) console.error(`a number beside t("plays") or t("days"), use tn() with {n} (${at})`);
-console.log(`${used.size} texts, ${missing.length} missing, ${unused.length} unused, ${dynamic.length} not plain, ${badPlaceholders.length} placeholder mismatches, ${wording.length + glued.length} wording, ${keys.size} German entries`);
-if (missing.length || unused.length || dynamic.length || badPlaceholders.length || wording.length || glued.length) process.exit(1);
+for (const at of counted) console.error(`"1 plays": a counted word needs a form for one, use tn() (${at})`);
+console.log(`${used.size} texts, ${missing.length} missing, ${unused.length} unused, ${dynamic.length} not plain, ${badPlaceholders.length} placeholder mismatches, ${wording.length + glued.length + counted.length} wording, ${keys.size} German entries`);
+if (missing.length || unused.length || dynamic.length || badPlaceholders.length || wording.length || glued.length || counted.length) process.exit(1);

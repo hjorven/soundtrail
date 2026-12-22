@@ -23,6 +23,7 @@ test("share card in words: a receipt with and without counts", () => {
 	const card: Card = {
 		...base,
 		receipt: {
+			column: "Plays",
 			items: [{ name: "Says", sub: "Nils Frahm", value: "3" }, { name: "Halo" }],
 			totals: [["Total", "9"]],
 			stamp: "1/1/2025",
@@ -94,11 +95,11 @@ test("share card at a glance: only what the source knows", () => {
 	counts[21] = 5;
 	const hours = { counts, durationMs: counts };
 	const s: Summary = { plays: 1234, windowDays: 7 };
-	const g = glanceOf(s, artists, tracks as TopTrack[], hours, true);
+	const g = glanceOf(s, artists, tracks as TopTrack[], hours, true, "streams");
 	assert.equal(g?.tracks.length, 3);
 	assert.equal(g?.big, LANG === "de" ? "1.234" : "1,234");
 	assert.equal(g?.bigLabel, LANG === "de" ? "Plays, am meisten um 21:00" : "plays, mostly around 21:00");
 	assert.equal(g?.artist.value, LANG === "de" ? "1\u00a0Play" : "1 play");
-	assert.equal(glanceOf({ ...s, plays: 0 }, artists, tracks as TopTrack[], hours, true), null);
-	assert.equal(glanceOf(s, [], tracks as TopTrack[], hours, true), null);
+	assert.equal(glanceOf({ ...s, plays: 0 }, artists, tracks as TopTrack[], hours, true, "streams"), null);
+	assert.equal(glanceOf(s, [], tracks as TopTrack[], hours, true, "streams"), null);
 });

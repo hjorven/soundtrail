@@ -639,6 +639,12 @@ export const DE: Record<string, string> = {
 	"Nothing imported yet.": "Noch nichts importiert.",
 	"Nothing played yet.": "Noch nichts gehört.",
 	"Nothing to share here yet.": "Hier gibt es noch nichts zu teilen.",
+	"Your listening style needs the hours of all your plays. From {source}, only the newest {n} of this period are loaded.":
+		"Dein Hörstil braucht die Uhrzeiten aller Plays. Von {source} werden nur die neuesten {n} aus diesem Zeitraum geladen.",
+	"Your listening style needs the exact hours of your plays. For this many, {source} only gives rough ones. Pick a shorter period above.":
+		"Dein Hörstil braucht die genauen Uhrzeiten deiner Plays. Bei so vielen liefert {source} nur ungefähre. Wähl oben einen kürzeren Zeitraum.",
+	"Pick a shorter period above, {n} days at most.": "Wähl oben einen kürzeren Zeitraum, höchstens {n}\u00a0Tage.",
+	"They cover less than the 7 days it takes.": "Sie decken weniger als die nötigen 7\u00a0Tage ab.",
 	"Nothing to share for this period yet. Pick a longer period above.":
 		"Für diesen Zeitraum gibt es noch nichts zu teilen. Wähl oben einen längeren Zeitraum.",
 	"Number one, all year": "Platz eins des Jahres",

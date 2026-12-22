@@ -5,6 +5,8 @@ import { clamp, fit, NIGHT, PAPER } from "./canvas";
 export interface Receipt {
 	/** Without `value` where the source has no counts. */
 	items: { name: string; sub?: string; value?: string }[];
+	/** What the values count: plays, or time. */
+	column: string;
 	totals: [string, string][];
 	stamp: string;
 }
@@ -115,7 +117,7 @@ export function drawReceipt(
 		if (level.extras) {
 			y += lh * 0.9;
 			text(upper(t("Item")), left, "left", 700, small);
-			if (counted) text(upper(t("Plays")), right, "right", 700, small);
+			if (counted) text(upper(r.column), right, "right", 700, small);
 		}
 		// Items: number, name, value on the right; the artist below in small type.
 		r.items.forEach((it, i) => {
