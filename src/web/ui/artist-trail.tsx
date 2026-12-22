@@ -8,7 +8,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from
 import { useApp } from "../../app/state";
 import { LOCALE, t } from "../../shared/i18n/i18n";
 import type { ArtistDetail } from "../../shared/providers/types";
-import { heightAt, pieceOf, placeOf, stepStart, stretchOf, type Trail, trailOf } from "./artist-core";
+import { heightAt, inOrder, type Moment, pieceOf, stepStart, stretchOf, type Trail, trailOf } from "./artist-core";
 import { ChartFigure } from "./components/charts";
 import { ago, num, plays, upTo } from "./components/format";
 import { useReadout } from "./components/readout";
@@ -31,26 +31,22 @@ export function dayName(at: number): string {
 	return new Date(at).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
 }
 
-interface Station {
-	at: number;
-	/** Where on the trail, when that isn't simply its moment. */
-	place?: number;
+interface Station extends Moment {
 	label: string;
 	value: string;
 	sub?: string;
 }
 
-function stationsOf(d: ArtistDetail, trail: Trail, peak: number): Station[] {
+function stationsOf(d: ArtistDetail, trail: Trail, peak: number): (Station & { place: number })[] {
 	const { firstPlayAt: first, lastPlayAt: last } = d;
 	if (first === undefined || last === undefined) return [];
-	const out: Station[] = [
-		{
-			at: first,
-			label: d.plays === 1 ? t("Only play so far") : d.startsWithData ? t("In your data since") : t("First heard"),
-			value: dayName(first),
-			sub: d.firstTrack,
-		},
-	];
+	const start: Station = {
+		at: first,
+		label: d.plays === 1 ? t("Only play so far") : d.startsWithData ? t("In your data since") : t("First heard"),
+		value: dayName(first),
+		sub: d.firstTrack,
+	};
+	const out: Station[] = [];
 	if (peak >= 0)
 		out.push({
 			at: stepStart(trail, peak).getTime(),
@@ -61,13 +57,8 @@ function stationsOf(d: ArtistDetail, trail: Trail, peak: number): Station[] {
 		});
 	for (const m of d.milestones ?? [])
 		out.push({ at: m.at, label: t("Play number {n}", { n: num(m.n) }), value: dayName(m.at), sub: m.track });
-	if (d.plays > 1) out.push({ at: last, label: t("Last played"), value: ago(last), sub: d.lastTrack });
-	// By their place, so the list reads like the line: from left to right.
-	const placeIn = (s: Station) => s.place ?? placeOf(trail, s.at);
-	return out
-		.map((s, i) => ({ s, i }))
-		.sort((a, b) => placeIn(a.s) - placeIn(b.s) || a.i - b.i)
-		.map((x) => x.s);
+	const end: Station = { at: last, label: t("Last played"), value: ago(last), sub: d.lastTrack };
+	return inOrder(trail, start, out, d.plays > 1 ? end : undefined);
 }
 
 type Stretch = [number, number] | null;
@@ -105,11 +96,14 @@ const TOP = 36;
 const BASE = 176;
 const PAD = 14;
 
+/** How much larger than usual the browser's text is set. */
+export const textScale = (): number => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
+
 /** Axis text: years on a long trail, months on a short one, as many as fit. */
-function ticksOf(trail: Trail, x: (i: number) => number): { i: number; text: string }[] {
+function ticksOf(trail: Trail, x: (i: number) => number, scale: number): { i: number; text: string }[] {
 	const n = trail.counts.length;
 	const byYear = n * trail.size > 14;
-	const room = byYear ? 48 : 76;
+	const room = (byYear ? 48 : 76) * scale;
 	const out: { i: number; text: string }[] = [];
 	const add = (i: number, text: string) => {
 		const last = out[out.length - 1];
@@ -136,13 +130,14 @@ function Line({
 }: {
 	trail: Trail;
 	stretch: Stretch;
-	stations: Station[];
+	stations: (Station & { place: number })[];
 	peak: number;
 }) {
 	const { counts, running } = trail;
 	const end = counts.length - 1;
 	const max = Math.max(1, ...counts);
 	const [W, setW] = useState(640);
+	const scale = textScale();
 	const x = (place: number) => PAD + (place * (W - 2 * PAD)) / end;
 	const y = (v: number) => BASE - (v / max) * (BASE - TOP);
 	const { ref, index, bind, value } = useReadout({
@@ -187,19 +182,16 @@ function Line({
 				{later && <path d={later} className="ot-dots" />}
 				{solid && <path d={solid} className="ot-solid" />}
 				{open && <path d={open} className="ot-dots is-on" />}
-				{stations.map((s) => {
-					const place = s.place ?? placeOf(trail, s.at);
-					return (
-						<circle
-							key={s.label}
-							cx={x(place)}
-							cy={y(heightAt(counts, place))}
-							r={5}
-							className="ot-mark"
-							style={{ "--at": x(place) / W } as CSSProperties}
-						/>
-					);
-				})}
+				{stations.map(({ label, place }) => (
+					<circle
+						key={label}
+						cx={x(place)}
+						cy={y(heightAt(counts, place))}
+						r={5}
+						className="ot-mark"
+						style={{ "--at": x(place) / W } as CSSProperties}
+					/>
+				))}
 				{stretch && (
 					<g className="ot-ring" transform={`translate(${x(to)} ${y(heightAt(counts, to))})`}>
 						<g>
@@ -224,10 +216,10 @@ function Line({
 				)}
 			</svg>
 			<div className="ot-ticks" aria-hidden="true">
-				{ticksOf(trail, x).map(({ i, text }) => (
+				{ticksOf(trail, x, scale).map(({ i, text }) => (
 					<span
 						key={i}
-						className={x(i) < 40 ? "is-first" : x(i) > W - 40 ? "is-last" : undefined}
+						className={x(i) < 40 * scale ? "is-first" : x(i) > W - 40 * scale ? "is-last" : undefined}
 						style={{ left: x(i) }}
 					>
 						{text}

@@ -98,6 +98,9 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		}
 	}
 
+	/** For the detail pages: they leave private sessions out themselves and still see where the data ends. */
+	const readAll: HistoryStore["forEachPlayEventChunk"] = (start, end, onChunk) =>
+		store.forEachPlayEventChunk(start, end, onChunk);
 	const readCounted: HistoryStore["forEachPlayEventChunk"] = (start, end, onChunk) =>
 		store.forEachPlayEventChunk(start, end, (rows) => onChunk(counted(rows)));
 
@@ -346,7 +349,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			const key = `${name.trim().toLowerCase()}|${dateKey(Date.now())}`;
 			let p = artistCache.get(key);
 			if (!p) {
-				p = readArtist(readCounted, name).then((h) => ({
+				p = readArtist(readAll, name).then((h) => ({
 					detail: artistDetailOf(h),
 					uris: [...new Set(h.plays.map((e) => e.artistUri))],
 				}));
@@ -365,8 +368,8 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			};
 		},
 
-		trackDetail: (a) => detailOf(["track", a.name, a.artist], () => readTrack(readCounted, a)),
-		albumDetail: (a) => detailOf(["album", a.name, a.artist], () => readAlbum(readCounted, a)),
+		trackDetail: (a) => detailOf(["track", a.name, a.artist], () => readTrack(readAll, a)),
+		albumDetail: (a) => detailOf(["album", a.name, a.artist], () => readAlbum(readAll, a)),
 
 		async habits(a) {
 			const [idx, records] = await Promise.all([allTimeIndex(), store.allArtistRecords()]);
