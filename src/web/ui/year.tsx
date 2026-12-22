@@ -21,15 +21,7 @@ import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import { ANY_WINDOW_SOURCES, type PeriodWindow, periodWindow, yearWindow } from "../../shared/providers/periods";
-import type {
-	Buckets,
-	DayCount,
-	MonthCount,
-	Summary,
-	TopArtist,
-	TopGenre,
-	TopTrack,
-} from "../../shared/providers/types";
+import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { Choice, SrOnly } from "./components/basics";
 import { Art } from "./components/cards";
@@ -254,7 +246,7 @@ export function YearView() {
 	});
 	const daily = ownHistory ? history : yearDaily;
 	// Exact months, from sources that can only hand over a part of the days.
-	const monthly = useMonthly<MonthCount[]>(win, { off });
+	const monthly = useMonthly(win, { off });
 
 	const coarse = useMemo(() => matchMedia("(pointer: coarse)").matches, []);
 	const [stageH, setStageH] = useState<number>();
@@ -564,7 +556,7 @@ export function YearView() {
 										100,
 								),
 							})}
-							{hourly.data?.partial && ` ${t("Based on your most recent scrobbles only.")}`}
+							{hourly.data?.partial && ` ${t("Based on your most recent plays only.")}`}
 						</p>
 					</div>
 				),
