@@ -56,6 +56,7 @@ import {
 } from "./data";
 import { haptic, Roll, useMotion } from "./fx/motion";
 import { navigate, setParams, useRoute } from "./route";
+import { tabBarHeight } from "./shell/scroll";
 import { soleWinner } from "./winner";
 import { daysIn, daysSince, justBegun, openingYear, yearDays, yearMonths, yearsWithPlays } from "./year-core";
 import { biggestMonth, MONTHS_LONG, YearTrail } from "./year-trail";
@@ -73,9 +74,7 @@ function viewportOf(main: HTMLElement | null) {
 		const r = main.getBoundingClientRect();
 		return { top: r.top, bottom: r.top + main.clientHeight, scroll: main.scrollTop, el: main as HTMLElement | Window };
 	}
-	const tabs = document.querySelector<HTMLElement>(".bottom-nav");
-	const tabTop = tabs && getComputedStyle(tabs).display !== "none" ? tabs.getBoundingClientRect().top : innerHeight;
-	return { top: 0, bottom: Math.min(innerHeight, tabTop), scroll: window.scrollY, el: window as HTMLElement | Window };
+	return { top: 0, bottom: innerHeight - tabBarHeight(), scroll: window.scrollY, el: window as HTMLElement | Window };
 }
 
 /** Answered for this very request: data kept on screen from another year doesn't count. */
