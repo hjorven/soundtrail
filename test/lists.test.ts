@@ -7,7 +7,9 @@ import { periodWindow } from "../src/shared/providers/periods";
 import { clearPlayEvents } from "../src/shared/storage/play-events";
 import { halfLine } from "../src/web/ui/components/half-line";
 import { initial } from "../src/web/ui/components/initial";
+import { softName, softTitle } from "../src/web/ui/components/soft-name";
 import { itemKey } from "../src/web/ui/data";
+import { moveOf } from "../src/web/ui/views/shared";
 import { entry, file } from "./helpers";
 
 const DAY = 86_400_000;
@@ -82,4 +84,36 @@ test("sample covers next to each other never share a colour", () => {
 	const out = distinctDemoArt(covers).map(colour);
 	for (let i = 1; i < out.length; i++) assert.ok(out[i] !== out[i - 1] && out[i] !== out[i - 2], `${i}`);
 	assert.deepEqual(distinctDemoArt(["https://x/a.jpg", undefined]), ["https://x/a.jpg", undefined]);
+});
+
+test("a list to compare with goes past the first 200, so new songs and long climbs are known", async () => {
+	await clearPlayEvents();
+	const now = Date.now();
+	// Before: song 0 has 1 play, song 1 has 2, ... song 299 has 300, so song n stood at 300 - n.
+	const before = Array.from({ length: 300 }, (_, n) =>
+		Array.from({ length: n + 1 }, (_, i) =>
+			entry(now - 40 * DAY - (n * 300 + i) * 31_000, `Lied ${n}`, "Edda", 30_000),
+		),
+	).flat();
+	await importFile(file("a.json", before));
+	const { topTracks } = localProvider;
+	assert.ok(topTracks);
+	const window = { ...periodWindow("all-time", now), start: now - 200 * DAY, end: now - 30 * DAY };
+	const list = await topTracks({ window, rank: "streams", limit: Number.POSITIVE_INFINITY });
+	assert.equal(list.length, 300);
+	const prev = new Map(list.map((x) => [itemKey(x), x.rank]));
+	const key = (name: string) => itemKey({ key: `song:${name.toLowerCase()}|edda`, name });
+	assert.equal(moveOf(prev, key("Lied 5"), 2), 293);
+	assert.equal(moveOf(prev, key("Brandneu"), 1), "new");
+	// Only a list that was cut off can't tell.
+	assert.equal(moveOf(Object.assign(new Map(prev), { full: true }), key("Brandneu"), 1), undefined);
+});
+
+test("album titles get places to break only in words wider than a card", () => {
+	for (const title of ["Remastered Version", "Live at the Royal Albert Hall", "Greatest Hits", "Masterpieces"])
+		assert.ok(!softTitle(title).includes("\u00ad"), title);
+	const long = softTitle("Donaudampfschifffahrtsgesellschaft");
+	assert.ok(long.includes("\u00ad"));
+	assert.equal(long.replaceAll("\u00ad", ""), "Donaudampfschifffahrtsgesellschaft");
+	assert.ok(softName("AnnenMayKantereit").startsWith("Annen\u00adMay"));
 });

@@ -1,9 +1,10 @@
 /* ---------- cards ---------- */
 
-/* Cards pad for their hover fill; the negative margin keeps their content on the gutter line. */
+/* In large print there are fewer cards in a row, so a word of a title still fits.
+   Cards pad for their hover fill; the negative margin keeps their content on the gutter line. */
 .grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(max(164px, 7.5rem), 1fr));
 	gap: 4px;
 	margin-inline: -12px;
 }
