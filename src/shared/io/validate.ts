@@ -21,6 +21,10 @@ const text = (v: unknown): string | null => (typeof v === "string" ? v.replace(C
 const int = (v: unknown, min: number, max: number): number | null =>
 	typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? Math.round(v) : null;
 
+/** Whether a play can have begun then and lasted that long: the limits of `cleanEvent`, for the data trail. */
+export const possiblePlay = (startedAt: number, playedMs: number, now = Date.now()): boolean =>
+	int(startedAt, EARLIEST, now + 86_400_000) !== null && int(playedMs, 0, MAX_DURATION) !== null;
+
 export const uriOk = (v: unknown): v is string =>
 	typeof v === "string" && (v === "" || URI.test(v) || LOCAL_URI.test(v));
 

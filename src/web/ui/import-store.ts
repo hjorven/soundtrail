@@ -151,8 +151,23 @@ function outcomeOf(r: ImportResult, files: File[]): ImportOutcome {
 	if (failed) parts.push(tn(failed, "{n} file couldn't be read", "{n} files couldn't be read", num(failed)));
 	if (entries) parts.push(tn(entries, "{n} entry couldn't be read", "{n} entries couldn't be read", num(entries)));
 	if (r.trailFailed) parts.push(t("The data trail couldn't be saved"));
+	if (r.trailUnread === "all") parts.push(t("The data trail in the backup couldn't be read"));
+	else if (r.trailUnread)
+		parts.push(
+			tn(
+				r.trailUnread,
+				"{n} entry of the data trail couldn't be read",
+				"{n} entries of the data trail couldn't be read",
+				num(r.trailUnread),
+			),
+		);
 	const rest = parts.length > 1 ? `${parts.slice(1).join(". ")}.` : "";
-	return { ...base, tone: failed || entries || r.trailFailed ? "part" : "ok", text: `${parts.join(". ")}.`, rest };
+	return {
+		...base,
+		tone: failed || entries || r.trailFailed || r.trailUnread ? "part" : "ok",
+		text: `${parts.join(". ")}.`,
+		rest,
+	};
 }
 
 /** Makes the import the source, unless another one was picked while it ran or an account is in use. */

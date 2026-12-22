@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
 	ASPECT,
 	between,
+	dotOrder,
 	frameFor,
 	inFrame,
 	needsDot,
@@ -122,4 +123,27 @@ test("the way between stops: evenly spaced, in order, not on the stops", () => {
 			[24, 32, 1],
 		],
 	);
+});
+
+test("a dot at the end of the map is whole, also where the frame is the whole world", () => {
+	// The largest dot is a journey's stop, 5.5 px and its rim, on a map of 250 px.
+	const dot = 6.25 / 250;
+	for (const codes of [["FJ"], ["FJ", "AU", "NZ"], ["DE", "FJ"], ["DE", "FJ", "US", "WS", "NZ"], ["TO", "FJ"]]) {
+		const f = frameFor(codes);
+		assert.ok(Math.abs(f.w / f.h - ASPECT) < 1e-9);
+		for (const code of codes) {
+			const p = pointOf(code);
+			assert.ok(p.x - f.x >= dot * f.w - 1e-9 && f.x + f.w - p.x >= dot * f.w - 1e-9, `${code} in ${codes}`);
+			assert.ok(p.y - f.y >= dot * f.w && f.y + f.h - p.y >= dot * f.w, `${code} in ${codes}, up and down`);
+		}
+	}
+	// Away from the end nothing changes.
+	assert.equal(frameFor(["DE", "US", "AU"]).w, 360);
+	assert.equal(frameFor(["DE", "US", "AU"]).x, 0);
+});
+
+test("the country with most plays lies on top of its neighbours' dots", () => {
+	// By size the smaller one is on top: Malta over Luxembourg over Germany.
+	assert.deepEqual(dotOrder(["MT", "DE", "LU"], undefined), ["DE", "LU", "MT"]);
+	assert.deepEqual(dotOrder(["DE", "MT", "LU"], "DE"), ["LU", "MT", "DE"]);
 });

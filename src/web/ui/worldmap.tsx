@@ -8,7 +8,7 @@
  *   in the panel colour, as bars are separated by their gap.
  * - The colours of every other chart: land you never played from is a
  *   quiet Raised, countries you did are the bar grey, the one with most
- *   plays is Mint ("this one"). Hover lifts a country to Mist, as on a bar.
+ *   plays is Mint ("this one"), none when two share the lead. Hover lifts a country to Mist, as on a bar.
  * - The page says which part of the world to show (map-camera.ts); the map
  *   goes there in 0.65 s, or at once with motion off or on a weak device.
  * - A country smaller than a dot in the current frame gets a dot when you
@@ -23,7 +23,7 @@
 import { type CSSProperties, memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mouseMoved } from "./components/readout";
 import { useLite, useMotion } from "./fx/motion";
-import { ASPECT, between, bySize, type Frame, inFrame, needsDot, onMap, pointOf, waypoints } from "./map-camera";
+import { ASPECT, between, dotOrder, type Frame, inFrame, needsDot, onMap, pointOf, waypoints } from "./map-camera";
 import { COUNTRIES } from "./world-map-data";
 
 export interface MapCountry {
@@ -78,26 +78,37 @@ function useCamera(target: Frame): [Frame, boolean] {
 	return [view, !same(view, target)];
 }
 
-const look = (code: string, rank: Map<string, number>, lifted: string | null) => {
+const look = (code: string, rank: Map<string, number>, top: string | null, lifted: string | null) => {
 	const i = rank.get(code);
 	return {
-		className: `wm-c${i !== undefined ? " is-played" : ""}${i === 0 ? " is-top" : ""}${code === lifted ? " is-on" : ""}`,
+		className: `wm-c${i !== undefined ? " is-played" : ""}${code === top ? " is-top" : ""}${code === lifted ? " is-on" : ""}`,
 		style: { "--i": Math.min(i ?? 0, 12) } as CSSProperties,
 	};
 };
 
 /** Apart from the rest, so the moving map only moves them. */
-const Shapes = memo(function Shapes({ rank, lifted }: { rank: Map<string, number>; lifted: string | null }) {
+const Shapes = memo(function Shapes({
+	rank,
+	top,
+	lifted,
+}: {
+	rank: Map<string, number>;
+	top: string | null;
+	lifted: string | null;
+}) {
 	// Played countries drawn last, so their borders are whole.
 	const order = [...ALL.filter((c) => !rank.has(c)), ...[...rank.keys()].reverse()];
 	return order.map(
 		(code) =>
-			COUNTRIES[code][0] && <path key={code} data-code={code} {...look(code, rank, lifted)} d={COUNTRIES[code][0]} />,
+			COUNTRIES[code][0] && (
+				<path key={code} data-code={code} {...look(code, rank, top, lifted)} d={COUNTRIES[code][0]} />
+			),
 	);
 });
 
 export function WorldMap({
 	countries,
+	top,
 	name,
 	none,
 	frame,
@@ -109,6 +120,8 @@ export function WorldMap({
 }: {
 	/** Most plays first. */
 	countries: MapCountry[];
+	/** The one in Mint, null when none leads alone. */
+	top: string | null;
 	/** A country's name, for land you didn't play from. */
 	name: (code: string) => string;
 	/** The line under such a name. */
@@ -144,10 +157,13 @@ export function WorldMap({
 	const px = width || USUAL_WIDTH;
 	const dotPx = Math.max(4.5, Math.min(6, px / 110));
 	// Decided for the frame it goes to, so dots don't come and go on the way.
-	const dots = useMemo(
-		() => [...rank.keys()].filter((code) => needsDot(code, frame, px, dotPx * 2)).sort(bySize),
-		[rank, frame, px, dotPx],
-	);
+	const dots = useMemo(() => {
+		const codes = [...rank.keys()];
+		return dotOrder(
+			codes.filter((code) => needsDot(code, frame, px, dotPx * 2)),
+			codes[0],
+		);
+	}, [rank, frame, px, dotPx]);
 	const way = useMemo(() => {
 		if (!trip) return null;
 		const stops = trip.codes.map(pointOf);
@@ -186,7 +202,7 @@ export function WorldMap({
 	};
 
 	const left = card ? (card.x - view.x) / view.w : 0;
-	const top = card ? (card.y - view.y) / view.h : 0;
+	const down = card ? (card.y - view.y) / view.h : 0;
 	const side = left < 0.2 ? " is-left" : left > 0.8 ? " is-right" : "";
 	return (
 		<div
@@ -222,13 +238,13 @@ export function WorldMap({
 			>
 				{/* Thin borders whatever the frame: under a pixel at the map's usual width. */}
 				<g transform="scale(0.1)" strokeWidth={view.w / 80}>
-					<Shapes rank={rank} lifted={lifted} />
+					<Shapes rank={rank} top={top} lifted={lifted} />
 				</g>
 				{dots.map((code) => (
 					<circle
 						key={code}
 						data-code={code}
-						{...look(code, rank, lifted)}
+						{...look(code, rank, top, lifted)}
 						cx={pointOf(code).x}
 						cy={pointOf(code).y}
 						r={dotPx * unit}
@@ -255,8 +271,8 @@ export function WorldMap({
 			</svg>
 			{card && lifted && (
 				<div
-					className={`wm-tip${side}${top < 0.3 ? " is-below" : ""}`}
-					style={{ left: `${left * 100}%`, top: `${top * 100}%` }}
+					className={`wm-tip${side}${down < 0.3 ? " is-below" : ""}`}
+					style={{ left: `${left * 100}%`, top: `${down * 100}%` }}
 				>
 					<strong>{info?.label ?? name(lifted)}</strong>
 					<span>{info?.detail ?? none}</span>

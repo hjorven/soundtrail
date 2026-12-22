@@ -335,6 +335,9 @@ export const DE: Record<string, string> = {
 	"{n} entry couldn't be read": "{n} Eintrag war nicht lesbar",
 	"{n} entries couldn't be read": "{n} Einträge waren nicht lesbar",
 	"The data trail couldn't be saved": "Die Datenspur ließ sich nicht speichern",
+	"The data trail in the backup couldn't be read": "Die Datenspur im Backup war nicht lesbar",
+	"{n} entry of the data trail couldn't be read": "{n} Eintrag der Datenspur war nicht lesbar",
+	"{n} entries of the data trail couldn't be read": "{n} Einträge der Datenspur waren nicht lesbar",
 	"Another Soundtrail tab is importing right now. Wait until it's done, then pick the file again.":
 		"In einem anderen Tab mit Soundtrail läuft gerade ein Import. Warte, bis er fertig ist, und wähl die Datei dann nochmal aus.",
 	"Saving plays": "Plays werden gespeichert",
@@ -585,6 +588,7 @@ export const DE: Record<string, string> = {
 	"All countries": "Alle Länder",
 	"Main view": "Hauptansicht",
 	"{country} is not on the map.": "{country} ist nicht auf der Karte.",
+	"{countries} are not on the map.": "{countries} sind nicht auf der Karte.",
 	"{n} more country lies outside.": "{n} weiteres Land liegt außerhalb.",
 	"{n} more countries lie outside.": "{n} weitere Länder liegen außerhalb.",
 	"No plays in this period yet. Pick a wider period above to compare.":
@@ -794,8 +798,6 @@ export const DE: Record<string, string> = {
 	"Half your plays come from just {n} artists.": "Die Hälfte deiner Plays kommt von nur {n} Künstlern.",
 	"These {n} songs: {share} of your plays": "Diese {n} Songs: {share} deiner Plays",
 	"Rarely the same song twice.": "Selten zweimal derselbe Song.",
-	"Reading your file. Big exports can take a minute.":
-		"Deine Datei wird gelesen. Große Exporte können eine Minute dauern.",
 	"Reads your public stats.fm profile. Plus accounts also get play counts per track and ranking by time.":
 		"Liest dein öffentliches stats.fm-Profil. Mit Plus gibt es auch Plays pro Song und Sortierung nach Zeit.",
 	"stats.fm gets your username. While it is connected, it also gets artist names from your other sources, to look up genres and photos.":
@@ -1279,7 +1281,9 @@ export const DE: Record<string, string> = {
 	plays: "Plays",
 	"plays added": "Plays hinzugefügt",
 	"Plays per year": "Plays pro Jahr",
+	"play, logged anyway": "Play, trotzdem festgehalten",
 	"plays, logged anyway": "Plays, trotzdem festgehalten",
+	"play, reported once you were back online": "Play, nachgemeldet, sobald du wieder online warst",
 	"plays, reported once you were back online": "Plays, nachgemeldet, sobald du wieder online warst",
 	"report it on GitHub": "melde es auf GitHub",
 	slide: "Folie",
@@ -1319,6 +1323,7 @@ export const DE: Record<string, string> = {
 	"this point last week": "zum selben Zeitpunkt letzte Woche",
 	"this point last year": "zum selben Zeitpunkt letztes Jahr",
 	"this time yesterday": "gestern um diese Zeit",
+	"time the app quit during a play or a pause": "Mal endete die App mitten im Play oder in der Pause",
 	"times the app quit during a play or a pause": "Mal endete die App mitten im Play oder in der Pause",
 	"time this year.": "Mal in diesem Jahr.",
 	"times this year.": "Mal in diesem Jahr.",

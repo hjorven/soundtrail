@@ -416,12 +416,19 @@
 .data-trail .dt-old {
 	margin: 0 0 12px;
 }
+.dt-landed {
+	display: grid;
+	gap: 8px;
+}
+.dt-landed .note {
+	margin: 0;
+}
 .dt-old a {
 	color: var(--text);
 	text-decoration: underline;
 }
 /* Takes the focus after an import so it is read out; it is no control, so no ring. */
-.dt-landed:focus {
+.dt-landed p:focus {
 	outline: none;
 }
 
@@ -575,8 +582,22 @@ button.dt-journey[aria-pressed="true"] {
 .dt-empty .drop-zone {
 	justify-self: stretch;
 }
-.dt-empty .progress-wrap {
+.dt-empty .import-progress,
+.dt-empty .import-report {
 	justify-self: stretch;
+	max-width: 100%;
+}
+/* The theme replaces backgrounds: the dots of a journey get its text colour. */
+@media (forced-colors: active) {
+	.dt-dot {
+		forced-color-adjust: none;
+		background: CanvasText;
+	}
+	.dt-leg {
+		box-shadow:
+			8px 0 0 CanvasText,
+			16px 0 0 CanvasText;
+	}
 }
 
 @media (prefers-reduced-motion: no-preference) {

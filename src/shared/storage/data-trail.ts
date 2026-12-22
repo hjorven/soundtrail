@@ -7,6 +7,7 @@
 import { type DataTrail, DataTrailCollector, isDataTrail, isTrailLedger, type TrailLedger } from "../io/data-trail";
 import { pacer } from "../io/pause";
 import { CODE } from "../io/trail-backup";
+import { possiblePlay } from "../io/validate";
 import { withLock } from "./idb";
 import { v3Delete, v3Get, v3Put } from "./v3-db";
 
@@ -77,6 +78,8 @@ function utcDays(l: TrailLedger): Map<string, number> {
  * twice; its dates, its addresses and its days per country are right either way.
  */
 function covers(l: TrailLedger, fresh: DataTrail, old: DataTrail): boolean {
+	// It counted an entry from an impossible date: no import can reach that far.
+	if (!possiblePlay(old.first, 0) || !possiblePlay(old.last, 0)) return true;
 	if (fresh.first > old.first || fresh.last < old.last || fresh.ips.distinct < old.ips.distinct) return false;
 	const days = utcDays(l);
 	return old.countries.every((c) => (days.get(c.code) ?? 0) >= c.days);
@@ -113,7 +116,8 @@ async function merge(entries: TrailLedger): Promise<boolean> {
 	if (!totals || !ledger) return false;
 	// Without room for the entries the totals are still worth keeping.
 	await v3Put("meta", ledger, LEDGER).catch(() => {});
-	const reaches = !old || (old.rules ? totals.entries >= old.entries : covers(ledger, totals, old));
+	// Impossible entries counted in the old totals are gone from the new ones.
+	const reaches = !old || (old.rules ? totals.entries + all.dropped >= old.entries : covers(ledger, totals, old));
 	if (!reaches) return true;
 	await v3Put("meta", totals, KEY);
 	return true;

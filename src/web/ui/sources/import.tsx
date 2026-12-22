@@ -1,5 +1,5 @@
 /** Importing a Spotify export: the hook, the card and the moment it lands. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
 import { playThreshold } from "../../../shared/io/import";
@@ -27,8 +27,7 @@ export function useImport() {
 	useEffect(() => {
 		if (fresh) markSeen();
 	}, [fresh]);
-	const msg = useMemo(() => fresh && { ok: fresh.tone !== "error", text: fresh.text }, [fresh]);
-	return { busy, msg, added: fresh?.added ?? 0, trail: fresh?.trail ?? false, pick: startImport };
+	return { busy, outcome: fresh, pick: startImport };
 }
 
 /** What the history holds after an import that brought plays; null until it is counted. */

@@ -1,10 +1,12 @@
 /**
  * The data trail inside a backup file: the kept entries as plain lists. Addresses are in it only as
  * they are stored, cut and with a code in place of the rest; the key behind the codes can't leave
- * the browser. A backup comes from anywhere, so reading one checks every value.
+ * the browser. A backup comes from anywhere, so reading one checks every value, and an entry with
+ * an impossible one costs only itself.
  */
 import type { TrailLedger } from "./data-trail";
 import { MAX_ENTRIES } from "./formats";
+import { possiblePlay } from "./validate";
 
 /** Marks an address that is a code already, so storage doesn't make a code of the code. */
 export const CODE = "code:";
@@ -20,8 +22,6 @@ export function writeTrail(l: TrailLedger): Record<string, unknown> {
 	return out;
 }
 
-/** 2100: far enough for any clock, and nothing a date can't hold. */
-const LATEST = Date.UTC(2100, 0, 1);
 // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point.
 const CONTROL = /[\u0000-\u001f\u007f]/g;
 const text = (v: unknown, max: number): string =>
@@ -36,7 +36,7 @@ const texts = (v: unknown, max: number, ok = /^/): string[] =>
 		return ok.test(s) ? s : "";
 	});
 
-/** The entries of a backup, or null when there are none or they don't fit together. */
+/** The readable entries of a backup, or null when there are none or its columns don't fit together. */
 export function readTrail(v: unknown): TrailLedger | null {
 	if (!v || typeof v !== "object" || (v as { v?: unknown }).v !== 1) return null;
 	const o = v as Record<string, unknown>;
@@ -64,38 +64,46 @@ export function readTrail(v: unknown): TrailLedger | null {
 		reasons: texts(o.reasons, 40, /^[a-z0-9][a-z0-9_-]*$/),
 		shapes: texts(o.shapes, 1700, /^([A-Za-z_][A-Za-z0-9_]{0,39}(,|$))*$/),
 	};
-	const numbers = (name: string, ok: (x: number) => boolean): number[] | null => {
-		const l = list(o[name]);
-		return l.length === n && l.every((x) => typeof x === "number" && ok(x)) ? (l as number[]) : null;
+	// What a value may be at most; in country, address, start and end, 0 is "not there".
+	const most = {
+		item: lists.items.length - 1,
+		platform: lists.platforms.length - 1,
+		country: lists.countries.length,
+		address: lists.addresses.length,
+		start: lists.reasons.length,
+		end: lists.reasons.length,
+		shape: lists.shapes.length - 1,
+		flags: 255,
 	};
-	const place = (name: string, max: number) => {
-		const l = numbers(name, (x) => Number.isInteger(x) && x >= 0 && x <= max);
-		return l && Uint32Array.from(l);
-	};
-	const ts = numbers("ts", (x) => x > 0 && x < LATEST);
-	const ms = numbers("ms", (x) => x >= 0 && x < LATEST);
-	const item = place("item", lists.items.length - 1);
-	const platform = place("platform", lists.platforms.length - 1);
-	const shape = place("shape", lists.shapes.length - 1);
-	// In these four, 0 is "not there".
-	const country = place("country", lists.countries.length);
-	const address = place("address", lists.addresses.length);
-	const start = place("start", lists.reasons.length);
-	const end = place("end", lists.reasons.length);
-	const flags = place("flags", 255);
-	if (!ts || !ms || !item || !platform || !shape || !country || !address || !start || !end || !flags) return null;
+	const [ts, ms] = [list(o.ts), list(o.ms)];
+	const columns = COLUMNS.map((name) => ({ from: list(o[name]), most: most[name] }));
+	// A column of another length: nobody can say which value belongs to which entry.
+	if (ms.length !== n || columns.some((c) => c.from.length !== n)) return null;
+	const now = Date.now();
+	const good: number[] = [];
+	for (let i = 0; i < n; i++) {
+		const [at, played] = [ts[i], ms[i]];
+		if (typeof at !== "number" || typeof played !== "number" || !possiblePlay(at - played, played, now)) continue;
+		if (
+			columns.every((c) => Number.isInteger(c.from[i]) && (c.from[i] as number) >= 0 && (c.from[i] as number) <= c.most)
+		)
+			good.push(i);
+	}
+	if (good.length === 0) return null;
+	const column = (name: (typeof COLUMNS)[number]) => Uint32Array.from(good, (i) => list(o[name])[i] as number);
 	return {
 		v: 1,
-		ts: Float64Array.from(ts),
-		ms: Float64Array.from(ms),
+		ts: Float64Array.from(good, (i) => ts[i] as number),
+		ms: Float64Array.from(good, (i) => ms[i] as number),
 		...lists,
-		item,
-		platform,
-		country,
-		address,
-		start,
-		end,
-		shape,
-		flags,
+		item: column("item"),
+		platform: column("platform"),
+		country: column("country"),
+		// An address that is none counts as not there.
+		address: column("address").map((a) => (a && lists.addresses[a - 1].prefix ? a : 0)),
+		start: column("start"),
+		end: column("end"),
+		shape: column("shape"),
+		flags: column("flags"),
 	};
 }

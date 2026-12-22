@@ -24,6 +24,8 @@ export interface Point {
 export const ASPECT = 1.9;
 /** The narrowest frame, in degrees: about the width of Europe. */
 const MIN_SPAN = 40;
+/** Room between a country's point and the edge, as a share of the width: half a dot on the smallest map. */
+const EDGE = 0.03;
 /** A country is in the first view from this share of the plays on, or from this many days. */
 const MAIN_SHARE = 0.01;
 const MAIN_DAYS = 3;
@@ -39,9 +41,13 @@ const sizeOf = (code: string) => {
 	return Math.max(x1 - x0, y1 - y0);
 };
 
-/** The frame around the main land of these countries, with a fifth of room on each side. */
+/**
+ * The frame around the main land of these countries, with a fifth of room on each side. At the end
+ * of the map (Fiji) it goes a little further, so a dot there is whole.
+ */
 export function frameFor(codes: string[]): Frame {
 	let [x0, y0, x1, y1] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, 0, 0];
+	const points = codes.filter(onMap).map(pointOf);
 	for (const code of codes) {
 		if (!onMap(code)) continue;
 		const c = COUNTRIES[code];
@@ -51,12 +57,17 @@ export function frameFor(codes: string[]): Frame {
 		y1 = Math.max(y1, c[6]);
 	}
 	if (x1 < x0) [x0, y0, x1, y1] = [0, 0, MAP_WIDTH, MAP_HEIGHT];
-	const w = Math.min(MAP_WIDTH, Math.max(MIN_SPAN, (x1 - x0) * 1.4, (y1 - y0) * 1.4 * ASPECT));
+	const land = Math.min(MAP_WIDTH, Math.max(MIN_SPAN, (x1 - x0) * 1.4, (y1 - y0) * 1.4 * ASPECT));
+	const xs = points.map((p) => p.x);
+	const across = points.length > 0 ? Math.max(...xs) - Math.min(...xs) : 0;
+	const w = Math.max(land, across / (1 - 2 * EDGE));
 	const h = w / ASPECT;
 	/** Centred on the countries, but inside the map wherever the map is large enough. */
 	const place = (mid: number, size: number, room: number) =>
 		size >= room ? (room - size) / 2 : Math.max(0, Math.min(room - size, mid - size / 2));
-	return { x: place((x0 + x1) / 2, w, MAP_WIDTH), y: place((y0 + y1) / 2, h, MAP_HEIGHT), w, h };
+	let x = place((x0 + x1) / 2, w, MAP_WIDTH);
+	if (points.length > 0) x = Math.max(Math.max(...xs) + EDGE * w - w, Math.min(Math.min(...xs) - EDGE * w, x));
+	return { x, y: place((y0 + y1) / 2, h, MAP_HEIGHT), w, h };
 }
 
 export function inFrame(f: Frame, p: Point): boolean {
@@ -92,7 +103,11 @@ export function needsTrip(f: Frame, code: string): boolean {
 export const needsDot = (code: string, f: Frame, width: number, dot: number) => (sizeOf(code) / f.w) * width < dot;
 
 /** Largest first, so of two dots that touch the smaller country's lies on top. */
-export const bySize = (a: string, b: string) => sizeOf(b) - sizeOf(a);
+const bySize = (a: string, b: string) => sizeOf(b) - sizeOf(a);
+
+/** The order to draw dots in: by size, and `main`, the country with most plays, over its neighbours. */
+export const dotOrder = (codes: string[], main: string | undefined): string[] =>
+	[...codes].sort((a, b) => Number(a === main) - Number(b === main) || bySize(a, b));
 
 /**
  * The frame at `t` (0 to 1) on the way from `a` to `b`. Zooming by the same
@@ -108,7 +123,7 @@ export function between(a: Frame, b: Frame, t: number): Frame {
 	const mid = (f: Frame): Point => ({ x: f.x + f.w / 2, y: f.y + f.h / 2 });
 	const [p, q] = [mid(a), mid(b)];
 	const far = Math.hypot(q.x - p.x, q.y - p.y) / Math.max(a.w, b.w);
-	const w = Math.min(MAP_WIDTH, base * (1 + Math.min(1.5, far * 0.5) * Math.sin(Math.PI * t)));
+	const w = Math.min(Math.max(MAP_WIDTH, a.w, b.w), base * (1 + Math.min(1.5, far * 0.5) * Math.sin(Math.PI * t)));
 	const h = w / ASPECT;
 	return { x: p.x + (q.x - p.x) * k - w / 2, y: p.y + (q.y - p.y) * k - h / 2, w, h };
 }
