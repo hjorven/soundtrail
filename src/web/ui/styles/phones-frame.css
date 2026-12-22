@@ -20,34 +20,9 @@
 	}
 	.topbar {
 		gap: 8px;
-		padding: 10px 0 10px var(--gutter);
-	}
-	/* The chip row runs to the screen edge so it reads as scrollable. */
-	.chips {
-		flex: 1;
-	}
-	.chips .choice-options {
-		padding-right: 8px;
-	}
-	.switch-wrap {
-		padding-right: var(--gutter);
+		padding: 10px var(--gutter);
 	}
 	.source-btn-label {
 		display: none;
-	}
-	/* On phones the source menu becomes a sheet from the bottom, where the thumb is. */
-	.menu {
-		position: fixed;
-		top: auto;
-		right: 0;
-		bottom: 0;
-		left: 0;
-		min-width: 0;
-		padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
-		border-width: 1px 0 0;
-		border-radius: 12px 12px 0 0;
-	}
-	.menu-item {
-		min-height: 52px;
 	}
 }

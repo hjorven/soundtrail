@@ -1,9 +1,10 @@
 /** The page area: load bar, sample-data banner, the page itself, scroll cue and footer. */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
-import { t } from "../../../shared/i18n/i18n";
+import { LANG, t } from "../../../shared/i18n/i18n";
 import { setDemo } from "../../../shared/providers/demo/demo-provider";
 import { PERIOD_LABELS } from "../../../shared/providers/periods";
+import { setSetting } from "../../../shared/settings/registry";
 import { BRAND } from "../../brand";
 import { announce, focusHeading } from "../a11y";
 import { ArtistView } from "../artist";
@@ -29,7 +30,6 @@ import { TracksView } from "../views/tracks";
 import { YearView } from "../year";
 import { hasAnySource } from "./active-source";
 import { enterPage } from "./page-change";
-import { NO_PERIOD } from "./routes";
 import { returnTo, scrollPage } from "./scroll";
 import { TopBar } from "./topbar";
 
@@ -44,7 +44,7 @@ function DemoBanner() {
 			</span>
 			<button
 				type="button"
-				className="btn"
+				className="btn-outline"
 				onClick={() => {
 					setDemo(false);
 					navigate("#/");
@@ -192,7 +192,26 @@ function ScrollHint({ reset }: { reset: string }) {
 	);
 }
 
-export function Main({ route, count }: { route: Route; count: number | null }) {
+/** The other language, for whoever lands here in the wrong one; with a source it is in Settings. */
+function LanguageLink() {
+	const other = LANG === "de" ? "en" : "de";
+	return (
+		<button
+			type="button"
+			className="link"
+			lang={other}
+			onClick={() => {
+				setSetting("language", other);
+				// As in Settings: every text is picked once at start.
+				location.reload();
+			}}
+		>
+			{other === "de" ? "Deutsch" : "English"}
+		</button>
+	);
+}
+
+export function Main({ route, count, dataEnd }: { route: Route; count: number | null; dataEnd: number | null }) {
 	const ref = useRef<HTMLElement>(null);
 	const first = useRef(true);
 	// After navigating, start at the top and put focus on the new page's
@@ -245,14 +264,16 @@ export function Main({ route, count }: { route: Route; count: number | null }) {
 		}
 		wasWelcome.current = welcome;
 	}, [welcome]);
-	// Pages that don't depend on the period (Sources, History) hide the period bar.
-	const showBar = !welcome && !NO_PERIOD.has(route.page);
+	// The bar is there on every page, so titles stay in one place and the source can be switched
+	// anywhere. Sources and Settings open without a source too, and then there is nothing to switch.
+	const showBar =
+		!welcome && (count === null || hasAnySource(count) || (route.page !== "sources" && route.page !== "settings"));
 	return (
 		<main ref={ref} id="main" className="panel main" tabIndex={-1}>
 			<LoadBar />
 			{!welcome && <DemoBanner />}
 			{!welcome && <ImportNotice page={route.page} />}
-			{showBar && <TopBar count={count} />}
+			{showBar && <TopBar count={count} dataEnd={dataEnd} />}
 			{!welcome && route.note && <LinkNotice note={route.note} />}
 			{!welcome && <StatusLine page={route.page} />}
 			{welcome ? (
@@ -277,6 +298,7 @@ export function Main({ route, count }: { route: Route; count: number | null }) {
 					<NewTabLink href="https://github.com/Xndr2">Xndr</NewTabLink>{" "}
 					{t("(MIT). Thanks for the groundwork. Not affiliated with Spotify.")}
 				</span>
+				{welcome && <LanguageLink />}
 				<a className="footer-code" href={`https://github.com/${BRAND.repo}`} target="_blank" rel="noreferrer noopener">
 					{t("Code on GitHub")}
 					<Icon name="external" size={14} />

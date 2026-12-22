@@ -21,10 +21,6 @@
 	.option {
 		min-height: 44px;
 	}
-	.chips-wrap .chips-edge {
-		width: 44px;
-		height: 44px;
-	}
 	/* The strokes in "Your year" stay slim, only the area around them grows. */
 	.story-seg {
 		position: relative;
@@ -54,17 +50,6 @@
 /* Focused items never hide under the sticky bars (WCAG 2.4.11). */
 .main {
 	scroll-padding-top: var(--bar-room);
-}
-/* Between tablet and wide screens the periods take two or three rows. */
-@media (min-width: 901px) and (max-width: 1535px) {
-	.main {
-		--bar-room: 6.75rem;
-	}
-}
-@media (min-width: 901px) and (max-width: 1099px) {
-	.main {
-		--bar-room: 11.5rem;
-	}
 }
 /* The browser only scrolls to the focused name; the picture above it comes along. */
 .card-link {

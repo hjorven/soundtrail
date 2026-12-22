@@ -1,6 +1,7 @@
 @media (max-width: 900px) {
 	.footer {
 		flex-direction: column;
+		align-items: flex-start;
 	}
 	.bottom-nav {
 		position: fixed;
