@@ -90,6 +90,8 @@ interface Options {
 	across?: "x" | "y";
 	/** Marks on top of each other, in a calendar. */
 	column?: number;
+	/** Where a key leads from mark i, null if it isn't a key of the chart; instead of one mark after the other. */
+	step?: (key: string, i: number) => number | null;
 	/** Whether a finger drawn sideways scrolls this chart; then only a tap reads. */
 	scrolls?: (el: HTMLElement) => boolean;
 	/** Before a key moves on: bring that mark into view. */
@@ -198,7 +200,8 @@ export function useReadout(o: Options): Readout {
 				show(null);
 				return;
 			}
-			const to = stepTo(e.key, now.current ?? rest, o.count, o.column);
+			const from = now.current ?? rest;
+			const to = o.step ? o.step(e.key, from) : stepTo(e.key, from, o.count, o.column);
 			if (to === null) return;
 			e.preventDefault();
 			if (to === now.current) return;
