@@ -71,7 +71,7 @@ export function formatAgo(ms: number, now = Date.now()): string {
 	return rtf.format(Math.round(s / 86_400), "day");
 }
 
-/** What the previous window is called in "12% more than ___". */
+/** What the previous window is called in "12% more than ___". Keys: see `comparisonId`. */
 export const PREVIOUS_LABEL: Record<string, string> = {
 	today: t("this time yesterday"),
 	"this-week": t("this point last week"),
@@ -80,19 +80,57 @@ export const PREVIOUS_LABEL: Record<string, string> = {
 	"last-4-weeks": t("the 4 weeks before"),
 	"last-6-months": t("the 6 months before"),
 	"this-year": t("this point last year"),
+	part: t("the matching days before"),
 };
 
-/** "12% more than this point last week", or null when there's nothing to compare. */
+/** Instead of a comparison, when nothing was played back then. */
+const NOTHING_BEFORE: Record<string, string> = {
+	today: t("nothing by this time yesterday"),
+	"this-week": t("nothing by this point last week"),
+	"this-month": t("nothing by this point last month"),
+	"last-month": t("nothing the month before"),
+	"last-4-weeks": t("nothing in the 4 weeks before"),
+	"last-6-months": t("nothing in the 6 months before"),
+	"this-year": t("nothing by this point last year"),
+	part: t("nothing on the matching days before"),
+};
+
+/**
+ * How the comparison of a period is named. When the data ends inside a period with a
+ * fixed length, only that part is compared, so it can't be called "the 4 weeks before".
+ */
+export function comparisonId(periodId: string, dataUntil?: number): string {
+	return dataUntil !== undefined && periodId.startsWith("last-") ? "part" : periodId;
+}
+
+/** Less than this before is too little for a comparison: listening time in ms, and plays. */
+const MIN_TIME = 30 * 60_000;
+export const MIN_PLAYS = 10;
+/** From three times on, "18 times as much" says more than "1,700% more". */
+const TIMES_FROM = 3;
+
+/** Whether a plain "x% more" says something: enough to compare with, and not several times as much. */
+export const percentFits = (current: number, previous: number) =>
+	previous >= MIN_TIME && current < previous * TIMES_FROM;
+
+/**
+ * "12% more than this point last week", or null when there's nothing to compare.
+ * `min` is the smallest earlier value worth comparing with (listening time by default).
+ */
 export function formatDelta(
 	current: number,
 	previous: number | undefined,
 	periodId: string,
+	min = MIN_TIME,
 ): { text: string; up: boolean; flat?: boolean } | null {
 	const than = PREVIOUS_LABEL[periodId];
 	if (previous === undefined || !than) return null;
-	if (previous <= 0) return current > 0 ? { text: t("up from nothing at {than}", { than }), up: true } : null;
+	if (previous <= 0) return current > 0 ? { text: NOTHING_BEFORE[periodId], up: true, flat: true } : null;
+	if (previous < min) return null;
 	const change = (current - previous) / previous;
 	if (Math.abs(change) < 0.01) return { text: t("about the same as {than}", { than }), up: true, flat: true };
+	if (current >= previous * TIMES_FROM)
+		return { text: t("{n} times as much as {than}", { n: formatNumber(current / previous), than }), up: true };
 	const p = formatPercent(Math.abs(change));
 	return {
 		text: change > 0 ? t("{p} more than {than}", { p, than }) : t("{p} less than {than}", { p, than }),

@@ -1,7 +1,8 @@
 /**
  * Time windows, computed in local time. Every window is [start, end) in Unix
- * ms; "previous" is the window of the same length right before it, used for
- * "12% vs previous".
+ * ms; "previous" is what it is compared with ("12% more than ..."): for a
+ * running week, month or year the same stretch of the one before, up to the
+ * same date and time; for the rolling periods the days right before.
  */
 import { t } from "../i18n/i18n";
 export const PERIOD_IDS = [
@@ -31,7 +32,18 @@ export interface PeriodWindow {
 	id: PeriodId;
 	start: number;
 	end: number;
-	previous?: { start: number; end: number };
+	previous?: TimeSpan;
+	/**
+	 * Set when this window is asked for only as the "previous" of another one: that
+	 * other window. A source that knows where its data begins and ends then answers
+	 * with the span the two have in common, or with nothing when they can't be compared.
+	 */
+	comparedWith?: TimeSpan;
+}
+
+export interface TimeSpan {
+	start: number;
+	end: number;
 }
 
 export type WeekStart = "monday" | "sunday";
@@ -52,57 +64,83 @@ function addDays(d: Date, n: number): Date {
 	return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 }
 
+/** The same time of day on another date; a day the month doesn't have becomes its last one. */
+function sameTime(ms: number, move: (d: Date) => Date): number {
+	const d = new Date(ms);
+	const to = move(d);
+	return new Date(
+		to.getFullYear(),
+		to.getMonth(),
+		to.getDate(),
+		d.getHours(),
+		d.getMinutes(),
+		d.getSeconds(),
+		d.getMilliseconds(),
+	).getTime();
+}
+
+/** What [start, end) of a period is compared with. By calendar, not by length: leap days and clock changes shift nothing. */
+function previousOf(id: PeriodId, start: number, end: number): TimeSpan | undefined {
+	const back: Partial<Record<PeriodId, (d: Date) => Date>> = {
+		today: (d) => addDays(d, -1),
+		"this-week": (d) => addDays(d, -7),
+		"this-month": (d) => monthsBack(d, 1),
+		"last-month": (d) => monthsBack(d, 1),
+		"last-4-weeks": (d) => addDays(d, -28),
+		"this-year": (d) => monthsBack(d, 12),
+	};
+	// Months differ in length, so the same dates half a year earlier would leave days out
+	// in between: as many days as the period has, ending where it starts.
+	if (id === "last-6-months")
+		return { start: addDays(new Date(start), -windowDays({ id, start, end })).getTime(), end: start };
+	const move = back[id];
+	if (!move) return undefined;
+	const from = sameTime(start, move);
+	return { start: from, end: Math.max(from + 1, Math.min(sameTime(end, move), start)) };
+}
+
+/** The window up to where the data ends, compared with the same stretch of the period before. */
+export function windowUpTo(w: PeriodWindow, end: number): PeriodWindow {
+	if (end >= w.end || end <= w.start) return w;
+	return { ...w, end, previous: w.previous && previousOf(w.id, w.start, end) };
+}
+
 export function periodWindow(id: PeriodId, now: number = Date.now(), weekStart: WeekStart = "monday"): PeriodWindow {
 	const today = startOfDay(new Date(now));
-	const end = now + 1; // include "now"
+	let end = now + 1; // include "now"
 	let start: Date;
-	let prevStart: Date | undefined;
 	switch (id) {
 		case "today":
 			start = today;
-			prevStart = addDays(today, -1);
 			break;
 		case "this-week": {
 			const dow = today.getDay(); // 0 = Sunday
-			const back = weekStart === "monday" ? (dow + 6) % 7 : dow;
-			start = addDays(today, -back);
-			prevStart = addDays(start, -7);
+			start = addDays(today, -(weekStart === "monday" ? (dow + 6) % 7 : dow));
 			break;
 		}
 		case "this-month":
 			start = new Date(today.getFullYear(), today.getMonth(), 1);
-			prevStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
 			break;
-		case "last-month": {
+		case "last-month":
 			// A finished month: fixed window, compared with the month before it.
-			const s0 = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-			const e0 = new Date(today.getFullYear(), today.getMonth(), 1);
-			const p0 = new Date(today.getFullYear(), today.getMonth() - 2, 1);
-			return { id, start: s0.getTime(), end: e0.getTime(), previous: { start: p0.getTime(), end: s0.getTime() } };
-		}
+			start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+			end = new Date(today.getFullYear(), today.getMonth(), 1).getTime();
+			break;
 		case "last-4-weeks":
 			start = addDays(today, -27);
-			prevStart = addDays(start, -28);
 			break;
 		case "last-6-months":
 			start = addDays(monthsBack(today, 6), 1);
-			prevStart = addDays(monthsBack(today, 12), 1);
 			break;
 		case "this-year":
 			start = new Date(today.getFullYear(), 0, 1);
-			prevStart = new Date(today.getFullYear() - 1, 0, 1);
 			break;
 		case "all-time":
 			return { id, start: 0, end };
 	}
-	// The previous window covers the same elapsed span, so "this week so far"
-	// is compared with the same days of last week, not the whole week.
-	const elapsed = end - start.getTime();
-	const previous = { start: prevStart.getTime(), end: Math.min(prevStart.getTime() + elapsed, start.getTime()) };
-	return { id, start: start.getTime(), end, previous };
+	return { id, start: start.getTime(), end, previous: previousOf(id, start.getTime(), end) };
 }
 
-/** Local calendar days the window spans so far (at least 1). */
 /**
  * A whole calendar year. The current year is "this year" (up to now); an
  * earlier one is the finished year, compared with the year before it.
@@ -121,6 +159,7 @@ export function yearWindow(year: number, now: number = Date.now()): PeriodWindow
 /** Sources that can answer for any time span, not only their fixed periods: these can show a past year. */
 export const ANY_WINDOW_SOURCES: readonly string[] = ["local", "demo", "lastfm"];
 
+/** Local calendar days the window spans so far (at least 1). */
 export function windowDays(w: PeriodWindow, firstDataAt?: number): number {
 	const start = w.id === "all-time" ? (firstDataAt ?? w.end) : w.start;
 	return Math.max(
