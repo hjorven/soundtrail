@@ -353,6 +353,7 @@ export const DE: Record<string, string> = {
 	"Not found on {host}": "Bei {host} nicht gefunden",
 	"Not in your top 50 for {period}.": "Nicht in deinen Top 50 für „{period}“.",
 	"Not recorded": "Nicht erfasst",
+	"Now showing: {period}": "Zeigt jetzt: {period}",
 	"Nothing here for this period yet.": "Für diesen Zeitraum gibt es hier noch nichts.",
 	"Nothing imported yet.": "Noch nichts importiert.",
 	"Nothing played yet.": "Noch nichts gehört.",

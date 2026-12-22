@@ -45,6 +45,23 @@
 	color: var(--sub);
 	font-weight: 500;
 }
+.source-btn-icon {
+	display: none;
+}
+@media (max-width: 380px) {
+	.source-btn-icon {
+		display: inline-flex;
+	}
+	/* Still the button's name for screen readers. */
+	.source-btn-name {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}
 /* Drops down from the trigger, aligned to its right edge (it sits at the window's right). */
 .menu {
 	position: absolute;

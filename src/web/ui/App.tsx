@@ -4,14 +4,17 @@
  * button, modal dialog) and Material 3 / Apple HIG navigation; the reasons
  * are commented where the decision is made. The parts live in shell/.
  */
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { AppStateProvider, useApp } from "../../app/state";
 import { EVENTS, listen } from "../../shared/constants/events";
 import { t } from "../../shared/i18n/i18n";
 import { PERIOD_LABELS, type PeriodId } from "../../shared/providers/periods";
 import { BRAND } from "../brand";
+import { ANNOUNCER_ID } from "./a11y";
 import { DATA_CHANGED, useArtRefresh, useLiveRefresh } from "./data";
 import { probeFrames, useMotion } from "./fx/motion";
+import { hasAnySource } from "./shell/active-source";
+import { dropBootLogo, keepBootLogo } from "./shell/boot-logo";
 import { Main } from "./shell/main";
 import { BottomNav, Sidebar } from "./shell/navigation";
 import { NO_PERIOD, PAGES, type Route, useRoute, writePeriodToUrl } from "./shell/routes";
@@ -72,6 +75,19 @@ function Shell() {
 				? `${t("{genre} artists", { genre })}${period} · ${BRAND.name}`
 				: `${page}${period} · ${BRAND.name}`;
 	}, [route, periodId]);
+	// Until the stored plays are counted, nobody knows whether this is the connect screen or the
+	// stats: the start logo stays instead of empty stats. A connected account needs no count.
+	const [waited, stopWaiting] = useReducer(() => true, false);
+	const undecided = count === null && !waited && !hasAnySource(null);
+	useEffect(() => {
+		// A blocked database must not lock anyone out of Settings.
+		const timeout = setTimeout(stopWaiting, 4000);
+		return () => clearTimeout(timeout);
+	}, []);
+	useLayoutEffect(() => {
+		if (!undecided) dropBootLogo();
+	}, [undecided]);
+	if (undecided) return null;
 	return (
 		<div className="shell">
 			{/* A button, not a "#main" link: the hash is the router here. */}
@@ -81,11 +97,14 @@ function Shell() {
 			<Sidebar route={route} count={count} />
 			<Main route={route} count={count} />
 			<BottomNav route={route} />
+			<div id={ANNOUNCER_ID} className="sr-only" role="status" />
 		</div>
 	);
 }
 
 export function WebApp() {
+	// Runs before the first commit, which empties the element the logo stands in.
+	useState(keepBootLogo);
 	return (
 		<AppStateProvider>
 			<Shell />
