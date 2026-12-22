@@ -399,6 +399,12 @@ export const DE: Record<string, string> = {
 	"My lineup": "Mein Lineup",
 	"My listening": "Meine Musik",
 	"My listening receipt": "Mein Kassenbon",
+	Tour: "Tour",
+	"My tour": "Meine Tour",
+	"My top artist, month by month": "Mein Top-Künstler, Monat für Monat",
+	"No plays": "Keine Plays",
+	"The tour always covers a calendar year, whatever period you picked.":
+		"Die Tour zeigt immer ein Kalenderjahr, egal welcher Zeitraum gewählt ist.",
 	"Voided (skips)": "Storno (Skips)",
 	"My listening type": "Mein Hörstil",
 	"My top albums": "Meine Top-Alben",
@@ -543,9 +549,9 @@ export const DE: Record<string, string> = {
 	"Reads your public stats.fm profile. Only your username is sent. Plus accounts also get play counts per track and ranking by time.":
 		"Liest dein öffentliches stats.fm-Profil. Nur dein Name wird gesendet. Mit Plus gibt es auch Plays pro Song und Sortierung nach Zeit.",
 	Receipt: "Kassenbon",
-	Recording: "Wird aufgenommen",
-	"Recording a 5-second video…": "Ein 5-Sekunden-Video wird aufgenommen…",
-	"Recording cancelled.": "Aufnahme abgebrochen.",
+	"Making your 5-second video…": "Dein 5-Sekunden-Video wird erstellt…",
+	"Video cancelled.": "Video abgebrochen.",
+	"Video progress": "Fortschritt des Videos",
 	Reload: "Neu laden",
 	"Removes imported plays and the data trail. Connected accounts stay.":
 		"Entfernt importierte Plays und die Datenspur. Verbundene Konten bleiben.",
@@ -669,9 +675,9 @@ export const DE: Record<string, string> = {
 	"The newest week is still running.": "Die neueste Woche läuft noch.",
 	"The browser didn't allow copying. Allow access to the clipboard for this page, or use Download.":
 		"Der Browser hat das Kopieren nicht erlaubt. Erlaub dieser Seite den Zugriff auf die Zwischenablage oder nimm „Herunterladen“.",
-	"The recording stopped because the card changed.": "Aufnahme abgebrochen, weil sich die Karte geändert hat.",
-	"The recording stopped because you left the tab. Try again.":
-		"Aufnahme abgebrochen, weil du den Tab verlassen hast. Versuch es noch einmal.",
+	"The video was stopped because the card changed.": "Video abgebrochen, weil sich die Karte geändert hat.",
+	"The video was stopped because you left the tab. Try again.":
+		"Video abgebrochen, weil du den Tab verlassen hast. Versuch es noch einmal.",
 	"The networks you used most": "Deine meistgenutzten Netze",
 	"The newer kind (IPv6)": "Die neuere Art (IPv6)",
 	"The oldest {n} days aren't loaded.": "Die ältesten {n} Tage sind nicht geladen.",
@@ -702,8 +708,8 @@ export const DE: Record<string, string> = {
 		"Diese CSV ist eine Stats-Zusammenfassung, kein Hörverlauf. Exportier stattdessen deinen Hörverlauf.",
 	"This browser can't copy images. Use Download instead.":
 		"Dieser Browser kann keine Bilder kopieren. Nimm stattdessen „Herunterladen“.",
-	"This browser can't record the video. Use Download for a picture instead.":
-		"Dieser Browser kann das Video nicht aufnehmen. Nimm stattdessen „Herunterladen“ für ein Bild.",
+	"This browser can't make the video. Use Download for a picture instead.":
+		"Dieser Browser kann das Video nicht erstellen. Nimm stattdessen „Herunterladen“ für ein Bild.",
 	"This compare link is broken or cut off. Ask for it again, and paste all of it.":
 		"Dieser Vergleichslink ist kaputt oder abgeschnitten. Frag nochmal danach und füg ihn ganz ein.",
 	"This is a stats summary export, not play history.": "Das ist eine Stats-Zusammenfassung, kein Hörverlauf.",

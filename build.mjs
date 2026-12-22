@@ -183,9 +183,25 @@ const webConfig = {
 	assetNames: "assets/[name]-[hash]",
 };
 
+/**
+ * The video encoder (src/web/ui/mp4.ts) is a module of its own, fetched for the first video only.
+ * It is not in the service worker's list, so it costs nobody anything who never makes one.
+ */
+async function buildEncoder() {
+	const { metafile } = await esbuild.build({
+		...webConfig,
+		entryPoints: ["src/web/ui/mp4.ts"],
+		format: "esm",
+		entryNames: "assets/mp4-[hash]",
+	});
+	const file = Object.keys(metafile.outputs).find((f) => f.endsWith(".js"));
+	return file.replace(/^dist-web\//, "");
+}
+
 if (process.argv.includes("--web")) {
 	rmSync("dist-web", { recursive: true, force: true });
 	mkdirSync("dist-web", { recursive: true });
+	webConfig.define.__MP4__ = JSON.stringify(await buildEncoder());
 	const { metafile } = await esbuild.build(webConfig);
 	const [js, out] = Object.entries(metafile.outputs).find(([, o]) => o.entryPoint === "src/web/main.tsx");
 	const css = out.cssBundle;
