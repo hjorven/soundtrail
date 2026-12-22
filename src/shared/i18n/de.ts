@@ -221,6 +221,9 @@ export const DE: Record<string, string> = {
 	"IP address": "IP-Adresse",
 	"IP addresses": "IP-Adressen",
 	"Image copied. Paste it where you want it.": "Bild kopiert. Füg es ein, wo du willst.",
+	"Copying didn't work. Try again or use Download.":
+		"Kopieren hat nicht geklappt. Versuch es nochmal oder nimm „Herunterladen“.",
+	"Loading the pictures…": "Bilder werden geladen…",
 	"Import the zip from Spotify and this page shows what is in it.":
 		"Importier die Zip-Datei von Spotify, dann zeigt diese Seite, was drinsteht.",
 	"Import your Spotify export": "Spotify-Export importieren",
@@ -409,6 +412,7 @@ export const DE: Record<string, string> = {
 	Receipt: "Kassenbon",
 	Recording: "Wird aufgenommen",
 	"Recording a 5-second video…": "Ein 5-Sekunden-Video wird aufgenommen…",
+	"Recording cancelled.": "Aufnahme abgebrochen.",
 	"Removes imported plays and the data trail. Connected accounts stay.":
 		"Entfernt importierte Plays und die Datenspur. Verbundene Konten bleiben.",
 	"Removes plays, connected accounts and settings from this browser.":
@@ -420,6 +424,7 @@ export const DE: Record<string, string> = {
 	Retry: "Nochmal versuchen",
 	"Sample data": "Beispieldaten",
 	"Saved as {file}.": "Gespeichert als {file}.",
+	"Save video": "Video speichern",
 	"Scroll for more": "Scroll für mehr",
 	"See every page before you connect anything.": "Sieh dir jede Seite an, bevor du etwas verbindest.",
 	"See how close your listening is to a friend's. Everything stays in your two browsers.":
@@ -490,6 +495,7 @@ export const DE: Record<string, string> = {
 	TV: "Fernseher",
 	"Thanks for listening": "Danke fürs Zuhören",
 	"That didn't work. Try Download.": "Das hat nicht geklappt. Versuch es mit „Herunterladen“.",
+	"That didn't work. Try Save video.": "Das hat nicht geklappt. Versuch es mit „Video speichern“.",
 	"That doesn't look like a Last.fm username.": "Das sieht nicht nach einem Last.fm-Namen aus.",
 	"That doesn't look like a ListenBrainz username. Copy it from your profile page.":
 		"Das sieht nicht nach einem ListenBrainz-Namen aus. Kopier ihn von deiner Profilseite.",
@@ -529,6 +535,11 @@ export const DE: Record<string, string> = {
 		"Die letzten 26 Wochen. Der Mint-Punkt ist die Woche deines gewählten Zeitraums ({period}).",
 	"The last 26 weeks. {period} reaches further back, so all of them are in Mint.":
 		"Die letzten 26 Wochen. {period} reicht weiter zurück, darum sind alle in Mint.",
+	"The browser didn't allow copying. Allow access to the clipboard for this page, or use Download.":
+		"Der Browser hat das Kopieren nicht erlaubt. Erlaub dieser Seite den Zugriff auf die Zwischenablage oder nimm „Herunterladen“.",
+	"The recording stopped because the card changed.": "Aufnahme abgebrochen, weil sich die Karte geändert hat.",
+	"The recording stopped because you left the tab. Try again.":
+		"Aufnahme abgebrochen, weil du den Tab verlassen hast. Versuch es noch einmal.",
 	"The networks you used most": "Deine meistgenutzten Netze",
 	"The newer kind (IPv6)": "Die neuere Art (IPv6)",
 	"The oldest {n} days aren't loaded.": "Die ältesten {n} Tage sind nicht geladen.",
