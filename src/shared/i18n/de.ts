@@ -195,6 +195,7 @@ export const DE: Record<string, string> = {
 	"Genres come from looking up your artists through stats.fm's public search. Only artist names are sent. ":
 		"Genres kommen aus der öffentlichen Suche von stats.fm. Nur Künstlernamen werden gesendet. ",
 	"Genres come from looking up your artists. ": "Genres kommen aus dem Nachschlagen deiner Künstler. ",
+	"Get your API key at last.fm/api": "Hol dir deinen API-Key auf last.fm/api",
 	"Genres you share: ": "Gemeinsame Genres: ",
 	"German always uses the 24-hour clock.": "Auf Deutsch immer im 24-Stunden-Format.",
 	"Hide table": "Tabelle ausblenden",
@@ -520,6 +521,8 @@ export const DE: Record<string, string> = {
 	"Then:": "Danach:",
 	"There's no ListenBrainz user with that name. Check the spelling.":
 		"Bei ListenBrainz gibt es niemanden mit diesem Namen. Prüf die Schreibweise.",
+	"That link is from {source}, so {source} is selected now.":
+		"Der Link ist von {source}, deshalb ist jetzt {source} ausgewählt.",
 	"There's no public {source} profile with that name. Check the spelling.":
 		"Es gibt kein öffentliches {source}-Profil mit diesem Namen. Prüf die Schreibweise.",
 	"Things can be wrong or break. If something looks off,":
@@ -792,6 +795,12 @@ export const DE: Record<string, string> = {
 	"{source} doesn't share {what}.": "{source} teilt keine {what}.",
 	"{source} has no stats for this year. Pick another source in Sources.":
 		"{source} hat keine Stats für dieses Jahr. Wähl unter Quellen eine andere Quelle.",
+	"{source} isn't answering properly right now. Try again later.":
+		"{source} antwortet gerade nicht richtig. Versuch es später nochmal.",
+	"{source} isn't answering right now. Wait a minute, then try again.":
+		"{source} antwortet gerade nicht. Warte eine Minute und versuch es dann nochmal.",
+	"{source} refused access. Check that the profile is public, then try again.":
+		"{source} hat den Zugriff verweigert. Prüf, ob das Profil öffentlich ist, und versuch es dann nochmal.",
 	"{source} username": "{source}-Name",
 	"{s} s": "{s} s",
 	"{year} from {source}. Tap or use the arrow keys.": "{year} aus {source}. Tippen oder Pfeiltasten nutzen.",
