@@ -1,0 +1,102 @@
+/** Notices at the top of Home: your year, last month. */
+import { type ReactNode, useMemo, useState } from "react";
+import { useApp } from "../../../app/state";
+import { LOCALE, t } from "../../../shared/i18n/i18n";
+import { ANY_WINDOW_SOURCES, yearWindow } from "../../../shared/providers/periods";
+import type { Summary } from "../../../shared/providers/types";
+import { Icon } from "../components/icons";
+import { useStat } from "../data";
+
+const RECAP_KEY = "soundtrail:recap-dismissed";
+
+const YEAR_KEY = "soundtrail:year-dismissed";
+
+/** December and early January: the year is (nearly) done, so offer it as a story. */
+export function YearNotice({ fallback = null }: { fallback?: ReactNode }) {
+	const { provider, providerId } = useApp();
+	const now = new Date();
+	const year = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+	// In January "Your year" opens on the year just finished, where the source can show it.
+	const season = now.getMonth() === 11 || (now.getMonth() === 0 && ANY_WINDOW_SOURCES.includes(providerId));
+	const win = useMemo(() => yearWindow(year), [year]);
+	// Only when there is a year to show: not while the source fails or has no plays for it.
+	const summary = useStat<Summary>("summary", { window: win, off: !season });
+	const [dismissed, setDismissed] = useState(() => {
+		try {
+			return localStorage.getItem(YEAR_KEY);
+		} catch {
+			return null;
+		}
+	});
+	if (!season || dismissed === String(year) || !provider.periods.includes("this-year")) return fallback;
+	// Still asking: nothing yet, so the slot doesn't flip from one notice to the other.
+	if (summary.data === undefined && summary.status !== "error") return null;
+	if (!summary.data || summary.data.plays === 0) return fallback;
+	const close = () => {
+		try {
+			localStorage.setItem(YEAR_KEY, String(year));
+		} catch {}
+		setDismissed(String(year));
+	};
+	return (
+		<section className="notice is-year" aria-labelledby="year-title">
+			<span>
+				<strong id="year-title">{t("Your {year} is ready.", { year })}</strong>{" "}
+				{t("Walk your year as a trail, one slide at a time.")}
+			</span>
+			<span className="notice-actions">
+				<a className="btn" href="#/year">
+					{t("Show my year")}
+				</a>
+				<button type="button" className="icon-btn" aria-label={t("Dismiss")} onClick={close}>
+					<Icon name="close" size={18} />
+				</button>
+			</span>
+		</section>
+	);
+}
+
+/** First week of a month: offer last month as a finished whole. */
+export function MonthNotice() {
+	const { provider, periodId, setPeriod } = useApp();
+	const [dismissed, setDismissed] = useState(() => {
+		try {
+			return localStorage.getItem(RECAP_KEY);
+		} catch {
+			return null;
+		}
+	});
+	const now = new Date();
+	const key = `${now.getFullYear()}-${now.getMonth()}`;
+	if (now.getDate() > 7 || dismissed === key || periodId === "last-month" || !provider.periods.includes("last-month"))
+		return null;
+	const month = new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleDateString(LOCALE, { month: "long" });
+	const close = () => {
+		try {
+			localStorage.setItem(RECAP_KEY, key);
+		} catch {}
+		setDismissed(key);
+	};
+	return (
+		<section className="notice" aria-labelledby="recap-title">
+			<span>
+				<strong id="recap-title">{t("{month} is done.", { month })}</strong> {t("See what you played most.")}
+			</span>
+			<span className="notice-actions">
+				<button
+					type="button"
+					className="btn"
+					onClick={() => {
+						setPeriod("last-month");
+						close();
+					}}
+				>
+					{t("Show {month}", { month })}
+				</button>
+				<button type="button" className="icon-btn" aria-label={t("Dismiss")} onClick={close}>
+					<Icon name="close" size={18} />
+				</button>
+			</span>
+		</section>
+	);
+}

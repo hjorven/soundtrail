@@ -1,0 +1,46 @@
+/* ---------- touch: 44 px targets where fingers are the pointer (Apple 44 pt, WCAG 2.5.5) ---------- */
+
+@media (pointer: coarse) {
+	.choice-face,
+	.source-btn,
+	.btn.is-small,
+	.btn-outline.is-small,
+	.btn-danger.is-small,
+	.badge {
+		min-height: 44px;
+	}
+	/* A chip that only says "3" would be narrower than a fingertip. */
+	.choice-face {
+		min-width: 44px;
+		justify-content: center;
+	}
+	.choice.is-segmented .choice-face {
+		min-height: 40px;
+	}
+	.icon-btn {
+		width: 44px;
+		height: 44px;
+	}
+	.text-link,
+	.shelf-more,
+	.chart-toggle,
+	.footer-code,
+	.back-link {
+		min-height: 44px;
+	}
+	/* The taller link brings its own space; the gap to the title stays as it was. */
+	.back-link {
+		margin-bottom: 4px;
+	}
+}
+
+/* Focused items never hide under the sticky bars (WCAG 2.4.11). */
+.main {
+	scroll-padding-top: 72px;
+}
+@media (max-width: 900px) {
+	html {
+		scroll-padding-top: 72px;
+		scroll-padding-bottom: 88px;
+	}
+}

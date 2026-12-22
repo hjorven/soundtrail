@@ -1,0 +1,288 @@
+/* ---------- charts ----------
+ * One mark grid for every chart: marks are 14 px thick (bar width, bar
+ * height, calendar cell), 4 px apart, with 4 px rounding on the end that
+ * points away from the axis. Charts keep that size instead of stretching
+ * their marks to the panel width.
+ */
+
+.two-col {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+	gap: 8px;
+}
+.content > .panel,
+.content > .loaded > .panel,
+.two-col .panel,
+.panel.chart {
+	padding: 18px 20px 16px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+}
+.content > .panel,
+.content > .loaded > .panel {
+	margin-top: 8px;
+}
+/* A long aside moves under the title instead of squeezing it onto two lines. */
+.panel-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 4px 12px;
+	margin-bottom: 16px;
+}
+.panel h3,
+.panel-head h2 {
+	font-size: 1.0625rem;
+	font-weight: 800;
+}
+.panel-aside {
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+.panel .note {
+	margin: 12px 0 0;
+}
+
+/* Standing bars (24 hours, months): the slots share the card's width, so the
+   chart fills its card; a bar grows up to 40 px and sits in the middle of its
+   slot. On narrow screens the bars thin, the gap stays. */
+.bars {
+	display: grid;
+	gap: var(--mark-gap);
+	height: 168px;
+	container-type: inline-size;
+}
+.bar-col {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.bar-track {
+	flex: 1;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+}
+.bar {
+	width: 100%;
+	max-width: 40px;
+	min-height: 4px;
+	border-radius: var(--mark-r) var(--mark-r) 0 0;
+	background: var(--bar);
+}
+.bar-col:hover .bar {
+	background: var(--sub);
+}
+.bar.is-peak,
+.bar-col:hover .bar.is-peak {
+	background: var(--accent);
+}
+.bar-tick {
+	display: flex;
+	justify-content: center;
+	height: 1.2em;
+	margin-top: 6px;
+	overflow: visible;
+	color: var(--sub);
+	font-size: 0.75rem;
+	white-space: nowrap;
+}
+
+/* The first label starts at its bar, so it never runs out of the card. */
+.bar-col:first-child .bar-tick {
+	justify-content: flex-start;
+}
+@container (max-width: 520px) {
+	.bar-tick.is-minor {
+		visibility: hidden;
+	}
+}
+
+/* Lying bars (7 weekdays): same thickness and gap, rounded at the free end. */
+.hbars {
+	display: grid;
+	gap: var(--mark-gap);
+}
+.hbar-row {
+	display: grid;
+	grid-template-columns: 2.5rem minmax(0, 1fr) 3.5rem;
+	align-items: center;
+	gap: 10px;
+	height: var(--mark);
+	color: var(--sub);
+	font-size: 0.75rem;
+	line-height: 1;
+}
+.hbar-track {
+	display: flex;
+	height: var(--mark);
+}
+.hbar {
+	min-width: 4px;
+	height: 100%;
+	border-radius: 0 var(--mark-r) var(--mark-r) 0;
+	background: var(--bar);
+}
+.hbar-row:hover .hbar {
+	background: var(--sub);
+}
+.hbar.is-peak,
+.hbar-row:hover .hbar.is-peak {
+	background: var(--accent);
+}
+.hbar-value {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Calendar: square cells that grow with the card from the 14 px mark up to
+   26 px, facts beside it. Too narrow for the mark (a phone) and it scrolls,
+   opened at the newest week. */
+.cal-layout {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 24px 40px;
+}
+.cal-layout.is-weeks {
+	/* The facts sit next to the grid they describe, not at the far edge. */
+	justify-content: flex-start;
+}
+.cal-block {
+	display: grid;
+	flex: 1 1 480px;
+	gap: 12px;
+	min-width: 0;
+	max-width: calc(26 * (26px + var(--mark-gap)) + 56px);
+	overflow-x: auto;
+	container-type: inline-size;
+}
+.cal-block > * {
+	--cell: clamp(var(--mark), (100cqi - 52px) / 26 - var(--mark-gap), 26px);
+}
+.cal {
+	display: grid;
+	grid-template-columns: auto auto;
+	gap: 6px 8px;
+	width: max-content;
+}
+.cal-months {
+	grid-column: 2;
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: var(--cell);
+	gap: var(--mark-gap);
+	color: var(--sub);
+	font-size: 0.75rem;
+}
+.cal-months span {
+	white-space: nowrap;
+}
+.cal-days {
+	grid-column: 1;
+	display: grid;
+	grid-template-rows: repeat(7, var(--cell));
+	align-items: center;
+	gap: var(--mark-gap);
+	color: var(--sub);
+	/* Brand book 04: 12 px is the smallest label size. */
+	font-size: 0.75rem;
+	line-height: 1;
+}
+.cal-grid {
+	grid-column: 2;
+	display: grid;
+	grid-template-rows: repeat(7, var(--cell));
+	grid-auto-flow: column;
+	grid-auto-columns: var(--cell);
+	gap: var(--mark-gap);
+}
+.cal-cell {
+	display: block;
+	width: var(--cell, var(--mark));
+	height: var(--cell, var(--mark));
+	border-radius: var(--mark-r);
+	background: var(--hover);
+}
+.cal-cell[data-level="1"] {
+	background: var(--l1);
+}
+.cal-cell[data-level="2"] {
+	background: var(--l2);
+}
+.cal-cell[data-level="3"] {
+	background: var(--l3);
+}
+.cal-cell[data-level="4"] {
+	background: var(--accent);
+}
+.cal-cell.is-unknown {
+	border: 1px solid var(--line);
+	background: none;
+}
+.cal-legend {
+	display: inline-flex;
+	align-items: center;
+	justify-self: end;
+	gap: var(--mark-gap);
+	color: var(--sub);
+	font-size: 0.75rem;
+}
+.cal-legend .cal-cell:first-of-type {
+	margin-left: 4px;
+}
+.cal-legend .cal-cell:last-of-type {
+	margin-right: 4px;
+}
+.cal-side {
+	display: grid;
+	gap: 12px;
+	min-width: 180px;
+}
+.cal-side-head {
+	margin: 0;
+	color: var(--sub);
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+.cal-side .note {
+	margin: 0;
+}
+.cal-facts {
+	display: grid;
+	gap: 18px;
+	margin: 0;
+	min-width: 180px;
+}
+.cal-facts dt {
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+.cal-facts dd {
+	margin: 2px 0 0;
+	font-size: 1.5rem;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+	font-variant-numeric: tabular-nums;
+}
+.cal-facts dd small {
+	color: var(--sub);
+	font-size: 0.875rem;
+	font-weight: 600;
+	letter-spacing: 0;
+}
+.cal-facts .cal-fact-sub {
+	margin: 0;
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	letter-spacing: 0;
+}
+.cal-facts .note {
+	margin: 0;
+}

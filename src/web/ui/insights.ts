@@ -7,7 +7,7 @@
 import { PREVIOUS_LABEL } from "../../app/format";
 import { LOCALE, t } from "../../shared/i18n/i18n";
 import type { Buckets, Summary, TopArtist } from "../../shared/providers/types";
-import { num } from "./components";
+import { num } from "./components/format";
 
 export interface ListenerType {
 	/** "The Night Owl": the type as a title. */

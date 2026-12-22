@@ -1,0 +1,32 @@
+/* ---------- card captions ---------- */
+.card-sub.is-split {
+	display: flex;
+	min-width: 0;
+}
+.card-sub-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.card-sub-count {
+	flex: none;
+	white-space: pre;
+}
+/* Phones: three columns leave about ten letters per name, so album titles
+   (which run longer than artist names) get two columns, and every card title
+   may take a second line before it is cut. */
+@media (max-width: 560px) {
+	.grid.is-albums {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.card-title {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		white-space: normal;
+	}
+	/* Out of flex here, so the gap after the rank is a margin. */
+	.card-title .card-rank {
+		margin-right: 6px;
+	}
+}

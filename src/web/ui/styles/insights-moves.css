@@ -1,0 +1,53 @@
+/* ---------- home: sentences under the hero ---------- */
+.insights {
+	display: grid;
+	gap: 4px;
+	padding: 0 var(--gutter) 8px;
+	font-size: 1.0625rem;
+	font-weight: 600;
+	line-height: 1.4;
+}
+.insights p {
+	margin: 0;
+	/* The line length cap sits on the sentences, not the box: the box carries
+	   the page gutter, which grows on wide screens. */
+	max-width: 70ch;
+}
+.insights p + p {
+	color: var(--sub);
+	font-weight: 500;
+}
+
+/* ---------- rank movement ---------- */
+.row-rank {
+	display: grid;
+	justify-items: center;
+	gap: 1px;
+	line-height: 1.1;
+}
+.move {
+	font-size: 0.6875rem;
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.move.is-up {
+	color: var(--accent);
+}
+.move.is-down {
+	color: var(--sub);
+}
+.move.is-new {
+	color: var(--accent);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	font-size: 0.5625rem;
+}
+.card-art .move {
+	position: absolute;
+	left: 6px;
+	bottom: 6px;
+	padding: 2px 7px;
+	border-radius: 999px;
+	background: var(--bg);
+}

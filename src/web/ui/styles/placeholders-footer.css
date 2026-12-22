@@ -1,0 +1,66 @@
+/* ---------- placeholders ---------- */
+
+.skeleton,
+.skeleton-row {
+	min-height: 120px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+}
+.stat.skeleton {
+	min-height: 104px;
+}
+.skeleton.tall {
+	min-height: 260px;
+}
+.skeleton.chart {
+	min-height: 168px;
+}
+.hero-art.skeleton {
+	min-height: 0;
+	border-radius: 50%;
+}
+/* Data being refreshed stays readable; a quiet label says it's updating. */
+
+/* ---------- footer ---------- */
+
+.footer {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+	margin-top: 24px;
+	padding: 20px var(--gutter) 24px;
+	border-top: 1px solid var(--line);
+	color: var(--sub);
+	font-size: 0.8125rem;
+}
+.footer a {
+	color: var(--text);
+	text-decoration: underline;
+}
+
+.bottom-nav {
+	display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.switch::after {
+		transition: transform 0.15s;
+	}
+	.choice-face,
+	.btn,
+	.btn-outline,
+	.card,
+	.row,
+	.nav-item {
+		transition:
+			background-color 0.12s,
+			color 0.12s,
+			border-color 0.12s;
+	}
+}
+
+@media (max-width: 1100px) {
+	.stats {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}

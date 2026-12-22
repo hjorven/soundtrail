@@ -1,0 +1,90 @@
+/* ---------- forms ---------- */
+
+.source-card h2 {
+	margin-bottom: 4px;
+	font-size: 1.25rem;
+	font-weight: 800;
+}
+.field-hint {
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 500;
+}
+.field-error {
+	color: var(--danger);
+	font-size: 0.875rem;
+	font-weight: 700;
+}
+/* Error: the message in words above the field and a thicker border on it, so it's not colour alone. */
+.field.has-error input {
+	/* One pixel less padding for the pixel more border: the typed text stays where it was. */
+	padding: 0 13px;
+	border: 2px solid var(--danger);
+}
+.field input:focus-visible {
+	border-color: var(--accent);
+	outline: 2px solid var(--accent);
+	outline-offset: 0;
+}
+.drop-zone {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px;
+	padding: 16px;
+	border: 2px dashed var(--line);
+	border-radius: var(--radius-tile);
+}
+.source-card.is-drop .drop-zone {
+	border-color: var(--accent);
+}
+.confirm-q {
+	float: left;
+	margin-right: 4px;
+	padding: 0;
+}
+
+/* ---------- switch: a real checkbox with role="switch" ---------- */
+
+.option {
+	cursor: pointer;
+}
+.option.is-off {
+	cursor: not-allowed;
+}
+.switch {
+	appearance: none;
+	position: relative;
+	flex: none;
+	width: 44px;
+	height: 24px;
+	margin: 0;
+	border-radius: 999px;
+	background: var(--sub);
+	cursor: inherit;
+}
+.switch::after {
+	content: "";
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: var(--bg);
+}
+.switch:checked {
+	background: var(--accent);
+}
+.switch:checked::after {
+	transform: translateX(20px);
+}
+.switch:checked:focus-visible {
+	outline-color: var(--text);
+}
+.switch:disabled {
+	background: var(--hover);
+}
+.switch:disabled::after {
+	background: var(--sub);
+}

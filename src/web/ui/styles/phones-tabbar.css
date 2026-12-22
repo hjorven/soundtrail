@@ -1,0 +1,41 @@
+@media (max-width: 900px) {
+	.footer {
+		flex-direction: column;
+	}
+	.bottom-nav {
+		position: fixed;
+		inset: auto 0 0;
+		z-index: 20;
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+		border-top: 1px solid var(--line);
+		background: var(--bg);
+	}
+	.bottom-nav a,
+	.bottom-nav button {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 3px;
+		min-height: 52px;
+		border: 0;
+		background: none;
+		color: var(--sub);
+		font-size: 0.75rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	/* Active tab: the same outline icon on a Mint pill, label in Paper. */
+	.nav-pill {
+		display: grid;
+		place-items: center;
+		width: 56px;
+		height: 30px;
+		border-radius: 999px;
+	}
+	.bottom-nav [aria-current] {
+		color: var(--text);
+	}
+}

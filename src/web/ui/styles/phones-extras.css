@@ -1,0 +1,13 @@
+.confirm-q {
+	float: left;
+	margin-right: 4px;
+	padding: 0;
+}
+/* Weekday labels stay put while the weeks scroll under them. */
+.cal-days {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	padding-right: 4px;
+	background: var(--elev);
+}

@@ -1,0 +1,54 @@
+@media (max-width: 900px) {
+	.hero {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 16px;
+		padding-top: 20px;
+	}
+	.hero-art {
+		width: 128px;
+		height: 128px;
+	}
+	.page-head {
+		padding-top: 24px;
+	}
+	.stats {
+		grid-template-columns: 1fr 1fr;
+	}
+	.stat.is-main .stat-value {
+		font-size: 1.75rem;
+	}
+	.stat {
+		min-height: 92px;
+		padding: 14px;
+	}
+	.stat-value {
+		font-size: 1.3125rem;
+	}
+	.grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		margin-inline: -6px;
+	}
+	.card {
+		padding: 6px;
+	}
+	.card-title {
+		font-size: 0.875rem;
+	}
+	.open-badge {
+		display: none;
+	}
+	.rows {
+		margin-inline: -8px;
+	}
+	.row {
+		gap: 10px;
+		padding: 8px;
+	}
+	.row .row-cell.is-text {
+		display: none;
+	}
+	.genres {
+		grid-template-columns: 1fr 1fr;
+	}
+}

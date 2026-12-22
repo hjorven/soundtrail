@@ -1,0 +1,86 @@
+/* ---------- rows (tracks, history) ---------- */
+
+.rows {
+	display: flex;
+	flex-direction: column;
+	margin-inline: -12px;
+}
+.row {
+	display: grid;
+	grid-template-columns: 2rem 40px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 14px;
+	padding: 8px 12px;
+	border-radius: 6px;
+	color: var(--sub);
+	font-size: 0.875rem;
+}
+.row:not(.is-head):hover {
+	background: var(--elev);
+}
+.row.is-head {
+	margin-bottom: 4px;
+	padding-block: 4px 8px;
+	border-bottom: 1px solid var(--line);
+	border-radius: 0;
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+.row.is-recent {
+	grid-template-columns: 40px minmax(0, 1fr) auto;
+}
+.row-rank {
+	text-align: right;
+	font-size: 1rem;
+	font-variant-numeric: tabular-nums;
+}
+.row-main {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.row-title {
+	color: var(--text);
+	font-size: 1rem;
+	font-weight: 500;
+	line-height: 1.25;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.row-sub {
+	line-height: 1.25;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* Distance to #1 in the ranked measure; #1 itself is Mint. */
+.row-bar {
+	display: block;
+	height: 3px;
+	margin-top: 4px;
+	border-radius: 2px;
+	background: var(--hover);
+}
+.row-bar > span {
+	display: block;
+	height: 100%;
+	border-radius: 2px;
+	background: var(--bar);
+}
+.row-bar.is-top > span {
+	background: var(--accent);
+}
+.row-cell {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.row-cell.is-text {
+	text-align: left;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}

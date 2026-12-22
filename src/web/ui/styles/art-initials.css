@@ -1,0 +1,15 @@
+/* Initials in placeholders scale with the artwork they stand in for. */
+.hero-art .art.is-empty {
+	font-size: 4rem;
+}
+.card-art .art.is-empty {
+	font-size: 2.75rem;
+}
+@media (max-width: 900px) {
+	.hero-art .art.is-empty {
+		font-size: 3rem;
+	}
+	.card-art .art.is-empty {
+		font-size: 1.5rem;
+	}
+}

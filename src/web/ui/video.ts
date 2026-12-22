@@ -7,7 +7,8 @@
  * Motion follows the brand book: one direction (up), eased out, nothing
  * loops, and the last frames are the still card exactly.
  */
-import { type Card, draw, type Format, type Print, SIZES, type Theme } from "./share";
+import { type Card, draw, type Format, SIZES, type Theme } from "./share/card";
+import type { Print } from "./share/card-receipt";
 
 export const VIDEO_MS = 5000;
 const FPS = 30;

@@ -1,0 +1,47 @@
+/* ---------- stats ---------- */
+
+/* Four columns; listening time is the main figure and takes two, so the first row reads main, then details. */
+.stats {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px;
+	margin-top: 16px;
+}
+.stat {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	min-height: 104px;
+	padding: 16px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+}
+.stat.is-main {
+	grid-column: span 2;
+}
+.stat.is-main .stat-value {
+	font-size: 2.25rem;
+}
+.stat-label {
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+.stat-value {
+	font-size: 1.625rem;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.stat-sub {
+	color: var(--sub);
+	font-size: 0.8125rem;
+}
+/* More listening is Mint; less stays neutral, because listening less isn't an error. */
+.stat-sub.is-up {
+	color: var(--accent);
+}

@@ -1,0 +1,114 @@
+/* ---------- single choice: radio buttons as chips or segments ---------- */
+
+.choice {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	min-width: 0;
+}
+.choice-legend {
+	float: left;
+	/* Browsers pad a legend by 2px each side, which pulled it off the labels above. */
+	padding: 0;
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+.choice-options {
+	display: flex;
+	gap: 6px;
+	min-width: 0;
+}
+.choice-opt {
+	position: relative;
+	flex: none;
+	cursor: pointer;
+}
+/* The real radio sits under the face: it keeps focus, arrow keys and form semantics. */
+.choice-opt input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: inherit;
+}
+.choice-face {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 32px;
+	padding: 0 14px;
+	border-radius: 999px;
+	background: var(--elev);
+	font-size: 0.875rem;
+	white-space: nowrap;
+}
+.choice-opt:hover .choice-face {
+	background: var(--hover);
+}
+.choice-opt input:checked + .choice-face {
+	padding-left: 10px;
+	background: var(--accent);
+	color: var(--bg);
+	font-weight: 700;
+}
+.choice-opt input:focus-visible + .choice-face {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.choice-opt.is-off {
+	cursor: not-allowed;
+}
+.choice-opt.is-off .choice-face {
+	background: none;
+	color: var(--bar);
+	text-decoration: line-through;
+}
+.choice-why {
+	color: var(--sub);
+	font-size: 0.75rem;
+}
+
+/* Segmented: the options share one track. */
+.choice.is-segmented .choice-options {
+	gap: 2px;
+	padding: 2px;
+	border-radius: 999px;
+	background: var(--elev);
+}
+.choice.is-segmented .choice-face {
+	min-height: 28px;
+	padding: 0 12px;
+	background: none;
+	font-size: 0.8125rem;
+	font-weight: 700;
+	color: var(--sub);
+}
+.choice.is-segmented .choice-opt:hover .choice-face {
+	color: var(--text);
+}
+.choice.is-segmented .choice-opt input:checked + .choice-face {
+	padding-left: 8px;
+	background: var(--accent);
+	color: var(--bg);
+}
+.choice.is-row {
+	justify-content: space-between;
+	width: 100%;
+}
+.choice.is-row .choice-legend {
+	color: var(--text);
+	font-size: 1rem;
+	font-weight: 400;
+}
+
+/* Period row: one line that scrolls sideways when it doesn't fit. */
+.chips {
+	flex: 1;
+	overflow: hidden;
+}
+.chips .choice-options {
+	overflow-x: auto;
+	scrollbar-width: none;
+}

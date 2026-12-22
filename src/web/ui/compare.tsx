@@ -18,10 +18,11 @@ import { isValidLbUsername, type LbArtistsPayload, lbGet, statsPath } from "../.
 import { PERIOD_LABELS, type PeriodId } from "../../shared/providers/periods";
 import type { TopArtist, TopGenre } from "../../shared/providers/types";
 import { compareTastes, decodeTaste, encodeTaste, MAX_NAME, matchWords, type Taste } from "./compare-core";
-import { Busy, Icon, SrOnly } from "./components";
+import { Busy, SrOnly } from "./components/basics";
+import { Icon } from "./components/icons";
 import { errorText, useStat } from "./data";
-import { Roll, useMotion } from "./fx";
-import { Field } from "./sources";
+import { Roll, useMotion } from "./fx/motion";
+import { Field } from "./sources/parts";
 
 const COPY_FAILED = t("Couldn't copy. Select the link below and copy it yourself.");
 

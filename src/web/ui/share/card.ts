@@ -1,0 +1,153 @@
+/** One share card on a canvas: header, title, footer, and the content by kind. */
+import { toneOf } from "../data";
+import type { Persona } from "../insights";
+import { fit, font, loadImage, logo, palette } from "./canvas";
+import { drawLineup } from "./card-lineup";
+import { drawGenres, drawRows } from "./card-lists";
+import { drawFacts, drawTotal } from "./card-numbers";
+import { drawPersona } from "./card-persona";
+import { drawReceipt, type Print, type Receipt } from "./card-receipt";
+
+export type Format = "story" | "square" | "wide";
+export type Theme = "night" | "mint" | "colour";
+
+export const SIZES: Record<Format, [number, number]> = { story: [1080, 1920], square: [1080, 1080], wide: [1600, 900] };
+
+interface Row {
+	rank: number;
+	name: string;
+	sub?: string;
+	value?: string;
+	image?: string;
+	round?: boolean;
+}
+
+export interface Card {
+	title: string;
+	kicker: string;
+	footer: string;
+	rows?: Row[];
+	genres?: { name: string; share: number }[];
+	numbers?: { big: string; bigLabel: string; facts: [string, string][] };
+	/** Festival-bill layout: the top artist headlines, then two smaller tiers. */
+	lineup?: string[];
+	persona?: Persona;
+	/** A till receipt: top tracks as line items, totals underneath. */
+	receipt?: Receipt;
+}
+
+/** Where the content sits on the card, so the video can bring it in piece by piece. */
+export interface CardBox {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	/** How many pieces (rows, bars, items) the content has; the video reveals one band per piece. */
+	pieces: number;
+	/** The pieces' exact strips (top, bottom) where the layout knows them; otherwise equal bands. */
+	bands?: [number, number][];
+	/** The receipt slip, so it can be printed line by line instead of rising in bands. */
+	print?: Print;
+	bg: string;
+}
+
+export async function draw(
+	canvas: HTMLCanvasElement,
+	card: Card,
+	format: Format,
+	theme: Theme,
+	pictures: boolean,
+	withContent = true,
+): Promise<CardBox | undefined> {
+	const [W, H] = SIZES[format];
+	const ctx = canvas.getContext("2d");
+	if (!ctx) return undefined;
+	await document.fonts?.load(font(900, 40)).catch(() => {});
+	const bitmaps = pictures && card.rows ? await Promise.all(card.rows.map((r) => loadImage(r.image))) : [];
+	canvas.width = W;
+	canvas.height = H;
+	const first = card.rows?.[0]?.name ?? card.genres?.[0]?.name ?? card.title;
+	const p = palette(theme, toneOf(first));
+	const u = Math.min(W, H) / 1080;
+	const P = 72 * u;
+	const wide = format === "wide";
+	ctx.fillStyle = p.bg;
+	ctx.fillRect(0, 0, W, H);
+	ctx.textBaseline = "alphabetic";
+
+	// Header: mark and wordmark.
+	logo(ctx, P, P, 64 * u, p);
+	ctx.fillStyle = p.fg;
+	ctx.font = font(800, 40 * u);
+	ctx.fillText("soundtrail", P + 82 * u, P + 46 * u);
+
+	// Title block. In the wide format it sits left of the content, otherwise above it.
+	const colW = wide ? W * 0.38 : W - 2 * P;
+	let y = P + (wide ? 220 : 190) * u;
+	ctx.font = font(700, 34 * u);
+	ctx.fillStyle = p.sub;
+	ctx.fillText(fit(ctx, card.kicker, colW), P, y);
+	y += 84 * u;
+	ctx.fillStyle = p.fg;
+	const titleSize = (format === "story" ? 92 : 78) * u;
+	ctx.font = font(900, titleSize);
+	const words = card.title.split(" ");
+	let line = "";
+	for (const w of words) {
+		const next = line ? `${line} ${w}` : w;
+		if (ctx.measureText(next).width > colW && line) {
+			ctx.fillText(line, P, y);
+			y += titleSize * 1.02;
+			line = w;
+		} else line = next;
+	}
+	ctx.fillText(line, P, y);
+
+	// The numbers card's total belongs to the title in the wide format: it fills the column under it.
+	if (wide && card.numbers) drawTotal(ctx, card.numbers, P, y + 96 * u, colW, 150 * u, u, 1.3, p);
+
+	// Footer.
+	ctx.font = font(700, 28 * u);
+	ctx.fillStyle = p.sub;
+	ctx.fillText(fit(ctx, card.footer, wide ? colW : W - 2 * P), P, H - P);
+
+	// Content box.
+	const bx = wide ? P + colW + 64 * u : P;
+	const by = wide ? P : y + 64 * u;
+	const bw = W - bx - P;
+	const bh = (wide ? H - P : H - P - 72 * u) - by;
+	// The tall story format has room: rows and type grow to use it instead of leaving the lower half empty.
+	const k = format === "story" ? 1.55 : 1;
+	const box: CardBox = {
+		x: bx,
+		y: by,
+		w: bw,
+		h: bh,
+		pieces:
+			card.rows?.length ||
+			card.genres?.length ||
+			(card.receipt ? card.receipt.items.length + 4 : 0) ||
+			(card.numbers ? 1 + Math.ceil(card.numbers.facts.length / 2) : 0) ||
+			(card.lineup ? 3 : 0) ||
+			4,
+		bg: p.bg,
+	};
+	if (!withContent) return box;
+
+	if (card.rows?.length) {
+		box.bands = drawRows(ctx, card.rows, bitmaps, pictures, theme, format, bx, by, bw, bh, u, k, p);
+	} else if (card.genres?.length) {
+		box.bands = drawGenres(ctx, card.genres, theme, format, bx, by, bw, bh, u, k, p);
+	} else if (card.persona) {
+		drawPersona(ctx, card.persona, bx, by, bw, bh, u, k, p, format === "story");
+	} else if (card.lineup?.length) {
+		drawLineup(ctx, card.lineup, bx, by, bw, bh, u * k, p);
+	} else if (card.receipt?.items.length) {
+		box.print = drawReceipt(ctx, card.receipt, bx, by, bw, bh, u);
+	} else if (card.numbers) {
+		box.bands = drawFacts(ctx, card.numbers, format, bx, by, bw, bh, u, k, p);
+	}
+	ctx.textBaseline = "alphabetic";
+	ctx.textAlign = "left";
+	return box;
+}
