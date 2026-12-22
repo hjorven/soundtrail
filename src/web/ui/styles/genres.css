@@ -2,8 +2,12 @@
 
 .genres {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.25rem), 1fr));
 	gap: 8px;
+}
+/* A long name breaks instead of widening its column. */
+.genres > * {
+	min-width: 0;
 }
 .genre-tile {
 	display: flex;
@@ -33,6 +37,12 @@
 @media (max-width: 380px) {
 	.genre-share.is-long {
 		font-size: 1.25rem;
+	}
+}
+/* Very large text on a phone: one column, whatever phones-pages.css says. */
+@container page (max-width: 13em) {
+	ol.genres {
+		grid-template-columns: minmax(0, 1fr);
 	}
 }
 .genres-rest {

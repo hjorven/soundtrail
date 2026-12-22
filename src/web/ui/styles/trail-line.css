@@ -69,6 +69,7 @@
 }
 .tl-ticks {
 	position: relative;
+	container-type: inline-size;
 	height: 1.2em;
 	margin-top: 4px;
 	color: var(--sub);
@@ -82,6 +83,12 @@
 }
 .tl-ticks > span.is-first {
 	transform: none;
+}
+/* Large text on a phone: every other month. */
+@container (max-width: 12.5rem) {
+	.tl-ticks > span:nth-child(even) {
+		visibility: hidden;
+	}
 }
 @media (prefers-reduced-motion: no-preference) {
 	/* Dots step in from the left, then the line draws once, then the ring lands. */

@@ -9,6 +9,7 @@
 	color: var(--sub);
 	font-size: 0.8125rem;
 	font-weight: 500;
+	overflow-wrap: anywhere; /* it can hold an address */
 }
 .field-error {
 	color: var(--danger);

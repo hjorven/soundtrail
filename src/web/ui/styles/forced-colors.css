@@ -10,6 +10,7 @@
 	.dt-span,
 	.dt-leg,
 	.dt-place-dot,
+	.dt-dot,
 	.dt-line::before,
 	.lt-dots i,
 	.busy-dots i,
@@ -37,6 +38,15 @@
 	.share-progress,
 	.story-seg::before {
 		outline: 1px solid CanvasText;
+	}
+
+	/* A number on a line: outlined in the theme's ground, not in the card's dark. */
+	.tl-value,
+	.tl-value.is-on,
+	.ot-value {
+		forced-color-adjust: none;
+		fill: CanvasText;
+		stroke: Canvas;
 	}
 
 	/* The calendar keeps its steps, on its own dark ground. */
