@@ -78,10 +78,26 @@ export function withArt(p: Provider): Provider {
 		out.artistDetail = async (a) => {
 			const d = await f.call(p, a);
 			if (!d) return d;
-			const tracks = await fill(d.tracks, (x, i) =>
-				trackWant({ name: x.name, artistName: a.name, albumName: x.albumName, uri: x.uri }, i),
-			);
-			return { ...d, tracks };
+			const [[artist], tracks, albums] = await Promise.all([
+				fill([{ image: d.image }], () => ({
+					kind: "artist",
+					name: a.name,
+					rank: 0,
+					albumsHeard: () => albumsHeard(p, a.name),
+				})),
+				fill(d.tracks, (x, i) =>
+					trackWant({ name: x.name, artistName: a.name, albumName: x.albumName, uri: x.uri }, i),
+				),
+				d.albums &&
+					fill(d.albums, (x, i) => ({
+						kind: "album",
+						name: x.name,
+						artist: a.name,
+						trackUri: spotifyTrack(x.trackUri),
+						rank: i,
+					})),
+			]);
+			return { ...d, image: artist.image, tracks, albums };
 		};
 	}
 	return out;
