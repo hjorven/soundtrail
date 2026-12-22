@@ -121,7 +121,9 @@ function previousOf(id: PeriodId, start: number, end: number): TimeSpan | undefi
 	const days = freeDays(id) ? windowDays({ id, start, end }) : 0;
 	const move = days ? (d: Date) => addDays(d, -days) : back[id];
 	if (!move) return undefined;
-	const from = sameTime(start, move);
+	// A period begins where its day does. Where a clock change skips midnight that is 1 am,
+	// and the day it is compared with still begins at midnight.
+	const from = startOfDay(move(new Date(start))).getTime();
 	return { start: from, end: Math.max(from + 1, Math.min(sameTime(end, move), start)) };
 }
 
@@ -206,6 +208,30 @@ export function windowDays(w: PeriodWindow, firstDataAt?: number): number {
 		1,
 		Math.round((startOfDay(new Date(w.end - 1)).getTime() - startOfDay(new Date(start)).getTime()) / DAY) + 1,
 	);
+}
+
+/** From this many calendar days on, a period shows a pattern of its own. */
+const PATTERN_DAYS = 14;
+
+/** Whether weekdays, hours, repeats or new artists can't be told from this period alone. */
+export const isShort = (w: PeriodWindow): boolean => w.id !== "all-time" && windowDays(w) < PATTERN_DAYS;
+
+/** The 28 calendar days that end with this span, never with today unless it does. */
+export const fourWeeksTo = (w: TimeSpan): TimeSpan => ({
+	start: addDays(new Date(w.end - 1), -27).getTime(),
+	end: w.end,
+});
+
+/**
+ * Hour and weekday charts over "today" or a single Monday show one bar, which reads as broken.
+ * A short period is widened to the four weeks that end with it, and the page names those days.
+ */
+export function rhythmWindow(w: PeriodWindow, now = Date.now()): { win: PeriodWindow; widened: boolean } {
+	if (!isShort(w)) return { win: w, widened: false };
+	const span = fourWeeksTo(w);
+	// Sources without free periods only know the four weeks up to now, which is where their short periods end.
+	const past = freeDays(w.id) && isOver(w.id, now);
+	return { win: { id: past ? freePeriod(span.start, span.end - 1) : "last-4-weeks", ...span }, widened: true };
 }
 
 const dates = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" });

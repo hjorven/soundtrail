@@ -22,7 +22,7 @@ import { Roll, useMotion } from "../fx/motion";
 import { useKeepPlace } from "../keep-place";
 import { OnThisDay } from "../onthisday";
 import { Waits } from "../timeline";
-import { soleWinner } from "../winner";
+import { busiestHour, skipPercent } from "../winner";
 import { AlbumGrid } from "./albums";
 import { ArtistGrid } from "./artists";
 import { GenreGrid } from "./genres";
@@ -237,8 +237,7 @@ function StatTiles() {
 			{(s) => {
 				const delta = s.durationMs !== undefined ? formatDelta(s.durationMs, s.previousDurationMs, comparedId) : null;
 				const until = s.dataUntil ? upTo(s.dataUntil) : undefined;
-				const counts = hourly.data?.partial ? undefined : hourly.data?.counts;
-				const peak = counts ? soleWinner(counts) : -1;
+				const peak = busiestHour(hourly.data);
 				// Every tile is built first, so the last one can stretch over the
 				// columns its row would leave empty (4 across, 3 on small laptops, 2 on phones).
 				const tiles: React.ReactElement[] = [];
@@ -336,7 +335,7 @@ function StatTiles() {
 						<Tile
 							key="skipped"
 							label={t("Skipped")}
-							value={t("{n}%", { n: Math.round(s.skipRate * 100) })}
+							value={t("{n}%", { n: skipPercent(s.skipRate, s.plays) })}
 							sub={t("of everything started")}
 						/>,
 					);

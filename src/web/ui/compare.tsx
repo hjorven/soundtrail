@@ -16,6 +16,8 @@
  * distance. Everything below is plain lists.
  */
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { genreTitle } from "../../app/format";
+import { useSetting } from "../../app/hooks/useSetting";
 import { type QueryResult, useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
 import { LANG, midSentence, t } from "../../shared/i18n/i18n";
@@ -31,7 +33,7 @@ import {
 } from "../../shared/providers/periods";
 import type { Summary, TopArtist, TopGenre } from "../../shared/providers/types";
 import { getSetting } from "../../shared/settings/registry";
-import { focusHeading } from "./a11y";
+import { announce, focusHeading } from "./a11y";
 import {
 	type Comparison,
 	compareTastes,
@@ -44,9 +46,11 @@ import {
 	normName,
 	ownPartner,
 	type Partner,
+	rankWeight,
 	readPartner,
 	type SideId,
 	type SideOptions,
+	sameSide,
 	sharedDays,
 	sideLabel,
 	sideOptions,
@@ -120,13 +124,21 @@ async function lbTaste(name: string, period: PeriodId): Promise<Taste> {
 			// errorText would point to Sources, which is about your own account.
 			if (err instanceof HttpError && err.kind === "not-found")
 				throw new Error(t("No ListenBrainz user called {name}.", { name }));
+			// Named, or it would sound as if your own source were down.
+			if (err instanceof HttpError && (err.kind === "server" || err.kind === "bad-response"))
+				throw new HttpError(
+					err.kind,
+					t("ListenBrainz isn't answering properly right now. Try again later."),
+					err.status,
+					err.retryAfterMs,
+				);
 			throw err;
 		},
 	);
 	const artists = (r?.payload.artists ?? []).map((a) => [a.artist_name, a.listen_count] as [string, number]);
 	if (!artists.length)
 		throw new Error(
-			t("ListenBrainz has no {period} stats for {name} yet.", { period: midSentence(periodLabel(p)), name }),
+			t("ListenBrainz has no stats for {name} yet ({period}).", { name, period: midSentence(periodLabel(p)) }),
 		);
 	// ListenBrainz counts in UTC days; its end is the first second that no longer belongs to the range.
 	const utcDay = (ts: number) => new Date(ts * 1000).toISOString().slice(0, 10);
@@ -153,12 +165,17 @@ function useListenBrainzFriend(name: string | null, period: PeriodId): QueryResu
 	});
 }
 
-/** Plays where the source has them; otherwise minutes, otherwise a weight from the rank. */
-function weight(a: TopArtist): number {
-	if (a.count) return a.count;
-	if (a.durationMs) return Math.max(1, Math.round(a.durationMs / 60_000));
-	return Math.max(1, 51 - a.rank);
-}
+/** Plays where the source has them, otherwise minutes. */
+const weight = (a: TopArtist) => a.count || Math.max(1, Math.round((a.durationMs ?? 0) / 60_000));
+
+/** stats.fm without Plus gives neither: then only the order is known, and the link says so. */
+const onlyRanks = (list: TopArtist[]) => list.some((a) => a.count === undefined && a.durationMs === undefined);
+
+/** Genres by their share, or by their place where the source has none. */
+const genreWeights = (tags: TopGenre[]): [string, number][] => {
+	const known = tags.some((g) => g.share);
+	return tags.map((g, i) => [g.name, known ? Math.max(1, Math.round((g.share ?? 0) * 1000)) : rankWeight(i)]);
+};
 
 const answered = (q: QueryResult<unknown> & { supported: boolean }) =>
 	!q.supported || q.status === "error" || (q.data !== undefined && !q.refreshing);
@@ -195,20 +212,19 @@ function useMine({ window: own, days }: { window?: PeriodWindow; days?: string }
 	const { from, to } = days
 		? spanOf(win, until)
 		: spanOfList(win, artists.fetchedAt ?? win.end - 1, getSetting("weekStart"), until);
-	const taste = useMemo<Taste | undefined>(
-		() =>
-			ready && list
-				? {
-						period: win.id,
-						...(from && { from }),
-						to,
-						...(sample && { sample }),
-						artists: list.map((a) => [a.name, weight(a)]),
-						genres: (tags ?? []).map((g) => [g.name, Math.max(1, Math.round((g.share ?? 0) * 1000))]),
-					}
-				: undefined,
-		[ready, list, tags, win.id, from, to, sample],
-	);
+	const taste = useMemo<Taste | undefined>(() => {
+		if (!ready || !list) return undefined;
+		const ranks = onlyRanks(list);
+		return {
+			period: win.id,
+			...(from && { from }),
+			to,
+			...(sample && { sample }),
+			...(ranks && { ranks }),
+			artists: list.map((a, i) => [a.name, ranks ? rankWeight(i) : weight(a)]),
+			genres: genreWeights(tags ?? []),
+		};
+	}, [ready, list, tags, win.id, from, to, sample]);
 	if (taste) held.current = { key, source, taste };
 	const last = held.current?.source === source ? held.current : undefined;
 	return {
@@ -219,7 +235,10 @@ function useMine({ window: own, days }: { window?: PeriodWindow; days?: string }
 	};
 }
 
-/** Set by a press that starts a comparison: the result then comes into view and takes the focus. */
+/**
+ * Set by a press that starts a comparison: the result, or what went wrong, then comes into view
+ * and takes the focus.
+ */
 let revealNext = false;
 
 /** Brings the result to the top of the page, below the sticky bar, once it is there. */
@@ -231,7 +250,7 @@ function useReveal(ready: boolean) {
 		// After the page change has put its own scroll position and focus.
 		requestAnimationFrame(() => {
 			ref.current?.scrollIntoView({ block: "start" });
-			ref.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+			ref.current?.querySelector<HTMLElement>(".cmp-pct, .cmp-says")?.focus({ preventScroll: true });
 		});
 	}, [ready]);
 	return ref;
@@ -244,6 +263,8 @@ export function CompareView({ connected, code }: { connected: boolean; code: str
 		const stored = readStored();
 		return (code && readPartner(code)) || (stored ? readPartner(stored) : null);
 	});
+	// A new comparison starts afresh, also with the same friend again.
+	const [round, setRound] = useState(0);
 	const badLink = !!code && readPartner(code)?.kind !== "link";
 
 	// Remembered, so it survives connecting a source first.
@@ -257,7 +278,10 @@ export function CompareView({ connected, code }: { connected: boolean; code: str
 		// The address must not bring the old friend back on a reload. A real navigation, so
 		// opening the same link again counts as a new link; the page then starts from what is stored.
 		if (code) location.hash = "#/compare";
-		else setPartner(next ? readPartner(next) : null);
+		else {
+			setPartner(next ? readPartner(next) : null);
+			if (reveal) setRound(round + 1);
+		}
 		// The pressed button goes with the result.
 		if (next === null) requestAnimationFrame(() => focusHeading());
 	};
@@ -307,7 +331,7 @@ export function CompareView({ connected, code }: { connected: boolean; code: str
 						) : (
 							partner && (
 								<FriendResult
-									key={`${providerId}|${partner.kind === "link" ? encodeTaste(partner.taste) : partner.name}`}
+									key={`${providerId}|${round}|${partner.kind === "link" ? encodeTaste(partner.taste) : partner.name}`}
 									partner={partner}
 									onForget={() => choose(null)}
 								/>
@@ -427,11 +451,19 @@ function MyArtist({ name }: { name: string }) {
 	);
 }
 
-function Problem({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+function Problem({ error, onRetry, reveal = false }: { error: unknown; onRetry: () => void; reveal?: boolean }) {
 	return (
-		<p className="note is-error" role="alert">
+		<p className="note is-error cmp-says" role="alert" tabIndex={-1}>
 			{errorText(error)}{" "}
-			<button type="button" className="link" onClick={onRetry}>
+			<button
+				type="button"
+				className="link"
+				onClick={() => {
+					// The button goes while it loads.
+					revealNext = reveal;
+					onRetry();
+				}}
+			>
 				{t("Retry")}
 			</button>
 		</p>
@@ -459,6 +491,21 @@ function useHeard() {
 	return { names, complete: own, loading: !!fn && q.data === undefined && q.status !== "error" };
 }
 
+/** Why the place counts, when one side only knows the order. */
+function RankNote({ mine }: { mine: boolean }) {
+	return (
+		<p className="note">
+			{mine
+				? t(
+						"stats.fm without Plus only tells the order of your artists, not how often you played them. That's why the place in the list counts here, for both sides.",
+					)
+				: t(
+						"This link only holds the order of the artists, not how often each was played. That's why the place in the list counts here, for both sides.",
+					)}
+		</p>
+	);
+}
+
 function FriendResult({ partner, onForget }: { partner: Exclude<Partner, { kind: "me" }>; onForget: () => void }) {
 	const { periodId, setPeriod, provider, providerId } = useApp();
 	const weekStart = getSetting("weekStart");
@@ -473,6 +520,7 @@ function FriendResult({ partner, onForget }: { partner: Exclude<Partner, { kind:
 	const onTheirDays = daysFor === periodId && linkTaste !== undefined && theirDays !== undefined;
 	const mine = useMine(onTheirDays ? { window: theirDays, days: `${linkTaste.from}~${linkTaste.to}` } : {});
 	const heard = useHeard();
+	const [countsPrivate] = useSetting("countPrivate");
 
 	const friendNow = linkTaste ?? (lb.refreshing ? undefined : lb.data);
 	const error = mine.error ?? (linkTaste || lb.data ? undefined : lb.status === "error" ? lb.error : undefined);
@@ -494,7 +542,7 @@ function FriendResult({ partner, onForget }: { partner: Exclude<Partner, { kind:
 	if (error !== undefined)
 		return (
 			<section className="cmp-result" ref={ref}>
-				<Problem error={error} onRetry={() => (mine.error !== undefined ? mine.retry() : lb.retry())} />
+				<Problem reveal error={error} onRetry={() => (mine.error !== undefined ? mine.retry() : lb.retry())} />
 				{forget}
 			</section>
 		);
@@ -507,7 +555,9 @@ function FriendResult({ partner, onForget }: { partner: Exclude<Partner, { kind:
 	if (!shown.mine.artists.length)
 		return (
 			<section className="cmp-result" ref={ref}>
-				<p className="note">{t("No plays in this period yet. Pick a wider period above to compare.")}</p>
+				<p className="note cmp-says" tabIndex={-1}>
+					{t("No plays in this period yet. Pick a wider period above to compare.")}
+				</p>
 				{forget}
 			</section>
 		);
@@ -529,13 +579,18 @@ function FriendResult({ partner, onForget }: { partner: Exclude<Partner, { kind:
 	const unheard = result.onlyTheirs.filter((n) => !heard.names?.has(normName(n)));
 	const knownHow = !heard.names
 		? t("In {name}'s top {n}, but not in yours. You may know some of them.", { name: them, n: theirCount })
-		: heard.complete
-			? t("In {name}'s top {n}, and nowhere in your history.", { name: them, n: theirCount })
-			: t("In {name}'s top {n}, and not among your {m} most played artists of all time.", {
+		: providerId === "local" && !countsPrivate
+			? t("In {name}'s top {n}, and not among your counted plays. Private sessions are left out.", {
 					name: them,
 					n: theirCount,
-					m: num(heard.names.size),
-				});
+				})
+			: heard.complete
+				? t("In {name}'s top {n}, and nowhere in your history.", { name: them, n: theirCount })
+				: t("In {name}'s top {n}, and not among your {m} most played artists of all time.", {
+						name: them,
+						n: theirCount,
+						m: num(heard.names.size),
+					});
 
 	return (
 		<section className="cmp-result" ref={ref} aria-busy={waiting}>
@@ -562,6 +617,7 @@ function FriendResult({ partner, onForget }: { partner: Exclude<Partner, { kind:
 							: t("Your top artists: {mine}. Theirs: {theirs}.", { mine: mySpan.text, theirs: theirSpan.text })}
 				</p>
 			</Score>
+			{result.byRank && <RankNote mine={!!shown.mine.ranks} />}
 			{friend.sample && (
 				<p className="note">{t("This link was made with sample data, so the artists in it are made up.")}</p>
 			)}
@@ -645,7 +701,7 @@ function FriendResult({ partner, onForget }: { partner: Exclude<Partner, { kind:
 			{result.sharedGenres.length > 0 && (
 				<p className="cmp-genres">
 					<span className="muted">{t("Genres you share: ")}</span>
-					{result.sharedGenres.join(", ")}
+					{result.sharedGenres.map(genreTitle).join(", ")}
 				</p>
 			)}
 			{forget}
@@ -687,11 +743,13 @@ function useSideOptions(): SideOptions | undefined {
 	const any = ANY_WINDOW_SOURCES.includes(providerId);
 	const allTime = useMemo(() => periodWindow("all-time"), []);
 	const summary = useStat<Summary>("summary", { window: allTime, off: !any });
-	const first = summary.data?.firstPlayAt;
+	const first = any ? summary.data?.firstPlayAt : undefined;
+	const until = any ? summary.data?.dataUntil : undefined;
+	const weekStart = getSetting("weekStart");
 	const known = !any || summary.data !== undefined || summary.status === "error";
 	return useMemo(
-		() => (known ? sideOptions(provider.periods, any ? first : undefined, Date.now()) : undefined),
-		[known, provider, any, first],
+		() => (known ? sideOptions(provider.periods, { first, until }, Date.now(), weekStart) : undefined),
+		[known, provider, first, until, weekStart],
 	);
 }
 
@@ -710,7 +768,7 @@ function SidePick({
 }) {
 	const group = (ids: SideId[]) =>
 		ids.map((id) => (
-			<option key={id} value={id} disabled={id === other}>
+			<option key={id} value={id} disabled={options.same(id, other)}>
 				{sideLabel(id)}
 			</option>
 		));
@@ -745,17 +803,24 @@ function OwnResult(props: { a: SideId; b: SideId; onSides: (a: SideId, b: SideId
 	const { onSides, onForget } = props;
 	const options = useSideOptions();
 	const canUse = (id: SideId) => canShow(provider, id) || (/^[ym]/.test(id) && ANY_WINDOW_SOURCES.includes(providerId));
-	const usable = canUse(props.a) && canUse(props.b);
-	const fallback = firstSides(options ?? { periods: provider.periods, years: [], months: [] });
-	const [a, b] = usable ? [props.a, props.b] : fallback;
+	const weekStart = getSetting("weekStart");
+	const choices = options ?? sideOptions(provider.periods, {}, Date.now(), weekStart);
+	const usable = canUse(props.a) && canUse(props.b) && !choices.same(props.a, props.b);
+	const pair = (!usable && firstSides(choices)) || [props.a, props.b];
+	// Days picked on the ruler that are one of the choices go by that name, so nothing is in the list twice.
+	const [a, b] = pair.map((id) => {
+		const all = [...choices.periods, ...choices.years, ...choices.months];
+		return all.includes(id) ? id : (all.find((x) => sameSide(x, id, Date.now(), weekStart)) ?? id);
+	});
 
 	// The period bar above picks the first side; the second takes its old one if they'd be the same.
+	const { same } = choices;
 	const bar = useRef(periodId);
 	useEffect(() => {
 		if (bar.current === periodId) return;
 		bar.current = periodId;
-		if (periodId !== a) onSides(periodId, periodId === b ? a : b);
-	}, [periodId, a, b, onSides]);
+		if (periodId !== a) onSides(periodId, same(periodId, b) ? a : b);
+	}, [periodId, a, b, same, onSides]);
 
 	const mineA = useMine({ window: useSide(a) });
 	const mineB = useMine({ window: useSide(b) });
@@ -795,6 +860,7 @@ function OwnResult(props: { a: SideId; b: SideId; onSides: (a: SideId, b: SideId
 			)}
 			{error !== undefined ? (
 				<Problem
+					reveal
 					error={error}
 					onRetry={() => {
 						if (mineA.error !== undefined) mineA.retry();
@@ -806,7 +872,9 @@ function OwnResult(props: { a: SideId; b: SideId; onSides: (a: SideId, b: SideId
 					<Busy text={t("Comparing")} />
 				</p>
 			) : empty !== null ? (
-				<p className="note">{t("No plays for {period}. Pick another one.", { period: inSentence(empty ?? "") })}</p>
+				<p className="note cmp-says" tabIndex={-1}>
+					{t("No plays for {period}. Pick another one.", { period: inSentence(empty ?? "") })}
+				</p>
 			) : (
 				<>
 					<Score
@@ -819,6 +887,7 @@ function OwnResult(props: { a: SideId; b: SideId; onSides: (a: SideId, b: SideId
 							{t("Your top artists: {a}, compared with {b}.", { a: spanDates(shown.one), b: spanDates(shown.two) })}
 						</p>
 					</Score>
+					{result.byRank && <RankNote mine />}
 					{both !== undefined && both > 0 && (
 						<p className="note">{t("These two share some days, so part of the match is the same plays.")}</p>
 					)}
@@ -881,22 +950,26 @@ function shared(a: Taste, b: Taste): number | undefined {
 
 function WithYourself({ onSides }: { onSides: (a: SideId, b: SideId) => void }) {
 	const options = useSideOptions();
-	const [a, b] = options ? firstSides(options) : [];
+	const [a, b] = (options && firstSides(options)) ?? [];
 	return (
 		<section className="panel cmp-panel">
 			<h2>{t("You against you")}</h2>
 			<p className="muted small">
 				{t("Two periods of your own: what stayed and what changed. You can change both afterwards.")}
 			</p>
-			<button type="button" className="btn" disabled={!a || !b || a === b} onClick={() => a && b && onSides(a, b)}>
-				{a && b ? t("{a} and {b}", { a: sideLabel(a), b: sideLabel(b) }) : t("Compare")}
-			</button>
+			{options && !a ? (
+				<p className="note">{t("Your plays are too few for two different periods. Come back when there are more.")}</p>
+			) : (
+				<button type="button" className="btn-outline" disabled={!a || !b} onClick={() => a && b && onSides(a, b)}>
+					{a && b ? t("{a} and {b}", { a: sideLabel(a), b: midSentence(sideLabel(b)) }) : t("Compare")}
+				</button>
+			)}
 		</section>
 	);
 }
 
 function SendLink() {
-	const { periodId, providerId } = useApp();
+	const { periodId, provider, providerId } = useApp();
 	const summary = useStat<Summary>("summary", { off: providerId !== "local" });
 	const mine = useMine();
 	const [name, setName] = useState("");
@@ -931,10 +1004,15 @@ function SendLink() {
 		<section className="panel cmp-panel">
 			<h2>{t("Send your link")}</h2>
 			<p className="muted small">
-				{t(
-					"The link holds your top 50 artists for {period} and how much you played each, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.",
-					{ period: inSentence(periodLabel(periodId)) },
-				)}
+				{provider.perItemCounts()
+					? t(
+							"The link holds your top 50 artists for {period} and how much you played each, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.",
+							{ period: inSentence(periodLabel(periodId)) },
+						)
+					: t(
+							"The link holds your top 50 artists for {period} in their order, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.",
+							{ period: inSentence(periodLabel(periodId)) },
+						)}
 			</p>
 			{taste?.sample && (
 				<p className="note">{t("You're looking at sample data. The link says so to whoever opens it.")}</p>
@@ -986,10 +1064,27 @@ function WithListenBrainz({ periodId, onFriend }: { periodId: PeriodId; onFriend
 	const [input, setInput] = useState("");
 	const [error, setError] = useState<string>();
 	const [busy, setBusy] = useState(false);
+	const field = useRef<HTMLInputElement>(null);
+	const refocus = useRef(false);
+	// The field is off while the name is checked and loses the focus. Back in it, the error is read
+	// out with it; unless the user went on to something else meanwhile.
+	useEffect(() => {
+		if (busy || !refocus.current) return;
+		refocus.current = false;
+		const at = document.activeElement;
+		if (!at || at === document.body || field.current?.form?.contains(at)) field.current?.focus();
+	}, [busy]);
 	const submit = async (e: FormEvent) => {
 		e.preventDefault();
 		const name = lbName(input);
-		if (!isValidLbUsername(name)) return setError(t("Enter a ListenBrainz username or profile link."));
+		if (!isValidLbUsername(name)) {
+			const wrong = t("Enter a ListenBrainz username or profile link.");
+			setError(wrong);
+			// A focus that is there already isn't read again.
+			if (document.activeElement === field.current) announce(wrong);
+			else field.current?.focus();
+			return;
+		}
 		setError(undefined);
 		setBusy(true);
 		try {
@@ -997,6 +1092,7 @@ function WithListenBrainz({ periodId, onFriend }: { periodId: PeriodId; onFriend
 			onFriend(name);
 		} catch (err) {
 			setError(errorText(err));
+			refocus.current = true;
 		} finally {
 			setBusy(false);
 		}
@@ -1010,6 +1106,7 @@ function WithListenBrainz({ periodId, onFriend }: { periodId: PeriodId; onFriend
 					label={t("{source} username", { source: "ListenBrainz" })}
 					hint={t("As in listenbrainz.org/user/their-name")}
 					error={error}
+					inputRef={field}
 					value={input}
 					disabled={busy}
 					onChange={(e) => {
@@ -1017,7 +1114,7 @@ function WithListenBrainz({ periodId, onFriend }: { periodId: PeriodId; onFriend
 						if (error) setError(undefined);
 					}}
 				/>
-				<button type="submit" className="btn" disabled={busy}>
+				<button type="submit" className="btn-outline" disabled={busy}>
 					{busy ? <Busy text={t("Loading")} /> : t("Compare")}
 				</button>
 			</form>

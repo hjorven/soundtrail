@@ -36,11 +36,24 @@ test("the helpers wait for the numbers of a new period", async ({ open }) => {
 			"listening-stats:active-provider": "listenbrainz",
 		},
 	});
-	// 11 artists in the last four weeks (services.ts), 20 of all time, and those take a while.
-	await context.route(/\/stats\/user\/someone\/artists\?.*range=all_time/, async (route) => {
+	// 11 artists in the last four weeks (services.ts), 20 of all time, and those take a while. So do the songs.
+	await context.route(/\/stats\/user\/someone\/(artists|recordings)\?.*range=all_time/, async (route) => {
 		await new Promise((done) => setTimeout(done, 1500));
-		const artists = Array.from({ length: 20 }, (_, i) => ({ artist_name: `Artist ${i}`, listen_count: 100 - i }));
-		const payload = { artists, total_artist_count: 20, count: 20, from_ts: 0, last_updated: 1, range: "all_time" };
+		const rows = Array.from({ length: 20 }, (_, i) => ({
+			artist_name: `Artist ${i}`,
+			track_name: `Song ${i}`,
+			listen_count: 100 - i,
+		}));
+		const payload = {
+			artists: rows,
+			total_artist_count: 20,
+			recordings: rows,
+			total_recording_count: 20,
+			count: 20,
+			from_ts: 0,
+			last_updated: 1,
+			range: "all_time",
+		};
 		await route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { payload } });
 	});
 	await settled(page);
@@ -49,4 +62,7 @@ test("the helpers wait for the numbers of a new period", async ({ open }) => {
 	expect(await cards.count()).toBe(11);
 	await openPage(page, "artists?period=all-time");
 	expect(await cards.count()).toBe(20);
+	// Nothing to show yet: grey shapes stand in for the list.
+	await openPage(page, "tracks?period=all-time");
+	expect(await page.locator("#main .rows .row").count()).toBe(20);
 });

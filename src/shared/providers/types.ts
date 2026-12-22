@@ -131,6 +131,8 @@ export interface Buckets {
 	partial?: boolean;
 	/** With `partial`: how much was loaded, and back to when (ms). */
 	coverage?: { since: number; plays: number; total?: number };
+	/** Counted in another time zone and shifted: a play can be an hour off, so no hour is surely the busiest. */
+	approx?: boolean;
 }
 
 export interface DayCount {

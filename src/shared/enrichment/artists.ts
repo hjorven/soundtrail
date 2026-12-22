@@ -18,6 +18,7 @@ import { storedHistory } from "../providers/local/stored-history";
 import { isConnected } from "../providers/registry";
 import { getSetting, onSettingChange } from "../settings/registry";
 import { allArtistRecords, putArtistRecords } from "../storage/artists";
+import { openChannel } from "../storage/channel";
 import { lastWriteAt } from "../storage/play-events";
 import type { ArtistRecord } from "../types/play-event";
 import { norm } from "./art";
@@ -234,6 +235,7 @@ const watchers = new Set<() => void>();
 function update(next: Partial<LookupState>): void {
 	state = { ...state, ...next };
 	for (const fn of watchers) fn();
+	sayProgress();
 }
 
 export const lookupState = (): LookupState => state;
@@ -252,15 +254,116 @@ interface Run {
 	ctrl: AbortController;
 	/** Asked for again meanwhile (an import finished): check for new artists before ending. */
 	again: boolean;
-	result: Promise<{ found: number; error?: unknown }>;
+	/** Artists that couldn't be looked up; they are left out until the next run. */
+	tried: Set<string>;
+	/** While waiting for another tab: what that one said last. */
+	heard: Progress | null;
+	result: Promise<Result>;
 }
+type Result = { found: number; error?: unknown };
 let current: Run | null = null;
+
+/*
+ * All tabs together look up each artist once. The tab at work holds a lock and says how far it is;
+ * the others show that and wait in line. Closing the tab at work frees the lock, so the next one goes
+ * on from what is stored. A tab that ends its run normally says so before, and then nobody starts again.
+ */
+const LOCK = "soundtrail-lookup";
+/** How long the last word of the tab before may take to arrive after its lock. */
+const LAST_WORD_MS = 300;
+/** Errors lose their class on the way to another tab. */
+type SentError = Pick<HttpError, "kind" | "message" | "retryAfterMs">;
+interface Progress {
+	state: LookupState;
+	tried: string[];
+}
+type Message = "ask" | "stop" | { state: Omit<LookupState, "error">; error?: SentError; tried: string[] };
+
+let channel: BroadcastChannel | null = null;
+/** The run of this tab that has the lock and something to look up. */
+let atWork: Run | null = null;
+
+function say(message: Message): void {
+	channel?.postMessage(message);
+}
+
+function sayProgress(): void {
+	if (!atWork) return;
+	const { error, ...rest } = state;
+	const sent = error instanceof HttpError && {
+		kind: error.kind,
+		message: error.message,
+		retryAfterMs: error.retryAfterMs,
+	};
+	say({ state: rest, tried: [...atWork.tried], ...(sent && { error: sent }) });
+}
+
+/** Shows lookups of other tabs here and goes on with them when their tab is closed. `onEnd` runs after each. */
+export function shareLookups(onEnd: () => void): void {
+	// Without locks nobody could wait in line, and two tabs would do the same work.
+	if (channel || !navigator.locks) return;
+	channel = openChannel(LOCK);
+	channel?.addEventListener("message", (e: MessageEvent<Message>) => {
+		if (e.data === "stop") return current?.ctrl.abort();
+		if (e.data === "ask") return sayProgress();
+		if (atWork) return;
+		const { state: theirs, error, tried } = e.data;
+		if (!current) {
+			if (!theirs.running) return;
+			void enrichArtists(undefined, undefined, undefined, { follow: true }).then(onEnd, onEnd);
+		}
+		const run = current;
+		if (!run || run.ctrl.signal.aborted) return;
+		const sent = error && new HttpError(error.kind, error.message, undefined, error.retryAfterMs);
+		run.heard = { state: { ...theirs, error: sent }, tried };
+		// Until it is this tab's turn the lookup isn't over here.
+		update({ ...run.heard.state, running: true, outcome: null });
+	});
+	say("ask");
+}
+
+/** Runs `work` once no other tab is looking up, unless that one's result settles it. */
+async function inTurn(run: Run, work: () => Promise<Result>): Promise<Result> {
+	// Inside Spotify there is only one window.
+	if (!IS_WEB || !navigator.locks) return work();
+	const { signal } = run.ctrl;
+	const over = () => !!run.heard && !run.heard.state.running;
+	let started = false;
+	const turn = async (): Promise<Result> => {
+		started = true;
+		for (let ms = 0; run.heard && !over() && ms < LAST_WORD_MS && !signal.aborted; ms += 20) await sleep(20, signal);
+		const { heard } = run;
+		if (heard && over() && (heard.state.outcome !== "done" || !run.again)) {
+			update(heard.state);
+			return { found: heard.state.found, error: heard.state.error };
+		}
+		for (const uri of heard?.tried ?? []) run.tried.add(uri);
+		try {
+			return await work();
+		} finally {
+			atWork = null;
+		}
+	};
+	update({ ...IDLE, running: true });
+	say("ask");
+	try {
+		return await navigator.locks.request(LOCK, { signal }, turn);
+	} catch (err) {
+		if (started) throw err;
+		// Refused, as in Firefox with cookies blocked: then there are no other tabs to wait for either.
+		if (!signal.aborted) return turn();
+		update({ running: false, waiting: false, outcome: "stopped" });
+		return { found: state.found };
+	}
+}
 
 /**
  * Ends a running lookup at once: requests under way are cancelled, no further name is sent.
- * Resolves when nothing more will be written either.
+ * Resolves when nothing more will be written by this tab either. Other tabs stop too, or they would
+ * carry on in its place; "here" is for what every tab does on its own.
  */
-export async function stopLookup(): Promise<void> {
+export async function stopLookup(where: "everywhere" | "here" = "everywhere"): Promise<void> {
+	if (where !== "here") say("stop");
 	const run = current;
 	run?.ctrl.abort();
 	await run?.result.catch(() => {});
@@ -291,6 +394,8 @@ interface LookupOptions {
 	/** Artists played in this period come first. */
 	period?: Range;
 	gapMs?: number;
+	/** Only shows what another tab looks up, and takes over if that tab is closed. */
+	follow?: boolean;
 }
 
 /**
@@ -310,7 +415,13 @@ export async function enrichArtists(
 	else {
 		const before = run?.result;
 		const ctrl = new AbortController();
-		const next: Run = { ctrl, again: false, result: Promise.resolve({ found: 0 }) };
+		const next: Run = {
+			ctrl,
+			again: !opts.follow,
+			tried: new Set(),
+			heard: null,
+			result: Promise.resolve({ found: 0 }),
+		};
 		const unlisten = onSettingChange("genresViaStatsFm", () => {
 			if (!statsFmGenresAllowed()) ctrl.abort();
 		});
@@ -318,7 +429,7 @@ export async function enrichArtists(
 			// A lookup that was just stopped finishes first, so two never overlap.
 			await before?.catch(() => {});
 			try {
-				return await lookUpAll(next, maxBatches, lookup, viaStatsFm, opts);
+				return await inTurn(next, () => lookUpAll(next, maxBatches, lookup, viaStatsFm, opts));
 			} finally {
 				unlisten();
 				if (current === next) current = null;
@@ -338,10 +449,10 @@ async function lookUpAll(
 	lookup: typeof fetchArtists,
 	viaStatsFm: typeof lookupViaStatsFm,
 	opts: LookupOptions,
-): Promise<{ found: number; error?: unknown }> {
+): Promise<Result> {
+	const { tried } = run;
 	const { signal } = run.ctrl;
-	const tried = new Set<string>();
-	let found = 0;
+	let found = run.heard?.state.found ?? 0;
 	let reached = false;
 	const save = async (records: ArtistRecord[]) => {
 		await putArtistRecords(records);
@@ -351,13 +462,15 @@ async function lookUpAll(
 		update({ running: false, waiting: false, found, outcome, error });
 		return { found, error };
 	};
-	if (signal.aborted) return { found };
-	update({ ...IDLE, running: true });
+	if (signal.aborted) return end("stopped");
+	update({ ...IDLE, running: true, found });
 	try {
 		do {
 			run.again = false;
 			const { need, total } = await artistsNeedingLookup(opts.period);
 			for (const uri of tried) need.delete(uri);
+			// With nothing left to ask there is nothing to follow in another tab.
+			if (IS_WEB && need.size > 0) atWork = run;
 			const uris = [...need.keys()].filter((u) => SPOTIFY_ARTIST.test(u));
 			const asked = new Set<string>();
 			// The browser build has no Spotify session token; only stats.fm can answer there.

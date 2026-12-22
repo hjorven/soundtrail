@@ -2,8 +2,11 @@
 import { formatHour } from "../../../app/format";
 import { t, tn } from "../../../shared/i18n/i18n";
 import type { Buckets, Summary, TopArtist, TopTrack } from "../../../shared/providers/types";
+import type { RankMode } from "../../../shared/settings/registry";
 import { duration, num } from "../components/format";
 import { toneOf } from "../data";
+import { busiestHour } from "../winner";
+import { amount } from "./amount";
 import { clamp, drawPicture, font, type Palette, sizeFor } from "./canvas";
 import type { Format, Theme } from "./card";
 import { drawTotal } from "./card-numbers";
@@ -22,22 +25,21 @@ export function glanceOf(
 	tracks: TopTrack[] | undefined,
 	hourly: Buckets | undefined,
 	h24: boolean,
+	rank: RankMode,
 ): Glance | null {
 	const top = artists?.[0];
 	if (!top || !tracks?.length || s.plays === 0) return null;
-	const counts = hourly?.counts ?? [];
-	const most = Math.max(0, ...counts);
-	const timed = s.durationMs !== undefined;
-	const what = timed ? t("of music") : t("plays");
+	const peak = busiestHour(hourly);
+	const what = s.durationMs !== undefined ? t("of music") : tn(s.plays, "play", "plays");
 	return {
 		artist: {
 			name: top.name,
-			value: top.count === undefined ? undefined : tn(top.count, "{n} play", "{n} plays", num(top.count)),
+			value: amount(top, rank),
 			image: top.image,
 		},
 		tracks: tracks.slice(0, 3).map((x) => ({ name: x.name, sub: x.artistName })),
 		big: s.durationMs !== undefined ? duration(s.durationMs) : num(s.plays),
-		bigLabel: most ? t("{what}, mostly around {hour}", { what, hour: formatHour(counts.indexOf(most), h24) }) : what,
+		bigLabel: peak >= 0 ? t("{what}, mostly around {hour}", { what, hour: formatHour(peak, h24) }) : what,
 	};
 }
 

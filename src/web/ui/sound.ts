@@ -126,17 +126,17 @@ function wake(): AudioContext {
 		if (session) session.type = "ambient";
 		audio = new AudioContext();
 	}
-	if (audio.state !== "running")
-		audio.resume().then(
-			() => {
-				unlocked = true;
-				rest();
-				const note = waiting;
-				waiting = undefined;
-				if (note && performance.now() - note.at < STALE_MS) play(note.height, note.peak);
-			},
-			() => {},
-		);
+	// Also when it says "running": after a click Chromium starts it that way, and the note still waits here.
+	audio.resume().then(
+		() => {
+			unlocked = true;
+			rest();
+			const note = waiting;
+			waiting = undefined;
+			if (note && performance.now() - note.at < STALE_MS) play(note.height, note.peak);
+		},
+		() => {},
+	);
 	return audio;
 }
 

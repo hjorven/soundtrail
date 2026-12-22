@@ -77,7 +77,7 @@ export async function settled(page: Page): Promise<void> {
 		// Until then the page before is still on screen, complete as well.
 		if (!(window.history.state as { visit?: string } | null)?.visit) return false;
 		const main = document.getElementById("main");
-		const waits = main?.querySelector('.skeleton, .load-bar:not([hidden]), [aria-busy="true"]');
+		const waits = main?.querySelector('.skeleton, .shapes, .load-bar:not([hidden]), [aria-busy="true"]');
 		return !!main?.querySelector("h1") && !waits && document.fonts.status === "loaded";
 	});
 }
