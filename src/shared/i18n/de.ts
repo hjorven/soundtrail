@@ -174,6 +174,7 @@ export const DE: Record<string, string> = {
 	"Drop the zip here as it is. No need to unpack it.": "Zieh die Zip-Datei einfach hierher. Entpacken ist nicht nötig.",
 	"Each line is a run of plays from abroad, with the countries in the order they first appeared.":
 		"Jede Zeile ist eine Folge von Plays aus dem Ausland, mit den Ländern in der Reihenfolge, in der sie zuerst auftauchten.",
+	"Pick a line to see it on the map.": "Wähl eine Zeile, um sie auf der Karte zu sehen.",
 	"A country counts as home when most plays came from it for three months or longer.":
 		"Als Zuhause zählt ein Land, aus dem drei Monate oder länger die meisten Plays kamen.",
 	"Counted as home: {country}.": "Als Zuhause zählt hier: {country}.",
@@ -362,6 +363,13 @@ export const DE: Record<string, string> = {
 	"No plays found in {file}. Pick the zip from Spotify or a backup file.":
 		"Keine Plays in {file} gefunden. Nimm die Zip-Datei von Spotify oder eine Backup-Datei.",
 	"No plays from here": "Keine Plays von hier",
+	"Pick a country to find it on the map.": "Wähl ein Land, um es auf der Karte zu finden.",
+	"All countries you played from.": "Alle Länder, aus denen du gehört hast.",
+	"All countries": "Alle Länder",
+	"Main view": "Hauptansicht",
+	"{country} is not on the map.": "{country} ist nicht auf der Karte.",
+	"{n} more country lies outside.": "{n} weiteres Land liegt außerhalb.",
+	"{n} more countries lie outside.": "{n} weitere Länder liegen außerhalb.",
 	"No plays in this period yet. Pick a wider period above to compare.":
 		"In diesem Zeitraum noch keine Plays. Wähl oben einen längeren Zeitraum zum Vergleichen.",
 	"No plays in this period.": "Keine Plays in diesem Zeitraum.",
