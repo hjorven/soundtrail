@@ -60,7 +60,8 @@ export function rhythmWindow(win: PeriodWindow): { win: PeriodWindow; widened: b
 /** One provider query for the current source and period (or a given window). */
 export function useStat<T>(
 	name: PeriodQuery,
-	opts: { limit?: number; window?: PeriodWindow; off?: boolean } = {},
+	/** `part`: tells windows apart that share a period and a start, but not the end. */
+	opts: { limit?: number; window?: PeriodWindow; off?: boolean; part?: string } = {},
 ): Query<T> {
 	const { provider, window: appWin, rank, source } = useApp();
 	const win = opts.window ?? appWin;
@@ -69,7 +70,7 @@ export function useStat<T>(
 	const fn = opts.off ? undefined : (provider[name] as ((a: QueryArgs) => Promise<T>) | undefined);
 	return useSourceQuery<T>(
 		name,
-		`web:${source}:${name}:${win.id}:${win.start}:${rank}:${limit}${savedAs(source)}`,
+		`web:${source}:${name}:${win.id}:${win.start}:${rank}:${limit}${savedAs(source)}${opts.part ? `:${opts.part}` : ""}`,
 		fn ? (signal) => fn.call(provider, { window: win, rank, limit, signal }) : null,
 		`${source}:${name}:${limit}:${opts.window ? "fixed" : "period"}`,
 	);

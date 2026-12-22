@@ -13,8 +13,6 @@ export const DE: Record<string, string> = {
 	"(MIT). Thanks for the groundwork. Not affiliated with Spotify.":
 		"(MIT). Danke für die Vorarbeit. Kein offizielles Spotify-Produkt.",
 	"+{n} more": "+{n} weitere",
-	", {n} genre in common": ", {n} gemeinsames Genre",
-	", {n} genres in common": ", {n} gemeinsame Genres",
 	", {page} is open": ", {page} ist offen",
 	", {p}% of everything you played": ", {p} % von allem, was du gehört hast",
 	". It starts recording right away.": ". Das Aufzeichnen beginnt sofort.",
@@ -98,8 +96,30 @@ export const DE: Record<string, string> = {
 	Compare: "Vergleichen",
 	"Compare our listening": "Unsere Musik im Vergleich",
 	"Compare with someone else": "Mit jemand anderem vergleichen",
-	"Compared with {name}. The result is at the top of the page.":
-		"Mit {name} verglichen. Das Ergebnis steht oben auf der Seite.",
+	"Close this comparison": "Diesen Vergleich schließen",
+	"Checking your history": "Dein Hörverlauf wird geprüft",
+	You: "Du",
+	"your friend": "der anderen Person",
+	"The other person": "Die andere Person",
+	"With a friend, or with yourself": "Mit jemand anderem oder mit dir selbst",
+	"See how close your listening is to a friend's, or to your own from another time.":
+		"Sieh, wie nah deine Musik der von jemand anderem ist, oder deiner eigenen aus einer anderen Zeit.",
+	"You against you": "Du gegen dich",
+	"Two periods of your own: what stayed and what changed. You can change both afterwards.":
+		"Zwei eigene Zeiträume: was geblieben ist und was sich geändert hat. Beide kannst du danach ändern.",
+	"{a} and {b}": "{a} und {b}",
+	"You, first period": "Du, erster Zeitraum",
+	"You, second period": "Du, zweiter Zeitraum",
+	Years: "Jahre",
+	Months: "Monate",
+	" match between {a} and {b}": " Übereinstimmung zwischen {a} und {b}",
+	"Your top artists: {a}, compared with {b}.": "Deine Top-Künstler: {a}, verglichen mit {b}.",
+	"These two share some days, so part of the match is the same plays.":
+		"Beide haben gemeinsame Tage. Ein Teil der Übereinstimmung sind also dieselben Plays.",
+	"In your top {n} both times": "Beide Male in deinen Top {n}",
+	"{a}: #{mine} · {b}: #{theirs}": "{a}: Platz {mine} · {b}: Platz {theirs}",
+	"Only here in your top {n}.": "Nur hier in deinen Top {n}.",
+	"No plays for {period}. Pick another one.": "Keine Plays für {period}. Wähl einen anderen Zeitraum.",
 	Comparing: "Wird verglichen",
 	"Confirm the email Spotify sends. The download link can take up to 30 days, often a few.":
 		"Bestätige die E-Mail von Spotify. Der Download-Link kann bis zu 30 Tage dauern, oft nur ein paar.",
@@ -230,8 +250,6 @@ export const DE: Record<string, string> = {
 	"Imported plays deleted.": "Importierte Plays gelöscht.",
 	Importing: "Wird importiert",
 	"In these 26 weeks": "In diesen 26 Wochen",
-	"It holds your top 50 artists for {period} and nothing else. Whoever opens it sees how close you are.":
-		"Er enthält deine Top 50 Künstler aus „{period}“ und sonst nichts. Wer ihn öffnet, sieht, wie nah ihr euch seid.",
 	"It played to the end": "Er lief bis zum Ende",
 	Item: "Artikel",
 	Language: "Sprache",
@@ -376,9 +394,6 @@ export const DE: Record<string, string> = {
 		"An, in einer leichteren Version, weil dieses Gerät ausgelastet ist: keine Physik, kein Überblenden zwischen Seiten.",
 	"One artist takes more than 20% of your plays.": "Ein Künstler hat mehr als 20 % deiner Plays.",
 	"One play, the way Spotify kept it": "Ein Play, so wie Spotify ihn festgehalten hat",
-	"Only them": "Nur bei der anderen Person",
-	"Only you": "Nur bei dir",
-	"Only {name}": "Nur bei {name}",
 	"Open in Spotify": "In Spotify öffnen",
 	Options: "Optionen",
 	"Options and your data": "Optionen und deine Daten",
@@ -430,8 +445,6 @@ export const DE: Record<string, string> = {
 	"Save video": "Video speichern",
 	"Scroll for more": "Scroll für mehr",
 	"See every page before you connect anything.": "Sieh dir jede Seite an, bevor du etwas verbindest.",
-	"See how close your listening is to a friend's. Everything stays in your two browsers.":
-		"Sieh, wie nah deine Musik der von jemand anderem ist. Alles bleibt in euren beiden Browsern.",
 	"See what else Spotify kept with every play": "Sieh nach, was Spotify sonst noch zu jedem Play festgehalten hat",
 	"See what you played most.": "Sieh, was du am meisten gehört hast.",
 	"Send your link": "Schick deinen Link",
@@ -464,7 +477,6 @@ export const DE: Record<string, string> = {
 	"Some entries name the exact model: {model}. Others only say the system.":
 		"Manche Einträge nennen das genaue Modell: {model}. Andere nur das System.",
 	"Some slides couldn't be loaded.": "Einige Folien konnten nicht geladen werden.",
-	"Something to try.": "Etwas zum Ausprobieren.",
 	"Something went wrong.": "Etwas ist schiefgelaufen.",
 	Sound: "Ton",
 	"Soundtrail is in beta.": "Soundtrail ist in der Beta.",
@@ -652,9 +664,17 @@ export const DE: Record<string, string> = {
 	"Wide 16:9": "Breit 16:9",
 	"Wide fits 5 at most.": "In „Breit“ passen höchstens 5.",
 	"Windows computer": "Windows-Rechner",
-	"With a friend": "Mit jemand anderem",
 	Yes: "Ja",
 	"You both play": "Ihr hört beide",
+	"Not in {name}'s top {n}": "Nicht in den Top {n} von {name}",
+	"From your top {n}.": "Aus deinen Top {n}.",
+	"To try, from {name}": "Zum Ausprobieren, von {name}",
+	"In {name}'s top {n}, but not in yours. You may know some of them.":
+		"In den Top {n} von {name}, aber nicht in deinen. Einige kennst du vielleicht.",
+	"In {name}'s top {n}, and nowhere in your history.": "In den Top {n} von {name} und nirgends in deinem Hörverlauf.",
+	"In {name}'s top {n}, and not among your {m} most played artists of all time.":
+		"In den Top {n} von {name} und nicht unter deinen {m} meistgehörten Künstlern insgesamt.",
+	"You have already played everyone in {name}'s top {n}.": "Aus den Top {n} von {name} hast du schon alle gehört.",
 	"You listened for": "Deine Hörzeit",
 	"You opened a link": "Du hast einen Link geöffnet",
 	"You picked another track": "Du hast einen anderen Song gewählt",
@@ -679,7 +699,6 @@ export const DE: Record<string, string> = {
 	"Your compare link": "Dein Vergleichslink",
 	"Your data": "Deine Daten",
 	"Your entries only name the system, not the model.": "Deine Einträge nennen nur das System, nicht das Modell.",
-	"Your friend": "der anderen Person",
 	"Your hours": "Deine Stunden",
 	"Your music comes out after work.": "Deine Musik kommt nach Feierabend.",
 	"Your music starts before most people's coffee.": "Deine Musik läuft, bevor die meisten ihren ersten Kaffee haben.",
@@ -875,10 +894,25 @@ export const DE: Record<string, string> = {
 	"Very close": "Sehr ähnlich",
 	"Below is your last comparison, with {name}.": "Unten steht dein letzter Vergleich, mit {name}.",
 	"a friend": "einer Freundin oder einem Freund",
-	"Your top artists and {name}'s, both from {period}": "Deine Top-Künstler und die von {name}, beide aus {period}",
-	"Your top artists from {mine}, {name}'s from {theirs}": "Deine Top-Künstler aus {mine}, die von {name} aus {theirs}",
 	"Two different periods, so the match says less. Compare the same period for a fair score.":
 		"Zwei verschiedene Zeiträume, daher sagt die Übereinstimmung weniger. Vergleich denselben Zeitraum für einen fairen Wert.",
+	"Your top artists and {name}'s, both from {period}.": "Deine Top-Künstler und die von {name}, beide aus {period}.",
+	"Your top artists and theirs, both from {period}.":
+		"Deine Top-Künstler und die der anderen Person, beide aus {period}.",
+	"Your top artists: {mine}. {name}'s: {theirs}.": "Deine Top-Künstler: {mine}. Die von {name}: {theirs}.",
+	"Your top artists: {mine}. Theirs: {theirs}.": "Deine Top-Künstler: {mine}. Die der anderen Person: {theirs}.",
+	"This link is older and doesn't say which days it covers. They may not be the same as yours.":
+		"Dieser Link ist älter und sagt nicht, welche Tage er umfasst. Es sind vielleicht andere als bei dir.",
+	"Your side now covers the same days as the link.": "Deine Seite umfasst jetzt dieselben Tage wie der Link.",
+	"Use my plays from {dates}": "Meine Plays vom {dates} nehmen",
+	"Back to {period}": "Zurück zu {period}",
+	"{period} up to {date}": "{period} bis {date}",
+	"This link was made with sample data, so the artists in it are made up.":
+		"Dieser Link stammt aus Beispieldaten, die Künstler darin sind erfunden.",
+	"You're looking at sample data. The link says so to whoever opens it.":
+		"Du siehst gerade Beispieldaten. Wer den Link öffnet, erfährt das.",
+	"The link holds your top 50 artists for {period} and how much you played each, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.":
+		"Der Link enthält deine Top 50 Künstler aus {period} und wie viel du sie gehört hast, deine Top-Genres, die Daten des Zeitraums und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
 	"Switch to {period}": "Zu {period} wechseln",
 	"Not in this list in the period before": "Im Zeitraum davor nicht in dieser Liste",
 	" in this list, not in the period before": " in dieser Liste, im Zeitraum davor nicht",
@@ -928,10 +962,6 @@ export const DE: Record<string, string> = {
 		"{year} aus deinem Spotify-Export. Tippen oder Pfeiltasten nutzen.",
 	"Which year": "Welches Jahr",
 	" From 1 artist.": " Von 1 Künstler.",
-	"Your top artists and theirs, both from {period}":
-		"Deine Top-Künstler und die der anderen Person, beide aus {period}",
-	"Your top artists from {mine}, theirs from {theirs}":
-		"Deine Top-Künstler aus {mine}, die der anderen Person aus {theirs}",
 	"Cards for all of {year}.": "Karten für das ganze Jahr {year}.",
 	"Use the period above instead": "Stattdessen den Zeitraum oben nutzen",
 	"{file} only has entries under {s} s. Those count as skips, so there are no plays to show.":
