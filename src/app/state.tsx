@@ -9,12 +9,14 @@ import { addBreadcrumb } from "../shared/errors/log";
 import { isDemoOn, setDemo } from "../shared/providers/demo/demo-provider";
 import { readLastFmConfig } from "../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../shared/providers/listenbrainz/client";
+import { newestPlayAt } from "../shared/providers/local/newest-play";
 import {
 	fromV2PeriodId,
 	PERIOD_IDS,
 	type PeriodId,
 	type PeriodWindow,
 	periodWindow,
+	type WeekStart,
 } from "../shared/providers/periods";
 import { activeProviderId, PROVIDERS } from "../shared/providers/registry";
 import { readStatsFmConfig } from "../shared/providers/statsfm/client";
@@ -59,12 +61,49 @@ function sourceKey(): string {
 	return account ? `${id}@${account.toLowerCase()}` : id;
 }
 
-function resolvePeriod(saved: string | undefined, provider: Provider): PeriodId {
+/**
+ * The period a history opens with until one is chosen: the shortest from four
+ * weeks up that has plays. Spotify takes up to 30 days to send an export, so
+ * four weeks can be empty right after an import.
+ */
+export function firstPeriod(newestAt: number | null, now: number, weekStart: WeekStart): PeriodId {
+	const windows = (["last-6-months", "this-year"] as const)
+		.map((id) => periodWindow(id, now, weekStart))
+		// Before July "this year" is the shorter one.
+		.sort((a, b) => b.start - a.start);
+	const fits = [periodWindow("last-4-weeks", now, weekStart), ...windows].find((w) => (newestAt ?? now) >= w.start);
+	return fits?.id ?? "all-time";
+}
+
+/** Start of the newest imported play, kept up to date while the Spotify export is the source. */
+function useNewestPlay(on: boolean): number | null {
+	const [at, setAt] = useState<number | null>(null);
+	useEffect(() => {
+		if (!on) return;
+		let last = 0;
+		const read = () => {
+			const mine = ++last;
+			// Without an answer the period simply stays at four weeks.
+			newestPlayAt().then(
+				(v) => mine === last && setAt(v),
+				() => {},
+			);
+		};
+		read();
+		const stop = listen(EVENTS.PLAY_RECORDED, read);
+		return () => {
+			last = -1;
+			stop();
+		};
+	}, [on]);
+	return at;
+}
+
+function resolvePeriod(saved: string | undefined, provider: Provider, first: PeriodId): PeriodId {
 	const id = (PERIOD_IDS as readonly string[]).includes(saved ?? "")
 		? (saved as PeriodId)
 		: fromV2PeriodId(saved ?? "");
-	// First visit: four weeks, which nearly always has enough plays to show something.
-	return id && provider.periods.includes(id) ? id : "last-4-weeks";
+	return id && provider.periods.includes(id) ? id : first;
 }
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
@@ -93,7 +132,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 	);
 
 	const provider = PROVIDERS[providerId];
-	const periodId = resolvePeriod(periods[providerId], provider);
+	const newestAt = useNewestPlay(providerId === "local");
+	// First visit: four weeks, which nearly always has enough plays to show something.
+	const first = providerId === "local" ? firstPeriod(newestAt, Date.now(), weekStart) : "last-4-weeks";
+	const periodId = resolvePeriod(periods[providerId], provider, first);
 	const rank: RankMode = provider.rankByMinutes() ? rankSetting : "streams";
 
 	// The window is recomputed once a minute so "today" rolls over at midnight
