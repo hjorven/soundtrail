@@ -1,9 +1,10 @@
 /** The page area: load bar, sample-data banner, the page itself, scroll cue and footer. */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
 import { setDemo } from "../../../shared/providers/demo/demo-provider";
 import { BRAND } from "../../brand";
+import { focusHeading } from "../a11y";
 import { ArtistView } from "../artist";
 import { CompareView } from "../compare";
 import { SrOnly } from "../components/basics";
@@ -23,6 +24,7 @@ import { TimesView } from "../views/times";
 import { TracksView } from "../views/tracks";
 import { YearView } from "../year";
 import { hasAnySource } from "./active-source";
+import { enterPage } from "./page-change";
 import { NO_PERIOD, type Route } from "./routes";
 import { TopBar } from "./topbar";
 
@@ -41,6 +43,8 @@ function DemoBanner() {
 				onClick={() => {
 					setDemo(false);
 					location.hash = "#/";
+					// On Home with another source connected neither page nor screen changes, only this button goes.
+					requestAnimationFrame(() => focusHeading());
 				}}
 			>
 				{t("Use my own listening")}
@@ -161,19 +165,17 @@ export function Main({ route, count }: { route: Route; count: number | null }) {
 	const key = `${route.page}?${route.params}`;
 	// After navigating, start at the top and put focus on the new page's
 	// heading, so keyboard and screen-reader users land where the page starts.
+	// Before the browser paints: the new page never shows at the old scroll position.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: run on navigation
-	useEffect(() => {
+	useLayoutEffect(() => {
 		ref.current?.scrollTo({ top: 0 });
 		window.scrollTo({ top: 0 });
 		if (first.current) {
 			first.current = false;
 			return;
 		}
-		const h1 = ref.current?.querySelector<HTMLElement>("h1");
-		if (h1) {
-			h1.tabIndex = -1;
-			h1.focus({ preventScroll: true });
-		}
+		focusHeading();
+		if (ref.current) enterPage(ref.current);
 	}, [key]);
 	// The connect screen stays up after a successful connect until its trail
 	// has run home, so the success is seen before the stats replace it.
@@ -187,12 +189,14 @@ export function Main({ route, count }: { route: Route; count: number | null }) {
 		route.page !== "compare" &&
 		count !== null &&
 		(!hasAnySource(count) || holding);
-	// Leaving the connect screen (after an import far down on a phone) starts the stats at the top.
+	// To and from the connect screen (after an import far down on a phone, or into the sample
+	// data and back): start at the top, on the heading, because the pressed button is gone.
 	const wasWelcome = useRef(welcome);
-	useEffect(() => {
-		if (wasWelcome.current && !welcome) {
+	useLayoutEffect(() => {
+		if (wasWelcome.current !== welcome) {
 			ref.current?.scrollTo({ top: 0 });
 			window.scrollTo({ top: 0 });
+			focusHeading();
 		}
 		wasWelcome.current = welcome;
 	}, [welcome]);
