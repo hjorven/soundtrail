@@ -1,57 +1,32 @@
-/* With a mouse there is room for a second row, so no chip is ever cut. On
-   touch widths the row scrolls, snaps to whole chips, and the arrows mark the
-   cut edges. */
-@media (min-width: 901px) {
-	.chips .choice-options {
-		flex-wrap: wrap;
-		overflow-x: visible;
-	}
-	.chips {
-		overflow: visible;
-	}
+/* ---------- the periods as one button ---------- */
+/* Paper, not Mint: the chosen one is marked in the menu. */
+.period-btn {
+	min-width: 0;
+	background: var(--elev);
 }
-@media (max-width: 900px) {
-	.chips .choice-options {
-		scroll-snap-type: x mandatory;
-		scroll-padding-inline: 44px;
-	}
-	.chips .choice-opt {
-		scroll-snap-align: start;
-	}
+.period-btn:hover,
+.period-btn[aria-expanded="true"] {
+	background: var(--hover);
 }
-/* A chip only partly in view is hidden (see TopBar); it keeps its place. Only its face: the
-   radio in it stays reachable for arrow keys and screen readers. */
-@media (min-width: 560px) and (max-width: 900px) {
-	.chips .choice-opt.is-clipped {
-		pointer-events: none;
-	}
-	.chips .choice-opt.is-clipped .choice-face {
-		visibility: hidden;
-	}
+.period-btn svg {
+	flex: none;
 }
-/* On phones there is room for one or two chips, so cut ones stay visible and can be tapped:
-   that says "more this way". The chosen one stops in the middle. */
+.period-btn-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* How far an import reaches. On phones the period menu says it. */
+.data-end {
+	color: var(--sub);
+	font-size: 0.8125rem;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
 @media (max-width: 559px) {
-	.chips .choice-options {
-		scroll-padding-inline: 0;
-	}
-	.chips .choice-opt {
-		scroll-snap-align: center;
-	}
-}
-/* A finger swipes the row, the arrows would only cover it. A mouse needs them: they get their
-   own room beside the row, because over it they would hide the chips they lead to. */
-@media (max-width: 559px) and (pointer: coarse) {
-	.topbar.is-cut-left .chips-edge.is-left,
-	.topbar.is-cut-right .chips-edge.is-right {
+	.period-btn ~ .data-end {
 		display: none;
-	}
-}
-@media (max-width: 559px) and (pointer: fine) {
-	.chips-wrap {
-		padding-inline: 32px;
-	}
-	.chips-edge {
-		width: 28px;
 	}
 }

@@ -61,30 +61,64 @@
 	display: flex;
 	align-items: center;
 	gap: 16px;
-	padding: 10px 12px;
+	min-height: 36px;
+	padding: 6px 12px;
 	border-radius: 6px;
 	color: var(--sub);
 	font-weight: 700;
 }
-/* Three states: rest (Mist), hover (Paper), current page (Paper on Raised). */
+/* Three states: rest (Mist), hover (Paper), current page (Paper on the hover grey). */
 .nav-item:hover {
 	color: var(--text);
 }
 .nav-item[aria-current] {
 	color: var(--text);
-	background: var(--elev);
+	background: var(--hover);
+}
+.nav-group {
+	display: grid;
+	gap: 2px;
+}
+.nav-title {
+	color: var(--sub);
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+.sidebar .nav-group + .nav-group {
+	margin-top: 12px;
+}
+.sidebar .nav-title {
+	padding: 0 12px 2px;
+}
+/* "Manage" in the box below leads there. */
+.sidebar [data-page="sources"] {
+	display: none;
 }
 
 .library {
 	padding: 12px 8px;
 }
 /* A low window has no room left under the pages. The same choice is in the top bar. */
-@media (max-height: 710px) {
+@media (max-height: 830px), (pointer: coarse) and (max-height: 930px) {
 	.sidebar .grow {
 		display: none;
 	}
 	.sidebar .nav {
 		flex: 1;
+	}
+	.sidebar [data-page="sources"] {
+		display: flex;
+	}
+}
+/* Lower still: lines instead of headings between the groups. */
+@media (max-height: 740px), (pointer: coarse) and (max-height: 850px) {
+	.sidebar .nav-title {
+		display: none;
+	}
+	.sidebar .nav-group + .nav-group {
+		margin-top: 6px;
+		padding-top: 6px;
+		border-top: 1px solid var(--line);
 	}
 }
 .library-head {
@@ -110,66 +144,10 @@
 .text-link:hover {
 	color: var(--text);
 }
-.library ul {
-	display: grid;
-	gap: 2px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-.library-item {
-	position: relative;
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	width: 100%;
-	padding: 8px 12px;
-	border: 0;
-	border-radius: 6px;
-	background: none;
-	text-align: left;
-	cursor: pointer;
-}
-.library-item:hover,
-.library-item[aria-pressed="true"] {
-	background: var(--elev);
-}
-/* The active source gets a Mint edge on the side the list is read from. */
-.library-item[aria-pressed="true"]::before {
-	content: "";
-	position: absolute;
-	left: 0;
-	top: 10px;
-	bottom: 10px;
-	width: 3px;
-	border-radius: 2px;
-	background: var(--accent);
-}
-.library-glyph {
-	display: grid;
-	place-items: center;
-	flex: none;
-	width: 40px;
-	height: 40px;
-	border-radius: 6px;
-	background: var(--hover);
+.text-link[aria-current] {
+	padding-left: 10px;
 	color: var(--text);
-	font-weight: 800;
-}
-.library-text {
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
-}
-.library-name {
-	font-weight: 700;
-}
-.library-sub {
-	color: var(--sub);
-	font-size: 0.8125rem;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	background: var(--hover);
 }
 .library .note {
 	padding: 0 12px;

@@ -102,6 +102,7 @@ export const DE: Record<string, string> = {
 	You: "Du",
 	"your friend": "der anderen Person",
 	"The other person": "Die andere Person",
+	"With others": "Mit anderen",
 	"With a friend, or with yourself": "Mit jemand anderem oder mit dir selbst",
 	"See how close your listening is to a friend's, or to your own from another time.":
 		"Sieh, wie nah deine Musik der von jemand anderem ist, oder deiner eigenen aus einer anderen Zeit.",
@@ -405,6 +406,12 @@ export const DE: Record<string, string> = {
 	"My lineup": "Mein Lineup",
 	"My listening": "Meine Musik",
 	"My listening receipt": "Mein Kassenbon",
+	Tour: "Tour",
+	"My tour": "Meine Tour",
+	"My top artist, month by month": "Mein Top-Künstler, Monat für Monat",
+	"No plays": "Keine Plays",
+	"The tour always covers a calendar year, whatever period you picked.":
+		"Die Tour zeigt immer ein Kalenderjahr, egal welcher Zeitraum gewählt ist.",
 	"Voided (skips)": "Storno (Skips)",
 	"My listening type": "Mein Hörstil",
 	"My top albums": "Meine Top-Alben",
@@ -551,9 +558,9 @@ export const DE: Record<string, string> = {
 	"stats.fm gets your username. While it is connected, it also gets artist names from your other sources, to look up genres and photos.":
 		"stats.fm bekommt deinen Namen. Solange es verbunden ist, gehen auch Künstlernamen aus deinen anderen Quellen dorthin, um Genres und Fotos nachzuschlagen.",
 	Receipt: "Kassenbon",
-	Recording: "Wird aufgenommen",
-	"Recording a 5-second video…": "Ein 5-Sekunden-Video wird aufgenommen…",
-	"Recording cancelled.": "Aufnahme abgebrochen.",
+	"Making your 5-second video…": "Dein 5-Sekunden-Video wird erstellt…",
+	"Video cancelled.": "Video abgebrochen.",
+	"Video progress": "Fortschritt des Videos",
 	Reload: "Neu laden",
 	"Removes the imported plays, the data trail, and the genres and covers looked up. Connected accounts stay.":
 		"Entfernt die importierten Plays, die Datenspur und die nachgeschlagenen Genres und Cover. Verbundene Konten bleiben.",
@@ -708,9 +715,9 @@ export const DE: Record<string, string> = {
 	"The newest week is still running.": "Die neueste Woche läuft noch.",
 	"The browser didn't allow copying. Allow access to the clipboard for this page, or use Download.":
 		"Der Browser hat das Kopieren nicht erlaubt. Erlaub dieser Seite den Zugriff auf die Zwischenablage oder nimm „Herunterladen“.",
-	"The recording stopped because the card changed.": "Aufnahme abgebrochen, weil sich die Karte geändert hat.",
-	"The recording stopped because you left the tab. Try again.":
-		"Aufnahme abgebrochen, weil du den Tab verlassen hast. Versuch es noch einmal.",
+	"The video was stopped because the card changed.": "Video abgebrochen, weil sich die Karte geändert hat.",
+	"The video was stopped because you left the tab. Try again.":
+		"Video abgebrochen, weil du den Tab verlassen hast. Versuch es noch einmal.",
 	"The networks you used most": "Deine meistgenutzten Netze",
 	"The newer kind (IPv6)": "Die neuere Art (IPv6)",
 	"The oldest {n} days aren't loaded.": "Die ältesten {n} Tage sind nicht geladen.",
@@ -741,8 +748,8 @@ export const DE: Record<string, string> = {
 		"Diese CSV ist eine Stats-Zusammenfassung, kein Hörverlauf. Exportier stattdessen deinen Hörverlauf.",
 	"This browser can't copy images. Use Download instead.":
 		"Dieser Browser kann keine Bilder kopieren. Nimm stattdessen „Herunterladen“.",
-	"This browser can't record the video. Use Download for a picture instead.":
-		"Dieser Browser kann das Video nicht aufnehmen. Nimm stattdessen „Herunterladen“ für ein Bild.",
+	"This browser can't make the video. Use Download for a picture instead.":
+		"Dieser Browser kann das Video nicht erstellen. Nimm stattdessen „Herunterladen“ für ein Bild.",
 	"This compare link is broken or cut off. Ask for it again, and paste all of it.":
 		"Dieser Vergleichslink ist kaputt oder abgeschnitten. Frag nochmal danach und füg ihn ganz ein.",
 	"This is a stats summary export, not play history.": "Das ist eine Stats-Zusammenfassung, kein Hörverlauf.",
@@ -806,6 +813,7 @@ export const DE: Record<string, string> = {
 	"What it holds": "Was darin steht",
 	"What it sounded like": "So hat es geklungen",
 	"When a song is right, it stays.": "Wenn ein Song passt, bleibt er.",
+	"When and where": "Wann und wo",
 	"When offline mode was used": "Wann der Offline-Modus genutzt wurde",
 	"When the play stopped": "Wann der Play endete",
 	"Where are your plays?": "Wo sind deine Plays?",
@@ -859,6 +867,7 @@ export const DE: Record<string, string> = {
 	"Your data": "Deine Daten",
 	"Your entries only name the system, not the model.": "Deine Einträge nennen nur das System, nicht das Modell.",
 	"Your hours": "Deine Stunden",
+	"Your music": "Deine Musik",
 	"Your music comes out after work.": "Deine Musik kommt nach Feierabend.",
 	"Your music starts before most people's coffee.": "Deine Musik läuft, bevor die meisten ihren ersten Kaffee haben.",
 	"Your name (optional)": "Dein Name (optional)",
