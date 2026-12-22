@@ -10,6 +10,7 @@ import { Loaded, NEW_TAB, Shelf, SrOnly } from "../components/basics";
 import { Art } from "../components/cards";
 import { duration, formatDelta, formatHour, MIN_PLAYS, num, percentFits, upTo } from "../components/format";
 import { spotifyHref, useStat, useSupports } from "../data";
+import { shareText } from "../fx/ink-genres";
 import { homeInsights, listenerPersona } from "../insights";
 import { OnThisDay } from "../onthisday";
 import { AlbumGrid } from "./albums";
@@ -17,7 +18,7 @@ import { ArtistGrid } from "./artists";
 import { GenreGrid } from "./genres";
 import { RecentList } from "./history";
 import { MonthNotice, YearNotice } from "./home-notices";
-import { EmptyPeriod, moreIf, RankSwitch, SHELF, Tile, useShownSummary } from "./shared";
+import { EmptyPeriod, moreIf, RankSwitch, SHELF, Tile, useShownKey, useShownSummary } from "./shared";
 import { HourChart, RhythmNote, WeekdayChart } from "./times";
 import { TrackList } from "./tracks";
 
@@ -112,9 +113,10 @@ function Hero() {
  * value: a made-up zero would be wrong, not empty.
  */
 function StatTiles() {
-	const { window: win, providerId } = useApp();
+	const { window: win, providerId, rank } = useApp();
 	const [h24] = useSetting("use24HourTime");
 	const { q: summary, comparedId } = useShownSummary();
+	const byTime = useShownKey(summary, rank) === "minutes";
 	// Busiest hour uses the real period, unlike the rhythm charts.
 	const hourly = useStat<Buckets>("hourly", { window: win });
 	return (
@@ -212,7 +214,7 @@ function StatTiles() {
 							key="genre"
 							label={t("Top genre")}
 							value={genreTitle(s.topGenre.name)}
-							sub={t("{n}% of plays", { n: Math.round(s.topGenre.share * 100) })}
+							sub={shareText(s.topGenre.share, byTime)}
 						/>,
 					);
 				if (s.skipRate !== undefined && s.plays > 0)

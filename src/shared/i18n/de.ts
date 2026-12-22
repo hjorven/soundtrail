@@ -4,6 +4,7 @@ export const DE: Record<string, string> = {
 	" (opens in a new tab)": " (öffnet in einem neuen Tab)",
 	" From {n} artists.": " Von {n} Künstlern.",
 	" of plays. Show its artists": " der Plays. Künstler anzeigen",
+	" of listening time. Show its artists": " der Hörzeit. Künstler anzeigen",
 	" plays": " Plays",
 	" slide": " zur nächsten Folie",
 	" sources": " Quellen",
@@ -310,6 +311,10 @@ export const DE: Record<string, string> = {
 	"My top albums": "Meine Top-Alben",
 	"My top artists": "Meine Top-Künstler",
 	"My top tracks": "Meine Top-Songs",
+	"At a glance": "Auf einen Blick",
+	"{what}, mostly around {hour}": "{what}, am meisten um {hour}",
+	"Since {month}": "Seit {month}",
+	"{from} to {to}": "{from} bis {to}",
 	"My username": "Mein Name",
 	"Needs your own API key, and Last.fm now only issues keys to Last.fm Pro accounts.":
 		"Braucht einen eigenen API-Key, und Last.fm gibt Keys nur noch an Last.fm-Pro-Konten.",
@@ -388,6 +393,7 @@ export const DE: Record<string, string> = {
 	"Only them": "Nur bei der anderen Person",
 	"Only you": "Nur bei dir",
 	"Only {name}": "Nur bei {name}",
+	"Open artist page": "Künstlerseite öffnen",
 	"Open in Spotify": "In Spotify öffnen",
 	Options: "Optionen",
 	"Options and your data": "Optionen und deine Daten",
@@ -613,6 +619,7 @@ export const DE: Record<string, string> = {
 	"Too many requests right now. Try again in a minute.":
 		"Gerade zu viele Anfragen. Versuch es in einer Minute nochmal.",
 	"Top artist": "Top-Künstler",
+	"Top tracks": "Top-Songs",
 	"Top five": "Top fünf",
 	"Top genre": "Top-Genre",
 	"Top track": "Top-Song",
@@ -697,7 +704,8 @@ export const DE: Record<string, string> = {
 	"Your orbit": "Dein Orbit",
 	"Your plays are already here, but these details weren't kept until now. Import the zip from Spotify once more; plays you already have are skipped.":
 		"Deine Plays sind schon da, aber diese Angaben wurden bisher nicht behalten. Importier die Zip-Datei von Spotify noch einmal; vorhandene Plays werden übersprungen.",
-	"Your top artists in orbit. Arrow keys spin it.": "Deine Top-Künstler im Orbit. Mit den Pfeiltasten drehst du ihn.",
+	"Your top artists in orbit. Arrow keys go from artist to artist, Enter opens the artist's page.":
+		"Deine Top-Künstler im Orbit. Mit den Pfeiltasten gehst du von Künstler zu Künstler, Enter öffnet die Künstlerseite.",
 	"Your top genre has 15% of your plays or less.": "Dein Top-Genre hat höchstens 15 % deiner Plays.",
 	"Your trail": "Deine Spur",
 	"Your type": "Dein Hörstil",
@@ -793,6 +801,13 @@ export const DE: Record<string, string> = {
 	"your #{mine} · {name}'s #{theirs}": "bei dir Platz {mine} · bei {name} Platz {theirs}",
 	"your biggest month": "dein stärkster Monat",
 	"{a} + {b}: {n}% of your plays": "{a} + {b}: {n} % deiner Plays",
+	"{a} + {b}: {n}% of your listening time": "{a} + {b}: {n} % deiner Hörzeit",
+	"{a} + {b}: {from} to {to}% of your plays": "{a} + {b}: {from} bis {to} % deiner Plays",
+	"{a} + {b}: {from} to {to}% of your listening time": "{a} + {b}: {from} bis {to} % deiner Hörzeit",
+	"{from} to {to}%": "{from} bis {to}\u00a0%",
+	"{p} is both": "{p} sind beides",
+	"nothing is both": "nichts ist beides",
+	"Arrow keys move it towards another genre.": "Mit den Pfeiltasten bewegst du es zu einem anderen Genre.",
 	"{a} of {b}": "{a} von {b}",
 	"{brand} home": "{brand}-Startseite",
 	"{d} days {h} hr": "{d} Tage {h} Std.",
@@ -815,8 +830,6 @@ export const DE: Record<string, string> = {
 	"{m} min {s} s": "{m} Min. {s} s",
 	"{name} is your constant.": "{name} ist deine Konstante.",
 	"{name} sent you their listening": "{name} will Musik mit dir vergleichen",
-	"{name}, {n}% of plays. Arrow keys move it towards another genre.":
-		"{name}, {n} % der Plays. Mit den Pfeiltasten bewegst du es zu einem anderen Genre.",
 	"{n} address": "{n} Adresse",
 	"{n} addresses": "{n} Adressen",
 	"{n} couldn't be read": "{n} nicht lesbar",
@@ -852,7 +865,6 @@ export const DE: Record<string, string> = {
 	"{n} years ago": "Vor {n} Jahren",
 	"{n}%": "{n}\u00a0%",
 	"{n}% of everything you played": "{n} % von allem, was du gehört hast",
-	"{n}% of plays": "{n} % der Plays",
 	"{period} is too short for a pattern. Showing the last 4 weeks instead.":
 		"„{period}“ ist zu kurz für ein Muster. Stattdessen die letzten 4 Wochen.",
 	"{period}, counted in plays.": "{period}, gezählt in Plays.",
@@ -866,6 +878,8 @@ export const DE: Record<string, string> = {
 	"{p} more than {than}": "{p} mehr als {than}",
 	"{n} times as much as {than}": "{n}-mal so viel wie {than}",
 	"{p}% of plays": "{p} % der Plays",
+	"{p} of plays": "{p} der Plays",
+	"{p} of listening time": "{p} der Hörzeit",
 	"{source} doesn't record time": "{source} speichert keine Zeit",
 	"{source} doesn't share {what}.": "{source} teilt keine {what}.",
 	"{source} has no stats for this year. Pick another source in Sources.":
@@ -909,7 +923,7 @@ export const DE: Record<string, string> = {
 	"You heard {a} of your {b} artists for the first time.": "{a} deiner {b} Künstler hast du zum ersten Mal gehört.",
 	"You heard at least 40% of your artists for the first time.":
 		"Mindestens 40 % deiner Künstler hast du zum ersten Mal gehört.",
-	"via your Spotify export": "über deinen Spotify-Export",
+	"via Spotify export": "über Spotify-Export",
 	"This browser can't copy text here. Select the caption and copy it by hand.":
 		"Dieser Browser kann hier keinen Text kopieren. Markier die Bildunterschrift und kopier sie von Hand.",
 	"Last.fm now only issues API keys to Last.fm Pro accounts.":
