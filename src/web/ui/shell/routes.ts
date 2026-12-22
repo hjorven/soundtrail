@@ -1,10 +1,10 @@
 /** Pages and the address: which page is open, its parameters, and the period in the link. */
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { t } from "../../../shared/i18n/i18n";
 import type { PeriodId } from "../../../shared/providers/periods";
 import type { IconName } from "../components/icons";
-import { haptic, isLite } from "../fx/motion";
+import { haptic } from "../fx/motion";
+import { rememberPortrait } from "./page-change";
 
 /** One name per page, the same in the sidebar, the tab bar and the browser tab. */
 export const PAGES = {
@@ -46,16 +46,12 @@ export function useRoute(): Route {
 	const current = useRef(route.page);
 	current.current = route.page;
 	useEffect(() => {
-		// A short crossfade between pages where the browser can (View Transitions,
-		// baseline since 2025). Only with motion on; otherwise the page just swaps.
+		// The page swaps at once; Main then lets the new content rise in (page-change.ts).
 		const on = () => {
-			if (readRoute().page !== current.current) haptic();
-			const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-			const motion =
-				document.documentElement.dataset.motion === "on" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-			if (motion && !isLite() && typeof doc.startViewTransition === "function")
-				doc.startViewTransition(() => flushSync(() => setRoute(readRoute())));
-			else setRoute(readRoute());
+			const next = readRoute();
+			if (next.page !== current.current) haptic();
+			rememberPortrait(next.page === "artist");
+			setRoute(next);
 		};
 		window.addEventListener("hashchange", on);
 		return () => window.removeEventListener("hashchange", on);

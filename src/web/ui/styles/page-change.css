@@ -1,26 +1,14 @@
-/* Page changes: the frame (sidebar, tab bar) stays, the page crossfades and rises a little. */
-.sidebar {
-	view-transition-name: st-sidebar;
+/* Page changes move the new content only, from script (shell/page-change.ts). */
+
+/* The portrait passes over the title and the way back while it flies. */
+.artist-portrait {
+	position: relative;
+	z-index: 1;
 }
-.bottom-nav {
-	view-transition-name: st-tabs;
-}
-@media (prefers-reduced-motion: no-preference) {
-	::view-transition-old(root) {
-		animation: vt-out 0.14s ease-in both;
-	}
-	::view-transition-new(root) {
-		animation: vt-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-	}
-}
-@keyframes vt-out {
-	to {
-		opacity: 0;
-	}
-}
-@keyframes vt-in {
-	from {
-		opacity: 0;
-		transform: translateY(10px);
-	}
+
+/* When the period changes, a ranked list sorts itself anew. Without this the browser holds on
+   to one item and scrolls along to its new place, hundreds of pixels away. */
+.main .card,
+.main .row {
+	overflow-anchor: none;
 }

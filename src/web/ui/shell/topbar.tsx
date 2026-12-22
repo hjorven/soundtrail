@@ -2,9 +2,11 @@
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
-import type { PeriodId } from "../../../shared/providers/periods";
+import { PERIOD_LABELS, type PeriodId } from "../../../shared/providers/periods";
+import { announce } from "../a11y";
 import { Choice } from "../components/basics";
 import { Icon } from "../components/icons";
+import { useAnyBusy } from "../data";
 import { available, SOURCE_IDS, sourceDetail, sourceName } from "./active-source";
 
 /** Short chip labels; the page heading carries the full name ("Last 4 weeks"). */
@@ -86,7 +88,11 @@ function SourceSwitch({ count }: { count: number | null }) {
 				}}
 			>
 				<span className="source-btn-label">{t("Source")}</span>
-				{sourceName(providerId)}
+				{/* On the narrowest phones an icon stands in for the name, so a whole period fits beside it. */}
+				<span className="source-btn-icon" aria-hidden="true">
+					<Icon name="sources" size={18} />
+				</span>
+				<span className="source-btn-name">{sourceName(providerId)}</span>
 				<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
 					<path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
 				</svg>
@@ -145,14 +151,28 @@ function SourceSwitch({ count }: { count: number | null }) {
 export function TopBar({ count }: { count: number | null }) {
 	const { provider, periodId, setPeriod } = useApp();
 	const bar = useRef<HTMLDivElement>(null);
-	// On a phone the row scrolls; keep the chosen period in view.
+	// On a phone the row scrolls; keep the chosen period in the middle. Only the row moves:
+	// scrollIntoView would take the page along, away from what is being compared.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: re-run when the period changes
 	useLayoutEffect(() => {
-		bar.current
-			?.querySelector<HTMLElement>("input:checked")
-			?.closest("label")
-			?.scrollIntoView({ inline: "center", block: "nearest" });
+		const row = bar.current?.querySelector<HTMLElement>(".chips .choice-options");
+		const chip = row?.querySelector("input:checked")?.closest("label");
+		if (!row || !chip) return;
+		const r = row.getBoundingClientRect();
+		const c = chip.getBoundingClientRect();
+		row.scrollLeft += c.left + c.width / 2 - (r.left + r.width / 2);
 	}, [periodId]);
+	// The numbers below change without a word; say so once the new ones are there.
+	const busy = useAnyBusy();
+	const said = useRef(periodId);
+	useEffect(() => {
+		if (said.current === periodId || busy) return;
+		const settled = setTimeout(() => {
+			said.current = periodId;
+			announce(t("Now showing: {period}", { period: PERIOD_LABELS[periodId] }));
+		}, 400);
+		return () => clearTimeout(settled);
+	}, [periodId, busy]);
 	// When the row is wider than the bar, a solid arrow at each cut edge says
 	// there is more, and moves the row along by a few chips.
 	const [edges, setEdges] = useState({ left: false, right: false });
@@ -166,9 +186,11 @@ export function TopBar({ count }: { count: number | null }) {
 			setEdges((was) => (was.left === left && was.right === right ? was : { left, right }));
 			// Only whole chips are shown: one cut by an edge or sitting under an
 			// arrow is hidden until the row moves, so no half word is ever visible.
+			// Its radio stays, for arrow keys and screen readers. On phones cut chips
+			// stay visible (period-row-wide.css): most would never fit as a whole.
 			const box = row.getBoundingClientRect();
-			const from = box.left + (left ? 36 : 0) - 1;
-			const to = box.right - (right ? 36 : 0) + 1;
+			const from = box.left + (left ? 40 : 0) - 1;
+			const to = box.right - (right ? 40 : 0) + 1;
 			for (const chip of row.querySelectorAll<HTMLElement>(".choice-opt")) {
 				const r = chip.getBoundingClientRect();
 				// The chosen period always stays, even where the row is narrower than it.

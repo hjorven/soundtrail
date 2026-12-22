@@ -47,3 +47,35 @@
 .topbar.is-cut-right .chips-edge.is-right {
 	display: inline-flex;
 }
+
+/* Choosing a period must not move the others: the check sits in the padding every chip has,
+   and the thicker letters are drawn, because a bold weight would be wider. */
+.chips .choice-face,
+.chips .choice-opt input:checked + .choice-face {
+	position: relative;
+	padding: 0 16px;
+	font-weight: 500;
+}
+.chips .choice-face svg {
+	position: absolute;
+	left: 3px;
+	width: 12px;
+	height: 12px;
+}
+.chips .choice-opt input:checked + .choice-face {
+	-webkit-text-stroke: 0.45px currentColor;
+}
+
+/* Room for the focus ring inside the scrolling row. */
+.chips {
+	overflow: visible;
+}
+.chips .choice-options {
+	margin: -4px;
+	padding: 4px;
+}
+/* The bar sticks to the top and is always in view. Without this the browser scrolls the page
+   up on every arrow key, to clear the scroll padding meant for the content below. */
+.chips .choice-opt input {
+	scroll-margin-block: -88px;
+}
