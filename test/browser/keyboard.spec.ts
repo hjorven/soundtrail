@@ -10,6 +10,14 @@ async function tabTo(page: Page, selector: string, key: "Tab" | "Shift+Tab" = "T
 	}
 	throw new Error(`${key} never reaches ${selector}`);
 }
+/**
+ * The app knows that its menu is closed. The dialog is off the screen at once, but the button hears of it
+ * a moment later, and on phones the menu's history entry goes last. A key in between opens nothing.
+ */
+async function closed(page: Page, button: string): Promise<void> {
+	await expect(page.locator(button)).toHaveAttribute("aria-expanded", "false");
+	await page.waitForFunction(() => !(window.history.state as { held?: boolean } | null)?.held);
+}
 const focused = (page: Page) => page.locator(":focus");
 
 test("wide window: the arrow keys go through all periods", async ({ open }) => {
@@ -45,6 +53,7 @@ for (const [name, size] of Object.entries({ desktop: DESKTOP, phone: PHONE })) {
 		await expect(focused(page)).toHaveText("Today");
 		await page.keyboard.press("Escape");
 		await expect(menu).toHaveCount(0);
+		await closed(page, ".period-btn");
 		await expect(page.locator(".period-btn")).toBeFocused();
 		await expect(page).toHaveURL(/period=last-4-weeks/);
 
@@ -65,8 +74,7 @@ for (const [name, size] of Object.entries({ desktop: DESKTOP, phone: PHONE })) {
 		await expect(page.getByRole("menu")).toBeVisible();
 		await page.keyboard.press("Tab");
 		await expect(page.getByRole("menu")).toHaveCount(0);
-		// The dialog is gone at once, the button hears of it a moment later. Enter in between opens nothing.
-		await expect(page.locator(button)).toHaveAttribute("aria-expanded", "false");
+		await closed(page, button);
 		await page.locator(button).focus();
 		await page.keyboard.press("Enter");
 		await page.keyboard.press("End");
@@ -124,6 +132,7 @@ test('phone: "More" keeps the focus inside and gives it back', async ({ open }) 
 	}
 	await page.keyboard.press("Escape");
 	await expect(sheet).toHaveCount(0);
+	await closed(page, ".bottom-nav button");
 	await expect(page.locator(".bottom-nav button")).toBeFocused();
 
 	await page.keyboard.press("Enter");
