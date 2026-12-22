@@ -138,7 +138,10 @@ export const test = base.extend<{ open: (start?: Start) => Promise<App> }, { sit
 			if (start.before) await context.addInitScript(start.before);
 			const page = await context.newPage();
 			const blocked: string[] = [];
-			page.on("pageerror", (e) => errors.push(e.message));
+			page.on("pageerror", (e) => {
+				// A request cut off by a reload. Only WebKit counts it as an error of the page, others just log it.
+				if (!e.message.endsWith("due to access control checks.")) errors.push(e.message);
+			});
 			page.on("console", (m) => {
 				if (/Content.Security.Policy/i.test(m.text())) blocked.push(m.text());
 			});
