@@ -1,49 +1,41 @@
 /** The Genres page's showpiece. Rules for everything that moves: motion.tsx. */
 import { useEffect, useRef, useState } from "react";
-import { genreTitle } from "../../../app/format";
+import { formatShare, genreTitle } from "../../../app/format";
 import { t } from "../../../shared/i18n/i18n";
 import type { Tone } from "../../brand";
+import { MAX_DROPS, mix, placeDrops, stepClock } from "./ink-layout";
 import { clamp, isLite, useMotion } from "./motion";
 
 export interface InkItem {
 	name: string;
-	/** 0..1 */
+	/** 0..1 of all plays (or of the listening time) */
 	share: number;
+	/** Part that is this genre and another one at once, by the other's name (see TopGenre). */
+	both?: Record<string, number>;
 	tone: Tone;
 }
 
 const hex = (h: string) => [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16));
-const HOMES_WIDE = [
-	[0.17, 0.36],
-	[0.42, 0.3],
-	[0.7, 0.36],
-	[0.28, 0.74],
-	[0.55, 0.72],
-	[0.83, 0.7],
-];
-const HOMES_NARROW = [
-	[0.29, 0.2],
-	[0.72, 0.24],
-	[0.28, 0.5],
-	[0.72, 0.53],
-	[0.3, 0.8],
-	[0.72, 0.82],
-];
+/** "41% of plays", or of the listening time when the page ranks by time. */
+export const shareText = (share: number, byTime: boolean) =>
+	byTime ? t("{p} of listening time", { p: formatShare(share) }) : t("{p} of plays", { p: formatShare(share) });
 
 /**
  * Genres as drops of ink: drag one into another and they flow into one shape
- * that shows their combined share; let go and they pull apart. Solid data
- * colours only; the effect is shape (a metaball field on a canvas).
+ * that shows the plays that are one or the other, and how many are both. The
+ * more they share, the deeper they flow into each other; let go and they pull
+ * apart. Solid data colours only; the effect is shape (a metaball field on a
+ * canvas). Only the drops take a finger, so the page scrolls between them.
  */
-export function InkGenres({ items }: { items: InkItem[] }) {
+export function InkGenres({ items, byTime }: { items: InkItem[]; byTime: boolean }) {
 	const motion = useMotion();
 	const motionRef = useRef(motion);
 	motionRef.current = motion;
 	const stageRef = useRef<HTMLDivElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [info, setInfo] = useState(t("Drag one genre into another to add them up."));
-	const list = items.slice(0, 6);
-	const sig = list.map((g) => `${g.name}:${Math.round(g.share * 100)}`).join("|");
+	const list = items.slice(0, MAX_DROPS);
+	const sig = JSON.stringify([byTime, list.map((g) => [g.name, g.share, g.both])]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: sig stands for the list's content
 	useEffect(() => {
@@ -54,10 +46,13 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 		const on = { signal: ac.signal };
 		const calm = () => !motionRef.current || isLite();
 		const bg = hex("#1f2421");
+		const text = getComputedStyle(stage).color;
 		const btns = [...stage.querySelectorAll<HTMLButtonElement>(".ink-handle")];
 		const blobs = list.map((g, i) => ({
+			key: g.name,
 			n: genreTitle(g.name),
-			s: Math.max(1, Math.round(g.share * 100)),
+			s: g.share,
+			both: g.both,
 			rgb: hex(g.tone.bg),
 			ink: g.tone.ink,
 			x: 0,
@@ -67,7 +62,6 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 			vx: 0,
 			vy: 0,
 			r: 0,
-			init: false,
 			btn: btns[i],
 		}));
 		type Blob = (typeof blobs)[number];
@@ -80,6 +74,11 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 		let img: ImageData | null = null;
 		let drag: Blob | null = null;
 		let partner: Blob | null = null;
+		/** A tap is not a mix: the drop has to be moved first. */
+		let pulled = false;
+		let sx = 0;
+		let sy = 0;
+		const clock = stepClock();
 		let raf = 0;
 		let dox = 0;
 		let doy = 0;
@@ -91,6 +90,35 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 				setInfo(t);
 			}
 		};
+
+		const mixOf = (a: Blob, b: Blob) => mix(a.s, b.s, a.both?.[b.key]);
+		const whole = (share: number) => Math.round(share * 100);
+
+		function mixText(a: Blob, b: Blob): string {
+			const m = mixOf(a, b);
+			const names = { a: a.n, b: b.n };
+			if (whole(m.from) !== whole(m.to)) {
+				const range = { ...names, from: whole(m.from), to: whole(m.to) };
+				return byTime
+					? t("{a} + {b}: {from} to {to}% of your listening time", range)
+					: t("{a} + {b}: {from} to {to}% of your plays", range);
+			}
+			const sum = { ...names, n: whole(m.from) };
+			const text = byTime ? t("{a} + {b}: {n}% of your listening time", sum) : t("{a} + {b}: {n}% of your plays", sum);
+			if (m.both === undefined) return text;
+			return `${text}, ${m.both > 0 ? t("{p} is both", { p: formatShare(m.both) }) : t("nothing is both")}`;
+		}
+
+		function nameFits(c: CanvasRenderingContext2D, b: Blob, font: string): boolean {
+			c.font = font;
+			return b.r >= 30 && c.measureText(b.n).width <= b.r * 1.75;
+		}
+		function shorten(c: CanvasRenderingContext2D, name: string, room: number): string {
+			if (c.measureText(name).width <= room) return name;
+			const chars = [...name];
+			while (chars.length > 3 && c.measureText(`${chars.join("")}…`).width > room) chars.pop();
+			return `${chars.join("").trimEnd()}…`;
+		}
 
 		function draw() {
 			if (!img || !ctx || !off || !octx) return;
@@ -133,19 +161,22 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 			ctx.textAlign = "center";
 			ctx.textBaseline = "middle";
 			const font = (w: number, px: number) => `${w} ${px}px Figtree, Helvetica, Arial, sans-serif`;
-			const merged = drag && partner;
 			for (const b of blobs) {
-				if (merged && (b === drag || b === partner)) continue;
-				ctx.fillStyle = b.ink;
+				if (partner && (b === drag || b === partner)) continue;
 				const fs = b.r < 34 || b.n.length > 10 ? 11 : 13;
+				const inside = nameFits(ctx, b, font(700, fs));
+				ctx.fillStyle = b.ink;
+				if (inside) ctx.fillText(b.n, b.x, b.y + fs * 0.8);
+				const pct = formatShare(b.s);
 				ctx.font = font(800, fs + 3);
-				ctx.fillText(t("{n}%", { n: b.s }), b.x, b.y - fs * 0.6);
-				if (b.r >= 30) {
-					ctx.font = font(700, fs);
-					const label =
-						ctx.measureText(b.n).width > b.r * 1.8 ? `${b.n.slice(0, Math.max(3, Math.floor(b.r / 4.5)))}…` : b.n;
-					ctx.fillText(label, b.x, b.y + fs * 0.8);
-				}
+				if (ctx.measureText(pct).width > b.r * 1.8) ctx.font = font(800, 10);
+				ctx.fillText(pct, b.x, inside ? b.y - fs * 0.6 : b.y);
+				if (inside) continue;
+				ctx.font = font(700, 11);
+				ctx.fillStyle = text;
+				const label = shorten(ctx, b.n, Math.min(150, W * 0.42));
+				const half = ctx.measureText(label).width / 2 + 2;
+				ctx.fillText(label, clamp(b.x, half, W - half), Math.min(H - 8, b.y + b.r + 11));
 			}
 			if (drag && partner) {
 				const a = drag;
@@ -153,14 +184,18 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 				const w = a.r * a.r + b.r * b.r;
 				const cx = (a.x * a.r * a.r + b.x * b.r * b.r) / w;
 				const cy = (a.y * a.r * a.r + b.y * b.r * b.r) / w;
+				const m = mixOf(a, b);
+				const [from, to] = [whole(m.from), whole(m.to)];
 				ctx.fillStyle = (a.r >= b.r ? a : b).ink;
 				ctx.font = font(900, 22);
-				ctx.fillText(t("{n}%", { n: a.s + b.s }), cx, cy);
+				ctx.fillText(from === to ? formatShare(m.from) : t("{from} to {to}%", { from, to }), cx, cy);
 			}
 			for (const b of blobs) {
 				if (!b.btn) continue;
-				b.btn.style.width = b.btn.style.height = `${b.r * 2}px`;
-				b.btn.style.transform = `translate(${b.x - b.r}px, ${b.y - b.r}px)`;
+				// At least 44 px for a finger, however small the drop.
+				const half = Math.max(22, b.r);
+				b.btn.style.width = b.btn.style.height = `${half * 2}px`;
+				b.btn.style.transform = `translate(${b.x - half}px, ${b.y - half}px)`;
 			}
 		}
 
@@ -177,20 +212,20 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 			ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
 			// The field is computed at 1/S resolution; weak devices compute a coarser one.
 			S = (W > 700 ? 1.5 : 1.25) * (isLite() ? 2 : 1);
-			const narrow = W < 560;
-			const k = narrow ? 0.8 : clamp(W / 820, 0.7, 1);
-			const homes = narrow ? HOMES_NARROW : HOMES_WIDE;
-			// Radius follows the share, between a readable minimum and a maximum that still leaves room to drag.
-			const top = Math.max(...blobs.map((b) => b.s));
+			const places = placeDrops(
+				blobs.map((b) => b.s),
+				W,
+				H,
+			);
 			blobs.forEach((b, i) => {
-				b.r = clamp(Math.sqrt(b.s / top) * 68, 26, 68) * k;
-				b.hx = homes[i][0] * W;
-				b.hy = homes[i][1] * H;
-				if (!b.init || calm()) {
-					b.x = b.hx;
-					b.y = b.hy;
-					b.init = true;
-				}
+				b.r = places[i].r;
+				b.hx = places[i].x;
+				b.hy = places[i].y;
+				// A new size (a turned phone, a dragged window) is a new stage, nothing to glide to.
+				if (b === drag) return;
+				b.x = b.hx;
+				b.y = b.hy;
+				b.vx = b.vy = 0;
 			});
 			off = document.createElement("canvas");
 			off.width = Math.ceil(W / S);
@@ -201,7 +236,7 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 		}
 
 		function findPartner() {
-			if (!drag) {
+			if (!drag || !pulled) {
 				partner = null;
 				return;
 			}
@@ -220,12 +255,13 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 			}
 		}
 
-		function step() {
+		function step(now: number) {
 			raf = 0;
+			const steps = clock.steps(now);
 			findPartner();
 			say(
 				drag && partner
-					? t("{a} + {b}: {n}% of your plays", { a: drag.n, b: partner.n, n: drag.s + partner.s })
+					? mixText(drag, partner)
 					: drag
 						? t("Bring it close to another genre.")
 						: t("Drag one genre into another to add them up."),
@@ -239,7 +275,7 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 					const dx = b.hx - drag.x;
 					const dy = b.hy - drag.y;
 					const l = Math.hypot(dx, dy) || 1;
-					const k = (drag.r + b.r) * 0.5;
+					const k = (drag.r + b.r) * (0.72 - 0.42 * mixOf(drag, b).depth);
 					tx = drag.x + (dx / l) * k;
 					ty = drag.y + (dy / l) * k;
 				}
@@ -249,10 +285,12 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 					b.vx = b.vy = 0;
 					continue;
 				}
-				b.vx = (b.vx + (tx - b.x) * 0.09) * 0.8;
-				b.vy = (b.vy + (ty - b.y) * 0.09) * 0.8;
-				b.x += b.vx;
-				b.y += b.vy;
+				for (let i = 0; i < steps; i++) {
+					b.vx = (b.vx + (tx - b.x) * 0.09) * 0.8;
+					b.vy = (b.vy + (ty - b.y) * 0.09) * 0.8;
+					b.x += b.vx;
+					b.y += b.vy;
+				}
 				if (Math.abs(b.vx) + Math.abs(b.vy) > 0.03 || Math.abs(tx - b.x) + Math.abs(ty - b.y) > 0.3) moving = true;
 				else {
 					b.x = tx;
@@ -261,6 +299,7 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 			}
 			draw();
 			if (moving) kick();
+			else clock.stop();
 		}
 		const kick = () => {
 			if (!raf) raf = requestAnimationFrame(step);
@@ -273,46 +312,43 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 			if (!drag) return;
 			drag = null;
 			partner = null;
-			cv.classList.remove("is-grabbing");
+			pulled = false;
+			stage.classList.remove("is-grabbing");
 			kick();
 		};
-		cv.addEventListener(
-			"pointerdown",
-			(e) => {
-				const [x, y] = point(e);
-				let hit: Blob | null = null;
-				let bd = 1e9;
-				for (const b of blobs) {
-					const d = Math.hypot(x - b.x, y - b.y);
-					if (d < b.r * 1.1 && d < bd) {
-						bd = d;
-						hit = b;
-					}
-				}
-				if (!hit) return;
-				drag = hit;
-				dox = hit.x - x;
-				doy = hit.y - y;
-				cv.setPointerCapture(e.pointerId);
-				cv.classList.add("is-grabbing");
-				kick();
-			},
-			on,
-		);
-		cv.addEventListener(
-			"pointermove",
-			(e) => {
-				if (!drag) return;
-				const [x, y] = point(e);
-				drag.x = clamp(x + dox, 0, W);
-				drag.y = clamp(y + doy, 0, H);
-				kick();
-			},
-			on,
-		);
-		cv.addEventListener("pointerup", release, on);
-		cv.addEventListener("pointercancel", release, on);
 		for (const b of blobs) {
+			b.btn?.addEventListener(
+				"pointerdown",
+				(e) => {
+					if (e.button !== 0) return;
+					const [x, y] = point(e);
+					release();
+					drag = b;
+					sx = x;
+					sy = y;
+					dox = b.x - x;
+					doy = b.y - y;
+					b.btn.setPointerCapture(e.pointerId);
+					stage.classList.add("is-grabbing");
+					kick();
+				},
+				on,
+			);
+			b.btn?.addEventListener(
+				"pointermove",
+				(e) => {
+					if (drag !== b || !stage.classList.contains("is-grabbing")) return;
+					const [x, y] = point(e);
+					if (!pulled && Math.hypot(x - sx, y - sy) < 6) return;
+					pulled = true;
+					b.x = clamp(x + dox, 0, W);
+					b.y = clamp(y + doy, 0, H);
+					kick();
+				},
+				on,
+			);
+			b.btn?.addEventListener("pointerup", release, on);
+			b.btn?.addEventListener("pointercancel", release, on);
 			b.btn?.addEventListener(
 				"keydown",
 				(e) => {
@@ -321,6 +357,7 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 					if (!m) return;
 					e.preventDefault();
 					drag = b;
+					pulled = true;
 					b.x = clamp(b.x + m[0] * 18, 0, W);
 					b.y = clamp(b.y + m[1] * 18, 0, H);
 					kick();
@@ -355,10 +392,7 @@ export function InkGenres({ items }: { items: InkItem[] }) {
 						key={g.name}
 						type="button"
 						className="ink-handle"
-						aria-label={t("{name}, {n}% of plays. Arrow keys move it towards another genre.", {
-							name: g.name,
-							n: Math.round(g.share * 100),
-						})}
+						aria-label={`${genreTitle(g.name)}, ${shareText(g.share, byTime)}. ${t("Arrow keys move it towards another genre.")}`}
 					/>
 				))}
 			</div>

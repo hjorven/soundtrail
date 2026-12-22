@@ -49,10 +49,21 @@ export interface TopAlbum extends Ranked {
 	trackUri?: string;
 }
 
+/** How many of the top genres know their overlap with each other. */
+export const GENRE_PAIRS = 6;
+
 export interface TopGenre extends Ranked {
 	name: string;
-	/** 0..1 of all genre-tagged plays in the window */
+	/**
+	 * 0..1 of all plays in the window, or of the listening time when ranked by time. An artist
+	 * can have several genres, so the shares of all genres can add up to more than 1.
+	 */
 	share: number;
+	/**
+	 * The part of all plays (or time) that is this genre and another one at once, by the other's
+	 * name. Only among the first GENRE_PAIRS genres, and only from sources that know the artists.
+	 */
+	both?: Record<string, number>;
 }
 
 export interface RecentPlay {
@@ -88,7 +99,15 @@ export interface Summary {
 	/** The streak includes today. */
 	streakToday?: boolean;
 	skipRate?: number;
-	topGenre?: { name: string; share: number };
+	topGenre?: {
+		name: string;
+		/** As in TopGenre: of the plays, or of the listening time when ranked by time. */
+		share: number;
+		/** 0..1 of all plays, however the list is ranked. */
+		playShare?: number;
+		/** 0..1 of all plays whose artist has a known genre. Undefined when the source can't tell. */
+		tagged?: number;
+	};
 	/** All time only: no play is older than this (ms). Last.fm: the day the account was made. */
 	firstPlayAt?: number;
 }

@@ -4,7 +4,7 @@
  * there; nothing is guessed.
  */
 
-import { PREVIOUS_LABEL } from "../../app/format";
+import { formatShare, PREVIOUS_LABEL } from "../../app/format";
 import { LOCALE, t } from "../../shared/i18n/i18n";
 import type { Buckets, Summary, TopArtist } from "../../shared/providers/types";
 import { num } from "./components/format";
@@ -179,16 +179,24 @@ export function listenerPersona(
 				],
 			});
 	}
-	if (genreCount !== undefined && s.topGenre && genreCount >= 8 && s.topGenre.share <= 0.15)
-		candidates.push({
-			score: 0.15 / Math.max(s.topGenre.share, 0.01),
-			p: {
-				name: t("The Genre Hopper"),
-				line: t("No one sound holds you."),
-				why: t("Your top genre has 15% of your plays or less."),
-			},
-			fact: [t("Top genre"), `${s.topGenre.name}, ${t("{n}%", { n: Math.round(s.topGenre.share * 100) })}`],
-		});
+	// The rule speaks of plays, also when lists rank by time. Plays without a known genre say nothing:
+	// with half of them unknown there is no type, and what is known is measured on its own.
+	const genre = s.topGenre;
+	const genreShare = genre && (genre.playShare ?? genre.share);
+	const tagged = genre?.tagged ?? 1;
+	if (genreCount !== undefined && genre && genreShare && genreCount >= 8 && tagged >= 0.5) {
+		const known = genreShare / tagged;
+		if (known <= 0.15)
+			candidates.push({
+				score: 0.15 / Math.max(known, 0.01),
+				p: {
+					name: t("The Genre Hopper"),
+					line: t("No one sound holds you."),
+					why: t("Your top genre has 15% of your plays or less."),
+				},
+				fact: [t("Top genre"), `${genre.name}, ${formatShare(genreShare)}`],
+			});
+	}
 
 	// Scores are "how far past the threshold"; capped so one rule can't run away from the others.
 	const best = candidates.map((c) => ({ ...c, score: Math.min(c.score, 3) })).sort((a, b) => b.score - a.score)[0];
