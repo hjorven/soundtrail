@@ -16,6 +16,7 @@ import {
 	playThreshold,
 } from "../../shared/io/import";
 import { isDemoOn, setDemo } from "../../shared/providers/demo/demo-provider";
+import { markPrivatePlays } from "../../shared/providers/local/private-plays";
 import { activeProviderId, isConnected } from "../../shared/providers/registry";
 import { getSetting, setSetting } from "../../shared/settings/registry";
 import { num } from "./components/format";
@@ -141,6 +142,8 @@ async function run(files: File[], signal: AbortSignal): Promise<ImportOutcome> {
 			signal,
 			onProgress: (p) => set({ progress: p, years: followYears(state.years, p.step, p.file) }),
 		});
+		// Plays that were here already learn from the new files whether they were private.
+		if (r.trail) await markPrivatePlays(true).catch(() => 0);
 		if (r.imported > 0 || r.duplicates > 0) showPlays(before);
 		if (r.imported > 0 && (getSetting("genresViaStatsFm") || isConnected("statsfm")))
 			void enrichArtists().then(refreshAll, () => {});

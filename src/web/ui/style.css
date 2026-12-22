@@ -57,3 +57,5 @@
 @import "./styles/forced-colors.css";
 @import "./styles/update-notice.css";
 @import "./styles/import-report.css";
+@import "./styles/settings.css";
+@import "./styles/detail.css";

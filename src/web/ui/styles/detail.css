@@ -1,0 +1,79 @@
+/* ---------- album and song pages (the frame is the artist page's, artist.css) ---------- */
+
+.artist-portrait.is-cover {
+	border-radius: 8px;
+}
+.artist-portrait.is-cover .art {
+	border-radius: 8px;
+}
+.detail-by {
+	margin: 0;
+	font-weight: 700;
+	line-height: 1.6;
+	overflow-wrap: anywhere;
+}
+.detail-by a {
+	padding-block: 4px;
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-color: var(--sub);
+	text-underline-offset: 4px;
+}
+.detail-by a:hover {
+	text-decoration-color: currentColor;
+}
+.detail-note {
+	margin: 16px 0 0;
+	color: var(--sub);
+	overflow-wrap: anywhere;
+}
+/* The way back can carry a whole song title. */
+.back-link {
+	max-width: 100%;
+}
+.back-link .icon {
+	flex: none;
+}
+.back-link-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* ---------- names inside cards and rows: links of their own above the one that covers the whole ---------- */
+
+.name-link {
+	position: relative;
+	z-index: 1;
+	color: inherit;
+}
+.name-link:hover {
+	color: var(--text);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+/* Taller than the text, so a finger finds it; the layout stays as it was. */
+.row-sub.name-link {
+	align-self: flex-start;
+	max-width: 100%;
+	margin-block: -4px;
+	padding-block: 4px;
+}
+.card-sub:has(.name-link) {
+	margin-block: -4px;
+}
+.card-sub-name.name-link {
+	padding-block: 4px;
+}
+.card-sub:has(.name-link) .card-sub-count {
+	padding-block: 4px;
+}
+/* Inside its own padding, clear of the title above and the bar below. */
+.row-sub.name-link:focus-visible,
+.card-sub-name.name-link:focus-visible {
+	outline-offset: -2px;
+}
+.row-cell .name-link {
+	padding-block: 4px;
+}

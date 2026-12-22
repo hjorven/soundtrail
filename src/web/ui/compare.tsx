@@ -62,6 +62,7 @@ import { num } from "./components/format";
 import { Icon } from "./components/icons";
 import { errorText, spotifyHref, useReportBusy, useStat } from "./data";
 import { Roll, useMotion } from "./fx/motion";
+import { PrivateNote } from "./private-note";
 import { Field } from "./sources/parts";
 
 const COPY_FAILED = t("Couldn't copy. Select the link below and copy it yourself.");
@@ -895,7 +896,8 @@ function WithYourself({ onSides }: { onSides: (a: SideId, b: SideId) => void }) 
 }
 
 function SendLink() {
-	const { periodId } = useApp();
+	const { periodId, providerId } = useApp();
+	const summary = useStat<Summary>("summary", { off: providerId !== "local" });
 	const mine = useMine();
 	const [name, setName] = useState("");
 	// What was copied, so the message goes as soon as the link is another one.
@@ -937,6 +939,7 @@ function SendLink() {
 			{taste?.sample && (
 				<p className="note">{t("You're looking at sample data. The link says so to whoever opens it.")}</p>
 			)}
+			<PrivateNote summary={summary.data} />
 			<Field
 				label={t("Your name (optional)")}
 				hint={t("Shown to your friend")}

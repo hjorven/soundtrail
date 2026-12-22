@@ -269,11 +269,6 @@
 	font-weight: 700;
 }
 @media (prefers-reduced-motion: no-preference) {
-	:root[data-motion="on"]::view-transition-group(artist-art) {
-		animation-duration: 0.45s;
-		animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-	}
-
 	/* The line draws from left to right, its marks land as it passes, the ring comes last. */
 	.fx-wait .ot-line svg {
 		clip-path: inset(-20px 100% -20px -20px);

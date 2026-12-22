@@ -1,0 +1,203 @@
+/* ---------- settings: groups, examples, and the list of what leaves the device ---------- */
+
+/* Three cards in two columns: the last one takes the whole row instead of leaving a hole. */
+.settings > .source-card:last-child:nth-child(odd) {
+	grid-column: 1 / -1;
+}
+.set-group {
+	display: grid;
+	gap: 16px;
+}
+.set-group + .set-group {
+	padding-top: 16px;
+	border-top: 1px solid var(--line);
+}
+.set-group > h3 {
+	margin: 0;
+	color: var(--sub);
+	font-size: 0.875rem;
+	font-weight: 700;
+}
+.set-language {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.set-pending {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	margin-top: 12px;
+}
+.set-clock {
+	margin: 8px 0 0;
+}
+.set-clock strong {
+	color: var(--text);
+}
+
+/* The parts of the day as bars, one Mint: the peak, as in every chart. */
+.set-bars {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: var(--mark-gap);
+	max-width: 320px;
+	height: 64px;
+	margin-top: 12px;
+}
+.set-bars > * {
+	display: grid;
+	grid-template-rows: 1fr auto;
+	align-items: end;
+	gap: 4px;
+	min-width: 0;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--sub);
+	font-size: 0.75rem;
+	text-align: center;
+}
+.set-bars > button {
+	cursor: pointer;
+}
+.set-bar {
+	width: 100%;
+	height: calc(var(--h) * 100%);
+	border-radius: var(--mark-r) var(--mark-r) 0 0;
+	background: var(--bar);
+	transform-origin: bottom;
+}
+.set-bar.is-peak {
+	background: var(--accent);
+}
+.set-bars > button:hover .set-bar:not(.is-peak) {
+	background: var(--sub);
+}
+
+/* The week from its first day on: a dot per day, as big as its plays. */
+.set-week {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	max-width: 320px;
+	margin-top: 12px;
+	color: var(--sub);
+	font-size: 0.75rem;
+	text-align: center;
+}
+.set-week > span {
+	display: grid;
+	justify-items: center;
+	gap: 4px;
+}
+.set-week i {
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	background: var(--bar);
+	transform: scale(var(--s));
+}
+.set-week .is-first {
+	color: var(--text);
+	font-weight: 700;
+}
+.set-week .is-first i {
+	background: var(--accent);
+}
+
+/* The trail as a list: it starts here, a filled stop gets something, a hollow one nothing. */
+.out {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.out > li {
+	position: relative;
+	min-width: 0;
+	padding: 0 0 16px 28px;
+}
+.out > li:last-child {
+	padding-bottom: 0;
+}
+.out > li::before {
+	content: "";
+	position: absolute;
+	top: 0.2em;
+	left: 0;
+	z-index: 1;
+	width: 14px;
+	height: 14px;
+	border: 2px solid var(--bar);
+	border-radius: 50%;
+	background: var(--elev);
+}
+.out > li:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	top: 0.6em;
+	bottom: -0.6em;
+	left: 6px;
+	width: 2px;
+	background: var(--line);
+}
+.out > .is-on::before {
+	border-color: var(--text);
+	background: var(--text);
+}
+.out > .out-here {
+	font-weight: 700;
+}
+.out > .out-here::before {
+	border-color: var(--accent);
+}
+.out-name {
+	display: block;
+	overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-motion="on"] .set-bar.is-growing {
+		animation: set-grow var(--time-mid) var(--ease-grow) backwards;
+		animation-delay: calc(var(--i) * 60ms);
+	}
+	/* The stops that get something light up one after the other, once. */
+	.out.fx-wait > .is-on::before {
+		border-color: var(--bar);
+		background: var(--elev);
+	}
+	.out.fx-in > .is-on::before {
+		animation: set-stop 0.4s var(--ease-pop) backwards;
+		animation-delay: calc(var(--i) * 150ms);
+	}
+}
+@keyframes set-grow {
+	from {
+		transform: scaleY(0);
+	}
+}
+@keyframes set-stop {
+	from {
+		border-color: var(--bar);
+		background: var(--elev);
+		transform: scale(0.5);
+	}
+}
+@media (forced-colors: active) {
+	.set-bar,
+	.set-week i,
+	.out > li::after {
+		background: CanvasText;
+		forced-color-adjust: none;
+	}
+	.set-bar.is-peak,
+	.set-week .is-first i,
+	.out > .is-on::before {
+		background: Highlight;
+		forced-color-adjust: none;
+	}
+}

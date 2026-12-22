@@ -7,9 +7,11 @@ export const PAGES = {
 	"": { label: t("Home"), icon: "home" },
 	year: { label: t("Your year"), icon: "year" },
 	tracks: { label: t("Tracks"), icon: "tracks" },
+	track: { label: t("Track"), icon: "tracks" },
 	artists: { label: t("Artists"), icon: "artists" },
 	artist: { label: t("Artist"), icon: "artists" },
 	albums: { label: t("Albums"), icon: "albums" },
+	album: { label: t("Album"), icon: "albums" },
 	genres: { label: t("Genres"), icon: "genres" },
 	compare: { label: t("Compare"), icon: "compare" },
 	times: { label: t("Listening times"), icon: "rhythm" },
@@ -21,9 +23,12 @@ export const PAGES = {
 } satisfies Record<string, { label: string; icon: IconName }>;
 export type Page = keyof typeof PAGES;
 
+/** The list each detail page belongs to. */
+export const LIST_OF: Partial<Record<Page, Page>> = { artist: "artists", album: "albums", track: "tracks" };
+
 /** The navigation entry a page belongs to: an artist's page sits under Artists, the artists of a genre under Genres. */
 export const navPage = (page: Page, params: URLSearchParams): Page =>
-	page === "artist" ? "artists" : page === "artists" && params.has("genre") ? "genres" : page;
+	LIST_OF[page] ?? (page === "artists" && params.has("genre") ? "genres" : page);
 
 /** Pages that show the same thing whatever the period: no period chips, no period in the link or the tab title. */
 export const NO_PERIOD = new Set<Page>(["sources", "settings", "history", "year", "datatrail"]);
