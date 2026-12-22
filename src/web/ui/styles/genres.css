@@ -28,3 +28,7 @@
 	letter-spacing: -0.03em;
 	font-variant-numeric: tabular-nums;
 }
+/* The page itself is a panel, and a note in a panel stands under a chart. This one stands above the tiles. */
+.panel .note.genre-hint {
+	margin: 0 0 12px;
+}

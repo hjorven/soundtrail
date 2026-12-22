@@ -10,6 +10,7 @@
 import { t } from "../../i18n/i18n";
 import { getJson } from "../../net/http";
 import { withSpotify } from "../../spotify/resolve";
+import { once } from "../once";
 import { dateKey, PERIOD_IDS, windowDays } from "../periods";
 import type { Buckets, DayCount, Provider, QueryArgs, Summary, TopTrack } from "../types";
 import {
@@ -110,6 +111,38 @@ function toBuckets(
 	return { counts, durationMs };
 }
 
+/** Plays and listening time of the period: the summary shows them, the genre shares divide by them. */
+function streamStats(a: QueryArgs): Promise<SfmStreamStats> {
+	const u = username();
+	const r = range(a);
+	const make = () => sfmItems<SfmStreamStats>(u, "/streams/stats", r, "object");
+	return once(`statsfm:${u}:stats:${r.after}:${r.before}`, make, a.signal);
+}
+
+/** Genres in the order asked for, each as a part of all plays (or of the listening time). */
+async function genreShares(a: QueryArgs) {
+	const u = username();
+	const r = { ...range(a), limit: 50, orderBy: orderBy(a) };
+	const make = () => sfmItems<SfmTopGenre[]>(u, "/top/genres", r, "array");
+	const [stats, items] = await Promise.all([
+		streamStats(a),
+		// One answer for the summary and every list; stats.fm ignores `limit` here anyway.
+		once(`statsfm:${u}:genres:${r.after}:${r.before}:${r.orderBy}`, make, a.signal),
+	]);
+	const byTime = a.rank === "minutes";
+	const measure = (g: SfmTopGenre) => num(byTime ? g.playedMs : g.streams) ?? 0;
+	const of = (part: number, whole: number) => Math.min(1, part / (whole || 1));
+	return items
+		.map((g) => ({
+			name: g.genre.tag,
+			count: num(g.streams),
+			durationMs: num(g.playedMs),
+			share: of(measure(g), byTime ? stats.durationMs : stats.count),
+			playShare: of(num(g.streams) ?? 0, stats.count),
+		}))
+		.sort((x, y) => y.share - x.share);
+}
+
 async function dateStats(a: { after: number; before: number }, signal?: AbortSignal): Promise<SfmDateStats> {
 	return sfmItems<SfmDateStats>(username(), "/streams/stats/dates", { ...a, timeZone: timeZone() }, "object", signal);
 }
@@ -125,7 +158,7 @@ export const statsFmProvider: Provider = {
 	async summary(a): Promise<Summary> {
 		const u = username();
 		const [stats, prev, dates, genres] = await Promise.all([
-			sfmItems<SfmStreamStats>(u, "/streams/stats", range(a), "object", a.signal),
+			streamStats(a),
 			a.window.previous
 				? sfmItems<SfmStreamStats>(
 						u,
@@ -140,9 +173,8 @@ export const statsFmProvider: Provider = {
 			a.window.end - a.window.start <= 31 * 86_400_000 + 3_600_000
 				? dateStats(range(a), a.signal).catch(() => undefined)
 				: Promise.resolve(undefined),
-			sfmItems<SfmTopGenre[]>(u, "/top/genres", { ...range(a), limit: 1 }, "array", a.signal).catch(() => []),
+			genreShares(a).catch(() => []),
 		]);
-		const total = stats.count || 1;
 		const g = genres[0];
 		return {
 			plays: stats.count,
@@ -157,7 +189,7 @@ export const statsFmProvider: Provider = {
 				a.window.id === "all-time"
 					? Math.max(1, Math.ceil((a.window.end - Math.max(a.window.start, 0)) / 86_400_000))
 					: windowDays(a.window),
-			topGenre: g ? { name: g.genre.tag, share: (num(g.streams) ?? 0) / total } : undefined,
+			topGenre: g && { name: g.name, share: g.share, playShare: g.playShare },
 		};
 	},
 
@@ -225,23 +257,10 @@ export const statsFmProvider: Provider = {
 	},
 
 	async topGenres(a) {
-		const items = await sfmItems<SfmTopGenre[]>(
-			username(),
-			"/top/genres",
-			{ ...range(a), limit: a.limit },
-			"array",
-			a.signal,
-		);
-		const measure = (g: SfmTopGenre) => (a.rank === "minutes" ? num(g.playedMs) : num(g.streams)) ?? 0;
-		const sum = items.reduce((s, g) => s + measure(g), 0) || 1;
-		// stats.fm ignores `limit` here; share is over all genres, then trim.
-		return items.slice(0, a.limit).map((g, i) => ({
-			rank: i + 1,
-			name: g.genre.tag,
-			count: num(g.streams),
-			durationMs: num(g.playedMs),
-			share: measure(g) / sum,
-		}));
+		const list = await genreShares(a);
+		return list
+			.slice(0, a.limit)
+			.map(({ name, count, durationMs, share }, i) => ({ rank: i + 1, name, count, durationMs, share }));
 	},
 
 	async recent({ limit, signal }) {

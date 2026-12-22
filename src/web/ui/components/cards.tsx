@@ -280,7 +280,7 @@ export function RowHeader({ cols }: { cols: Columns }) {
 }
 
 /** Genre tile: a link that lists the artists tagged with this genre. */
-export function GenreTile({ g, tone }: { g: TopGenre; tone: Tone }) {
+export function GenreTile({ g, tone, byTime }: { g: TopGenre; tone: Tone; byTime?: boolean }) {
 	return (
 		<li>
 			<a
@@ -291,7 +291,7 @@ export function GenreTile({ g, tone }: { g: TopGenre; tone: Tone }) {
 				<span className="genre-name">{g.name}</span>
 				<span className="genre-share">
 					{formatShare(g.share)}
-					<SrOnly>{t(" of plays. Show its artists")}</SrOnly>
+					<SrOnly>{byTime ? t(" of listening time. Show its artists") : t(" of plays. Show its artists")}</SrOnly>
 				</span>
 			</a>
 		</li>

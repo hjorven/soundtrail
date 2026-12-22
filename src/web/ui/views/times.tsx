@@ -12,6 +12,7 @@ import { duration, formatHour, num } from "../components/format";
 import { calendarDays, rhythmWindow, useDaily, useStat, useSupports } from "../data";
 import { Enter } from "../fx/motion";
 import { CoverageNote, LoadTrail } from "../load-trail";
+import { MIN_FOR_WINNER, soleWinner } from "../winner";
 import { isEmpty, Page, Unavailable } from "./shared";
 
 function useRhythm() {
@@ -37,22 +38,33 @@ export function RhythmNote() {
 
 const playsText = (n: number) => tn(n, "{n} play", "{n} plays", num(n));
 
+/** The line over a chart: its one winner, or why it has none. */
+function peakText(counts: number[] | undefined, winner: (i: number) => string): string | undefined {
+	const total = counts?.reduce((a, v) => a + v, 0) ?? 0;
+	if (!counts || total === 0) return undefined;
+	const peak = soleWinner(counts);
+	if (peak >= 0) return winner(peak);
+	if (total < MIN_FOR_WINNER) return t("{plays}, too few for a pattern", { plays: playsText(total) });
+	return t("Several tied at {plays}", { plays: playsText(Math.max(...counts)) });
+}
+
+const anyPlays = (b: Buckets | undefined) => b?.counts.some((v) => v > 0);
+
 /** level: 2 where the charts sit right under the page title, 3 under a shelf heading. */
 export function HourChart({ level = 3 }: { level?: 2 | 3 }) {
 	const [h24] = useSetting("use24HourTime");
 	const r = useRhythm();
 	const q = useStat<Buckets>("hourly", { window: r.win });
 	const b = q.data;
-	const peak = b?.counts.some((v) => v > 0) ? b.counts.indexOf(Math.max(...b.counts)) : -1;
 	const cell = (h: number) =>
 		b ? `${playsText(b.counts[h])}${b.durationMs[h] ? `, ${duration(b.durationMs[h])}` : ""}` : "";
 	return (
 		<ChartFigure
 			level={level}
 			title={t("Time of day")}
-			summary={peak >= 0 && t("Busiest at {hour}", { hour: formatHour(peak, h24) })}
+			summary={peakText(b?.counts, (h) => t("Busiest at {hour}", { hour: formatHour(h, h24) }))}
 			head={[t("Hour"), t("Plays")]}
-			rows={b?.counts.map((_, h) => [formatHour(h, h24), cell(h)])}
+			rows={anyPlays(b) ? b?.counts.map((_, h) => [formatHour(h, h24), cell(h)]) : undefined}
 		>
 			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<div className="skeleton chart" />}>
 				{(d) => (
@@ -75,16 +87,15 @@ export function WeekdayChart({ level = 3 }: { level?: 2 | 3 }) {
 	const r = useRhythm();
 	const q = useStat<Buckets>("weekday", { window: r.win });
 	const b = q.data;
-	const peak = b?.counts.some((v) => v > 0) ? b.counts.indexOf(Math.max(...b.counts)) : -1;
 	const cell = (i: number) =>
 		b ? `${playsText(b.counts[i])}${b.durationMs[i] ? `, ${duration(b.durationMs[i])}` : ""}` : "";
 	return (
 		<ChartFigure
 			level={level}
 			title={t("Day of the week")}
-			summary={peak >= 0 && t("Busiest on {day}", { day: WEEKDAYS_LONG[peak] })}
+			summary={peakText(b?.counts, (i) => t("Busiest on {day}", { day: WEEKDAYS_LONG[i] }))}
 			head={[t("Day"), t("Plays")]}
-			rows={b?.counts.map((_, i) => [WEEKDAYS_LONG[i], cell(i)])}
+			rows={anyPlays(b) ? b?.counts.map((_, i) => [WEEKDAYS_LONG[i], cell(i)]) : undefined}
 		>
 			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<div className="skeleton chart" />}>
 				{(d) => (
@@ -172,6 +183,8 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 					const unknown = days.filter((d) => d.unknown).length;
 					const active = days.filter((d) => !d.unknown && d.count > 0).length;
 					const best = days.reduce((a, d) => (d.count > a.count ? d : a), days[0]);
+					const bestDays = days.filter((d) => d.count === best.count).length;
+					const run = longestRun(days);
 					// Month label over the first week column that starts in that month.
 					const months: { col: number; label: string }[] = [];
 					for (let i = 0; i < days.length; i += 7) {
@@ -239,17 +252,19 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 									<div>
 										<dt>{t("Longest run")}</dt>
 										<dd>
-											{num(longestRun(days))} <small>{t("days")}</small>
+											{num(run)} <small>{tn(run, "day", "days")}</small>
 										</dd>
 									</div>
 									{best && best.count > 0 && (
 										<div>
 											<dt>{t("Biggest day")}</dt>
 											<dd>
-												{num(best.count)} <small>{t("plays")}</small>
+												{num(best.count)} <small>{tn(best.count, "play", "plays")}</small>
 											</dd>
 											<dd className="cal-fact-sub">
-												{dayLabel(best.date, { weekday: "long", day: "numeric", month: "long" })}
+												{bestDays > 1
+													? t("on {n} days", { n: num(bestDays) })
+													: dayLabel(best.date, { weekday: "long", day: "numeric", month: "long" })}
 											</dd>
 										</div>
 									)}
@@ -307,23 +322,21 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 				};
 				// The solid stretch is every week that overlaps the chosen period.
 				const inside = weeks.map((w) => w.start < win.end && w.end > win.start);
-				let solidFrom = inside.indexOf(true);
-				let solidTo = inside.lastIndexOf(true);
-				if (solidFrom < 0) solidFrom = solidTo = nowWeek;
+				const solidFrom = inside.indexOf(true);
+				const solidTo = inside.lastIndexOf(true);
+				const counts = weeks.map((w) => w.count ?? 0);
 				const ticks = weeks.map((w, i) =>
 					i === 0 || new Date(`${w.date}T00:00`).getDate() <= 7 ? dayLabel(w.date, { month: "short" }) : "",
 				);
 				// The first month is usually cut short; drop its label when the next one follows closely.
 				if (ticks.slice(1, 4).some(Boolean)) ticks[0] = "";
-				const peak = weeks.reduce((a, w, i) => ((w.count ?? -1) > (weeks[a].count ?? -1) ? i : a), 0);
 				return (
 					<ChartFigure
 						level={level}
 						title={t("Week by week")}
-						summary={
-							(weeks[peak].count ?? 0) > 0 &&
-							t("Biggest week: {date}", { date: dayLabel(weeks[peak].date, { day: "numeric", month: "short" }) })
-						}
+						summary={peakText(counts, (i) =>
+							t("Biggest week: {date}", { date: dayLabel(weeks[i].date, { day: "numeric", month: "short" }) }),
+						)}
 						head={[t("Week"), t("Plays")]}
 						rows={weeks.map((_, i) => [weekLabel(i), cell(i)])}
 					>
@@ -331,12 +344,13 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 							values={weeks.map((w) => w.count)}
 							solidFrom={solidFrom}
 							solidTo={solidTo}
+							running={nowWeek}
 							ticks={ticks}
 							tip={(i) => `${weekLabel(i)}: ${cell(i)}`}
 						/>
 						<p className="note">
 							{weeks.length > 0 && win.start < weeks[0].start
-								? t("The last 26 weeks. {period} reaches further back, so all of them are in Mint.", {
+								? t("The last 26 weeks. Your period ({period}) reaches further back, so all of them are in Mint.", {
 										period: PERIOD_LABELS[periodId],
 									})
 								: solidFrom === solidTo
@@ -345,7 +359,8 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 										})
 									: t("The last 26 weeks. Mint marks the weeks of your chosen period ({period}).", {
 											period: PERIOD_LABELS[periodId],
-										})}
+										})}{" "}
+							{t("The newest week is still running.")}
 						</p>
 					</ChartFigure>
 				);
