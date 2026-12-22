@@ -1,7 +1,8 @@
 /** Notices at the top of Home: your year, last month. */
 import { type ReactNode, useMemo, useState } from "react";
 import { useApp } from "../../../app/state";
-import { LOCALE, t } from "../../../shared/i18n/i18n";
+import { monthName } from "../../../shared/i18n/dates";
+import { t } from "../../../shared/i18n/i18n";
 import { ANY_WINDOW_SOURCES, periodWindow, yearWindow } from "../../../shared/providers/periods";
 import type { Summary } from "../../../shared/providers/types";
 import { focusHeading } from "../a11y";
@@ -79,7 +80,7 @@ export function MonthNotice() {
 	const summary = useStat<Summary>("summary", { window: win, off });
 	const waiting = summary.data === undefined && summary.status !== "error";
 	if (off || (!waiting && !summary.data?.plays)) return null;
-	const month = new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleDateString(LOCALE, { month: "long" });
+	const month = monthName(new Date(now.getFullYear(), now.getMonth() - 1, 1), "long");
 	const close = () => {
 		try {
 			localStorage.setItem(RECAP_KEY, key);

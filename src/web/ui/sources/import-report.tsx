@@ -1,5 +1,6 @@
 /** The running import, what became of each file, and the settings a backup would change. */
 import { useEffect, useRef, useState } from "react";
+import { longDate } from "../../../shared/i18n/dates";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { applySettings, type FileResult, type RestoredName, type SettingDifference } from "../../../shared/io/import";
 import { asksListenBrainz } from "../../../shared/io/web-choices";
@@ -129,12 +130,9 @@ function FileLine({ f }: { f: FileResult }) {
 	);
 }
 
-const date = (at: number) =>
-	new Date(at).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });
-
 function period(first: number, last: number): string {
-	const from = date(first);
-	const to = date(last);
+	const from = longDate(first);
+	const to = longDate(last);
 	return from === to
 		? t("The files cover {date}.", { date: from })
 		: t("The files cover {from} to {to}.", { from, to });

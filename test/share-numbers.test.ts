@@ -39,7 +39,7 @@ test("at a glance leaves the hour out where there is none to name", () => {
 	const s: Summary = { plays: 8000, windowDays: 356 };
 	const label = (h: Buckets, sum = s) => glanceOf(sum, artists, tracks, h, true, "streams")?.bigLabel;
 	const only = de ? "Plays" : "plays";
-	assert.equal(label(hours({ 21: 80 })), de ? "Plays, am meisten um 21:00" : "plays, mostly around 21:00");
+	assert.equal(label(hours({ 21: 80 })), de ? "Plays, am meisten um 21:00 Uhr" : "plays, mostly around 21:00");
 	assert.equal(label(hours({ 9: 3000 }, { partial: true })), only);
 	assert.equal(label(hours({ 9: 3000 }, { approx: true })), only);
 	assert.equal(label(hours({ 1: 30, 9: 30 })), only);

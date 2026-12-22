@@ -4,9 +4,9 @@
  * striking of a few rules. Each rule only speaks when its numbers are there, nothing is
  * guessed, and nothing repeats a tile. A rule reads the rounded number on screen, so the two never disagree. Every sentence brings the numbers that prove it.
  */
-
 import { formatHour, formatShare, genreTitle } from "../../app/format";
-import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
+import { longDate, solid } from "../../shared/i18n/dates";
+import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import {
 	GENRE_DOTS,
 	type GenrePart,
@@ -17,7 +17,7 @@ import {
 } from "../../shared/providers/local/habits";
 import { spanText, type TimeSpan, windowDays } from "../../shared/providers/periods";
 import type { Buckets, Summary, TopArtist, TopGenre } from "../../shared/providers/types";
-import { num } from "./components/format";
+import { formatClock, num } from "./components/format";
 import { busiestHour } from "./winner";
 
 /* ---------------- the listening style ---------------- */
@@ -464,24 +464,15 @@ export interface TopChange {
 	complete: boolean;
 }
 
-const date = (d: Date, year = false) =>
-	d.toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: year ? "numeric" : undefined });
+const date = (d: Date, year = false) => longDate(d, { year: year ? "always" : "never" });
 
 function clock(minute: number, h24: boolean): string {
-	const d = new Date(2024, 0, 1, Math.floor(minute / 60) % 24, minute % 60);
-	const full = h24 || LANG === "de";
-	return d.toLocaleTimeString(LOCALE, {
-		hour: full ? "2-digit" : "numeric",
-		minute: "2-digit",
-		hourCycle: full ? "h23" : "h12",
-	});
+	return formatClock(new Date(2024, 0, 1, Math.floor(minute / 60) % 24, minute % 60), h24);
 }
 
 /** "April 18" and "May 15, 2024": the first and the last day, with one year if it is the same. */
 function daysFromTo({ start, end }: TimeSpan): { from: string; to: string } {
 	const [a, b] = [new Date(start), new Date(end - 1)];
-	// Each date stays in one piece when the line breaks.
-	const solid = (text: string) => text.replace(/\s+/g, "\u00a0");
 	return { from: solid(date(a, a.getFullYear() !== b.getFullYear())), to: solid(date(b, true)) };
 }
 

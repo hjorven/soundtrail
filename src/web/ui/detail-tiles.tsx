@@ -1,9 +1,9 @@
 /** The numbers on an album's or a song's page. */
 import { useApp } from "../../app/state";
+import { shortDate } from "../../shared/i18n/dates";
 import { t } from "../../shared/i18n/i18n";
 import { type PeriodId, periodLabel } from "../../shared/providers/periods";
 import type { ArtistDetail } from "../../shared/providers/types";
-import { dayName } from "./artist-trail";
 import { ago, duration, num, plays } from "./components/format";
 import { useInPeriod } from "./detail";
 import { Tile } from "./views/shared";
@@ -33,7 +33,7 @@ export function DetailTiles({ d, songs }: { d: Numbers; songs?: string }) {
 			{d.firstPlayAt !== undefined && (
 				<Tile
 					label={d.startsWithData ? t("In your data since") : t("First heard")}
-					value={<span>{dayName(d.firstPlayAt)}</span>}
+					value={<span>{shortDate(d.firstPlayAt)}</span>}
 					sub={now && last && d.plays > 1 ? t("Last played: {when}", { when: last }) : undefined}
 				/>
 			)}

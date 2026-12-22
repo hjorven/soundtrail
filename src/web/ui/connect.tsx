@@ -13,7 +13,8 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useApp } from "../../app/state";
-import { LOCALE, t, tn } from "../../shared/i18n/i18n";
+import { longDate } from "../../shared/i18n/dates";
+import { t, tn } from "../../shared/i18n/i18n";
 import {
 	connectErrorText,
 	connectLastFm,
@@ -199,9 +200,6 @@ const useAccount = (): Account =>
 
 /* ---------------- the screen ---------------- */
 
-const date = (at: number) =>
-	new Date(at).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });
-
 const FEEDS = new Set<Page>(["year", "tracks", "artists", "albums", "genres", "times", "history"]);
 
 const hasProblems = (o: ImportOutcome) => o.tone !== "ok" || !!o.result?.settingsLeft.length;
@@ -233,7 +231,7 @@ function Landed({ outcome, later, onGo }: { outcome: ImportOutcome; later: Impor
 			<ImportCount n={outcome.added} />
 			{/* Two lines from the start, so nothing moves when they are counted. */}
 			<p className="connect-landed-facts">
-				<span className="block">{first !== null && t("since {date}", { date: date(first) })}</span>
+				<span className="block">{first !== null && t("since {date}", { date: longDate(first) })}</span>
 				<span className="block">
 					{summary &&
 						`${tn(summary.artists, "{n} artist", "{n} artists", num(summary.artists))}, ${tn(summary.songs, "{n} song", "{n} songs", num(summary.songs))}`}

@@ -58,7 +58,5 @@ export function tn(n: number, one: string, other: string, nText: string = String
 	return t(n === 1 ? one : other, { n: nText });
 }
 
-/** A label inside a sentence: "this month" in English, but German nouns keep their capital ("Dieser Monat"). */
-export function midSentence(label: string): string {
-	return LANG === "de" || /\d{4}/.test(label) ? label : label.toLowerCase();
-}
+/** A name inside a sentence: "sample data" in English, but a German noun keeps its capital. Periods: src/web/ui/period-words.ts. */
+export const midSentence = (label: string): string => (LANG === "de" ? label : label.toLowerCase());

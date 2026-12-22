@@ -17,8 +17,8 @@
  * "Last month" means another month every month, so a taste also says which
  * days it covers. The page only calls two periods the same when the days are.
  */
-
-import { LOCALE, t } from "../../shared/i18n/i18n";
+import { monthYear, shortDate } from "../../shared/i18n/dates";
+import { t } from "../../shared/i18n/i18n";
 import {
 	dateKey,
 	freeDays,
@@ -304,8 +304,7 @@ export function spanDates(s: Span): string {
 	const label = periodLabel(s.period);
 	if (!s.to) return label;
 	if (s.from) return spanText(localDate(s.from).getTime(), localDate(s.to).getTime());
-	const medium = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium" });
-	return t("{period} up to {date}", { period: label, date: medium.format(localDate(s.to)) });
+	return t("{period} up to {date}", { period: label, date: shortDate(localDate(s.to)) });
 }
 
 /** The window for exactly these days; undefined when they aren't known or it's all time. */
@@ -343,7 +342,7 @@ export function sideWindow(id: SideId, now: number, weekStart: WeekStart): Perio
 export function sideLabel(id: SideId): string {
 	if ((PERIOD_IDS as readonly string[]).includes(id) || freeDays(id)) return periodLabel(id as PeriodId);
 	if (id[0] === "y") return id.slice(1);
-	return localDate(`${id.slice(1)}-15`).toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
+	return monthYear(localDate(`${id.slice(1)}-15`), "long");
 }
 
 /** From the first to the last play of the history, where that is known. */

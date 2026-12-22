@@ -3,10 +3,10 @@ import { test } from "node:test";
 import { LANG } from "../src/shared/i18n/i18n";
 import { type PeriodId, periodWindow, yearWindow } from "../src/shared/providers/periods";
 import type { Summary, TopArtist, TopTrack } from "../src/shared/providers/types";
+import { periodInside, periodText } from "../src/web/ui/period-words";
 import { clamp, fit, whole, wrap } from "../src/web/ui/share/canvas";
 import { type Card, describe, pictureUrls } from "../src/web/ui/share/card";
 import { glanceOf } from "../src/web/ui/share/card-glance";
-import { periodInside, periodText } from "../src/web/ui/share/period-text";
 
 const base = { title: "Title", kicker: "2025", footer: "soundtrail.jorven.de" };
 
@@ -103,7 +103,7 @@ test("share card at a glance: only what the source knows", () => {
 	const g = glanceOf(s, artists, tracks as TopTrack[], hours, true, "streams");
 	assert.equal(g?.tracks.length, 3);
 	assert.equal(g?.big, LANG === "de" ? "1.234" : "1,234");
-	assert.equal(g?.bigLabel, LANG === "de" ? "Plays, am meisten um 21:00" : "plays, mostly around 21:00");
+	assert.equal(g?.bigLabel, LANG === "de" ? "Plays, am meisten um 21:00 Uhr" : "plays, mostly around 21:00");
 	assert.equal(g?.artist.value, LANG === "de" ? "1\u00a0Play" : "1 play");
 	assert.equal(glanceOf({ ...s, plays: 0 }, artists, tracks as TopTrack[], hours, true, "streams"), null);
 	assert.equal(glanceOf(s, [], tracks as TopTrack[], hours, true, "streams"), null);

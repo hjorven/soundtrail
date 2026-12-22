@@ -11,6 +11,7 @@
  * years stand on top, where the first lane needs them.
  */
 import { type CSSProperties, useMemo, useState } from "react";
+import { monthRange, monthYear } from "../../shared/i18n/dates";
 import { t, tn } from "../../shared/i18n/i18n";
 import type { DataTrail, TrailDevice } from "../../shared/io/data-trail";
 import { ChartFigure } from "./components/charts";
@@ -18,7 +19,7 @@ import { num } from "./components/format";
 import { Icon } from "./components/icons";
 import { cutsOf, useReadout } from "./components/readout";
 import { slotAt } from "./components/readout-core";
-import { deviceCode, deviceDetail, deviceName, monthFmt, months, plays, useWidth } from "./datatrail-parts";
+import { deviceCode, deviceDetail, deviceName, plays, useWidth } from "./datatrail-parts";
 import { axisOf, markAt, marksOf, piecesOf, stepMark } from "./device-lanes-core";
 import { Enter } from "./fx/motion";
 import { soleWinner } from "./winner";
@@ -29,7 +30,7 @@ const YEAR_PX = 44;
 const SHORT_LANES = 8;
 
 const about = (d: TrailDevice) => [deviceName(d), deviceCode(d), deviceDetail(d)].filter(Boolean).join(", ");
-const monthName = (month: number) => monthFmt.format(new Date(Math.floor(month / 12), month % 12, 1));
+const monthName = (month: number) => monthYear(new Date(Math.floor(month / 12), month % 12, 1));
 
 export function DeviceLanes({ trail }: { trail: DataTrail }) {
 	const [all, setAll] = useState(false);
@@ -52,7 +53,7 @@ export function DeviceLanes({ trail }: { trail: DataTrail }) {
 		const m = marks[i];
 		const d = m && list[m.lane];
 		if (!d) return "";
-		return `${deviceName(d)}, ${d.months ? monthName(m.month) : months(d.first, d.last)}: ${plays(m.plays)}`;
+		return `${deviceName(d)}, ${d.months ? monthName(m.month) : monthRange(d.first, d.last)}: ${plays(m.plays)}`;
 	};
 	const read = useReadout({
 		label: t("Devices"),
@@ -102,13 +103,13 @@ export function DeviceLanes({ trail }: { trail: DataTrail }) {
 		<ChartFigure
 			level={2}
 			title={t("Devices")}
-			summary={t("{n} since {date}", { n: num(trail.deviceCount), date: monthFmt.format(trail.first) })}
+			summary={t("{n} since {date}", { n: num(trail.deviceCount), date: monthYear(trail.first) })}
 			head={[t("Device"), t("Plays")]}
 			rows={list.map((d) => [
 				about(d),
 				[
 					num(d.plays),
-					months(d.first, d.last),
+					monthRange(d.first, d.last),
 					d.months && tn(d.months.length, "1 month with plays", "{n} months with plays", num(d.months.length)),
 				]
 					.filter(Boolean)
@@ -133,7 +134,7 @@ export function DeviceLanes({ trail }: { trail: DataTrail }) {
 						<div
 							key={`${d.family}${d.model ?? ""}`}
 							className={`dt-lane${lane === reading?.lane ? " is-read" : ""}`}
-							data-tip={`${about(d)}: ${plays(d.plays)}, ${months(d.first, d.last)}`}
+							data-tip={`${about(d)}: ${plays(d.plays)}, ${monthRange(d.first, d.last)}`}
 						>
 							<span className="dt-lane-name">
 								<span>{deviceName(d)}</span>

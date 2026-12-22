@@ -9,12 +9,13 @@
 import type { CSSProperties } from "react";
 import { formatShare, genreTitle } from "../../app/format";
 import { useApp } from "../../app/state";
+import { monthYear } from "../../shared/i18n/dates";
 import { t } from "../../shared/i18n/i18n";
 import { periodLabel } from "../../shared/providers/periods";
 import type { GenreDetail, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { RankMode } from "../../shared/settings/registry";
 import { isBy, stretchOf, trailOf } from "./artist-core";
-import { Line, MONTH, stepName, useGlide } from "./artist-trail";
+import { Line, stepName, useGlide } from "./artist-trail";
 import { Loaded, Shelf } from "./components/basics";
 import { type Columns, genreHref, RowHeader, TrackRow } from "./components/cards";
 import { ChartFigure } from "./components/charts";
@@ -166,7 +167,7 @@ function Months({ d }: { d: GenreDetail }) {
 			title={trail.size === 1 ? t("Plays per month") : t("Plays per quarter")}
 			summary={[most, d.dataUntil !== undefined && upTo(d.dataUntil)].filter(Boolean).join(" · ") || undefined}
 			head={[t("Month"), t("Plays")]}
-			rows={d.months.map((m) => [MONTH.format(new Date(`${m.key}-01T00:00`)), said(m.count, m.of)])}
+			rows={d.months.map((m) => [monthYear(new Date(`${m.key}-01T00:00`)), said(m.count, m.of)])}
 		>
 			{trail.counts.length > 1 ? (
 				<Enter hold={2000}>

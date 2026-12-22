@@ -7,7 +7,7 @@ import { type PeriodId, periodWindow } from "../src/shared/providers/periods";
 import { v3Get, v3Put } from "../src/shared/storage/v3-db";
 import { copySpan, errorText, isFinal, type Query, spanOf } from "../src/web/ui/data";
 import { storageProblemText } from "../src/web/ui/import-errors";
-import { periodText } from "../src/web/ui/share/period-text";
+import { periodText } from "../src/web/ui/period-words";
 import { at } from "./helpers";
 
 const HOUR = 3_600_000;

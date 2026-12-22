@@ -4,7 +4,8 @@
  * running week, month or year the same stretch of the one before, up to the
  * same date and time; for the rolling periods the days right before.
  */
-import { LOCALE, t } from "../i18n/i18n";
+import { dateRange, monthYear, solid } from "../i18n/dates";
+import { t } from "../i18n/i18n";
 
 export const PERIOD_IDS = [
 	"today",
@@ -234,23 +235,15 @@ export function rhythmWindow(w: PeriodWindow, now = Date.now()): { win: PeriodWi
 	return { win: { id: past ? freePeriod(span.start, span.end - 1) : "last-4-weeks", ...span }, widened: true };
 }
 
-const dates = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" });
-const month = new Intl.DateTimeFormat(LOCALE, { month: "long", year: "numeric" });
-
-/** Each date stays in one piece when the line breaks. */
-const solid = (text: string) => text.replace(/\s+/g, "\u00a0");
-
 /** The days from one time to another: "Jan 1 to Dec 22, 2026", "November 2026", "2025". */
 export function spanText(first: number, last: number): string {
 	const a = new Date(first);
 	const b = new Date(last);
 	if (a.getDate() === 1 && addDays(b, 1).getDate() === 1 && a.getFullYear() === b.getFullYear()) {
-		if (a.getMonth() === b.getMonth()) return solid(month.format(a));
+		if (a.getMonth() === b.getMonth()) return solid(monthYear(a, "long"));
 		if (a.getMonth() === 0 && b.getMonth() === 11) return String(a.getFullYear());
 	}
-	// The browser leaves out what both dates share ("Dec 1 – 22, 2026"); a word reads better than the dash.
-	const [from, to] = dates.formatRange(a, b).split(/\s*[–-]\s*/);
-	return to ? t("{from} to {to}", { from: solid(from), to: solid(to) }) : solid(from);
+	return dateRange(a, b);
 }
 
 /** What a period is called: "Last 4 weeks", or the days of a free one. */

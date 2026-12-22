@@ -5,11 +5,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { comparisonId, formatDelta } from "../src/app/format";
-import { LANG, midSentence } from "../src/shared/i18n/i18n";
+import { LANG } from "../src/shared/i18n/i18n";
 import { type HistoryStore, makeHistoryProvider } from "../src/shared/providers/local/local-provider";
 import { canShow, freeDays, isOver, type PeriodId, periodLabel, periodWindow } from "../src/shared/providers/periods";
 import type { PlayEvent } from "../src/shared/types/play-event";
 import { decodeTaste, encodeTaste, sideLabel, sideWindow } from "../src/web/ui/compare-core";
+import { periodInside } from "../src/web/ui/period-words";
 import { follow, parseAddress } from "../src/web/ui/route";
 import {
 	allDaysOf,
@@ -86,7 +87,7 @@ test("a free period is called by its days", () => {
 		plain(periodLabel("2024-03-01..2024-06-15")),
 		LANG === "de" ? /^1\. März bis 15\. Juni 2024$/ : / to .*2024$/,
 	);
-	assert.equal(midSentence(periodLabel("2024-03-01..2024-03-31")), periodLabel("2024-03-01..2024-03-31"));
+	assert.equal(periodInside(periodLabel("2024-03-01..2024-03-31")), periodLabel("2024-03-01..2024-03-31"));
 	assert.equal(isOver("2026-12-01..2026-12-21", NOW), true);
 	assert.equal(isOver("2026-12-01..2026-12-22", NOW), false);
 	assert.equal(comparisonId("2026-12-01..2026-12-21"), "free");
