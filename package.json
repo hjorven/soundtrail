@@ -16,9 +16,10 @@
     "undeploy": "spicetify config custom_apps listening-stats- && rm -rf ~/.config/spicetify/CustomApps/listening-stats && spicetify apply",
     "typecheck": "tsc --noEmit",
     "check:i18n": "node scripts/check-i18n.mjs",
-    "lint": "biome check src",
-    "lint:fix": "biome check --write src",
-    "check": "npm run lint && npm run typecheck && npm run check:i18n && npm run build"
+    "test": "node test/run.mjs",
+    "lint": "biome check src test",
+    "lint:fix": "biome check --write src test",
+    "check": "npm run lint && npm run typecheck && npm run check:i18n && npm run test && npm run build"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.13",
@@ -27,6 +28,7 @@
     "@types/react": "18.3.18",
     "@types/react-dom": "18.3.5",
     "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.9",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "typescript": "^7.0.2"

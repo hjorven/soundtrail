@@ -61,7 +61,14 @@ function remember(index: Index, e: PlayEvent): void {
 
 const breathe = () => new Promise((r) => setTimeout(r, 0));
 
-export async function importRows(parsed: Parsed): Promise<ImportResult> {
+/** A play down to the millisecond: only an exact copy has the same key. */
+const exactKey = (e: PlayEvent) => `${e.trackUri}|${e.startedAt}|${e.type ?? "play"}`;
+
+/**
+ * `seen`: exact keys of the plays this run already stored from files of the same format.
+ * Several files picked at once are one history in parts, so they are compared like one file.
+ */
+export async function importRows(parsed: Parsed, seen = new Set<string>()): Promise<ImportResult> {
 	const res: ImportResult = {
 		format: parsed.format,
 		imported: 0,
@@ -102,19 +109,18 @@ export async function importRows(parsed: Parsed): Promise<ImportResult> {
 	}
 	const index: Index = new Map();
 	await forEachPlayEventChunk(min - SAME_PLAY_MS, max + SAME_PLAY_MS, (rows) => {
-		for (const r of rows) remember(index, r);
+		for (const r of rows) if (!seen.has(exactKey(r))) remember(index, r);
 	});
 
 	// The 90 s window only applies against rows already saved (the same play
 	// tracked live and then imported from Spotify starts a little apart). Inside
-	// one file only exact copies are duplicates: a skip and a replay a few
+	// one export only exact copies are duplicates: a skip and a replay a few
 	// seconds later, or a short track on repeat, are separate plays.
-	const seen = new Set<string>();
 	const fresh: PlayEvent[] = [];
 	for (let i = 0; i < clean.length; i++) {
 		const e = clean[i];
 		if (i % 5000 === 4999) await breathe();
-		const exact = `${e.trackUri}|${e.startedAt}|${e.type ?? "play"}`;
+		const exact = exactKey(e);
 		if (seen.has(exact) || isDuplicate(index, e)) {
 			res.duplicates++;
 			continue;
@@ -178,6 +184,7 @@ export async function importFiles(files: FileLike[]): Promise<ImportResult> {
 	// one file that can't be read doesn't lose what the others brought or the trail built from them.
 	const wanted = files.filter((f) => /\.(json|zip|csv)$/i.test(f.name));
 	let firstError: unknown = null;
+	const seen = new Map<string, Set<string>>();
 	for (const file of wanted) {
 		let parsed: Parsed;
 		try {
@@ -191,7 +198,9 @@ export async function importFiles(files: FileLike[]): Promise<ImportResult> {
 				total.errorDetails.push(`${file.name}: ${err instanceof Error ? err.message : String(err)}`);
 			continue;
 		}
-		const one = await importRows(parsed);
+		const stored = seen.get(parsed.format) ?? new Set<string>();
+		seen.set(parsed.format, stored);
+		const one = await importRows(parsed, stored);
 		total.format ||= one.format;
 		total.imported += one.imported;
 		total.skips += one.skips;

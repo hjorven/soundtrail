@@ -33,6 +33,10 @@ jobs:
       - name: German texts complete
         run: pnpm check:i18n
 
+      # Periods, import, duplicates, export, compare: in four time zones and both languages.
+      - name: Core tests
+        run: pnpm test
+
       - name: Build
         run: pnpm build
 

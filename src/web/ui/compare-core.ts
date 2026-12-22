@@ -85,9 +85,12 @@ export function decodeTaste(text: string): Taste | null {
 
 /* ---------------- Matching ---------------- */
 
-/** "Beyoncé" = "beyonce", "The xx" = "xx", "Simon & Garfunkel" = "simon and garfunkel". */
+/**
+ * "Beyoncé" = "beyonce", "The xx" = "xx", "Simon & Garfunkel" = "simon and garfunkel".
+ * A name made only of signs ("!!!") stays as it is, or it would match nothing.
+ */
 export function normName(name: string): string {
-	return name
+	const plain = name
 		.normalize("NFKD")
 		.replace(/[̀-ͯ]/g, "")
 		.toLowerCase()
@@ -95,6 +98,7 @@ export function normName(name: string): string {
 		.replace(/[^\p{L}\p{N}]+/gu, " ")
 		.trim()
 		.replace(/^the /, "");
+	return plain || name.trim().toLowerCase();
 }
 
 function shares(list: [string, number][]): Map<string, { name: string; share: number; rank: number }> {
