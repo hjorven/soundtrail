@@ -17,7 +17,7 @@ import { ART_FOUND, setStatsFmArtistLookup } from "../../shared/enrichment/art";
 import { statsFmArtistImage } from "../../shared/enrichment/artists";
 import { midSentence, t } from "../../shared/i18n/i18n";
 import { HttpError } from "../../shared/net/http";
-import { type PeriodWindow, periodWindow } from "../../shared/providers/periods";
+import type { PeriodWindow } from "../../shared/providers/periods";
 import { loadProgress, onLoadProgress } from "../../shared/providers/play-log";
 import {
 	isPlayableUri,
@@ -27,7 +27,6 @@ import {
 	type QueryArgs,
 	supports,
 } from "../../shared/providers/types";
-import { getSetting } from "../../shared/settings/registry";
 import { TONES, type Tone } from "../brand";
 
 type PeriodQuery =
@@ -70,17 +69,6 @@ function useSourceQuery<T>(
 	const persist = !!key && !OWN_KEYS.test(key);
 	const q = useQuery<T>(fetcher ? key : null, fetcher ?? never, { keep, persist, ...opts });
 	return { ...q, supported: !!fetcher && name !== "" };
-}
-
-/**
- * Hour and weekday charts over "today" or a single Monday show one bar, which
- * reads as broken. Periods under two weeks are widened to the last four weeks
- * and the chart says so. Peak hour in the summary keeps the real period.
- */
-export function rhythmWindow(win: PeriodWindow): { win: PeriodWindow; widened: boolean } {
-	const days = (win.end - win.start) / 86_400_000;
-	if (days >= 14) return { win, widened: false };
-	return { win: periodWindow("last-4-weeks", Date.now(), getSetting("weekStart")), widened: true };
 }
 
 /** One provider query for the current source and period (or a given window). */

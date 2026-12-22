@@ -924,12 +924,14 @@ export const DE: Record<string, string> = {
 	"The file isn't valid JSON or CSV.": "Die Datei ist weder gültiges JSON noch CSV.",
 	"The file isn't valid JSON. It may be cut off.":
 		"Die Datei ist kein gültiges JSON. Vielleicht ist sie abgeschnitten.",
-	"The last 26 weeks. Mint marks the weeks of your chosen period ({period}).":
-		"Die letzten 26 Wochen. Mint zeigt die Wochen deines gewählten Zeitraums ({period}).",
-	"The last 26 weeks. The Mint point is the week of your chosen period ({period}).":
-		"Die letzten 26 Wochen. Der Mint-Punkt ist die Woche deines gewählten Zeitraums ({period}).",
-	"The last 26 weeks. Your period ({period}) reaches further back, so all of them are in Mint.":
-		"Die letzten 26 Wochen. Dein Zeitraum ({period}) reicht weiter zurück, darum sind alle in Mint.",
+	"The last 26 weeks.": "Die letzten 26 Wochen.",
+	"Mint marks the weeks of your chosen period ({period}).":
+		"Mint zeigt die Wochen deines gewählten Zeitraums ({period}).",
+	"The Mint point is the week of your chosen period ({period}).":
+		"Der Mint-Punkt ist die Woche deines gewählten Zeitraums ({period}).",
+	"Your period ({period}) reaches further back, so all of them are in Mint.":
+		"Dein Zeitraum ({period}) reicht weiter zurück, darum sind alle in Mint.",
+	"Your chosen period ({period}) lies before them.": "Dein gewählter Zeitraum ({period}) liegt davor.",
 	"The newest week is still running.": "Die neueste Woche läuft noch.",
 	"The browser didn't allow copying. Allow access to the clipboard for this page, or use Download.":
 		"Der Browser hat das Kopieren nicht erlaubt. Erlaub dieser Seite den Zugriff auf die Zwischenablage oder nimm „Herunterladen“.",
@@ -1304,8 +1306,8 @@ export const DE: Record<string, string> = {
 	"{n} years ago": "Vor {n} Jahren",
 	"{n}%": "{n}\u00a0%",
 	"{n}% of everything you played": "{n}\u00a0% von allem, was du gehört hast",
-	"{period} is too short for a pattern. Showing the last 4 weeks instead.":
-		"„{period}“ ist zu kurz für ein Muster. Stattdessen die letzten 4 Wochen.",
+	"{period} is too short for a pattern. Measured over 28 days: {days}.":
+		"„{period}“ ist zu kurz für ein Muster. Gemessen über 28 Tage: {days}.",
 	"{period}, counted in plays.": "{period}, gezählt in Plays.",
 	"{plays} in all.": "Insgesamt {plays}.",
 	"{plays}, too few for a pattern": "{plays}, zu wenig für ein Muster",
