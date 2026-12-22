@@ -353,7 +353,9 @@ const commonsPage = (file: string) =>
 
 /** The file behind a Commons picture address: ".../commons/thumb/a/ab/Name.jpg/500px-Name.jpg". */
 function commonsFile(url: string): string | null {
-	const m = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?\w\/\w\w\/([^/?#]+)/.exec(url);
+	const m = /^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?\w\/\w\w\/([^/?#]+)/.exec(
+		url,
+	);
 	try {
 		return m && decodeURIComponent(m[1]).replace(/_/g, " ");
 	} catch {

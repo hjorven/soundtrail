@@ -32,6 +32,7 @@ const PICTURES = [
 	"https://ia801609.us.archive.org/1/items/a.jpg",
 	"https://dn720407.ca.archive.org/0/items/a.jpg",
 	"https://upload.wikimedia.org/wikipedia/commons/thumb/a.jpg",
+	"https://thumb.wikimedia.org/wikipedia/commons/thumb/a.jpg",
 ];
 const APIS = [
 	"https://api.stats.fm/api/v1/users/a",
