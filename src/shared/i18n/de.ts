@@ -3,6 +3,8 @@ export const DE: Record<string, string> = {
 	" (opens Spotify in a new tab)": " (öffnet Spotify in einem neuen Tab)",
 	" (opens in a new tab)": " (öffnet in einem neuen Tab)",
 	" From {n} artists.": " Von {n} Künstlern.",
+	" of plays": " der Plays",
+	" of listening time": " der Hörzeit",
 	" of plays. Show its artists": " der Plays. Künstler anzeigen",
 	" of listening time. Show its artists": " der Hörzeit. Künstler anzeigen",
 	" plays": " Plays",
@@ -44,6 +46,7 @@ export const DE: Record<string, string> = {
 	"Album: ": "Album: ",
 	Albums: "Alben",
 	"All artists": "Alle Künstler",
+	"All genres": "Alle Genres",
 	"All time": "Gesamte Zeit",
 	"Always somewhere new.": "Immer irgendwo neu.",
 	"An IP address tells a service which provider you are with and roughly where you are. The network you used most is probably home. Soundtrail never looks an address up.":
@@ -68,6 +71,7 @@ export const DE: Record<string, string> = {
 	"Bars play a soft plucked note when you point at them. Taller bars sound higher.":
 		"Balken spielen einen leisen gezupften Ton, wenn du auf sie zeigst. Höhere Balken klingen höher.",
 	"Based on your most recent plays only.": "Nur aus deinen neuesten Plays.",
+	"Biggest climb:": "Größter Aufstieg:",
 	"Biggest day": "Stärkster Tag",
 	"Biggest week: {date}": "Stärkste Woche: {date}",
 	"Bring in older Spotify or Last.fm history": "Älteren Spotify- oder Last.fm-Verlauf holen",
@@ -507,6 +511,10 @@ export const DE: Record<string, string> = {
 	"No time of day stands out.": "Keine Tageszeit sticht heraus.",
 	'No streaming history found in the zip. Request "Extended streaming history" from Spotify.':
 		"Kein Streaming-Verlauf in der Zip gefunden. Beantrage bei Spotify den „Erweiterten Streaming-Verlauf“.",
+	"None of your artists in this period are tagged {genre}.":
+		"Keiner deiner Künstler in diesem Zeitraum hat das Genre {genre}.",
+	"From your top {n} artists.": "Aus deinen Top-{n}-Künstlern.",
+	"The first {n} of {total} artists.": "Die ersten {n} von {total} Künstlern.",
 	"None of your top artists in this period are tagged {genre}.":
 		"Keiner deiner Top-Künstler in diesem Zeitraum hat das Genre {genre}.",
 	"None in {period}.": "Nichts in „{period}“.",
@@ -982,6 +990,16 @@ export const DE: Record<string, string> = {
 	"or drop it anywhere on this page": "oder irgendwo auf dieser Seite ablegen",
 	"place down": "Platz runter",
 	"place up": "Platz hoch",
+	"{n} place up.": "{n} Platz hoch.",
+	"{n} places up.": "{n} Plätze hoch.",
+	"{n} other climbed as far.": "{n} weiterer stieg genauso weit.",
+	"{n} others climbed as far.": "{n} weitere stiegen genauso weit.",
+	"{n} is new.": "{n} ist neu.",
+	"{n} are new.": "{n} sind neu.",
+	"Not in the list anymore": "Nicht mehr dabei",
+	"In the top {n} the period before, not in the top {m} now.":
+		"Im Zeitraum davor in den Top {n}, jetzt nicht mehr in den Top {m}.",
+	"was number {n}": "war Platz {n}",
 	"places down": "Plätze runter",
 	"places up": "Plätze hoch",
 	"play added": "Play hinzugefügt",

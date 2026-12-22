@@ -1,40 +1,154 @@
-/** Artists page and grid. */
-import { t } from "../../../shared/i18n/i18n";
+/** Artists page and grid, and the artists of one genre. */
+import { useRef } from "react";
+import { genreTitle } from "../../../app/format";
+import { useApp } from "../../../app/state";
+import { t, tn } from "../../../shared/i18n/i18n";
+import { PERIOD_LABELS } from "../../../shared/providers/periods";
 import type { TopArtist } from "../../../shared/providers/types";
-import { Loaded } from "../components/basics";
-import { ArtistCard } from "../components/cards";
+import type { RankMode } from "../../../shared/settings/registry";
+import { Loaded, Shelf } from "../components/basics";
+import { Art, ArtistCard, artistHref, type Move } from "../components/cards";
+import { num } from "../components/format";
+import { hasGenre, useGenreArtists } from "../components/genre-artists";
 import { Icon } from "../components/icons";
+import { GONE_FROM, gone, type Movement, movement } from "../components/moves";
 import { itemKey, tonesFor, useStat } from "../data";
 import { ArtistOrbit } from "../fx/artist-orbit";
-import { useFlip } from "../fx/motion";
-import { EmptyPeriod, moveOf, Page, RankSwitch, shelfCount, useGridColumns, usePreviousRanks } from "./shared";
+import { Enter, useFlip, useMotion } from "../fx/motion";
+import {
+	EmptyPeriod,
+	isEmpty,
+	moveOf,
+	Page,
+	RankSwitch,
+	shelfCount,
+	useGridColumns,
+	usePreviousRanks,
+	useShownKey,
+} from "./shared";
 
-export function ArtistGrid({ limit, genre, shelf }: { limit: number; genre?: string; shelf?: boolean }) {
+const LIMIT = 50;
+
+/** The whole list with a bar under each artist: how close they come to the first. */
+function RankedCards({
+	list,
+	rank,
+	moves,
+	most,
+}: {
+	list: TopArtist[];
+	/** The order the list is in. */
+	rank: RankMode;
+	moves?: Move[];
+	/** Place in the list of the one mark in Mint. */
+	most?: number;
+}) {
+	// Neighbours never share a colour (brand book), so tones are assigned per list.
+	const tones = tonesFor(list.map((a) => a.name));
+	const measure = (a: TopArtist) => (rank === "minutes" ? a.durationMs : a.count) ?? 0;
+	const top = Math.max(...list.map(measure));
+	return (
+		<Enter as="ol" className="grid is-artists" hold={1100}>
+			{list.map((a, i) => (
+				<ArtistCard
+					key={itemKey(a)}
+					a={a}
+					tone={tones[i]}
+					rank={rank}
+					move={moves?.[i]}
+					most={i === most}
+					// Without counts (stats.fm Free) the rank is all we know: bars step down by position.
+					share={top > 0 ? measure(a) / top : 1 - i / list.length}
+				/>
+			))}
+		</Enter>
+	);
+}
+
+/** What the marks add up to. The name leads to the card with the one Mint mark. */
+function MovesLine({
+	moved,
+	list,
+	onShow,
+	waiting,
+}: {
+	moved: Movement;
+	list: TopArtist[];
+	onShow: (key: string) => void;
+	/** The next sentence is on its way: this one only keeps its place, so the list doesn't jump. */
+	waiting?: boolean;
+}) {
+	const { most, fresh } = moved;
+	const climber = most && list[most.at];
+	return (
+		<p className={waiting ? "moves-line is-waiting" : "moves-line"}>
+			{most && climber && (
+				<>
+					{t("Biggest climb:")}{" "}
+					<button type="button" className="link" onClick={() => onShow(itemKey(climber))}>
+						{climber.name}
+					</button>
+					{", "}
+					<span className="moves-part">{tn(most.by, "{n} place up.", "{n} places up.", num(most.by))}</span>{" "}
+					{most.others > 0 && `${tn(most.others, "{n} other climbed as far.", "{n} others climbed as far.")} `}
+				</>
+			)}
+			{fresh > 0 && <span className="moves-part">{tn(fresh, "{n} is new.", "{n} are new.")}</span>}
+		</p>
+	);
+}
+
+/** Who was near the top in the period before and is missing now. */
+function Gone({ list }: { list: TopArtist[] }) {
+	const tones = tonesFor(list.map((a) => a.name));
+	return (
+		<Shelf title={t("Not in the list anymore")}>
+			<p className="note gone-note">
+				{t("In the top {n} the period before, not in the top {m} now.", { n: GONE_FROM, m: LIMIT })}
+			</p>
+			<ul className="gone">
+				{list.map((a, i) => (
+					<li key={itemKey(a)}>
+						<a className="gone-link" href={artistHref(a.name)}>
+							<Art src={a.image} name={a.name} round tone={tones[i]} />
+							<span>
+								<span className="gone-name">{a.name}</span>
+								<span className="gone-rank">{t("was number {n}", { n: a.rank })}</span>
+							</span>
+						</a>
+					</li>
+				))}
+			</ul>
+		</Shelf>
+	);
+}
+
+export function ArtistGrid({ limit, shelf }: { limit: number; shelf?: boolean }) {
+	return shelf ? <ArtistShelf limit={limit} /> : <ArtistList limit={limit} />;
+}
+
+/** The first artists in one or two full rows, for Home. */
+function ArtistShelf({ limit }: { limit: number }) {
 	const [cols, gridRef] = useGridColumns();
-	const q = useStat<TopArtist[]>("topArtists", { limit: genre ? 50 : limit });
+	const q = useStat<TopArtist[]>("topArtists", { limit });
+	const rank = useShownKey(q, useApp().rank) as RankMode;
 	const prev = usePreviousRanks("topArtists", limit);
 	const flip = useFlip<HTMLDivElement>(q.data);
 	return (
-		<Loaded
-			q={q}
-			empty={(d) => (genre ? !d.some((a) => a.genres?.includes(genre)) : d.length === 0)}
-			emptyText={genre ? t("None of your top artists in this period are tagged {genre}.", { genre }) : <EmptyPeriod />}
-			skeleton={<div className="grid skeleton-row" />}
-		>
+		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<div className="grid skeleton-row" />}>
 			{(d) => {
-				const all = genre ? d.filter((a) => a.genres?.includes(genre)).map((a, i) => ({ ...a, rank: i + 1 })) : d;
-				const list = shelf ? all.slice(0, shelfCount(cols)) : all;
-				// Neighbours never share a colour (brand book), so tones are assigned per list.
+				const list = d.slice(0, shelfCount(cols));
 				const tones = tonesFor(list.map((a) => a.name));
 				return (
 					<div ref={flip}>
-						<ol className="grid" ref={shelf ? gridRef : undefined}>
+						<ol className="grid is-artists" ref={gridRef}>
 							{list.map((a, i) => (
 								<ArtistCard
 									key={itemKey(a)}
 									a={a}
 									tone={tones[i]}
-									move={genre ? undefined : moveOf(prev, itemKey(a), a.rank)}
+									rank={rank}
+									move={moveOf(prev, itemKey(a), a.rank)}
 								/>
 							))}
 						</ol>
@@ -45,35 +159,116 @@ export function ArtistGrid({ limit, genre, shelf }: { limit: number; genre?: str
 	);
 }
 
+function ArtistList({ limit }: { limit: number }) {
+	const q = useStat<TopArtist[]>("topArtists", { limit });
+	const rank = useShownKey(q, useApp().rank) as RankMode;
+	const prev = usePreviousRanks("topArtists", limit);
+	const flip = useFlip<HTMLDivElement>(q.data);
+	const motion = useMotion();
+	const said = useRef<{ moved: Movement; list: TopArtist[] }>();
+	const show = (key: string) => {
+		const card = [...(flip.current?.querySelectorAll<HTMLElement>("[data-key]") ?? [])].find(
+			(el) => el.dataset.key === key,
+		);
+		card?.querySelector<HTMLElement>("a")?.focus({ preventScroll: true });
+		card?.scrollIntoView({ block: "center", behavior: motion ? "smooth" : "instant" });
+	};
+	return (
+		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<div className="grid skeleton-row" />}>
+			{(d) => {
+				const moves = d.map((a) => moveOf(prev, itemKey(a), a.rank));
+				const moved = movement(moves);
+				if (prev !== undefined) said.current = moved ? { moved, list: d } : undefined;
+				const missing = gone((prev?.before ?? []) as TopArtist[], d, (x) => d.some((a) => itemKey(a) === itemKey(x)));
+				return (
+					<>
+						{said.current && <MovesLine {...said.current} onShow={show} waiting={prev === undefined} />}
+						<div ref={flip}>
+							<RankedCards list={d} rank={rank} moves={moves} most={moved?.most?.at} />
+						</div>
+						{missing.length > 0 && <Gone list={missing} />}
+					</>
+				);
+			}}
+		</Loaded>
+	);
+}
+
 /** The Artists page's one showpiece: the top ten in orbit. Uses the list the grid already loaded. */
 function OrbitPanel() {
-	const q = useStat<TopArtist[]>("topArtists", { limit: 50 });
+	const q = useStat<TopArtist[]>("topArtists", { limit: LIMIT });
 	const list = q.data?.slice(0, 10) ?? [];
 	if (list.length < 3) return null;
 	return <ArtistOrbit artists={list} tones={tonesFor(list.map((a) => a.name))} />;
 }
 
 export function ArtistsView({ genre }: { genre?: string }) {
-	if (genre)
-		return (
-			<Page title={genre} kicker={t("Artists tagged")} titleIsName>
-				<a className="back-link" href="#/artists">
-					<Icon name="back" size={16} />
-					{t("All artists")}
-				</a>
-				<ArtistGrid limit={50} genre={genre} />
-			</Page>
-		);
-	return <AllArtists />;
+	return genre ? <GenreArtists key={genre} genre={genre} /> : <AllArtists />;
 }
 
 function AllArtists() {
 	// The same request as the grid's: with nothing in it there is nothing to rank.
-	const none = useStat<TopArtist[]>("topArtists", { limit: 50 }).data?.length === 0;
+	const none = useStat<TopArtist[]>("topArtists", { limit: LIMIT }).data?.length === 0;
 	return (
 		<Page title={t("Artists")} aside={!none && <RankSwitch />}>
 			<OrbitPanel />
-			<ArtistGrid limit={50} />
+			<ArtistGrid limit={LIMIT} />
+		</Page>
+	);
+}
+
+/** Every artist with this genre, ranked among themselves. */
+function GenreArtists({ genre }: { genre: string }) {
+	const { periodId, rank: selected } = useApp();
+	const { q, whole } = useGenreArtists();
+	const rank = useShownKey(q, selected) as RankMode;
+	const flip = useFlip<HTMLDivElement>(q.data);
+	const tagged = hasGenre(genre);
+	const title = genreTitle(genre);
+	const none = !!q.data && !q.data.some(tagged);
+	return (
+		<Page
+			title={title}
+			kicker={`${t("Artists tagged")} · ${PERIOD_LABELS[periodId]}`}
+			titleIsName
+			aside={!none && <RankSwitch />}
+		>
+			<a className="back-link" href="#/genres">
+				<Icon name="back" size={16} />
+				{t("All genres")}
+			</a>
+			<Loaded
+				q={q}
+				empty={(d) => !d.some(tagged)}
+				emptyText={
+					q.data?.length === 0 ? (
+						<EmptyPeriod />
+					) : whole ? (
+						t("None of your artists in this period are tagged {genre}.", { genre: title })
+					) : (
+						t("None of your top artists in this period are tagged {genre}.", { genre: title })
+					)
+				}
+				skeleton={<div className="grid skeleton-row" />}
+			>
+				{(d) => {
+					const all = d.filter(tagged);
+					const list = all.slice(0, LIMIT).map((a, i) => ({ ...a, rank: i + 1 }));
+					return (
+						<>
+							{!whole && <p className="note gone-note">{t("From your top {n} artists.", { n: num(d.length) })}</p>}
+							{whole && all.length > LIMIT && (
+								<p className="note gone-note">
+									{t("The first {n} of {total} artists.", { n: LIMIT, total: num(all.length) })}
+								</p>
+							)}
+							<div ref={flip}>
+								<RankedCards list={list} rank={rank} />
+							</div>
+						</>
+					);
+				}}
+			</Loaded>
 		</Page>
 	);
 }
