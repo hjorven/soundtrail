@@ -136,6 +136,10 @@ export const DE: Record<string, string> = {
 	"your friend": "der anderen Person",
 	"The other person": "Die andere Person",
 	"The period before": "Der Zeitraum davor",
+	"Show the time before": "Davor zeigen",
+	"Plays before": "Plays davor",
+	"Before: {days}. The light marks: {period}. Hours compare as a share of all plays.":
+		"Davor: {days}. Die hellen Marken: {period}. Stunden im Vergleich als Anteil an allen Plays.",
 	"With others": "Mit anderen",
 	"With a friend, or with yourself": "Mit jemand anderem oder mit dir selbst",
 	"See how close your listening is to a friend's, or to your own from another time.":
@@ -539,6 +543,16 @@ export const DE: Record<string, string> = {
 		"Die Tour zeigt immer ein Kalenderjahr, hier {year}. Für ein anderes wähl oben Tage daraus.",
 	"Voided (skips)": "Storno (Skips)",
 	"My listening type": "Mein Hörstil",
+	"Each small dot is 1% of your plays.": "Jeder kleine Punkt ist 1\u00a0% deiner Plays.",
+	"One dot per genre, as large as its plays.": "Ein Punkt je Genre, so groß wie seine Plays.",
+	"Your {n} biggest genres, each as large as its plays.": "Deine {n} größten Genres, jedes so groß wie seine Plays.",
+	"One song, a dot for every play.": "Ein Song, ein Punkt für jeden Play.",
+	"One song, a dot for every {n} plays.": "Ein Song, ein Punkt für je {n}\u00a0Plays.",
+	"100 plays: large dots are different songs, small dots are repeats.":
+		"100\u00a0Plays: große Punkte sind verschiedene Songs, kleine sind Wiederholungen.",
+	"100 artists: the ones you knew inside the ring, the new ones outside.":
+		"100 Künstler: im Ring die bekannten, außerhalb die neuen.",
+	"24 hours, each dot as large as its plays.": "24 Stunden, jeder Punkt so groß wie ihre Plays.",
 	"My top albums": "Meine Top-Alben",
 	"My top artists": "Meine Top-Künstler",
 	"My top tracks": "Meine Top-Songs",
@@ -947,6 +961,12 @@ export const DE: Record<string, string> = {
 	"These numbers were counted by an earlier version. Import the zip from Spotify once more to count moves, trips and days correctly.":
 		"Diese Zahlen hat eine frühere Version gezählt. Importier die Zip von Spotify nochmal, damit Umzüge, Reisen und Tage richtig zählen.",
 	"Import again": "Neu importieren",
+	"A lane is filled in every month with plays, however few. Gaps are months without.":
+		"Eine Bahn ist in jedem Monat mit Plays gefüllt, auch wenn es nur einer war. Lücken sind Monate ohne Plays.",
+	"These bars run from the first play to the last, gaps included. Import your Spotify export once more to see the months you used each device.":
+		"Diese Balken laufen vom ersten bis zum letzten Play, auch über Lücken. Importier deinen Spotify-Export nochmal, dann siehst du, in welchen Monaten du jedes Gerät benutzt hast.",
+	"1 month with plays": "1 Monat mit Plays",
+	"{n} months with plays": "{n} Monate mit Plays",
 	Source: "Quelle",
 	Sources: "Quellen",
 	Speaker: "Lautsprecher",

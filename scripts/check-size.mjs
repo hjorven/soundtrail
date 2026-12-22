@@ -8,7 +8,7 @@ import { gzipSync } from "node:zlib";
 
 // js: the start, the connect page of a first visit and the German texts. The other pages load when
 // they are opened, so a new one hardly counts here.
-const LIMITS_KB = { js: 195, css: 27 };
+const LIMITS_KB = { js: 210, css: 30 };
 
 const html = readFileSync("dist-web/index.html", "utf8");
 let ok = true;

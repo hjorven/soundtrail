@@ -61,3 +61,53 @@ test("orbit: more plays means closer and bigger, and everyone stays on the stage
 			assert.ok(p.radius + p.size <= 150);
 		}
 });
+
+/** The free space between the two artists closest to each other. */
+const room = (places: ReturnType<typeof orbitPlaces>) =>
+	Math.min(
+		...places.flatMap((a, i) =>
+			places
+				.slice(i + 1)
+				.map(
+					(b) =>
+						Math.sqrt(a.radius ** 2 + b.radius ** 2 - 2 * a.radius * b.radius * Math.cos(a.angle - b.angle)) -
+						a.size -
+						b.size,
+				),
+		),
+	);
+
+test("orbit: equal plays mean equal distance, size and speed", () => {
+	for (const [w, h] of [
+		[800, 380],
+		[300, 380],
+	]) {
+		const all = orbitPlaces(Array(10).fill(10), w, h);
+		assert.equal(new Set(all.map((p) => `${p.radius} ${p.size} ${p.speed}`)).size, 1);
+		// Neither "most" nor "least": halfway out.
+		assert.ok(all[0].radius > 64 && all[0].radius < Math.min(w, h) / 2 - 34);
+		const some = orbitPlaces([9, 7, 7, 7, 4, 4, 1], w, h);
+		assert.equal(new Set(some.map((p) => p.radius)).size, 4);
+		near(some[1].radius, some[3].radius);
+		near(some[4].radius, some[5].radius);
+	}
+});
+
+test("orbit: equals never lie on each other, wherever they are in the ranking", () => {
+	const lists = [
+		Array(10).fill(10),
+		[...Array(9).fill(10), 1],
+		[10, ...Array(9).fill(1)],
+		[10, 10, 10, 9, 9, 9, 9, 8, 8, 1],
+		[3, 3, 3],
+	];
+	for (const [w, h] of [
+		[800, 380],
+		[300, 380],
+	])
+		for (const list of lists) {
+			const places = orbitPlaces(list, w, h);
+			assert.ok(room(places) > 0, `${list} on ${w}: ${room(places)}`);
+			assert.ok(places.every((p, i) => i === 0 || p.radius >= places[i - 1].radius));
+		}
+});
