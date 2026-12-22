@@ -21,6 +21,7 @@ import { allArtistRecords, putArtistRecords } from "../storage/artists";
 import { openChannel } from "../storage/channel";
 import { lastWriteAt } from "../storage/play-events";
 import type { ArtistRecord } from "../types/play-event";
+import { isUnknownArtist } from "../util/unknown-artist";
 import { norm } from "./art";
 
 const BATCH = 50;
@@ -94,7 +95,7 @@ async function tallyArtists(start: number, end: number): Promise<Map<string, Tal
 			// Imported Spotify histories have no artist ids, only stand-ins (matched by name on stats.fm).
 			if (!SPOTIFY_ARTIST.test(e.artistUri) && !e.artistUri.startsWith("listening-stats:artist:")) continue;
 			const name = e.artistName.trim();
-			if (name) out.set(e.artistUri, { name, plays: 1 });
+			if (name && !isUnknownArtist(name)) out.set(e.artistUri, { name, plays: 1 });
 		}
 	});
 	return out;

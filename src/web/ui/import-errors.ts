@@ -1,6 +1,6 @@
 /** What goes wrong with an import, in words that say what to do next. */
 import { t, tn } from "../../shared/i18n/i18n";
-import { ImportFormatError } from "../../shared/io/formats";
+import { ImportFormatError, type LeftOut } from "../../shared/io/formats";
 import { ImportStoppedError, NothingImportedError } from "../../shared/io/import";
 import { num } from "./components/format";
 
@@ -74,6 +74,20 @@ export function importErrorText(err: unknown): string {
 		num(plays),
 	);
 	return `${why} ${saved}`;
+}
+
+/** "3 podcasts, 100 entries with 0 s": what was left out on purpose, by reason. */
+export function leftOutText(left: LeftOut): string {
+	const { podcast = 0, audiobook = 0, video = 0, silent = 0, untitled = 0 } = left;
+	return [
+		podcast && tn(podcast, "{n} podcast", "{n} podcasts", num(podcast)),
+		audiobook && tn(audiobook, "{n} from an audiobook", "{n} from audiobooks", num(audiobook)),
+		video && tn(video, "{n} video", "{n} videos", num(video)),
+		silent && tn(silent, "{n} entry with 0 s", "{n} entries with 0 s", num(silent)),
+		untitled && tn(untitled, "{n} entry without a title", "{n} entries without a title", num(untitled)),
+	]
+		.filter(Boolean)
+		.join(", ");
 }
 
 /** Why a single entry couldn't be read, from the codes of `cleanEvent`. */

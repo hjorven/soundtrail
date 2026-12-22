@@ -8,7 +8,7 @@
 .stats.fill4-3 > .stat:last-child {
 	grid-column: span 4;
 }
-@container page (min-width: 528.01px) and (max-width: 748px) {
+@container page (min-width: 33.001em) and (max-width: 46.75em) {
 	.stats > .stat:last-child:not(.is-main) {
 		grid-column: auto;
 	}
@@ -19,7 +19,7 @@
 		grid-column: span 3;
 	}
 }
-@container page (max-width: 528px) {
+@container page (max-width: 33em) {
 	.stats > .stat:last-child:not(.is-main) {
 		grid-column: auto;
 	}
