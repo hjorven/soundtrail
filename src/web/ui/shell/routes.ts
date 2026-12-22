@@ -1,10 +1,6 @@
-/** Pages and the address: which page is open, its parameters, and the period in the link. */
-import { useEffect, useRef, useState } from "react";
+/** The pages: their names and icons, and which of them depend on the period. The address is read in ../route.ts. */
 import { t } from "../../../shared/i18n/i18n";
-import type { PeriodId } from "../../../shared/providers/periods";
 import type { IconName } from "../components/icons";
-import { haptic } from "../fx/motion";
-import { rememberPortrait } from "./page-change";
 
 /** One name per page, the same in the sidebar, the tab bar and the browser tab. */
 export const PAGES = {
@@ -30,43 +26,3 @@ export const navPage = (page: Page): Page => (page === "artist" ? "artists" : pa
 
 /** Pages that show the same thing whatever the period: no period chips, no period in the link or the tab title. */
 export const NO_PERIOD = new Set<Page>(["sources", "settings", "history", "year", "datatrail"]);
-
-export interface Route {
-	page: Page;
-	params: URLSearchParams;
-}
-
-function readRoute(): Route {
-	const [path, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
-	return { page: (Object.hasOwn(PAGES, path) ? path : "") as Page, params: new URLSearchParams(query) };
-}
-
-export function useRoute(): Route {
-	const [route, setRoute] = useState<Route>(readRoute);
-	const current = useRef(route.page);
-	current.current = route.page;
-	useEffect(() => {
-		// The page swaps at once; Main then lets the new content rise in (page-change.ts).
-		const on = () => {
-			const next = readRoute();
-			if (next.page !== current.current) haptic();
-			rememberPortrait(next.page === "artist");
-			setRoute(next);
-		};
-		window.addEventListener("hashchange", on);
-		return () => window.removeEventListener("hashchange", on);
-	}, []);
-	return route;
-}
-
-/**
- * The period lives in the URL too (#/tracks?period=last-4-weeks), so a link
- * or a reload shows the same thing. replaceState: changing the period isn't
- * a new page, so Back still leaves the page instead of undoing chips.
- */
-export function writePeriodToUrl(p: PeriodId): void {
-	const [path, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
-	const params = new URLSearchParams(query);
-	params.set("period", p);
-	history.replaceState(null, "", `#/${path}?${params}`);
-}

@@ -5,8 +5,9 @@ import { t } from "../../../shared/i18n/i18n";
 import { BRAND } from "../../brand";
 import { Lockup, SrOnly } from "../components/basics";
 import { Icon } from "../components/icons";
+import { type Route, shareLink } from "../route";
 import { available, SOURCE_IDS, sourceDetail, sourceName } from "./active-source";
-import { navPage, PAGES, type Page, type Route } from "./routes";
+import { navPage, PAGES, type Page } from "./routes";
 
 /**
  * Choosing the active source is a single choice among options, not
@@ -143,7 +144,7 @@ export function BottomNav({ route }: { route: Route }) {
 								key={p}
 								className="sheet-item"
 								aria-current={current ? (route.page === p ? "page" : "true") : undefined}
-								href={`#/${p}`}
+								href={p === "share" ? shareLink(route.page) : `#/${p}`}
 								// The open page (or one whose link only differs in ?period=) doesn't change
 								// route.page, so the effect below wouldn't close the sheet.
 								onClick={() => dialog.current?.close()}
