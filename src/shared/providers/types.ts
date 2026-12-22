@@ -24,6 +24,8 @@ interface Ranked {
 }
 
 export interface TopTrack extends Ranked {
+	/** Names the song in every period, where `uri` can be another release of it each time. */
+	key?: string;
 	uri: string;
 	name: string;
 	artistName: string;

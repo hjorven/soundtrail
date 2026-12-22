@@ -12,6 +12,7 @@ import { num } from "../components/format";
 import { Icon } from "../components/icons";
 import { errorText, refreshAll } from "../data";
 import { Roll } from "../fx/motion";
+import { holdUpdate } from "../shell/hold-update";
 import { UseButton } from "./accounts";
 import { Card } from "./parts";
 
@@ -39,6 +40,7 @@ export function useImport(onChange?: () => void) {
 		const files = input instanceof File ? [input] : [...(input ?? [])];
 		if (files.length === 0 || running.current) return undefined;
 		running.current = true;
+		const release = holdUpdate();
 		setBusy(true);
 		setMsg(null);
 		setAdded(0);
@@ -103,6 +105,7 @@ export function useImport(onChange?: () => void) {
 			return undefined;
 		} finally {
 			running.current = false;
+			release();
 			setBusy(false);
 		}
 	};

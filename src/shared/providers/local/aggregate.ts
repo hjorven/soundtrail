@@ -14,7 +14,9 @@ export interface Counter {
 	ms: number;
 }
 
+/** One song, whichever release was played. Uri, album and cover are the ones of its most played version. */
 export interface TrackRow extends Counter {
+	key: string;
 	uri: string;
 	name: string;
 	artistName: string;
@@ -43,7 +45,10 @@ export interface Aggregate {
 	plays: number;
 	skips: number;
 	durationMs: number;
+	/** By `songKey`. */
 	tracks: Map<string, TrackRow>;
+	/** Plays per version of a song, by its uri. */
+	versions: Map<string, number>;
 	artists: Map<string, ArtistRow>;
 	albums: Map<string, AlbumRow>;
 	/** Name key -> the key that name's rows are counted under (see `slot`). */
@@ -62,6 +67,7 @@ export function emptyAggregate(): Aggregate {
 		skips: 0,
 		durationMs: 0,
 		tracks: new Map(),
+		versions: new Map(),
 		artists: new Map(),
 		albums: new Map(),
 		artistNames: new Map(),
@@ -88,6 +94,13 @@ const albumNameKey = (e: PlayEvent) => `name:${e.albumName.toLowerCase()}|${e.ar
 
 export const artistKey = (e: Pick<PlayEvent, "artistUri" | "artistName">) =>
 	isStandIn(e.artistUri) ? artistNameKey(e.artistName) : e.artistUri;
+
+/**
+ * One song has a Spotify id per release (single, album, sampler), so songs are counted by title
+ * and artist, as on the artist page. "Live" or "Remix" is part of the title and stays its own song.
+ */
+export const songKey = (e: Pick<PlayEvent, "trackName" | "artistName">) =>
+	`song:${e.trackName.toLowerCase()}|${e.artistName.toLowerCase()}`;
 
 /**
  * The key a row is counted under. Rows with a stand-in uri go to the real
@@ -139,13 +152,13 @@ export function addRows(agg: Aggregate, rows: PlayEvent[]): void {
 		agg.weekdayMs[wd] += ms;
 		agg.days.add(dateKey(e.startedAt));
 
-		const t = agg.tracks.get(e.trackUri);
-		if (t) {
-			t.count++;
-			t.ms += ms;
-			if (!t.image && e.albumArt) t.image = e.albumArt;
-		} else {
-			agg.tracks.set(e.trackUri, {
+		const key = songKey(e);
+		const version = (agg.versions.get(e.trackUri) ?? 0) + 1;
+		agg.versions.set(e.trackUri, version);
+		let t = agg.tracks.get(key);
+		if (!t || (t.uri !== e.trackUri && version > (agg.versions.get(t.uri) ?? 0))) {
+			t = {
+				key,
 				uri: e.trackUri,
 				name: e.trackName,
 				artistName: e.artistName,
@@ -153,10 +166,14 @@ export function addRows(agg: Aggregate, rows: PlayEvent[]): void {
 				albumName: e.albumName,
 				albumUri: e.albumUri,
 				image: e.albumArt,
-				count: 1,
-				ms,
-			});
+				count: t?.count ?? 0,
+				ms: t?.ms ?? 0,
+			};
+			agg.tracks.set(key, t);
 		}
+		t.count++;
+		t.ms += ms;
+		if (!t.image && t.uri === e.trackUri) t.image = e.albumArt;
 
 		const ak = slot(agg.artists, agg.artistNames, e.artistUri, artistNameKey(e.artistName));
 		const a = agg.artists.get(ak);
