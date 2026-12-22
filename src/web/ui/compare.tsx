@@ -204,7 +204,7 @@ function useMine({ window: own, days }: { window?: PeriodWindow; days?: string }
 						to,
 						...(sample && { sample }),
 						artists: list.map((a) => [a.name, weight(a)]),
-						genres: (tags ?? []).map((g) => [g.name, Math.max(1, Math.round(g.share * 1000))]),
+						genres: (tags ?? []).map((g) => [g.name, Math.max(1, Math.round((g.share ?? 0) * 1000))]),
 					}
 				: undefined,
 		[ready, list, tags, win.id, from, to, sample],

@@ -12,7 +12,7 @@ export function genreStats(
 	agg: Pick<Aggregate, "artists" | "plays" | "durationMs">,
 	records: Map<string, Pick<ArtistRecord, "genres">>,
 	rank: RankMode,
-): { list: TopGenre[]; tagged: number } {
+): { list: (TopGenre & { share: number })[]; tagged: number } {
 	const measure = rank === "minutes" ? "ms" : "count";
 	const whole = (rank === "minutes" ? agg.durationMs : agg.plays) || 1;
 	const totals = new Map<string, Counter>();

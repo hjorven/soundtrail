@@ -54,7 +54,7 @@ function tiles(s: Summary, hours: Buckets | undefined, use24h: boolean): Tile[] 
 			id: "genre",
 			label: "Top genre",
 			value: s.topGenre.name,
-			detail: `${formatPercent(s.topGenre.share)} of plays`,
+			detail: s.topGenre.share === undefined ? "" : `${formatPercent(s.topGenre.share)} of plays`,
 		});
 	if (s.skipRate !== undefined && s.plays > 0)
 		out.push({ id: "skips", label: "Skipped", value: formatPercent(s.skipRate), detail: "of everything started" });

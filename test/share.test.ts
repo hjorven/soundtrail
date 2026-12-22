@@ -35,6 +35,11 @@ test("share card in words: genres, lineup and numbers", () => {
 	const share = LANG === "de" ? "50 %" : "50%";
 	const text = describe({ ...base, genres: [{ name: "r&b", share: 0.5 }] }).replace(/\u00a0/g, " ");
 	assert.equal(text, `Title, 2025. R&B: ${share}. soundtrail.jorven.de`);
+	// Without shares only the order is known, and no number stands in for them.
+	assert.equal(
+		describe({ ...base, genres: [{ name: "pop" }, { name: "r&b" }] }),
+		"Title, 2025. 1. Pop. 2. R&B. soundtrail.jorven.de",
+	);
 	assert.equal(describe({ ...base, lineup: ["A", "B"] }), "Title, 2025. A, B. soundtrail.jorven.de");
 	assert.equal(
 		describe({ ...base, numbers: { big: "9 h", bigLabel: "of music", facts: [["Plays", "7"]] } }),

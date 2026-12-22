@@ -119,7 +119,10 @@ function streamStats(a: QueryArgs): Promise<SfmStreamStats> {
 	return once(`statsfm:${u}:stats:${r.after}:${r.before}`, make, a.signal);
 }
 
-/** Genres in the order asked for, each as a part of all plays (or of the listening time). */
+/**
+ * Genres in the order asked for, each as a part of all plays (or of the listening time). Without a
+ * number from stats.fm there is no share: a listed genre was played, so 0 is no number either.
+ */
 async function genreShares(a: QueryArgs) {
 	const u = username();
 	const r = { ...range(a), limit: 50, orderBy: orderBy(a) };
@@ -130,17 +133,16 @@ async function genreShares(a: QueryArgs) {
 		once(`statsfm:${u}:genres:${r.after}:${r.before}:${r.orderBy}`, make, a.signal),
 	]);
 	const byTime = a.rank === "minutes";
-	const measure = (g: SfmTopGenre) => num(byTime ? g.playedMs : g.streams) ?? 0;
-	const of = (part: number, whole: number) => Math.min(1, part / (whole || 1));
+	const of = (part: number | null | undefined, whole: number) => (part ? Math.min(1, part / (whole || 1)) : undefined);
 	return items
 		.map((g) => ({
 			name: g.genre.tag,
 			count: num(g.streams),
 			durationMs: num(g.playedMs),
-			share: of(measure(g), byTime ? stats.durationMs : stats.count),
-			playShare: of(num(g.streams) ?? 0, stats.count),
+			share: byTime ? of(g.playedMs, stats.durationMs) : of(g.streams, stats.count),
+			playShare: of(g.streams, stats.count),
 		}))
-		.sort((x, y) => y.share - x.share);
+		.sort((x, y) => (y.share ?? 0) - (x.share ?? 0));
 }
 
 async function dateStats(a: { after: number; before: number }, signal?: AbortSignal): Promise<SfmDateStats> {

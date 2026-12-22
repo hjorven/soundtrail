@@ -328,7 +328,7 @@ function StatTiles() {
 							label={t("Top genre")}
 							href="#/genres"
 							value={genreTitle(s.topGenre.name)}
-							sub={shareText(s.topGenre.share, byTime)}
+							sub={s.topGenre.share === undefined ? undefined : shareText(s.topGenre.share, byTime)}
 						/>,
 					);
 				if (s.skipRate !== undefined && s.plays > 0)

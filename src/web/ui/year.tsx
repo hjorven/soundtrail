@@ -668,7 +668,7 @@ export function YearView() {
 				id: "genres",
 				label: t("Genres"),
 				tone: "night",
-				say: `${g.map((x) => `${x.name} ${formatShare(x.share)}`).join(", ")}.`,
+				say: `${g.map((x, i) => (x.share === undefined ? `${i + 1}. ${x.name}` : `${x.name} ${formatShare(x.share)}`)).join(", ")}.`,
 				body: (
 					<div className="st-list">
 						<p className="st-kicker st-in">{t("What it sounded like")}</p>
@@ -680,12 +680,16 @@ export function YearView() {
 										<span
 											className="st-genre-bar"
 											style={{
-												width: `${Math.max(10, x.share * 100 * (100 / Math.max(1, g[0].share * 100)))}%`,
+												// Without shares only the order is known: a tag with the rank, not a bar.
+												width:
+													x.share === undefined
+														? "max-content"
+														: `${Math.max(10, x.share * 100 * (100 / Math.max(1, (g[0].share ?? 0) * 100)))}%`,
 												background: tones[i].bg,
 												color: tones[i].ink,
 											}}
 										>
-											{formatShare(x.share)}
+											{x.share === undefined ? i + 1 : formatShare(x.share)}
 										</span>
 									</span>
 								</div>

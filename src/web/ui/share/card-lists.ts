@@ -232,12 +232,47 @@ export function drawGenres(
 	const { perCol, width, step } = columns(format, genres.length, bw, u);
 	const rowH = Math.min(bh / perCol, (story ? 440 : 230) * u);
 	const top = by + (bh - rowH * perCol) / 2;
-	const max = Math.max(...genres.map((g) => g.share));
+	const bands = Array.from({ length: perCol }, (_, i): [number, number] => [top + rowH * i, top + rowH * (i + 1)]);
+	const max = Math.max(...genres.map((g) => g.share ?? 0));
 	const tones = genreTones(genres.map((g) => g.name));
 	const names = genres.map((g) => genreTitle(g.name));
-	const shares = genres.map((g) => formatShare(g.share));
-	// Name and share on their own line, the bar under them: a small genre keeps its whole name.
 	const least = (story ? 40 : 32) * u;
+	if (genres.some((g) => g.share === undefined)) {
+		// Only the order is known: a tile per genre with its rank, all the same length, because a bar would claim an amount.
+		const h = rowH - 14 * u;
+		const pad = Math.min(h * 0.3, 40 * u);
+		let size = Math.max(least, Math.min(h * 0.42, (story ? 96 : 56) * u));
+		const indent = () => {
+			ctx.font = font(900, size);
+			return ctx.measureText(String(genres.length)).width + size * 0.45;
+		};
+		for (; size > least; size -= 2 * u) {
+			const room = width - 2 * pad - indent();
+			ctx.font = font(800, size);
+			if (names.every((name) => ctx.measureText(name).width <= room)) break;
+		}
+		// Nothing holds the longest name: it is cut then, and doesn't make the others small.
+		if (size <= least) size = Math.max(least, Math.min(h * 0.42, 44 * u));
+		const nameX = pad + indent();
+		ctx.textBaseline = "middle";
+		ctx.textAlign = "left";
+		names.forEach((name, i) => {
+			const x = bx + Math.floor(i / perCol) * step;
+			const cy = top + rowH * (i % perCol) + rowH / 2;
+			ctx.fillStyle = theme === "night" ? tones[i].bg : p.accent;
+			ctx.beginPath();
+			ctx.roundRect(x, cy - h / 2, width, h, Math.min(24 * u, h * 0.25));
+			ctx.fill();
+			ctx.fillStyle = theme === "night" ? tones[i].ink : p.onAccent;
+			ctx.font = font(900, size);
+			ctx.fillText(String(i + 1), x + pad, cy);
+			ctx.font = font(800, size);
+			ctx.fillText(clamp(ctx, name, width - pad - nameX, 1)[0] ?? "", x + nameX, cy);
+		});
+		return bands;
+	}
+	const shares = genres.map((g) => formatShare(g.share ?? 0));
+	// Name and share on their own line, the bar under them: a small genre keeps its whole name.
 	let size = Math.max(least, Math.min(rowH * 0.3, (story ? 96 : 56) * u));
 	for (; size > least; size -= 2 * u) {
 		ctx.font = font(800, size);
@@ -258,8 +293,8 @@ export function drawGenres(
 		ctx.fillText(clamp(ctx, names[i], width - ctx.measureText(shares[i]).width - size, 1)[0] ?? "", x, base);
 		ctx.fillStyle = theme === "night" ? tones[i].bg : p.accent;
 		ctx.beginPath();
-		ctx.roundRect(x, base + size * 0.4, Math.max(barH, width * (g.share / max)), barH, barH / 2);
+		ctx.roundRect(x, base + size * 0.4, Math.max(barH, width * ((g.share ?? 0) / max)), barH, barH / 2);
 		ctx.fill();
 	});
-	return Array.from({ length: perCol }, (_, i): [number, number] => [top + rowH * i, top + rowH * (i + 1)]);
+	return bands;
 }

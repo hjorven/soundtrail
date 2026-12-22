@@ -509,7 +509,7 @@ export function ShareView() {
 		if (card.rows)
 			return `${stop(`${card.title} (${where}): ${card.rows.map((r) => item(r.rank, r.name)).join(", ")}`)}${tail}`;
 		if (card.genres)
-			return `${card.title} (${where}): ${card.genres.map((g) => `${genreTitle(g.name)} ${formatShare(g.share)}`).join(", ")}.${tail}`;
+			return `${card.title} (${where}): ${card.genres.map((g, i) => (g.share === undefined ? item(i + 1, genreTitle(g.name)) : `${genreTitle(g.name)} ${formatShare(g.share)}`)).join(", ")}.${tail}`;
 		if (card.glance)
 			return `${stop(`${card.title} (${where}): ${[card.glance.artist, ...card.glance.tracks].map((x) => x.name).join(" · ")}`)}${tail}`;
 		if (card.persona) return `${card.title} (${where}): ${stop(card.persona.name)} ${card.persona.line}${tail}`;

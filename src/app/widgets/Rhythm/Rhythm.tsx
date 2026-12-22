@@ -212,7 +212,10 @@ export function GenreMix() {
 							{genres.map((g, i) => (
 								<span
 									key={g.name}
-									style={{ flexGrow: g.share / (genres.reduce((t, x) => t + x.share, 0) || 1), opacity: 1 - i * 0.14 }}
+									style={{
+										flexGrow: (g.share ?? 0) / (genres.reduce((t, x) => t + (x.share ?? 0), 0) || 1),
+										opacity: 1 - i * 0.14,
+									}}
 								/>
 							))}
 						</div>
@@ -220,7 +223,7 @@ export function GenreMix() {
 							{genres.map((g) => (
 								<li key={g.name}>
 									<span>{g.name}</span>
-									<span className="ls-num ls-muted">{formatPercent(g.share)}</span>
+									<span className="ls-num ls-muted">{g.share !== undefined && formatPercent(g.share)}</span>
 								</li>
 							))}
 						</ul>

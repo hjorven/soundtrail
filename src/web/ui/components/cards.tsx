@@ -434,19 +434,22 @@ export function RowHeader({ cols }: { cols: Columns }) {
 export function GenreTile({ g, tone, byTime }: { g: TopGenre; tone: Tone; byTime?: boolean }) {
 	const linked = useHasArtists(g.name);
 	const style = { background: tone.bg, color: tone.ink };
+	/** Without one only the order is known: the tile shows its rank. */
+	const share = g.share === undefined ? undefined : formatShare(g.share);
+	const ofWhat = linked
+		? byTime
+			? t(" of listening time. Show its artists")
+			: t(" of plays. Show its artists")
+		: byTime
+			? t(" of listening time")
+			: t(" of plays");
 	const content = (
 		<>
 			<span className="genre-name">{genreTitle(g.name)}</span>
-			<span className="genre-share">
-				{formatShare(g.share)}
+			<span className={`genre-share${share && share.length > 5 ? " is-long" : ""}`}>
+				{share ?? <span aria-hidden="true">{g.rank}</span>}
 				<SrOnly>
-					{linked
-						? byTime
-							? t(" of listening time. Show its artists")
-							: t(" of plays. Show its artists")
-						: byTime
-							? t(" of listening time")
-							: t(" of plays")}
+					{share ? ofWhat : `${t("Rank {n}", { n: g.rank })}${linked ? `. ${t("Show its artists")}` : ""}`}
 				</SrOnly>
 			</span>
 		</>

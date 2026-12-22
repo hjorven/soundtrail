@@ -7,6 +7,7 @@ export const DE: Record<string, string> = {
 	" of listening time": " der Hörzeit",
 	" of plays. Show its artists": " der Plays. Künstler anzeigen",
 	" of listening time. Show its artists": " der Hörzeit. Künstler anzeigen",
+	"Show its artists": "Künstler anzeigen",
 	" plays": " Plays",
 	" slide": " zur nächsten Folie",
 	" sources": " Quellen",
@@ -585,6 +586,7 @@ export const DE: Record<string, string> = {
 		"Keiner deiner Künstler in diesem Zeitraum hat das Genre {genre}.",
 	"From your top {n} artists.": "Aus deinen Top-{n}-Künstlern.",
 	"The first {n} of {total} artists.": "Die ersten {n} von {total} Künstlern.",
+	"The first {n} of {total} genres.": "Die ersten {n} von {total} Genres.",
 	"None of your top artists in this period are tagged {genre}.":
 		"Keiner deiner Top-Künstler in diesem Zeitraum hat das Genre {genre}.",
 	"None in {period}.": "Nichts in „{period}“.",
@@ -677,6 +679,7 @@ export const DE: Record<string, string> = {
 	Status: "Status",
 	Period: "Zeitraum",
 	"Pick a genre to see its artists.": "Wähl ein Genre, um seine Künstler zu sehen.",
+	"stats.fm gives only the order here, no play counts.": "stats.fm nennt hier nur die Reihenfolge, keine Plays.",
 	"Pick where your plays are. Soundtrail only reads them and keeps them in your browser.":
 		"Wähl, wo deine Plays sind. Soundtrail liest sie nur und behält sie in deinem Browser.",
 	"For covers and artist photos, Soundtrail sends song, album and artist names to MusicBrainz and song ids to Spotify, then loads the pictures from the Cover Art Archive and Wikimedia. You can turn that off in Settings.":
