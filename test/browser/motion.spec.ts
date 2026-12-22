@@ -119,6 +119,33 @@ test("on: every entrance comes to an end", async ({ open }) => {
 	expect(running).toEqual([]);
 });
 
+for (const [name, size] of Object.entries({ desktop: DESKTOP, phone: PHONE }))
+	test(`the time ruler stands still while the page around it changes, ${name}`, async ({ open }) => {
+		const { page, go } = await open({ size });
+		/** What moves or fades in right after a page change: the parts of the page, by class. */
+		const moving = (to: string) =>
+			page.evaluate(
+				(to) =>
+					new Promise<string[]>((done) => {
+						const main = document.getElementById("main");
+						const look = () => {
+							const parts = [...(main?.children ?? [])].filter((el) => el.getAnimations().length > 0);
+							if (parts.length) done(parts.map((el) => el.className));
+							else requestAnimationFrame(look);
+						};
+						location.hash = to;
+						requestAnimationFrame(look);
+					}),
+				to,
+			);
+		await go("tracks");
+		expect(await moving("#/albums")).not.toContain("ruler");
+		await settled(page);
+		// Settings have no ruler: coming from there it is new, and rises in with the rest.
+		await go("settings");
+		expect(await moving("#/tracks")).toContain("ruler");
+	});
+
 /** Presses the middle of an element with the real mouse, wherever it is by now. Playwright's click() would wait until it stands still. */
 async function press(page: Page, selector: string): Promise<void> {
 	const box = await page.locator(selector).boundingBox();
