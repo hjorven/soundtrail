@@ -156,6 +156,15 @@ export function yearWindow(year: number, now: number = Date.now()): PeriodWindow
 	};
 }
 
+/** One calendar month (0 = January), up to now while it still runs. */
+export function monthWindow(year: number, month: number, now: number = Date.now()): PeriodWindow {
+	return {
+		id: "last-month",
+		start: new Date(year, month, 1).getTime(),
+		end: Math.min(new Date(year, month + 1, 1).getTime(), now + 1),
+	};
+}
+
 /** Sources that can answer for any time span, not only their fixed periods: these can show a past year. */
 export const ANY_WINDOW_SOURCES: readonly string[] = ["local", "demo", "lastfm"];
 
