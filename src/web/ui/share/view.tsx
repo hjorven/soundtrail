@@ -26,8 +26,20 @@ import { listenerPersona } from "../insights";
 import { bandFrame, printFrame, recordCardVideo, VideoError, videoType } from "../video";
 import { loadPictures, within } from "./canvas";
 import { type Card, type CardBox, describe, draw, type Format, pictureUrls, SIZES, type Theme } from "./card";
+import { glanceOf } from "./card-glance";
+import { periodInside, periodText } from "./period-text";
 
-const CONTENTS = ["artists", "lineup", "receipt", "persona", "tracks", "albums", "genres", "numbers"] as const;
+const CONTENTS = [
+	"artists",
+	"glance",
+	"lineup",
+	"receipt",
+	"persona",
+	"tracks",
+	"albums",
+	"genres",
+	"numbers",
+] as const;
 type Content = (typeof CONTENTS)[number];
 
 function accountName(id: string): string | undefined {
@@ -163,6 +175,7 @@ export function ShareView() {
 	const contents = (
 		[
 			["artists", t("Artists"), artists.supported],
+			["glance", t("At a glance"), summary.supported && artists.supported && tracks.supported],
 			["lineup", t("Lineup"), artists.supported],
 			["receipt", t("Receipt"), tracks.supported],
 			["persona", t("Your type"), summary.supported],
@@ -181,6 +194,7 @@ export function ShareView() {
 	// What each card is made of: `needs` must be there, `uses` is waited for but may fail. Waiting keeps a
 	// card from changing (or printing again) while the rest of its numbers come in.
 	const inputs: Record<Content, { needs: Query<object>; uses: Query<object>[] }> = {
+		glance: { needs: summary, uses: [artists, tracks, hourly] },
 		artists: { needs: artists, uses: [] },
 		lineup: { needs: artists, uses: [] },
 		receipt: { needs: tracks, uses: [summary] },
@@ -192,7 +206,10 @@ export function ShareView() {
 	};
 	const win = yearWin ?? appWindow;
 	const scope = `${source}:${win.id}:${win.start}:${rank}`;
-	const { needs, uses } = inputs[chosen];
+	const { needs } = inputs[chosen];
+	// Where the data begins or ends is part of the date on the card (an import, all time).
+	const uses =
+		providerId === "local" || win.id === "all-time" ? [...inputs[chosen].uses, summary] : inputs[chosen].uses;
 	const settled = isCurrent(needs, scope) && uses.every((q) => !q.supported || isCurrent(q, scope) || failedWithout(q));
 	const failed = failedWithout(needs);
 	useReportBusy(!settled && !failed);
@@ -202,13 +219,19 @@ export function ShareView() {
 		if (!settled) return null;
 		const parts = [
 			who ? `@${who}` : null,
-			providerId === "local" ? t("via your Spotify export") : t("via {source}", { source: via }),
+			providerId === "local" ? t("via Spotify export") : t("via {source}", { source: via }),
 			"soundtrail.jorven.de",
 		];
 		const line = parts.filter(Boolean).join(" · ");
 		// The line starts like a sentence: "Über Spotify-Export · …", not "über".
 		const footer = line.charAt(0).toLocaleUpperCase(LOCALE) + line.slice(1);
-		const base = { kicker: period, footer };
+		const base = { kicker: periodText(win, summary.data), footer };
+		if (chosen === "glance" && summary.data) {
+			const glance = glanceOf(summary.data, artists.data, tracks.data, hourly.data, h24);
+			return glance
+				? { ...base, title: t("At a glance"), glance, colourOf: glance.artist.name }
+				: { ...base, title: "", rows: [] };
+		}
 		if (chosen === "artists" && artists.data)
 			return {
 				...base,
@@ -307,7 +330,7 @@ export function ShareView() {
 	}, [
 		chosen,
 		n,
-		period,
+		win,
 		who,
 		via,
 		providerId,
@@ -445,8 +468,7 @@ export function ShareView() {
 	/** A sentence to post with the picture. */
 	const caption = useMemo(() => {
 		if (!card || empty) return "";
-		// In brackets mid-sentence the period is lower case in both languages: "(dieses Jahr)".
-		const where = card.kicker.charAt(0).toLocaleLowerCase(LOCALE) + card.kicker.slice(1);
+		const where = periodInside(card.kicker);
 		// Every shared card says where it came from, so people who see it can make their own.
 		const tail = " soundtrail.jorven.de #soundtrail";
 		// "1. Mia." not "1. Mia..": a name that ends the sentence may bring its own full stop.
@@ -457,6 +479,8 @@ export function ShareView() {
 			return `${stop(`${card.title} (${where}): ${card.rows.map((r) => item(r.rank, r.name)).join(", ")}`)}${tail}`;
 		if (card.genres)
 			return `${card.title} (${where}): ${card.genres.map((g) => `${genreTitle(g.name)} ${formatShare(g.share)}`).join(", ")}.${tail}`;
+		if (card.glance)
+			return `${stop(`${card.title} (${where}): ${[card.glance.artist, ...card.glance.tracks].map((x) => x.name).join(" · ")}`)}${tail}`;
 		if (card.persona) return `${card.title} (${where}): ${stop(card.persona.name)} ${card.persona.line}${tail}`;
 		if (card.lineup) return `${stop(`${card.title} (${where}): ${card.lineup.join(" · ")}`)}${tail}`;
 		if (card.receipt)
@@ -691,7 +715,7 @@ export function ShareView() {
 						]}
 						className="share-choice"
 					/>
-					{chosen !== "numbers" && chosen !== "lineup" && chosen !== "persona" && !empty && (
+					{chosen !== "numbers" && chosen !== "glance" && chosen !== "lineup" && chosen !== "persona" && !empty && (
 						<Choice
 							variant="chips"
 							legend={t("How many")}
@@ -707,10 +731,14 @@ export function ShareView() {
 						/>
 					)}
 					{/* Several independent options: checkboxes, squares with a check. */}
-					{(chosen === "artists" || chosen === "tracks" || chosen === "albums" || accountName(providerId)) && (
+					{(chosen === "artists" ||
+						chosen === "glance" ||
+						chosen === "tracks" ||
+						chosen === "albums" ||
+						accountName(providerId)) && (
 						<fieldset className="check-list">
 							<legend className="choice-legend">{t("Show")}</legend>
-							{(chosen === "artists" || chosen === "tracks" || chosen === "albums") && (
+							{(chosen === "artists" || chosen === "glance" || chosen === "tracks" || chosen === "albums") && (
 								<label className="check-row">
 									<input type="checkbox" checked={pictures} onChange={(e) => setPictures(e.target.checked)} />
 									{t("Pictures")}
