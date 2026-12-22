@@ -15,6 +15,7 @@
 	flex: 1 1 clamp(min(320px, 100%), 45%, 420px);
 	min-width: 0;
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 20px;
 }
 .share-choice {
@@ -83,6 +84,8 @@
 	background: var(--elev);
 }
 .share-caption p {
+	max-width: 100%;
+	overflow-wrap: anywhere;
 	color: var(--sub);
 	font-size: 0.875rem;
 }
