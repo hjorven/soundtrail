@@ -550,8 +550,9 @@ export const DE: Record<string, string> = {
 		"Die letzten 26 Wochen. Mint zeigt die Wochen deines gewählten Zeitraums ({period}).",
 	"The last 26 weeks. The Mint point is the week of your chosen period ({period}).":
 		"Die letzten 26 Wochen. Der Mint-Punkt ist die Woche deines gewählten Zeitraums ({period}).",
-	"The last 26 weeks. {period} reaches further back, so all of them are in Mint.":
-		"Die letzten 26 Wochen. {period} reicht weiter zurück, darum sind alle in Mint.",
+	"The last 26 weeks. Your period ({period}) reaches further back, so all of them are in Mint.":
+		"Die letzten 26 Wochen. Dein Zeitraum ({period}) reicht weiter zurück, darum sind alle in Mint.",
+	"The newest week is still running.": "Die neueste Woche läuft noch.",
 	"The browser didn't allow copying. Allow access to the clipboard for this page, or use Download.":
 		"Der Browser hat das Kopieren nicht erlaubt. Erlaub dieser Seite den Zugriff auf die Zwischenablage oder nimm „Herunterladen“.",
 	"The recording stopped because the card changed.": "Aufnahme abgebrochen, weil sich die Karte geändert hat.",
@@ -724,6 +725,7 @@ export const DE: Record<string, string> = {
 	"changed {n} time": "{n} Mal gewechselt",
 	"changed {n} times": "{n} Mal gewechselt",
 	"counted in milliseconds": "auf die Millisekunde gezählt",
+	day: "Tag",
 	days: "Tage",
 	"details kept for one play of {time}": "Angaben zu einem Play von {time}",
 	"from one play to the next": "von einem Play zum nächsten",
@@ -749,6 +751,7 @@ export const DE: Record<string, string> = {
 	"places up": "Plätze hoch",
 	"play added": "Play hinzugefügt",
 	"played ": "gehört ",
+	play: "Play",
 	plays: "Plays",
 	"plays added": "Plays hinzugefügt",
 	"plays, logged anyway": "Plays, trotzdem festgehalten",
@@ -827,6 +830,7 @@ export const DE: Record<string, string> = {
 	"{n} country": "{n} Land",
 	"{n} day": "{n} Tag",
 	"{n} days": "{n} Tage",
+	"on {n} days": "an {n} Tagen",
 	"{n} different addresses": "{n} verschiedene Adressen",
 	"{n} field": "{n} Feld",
 	"{n} fields": "{n} Felder",
@@ -859,6 +863,8 @@ export const DE: Record<string, string> = {
 		"„{period}“ ist zu kurz für ein Muster. Stattdessen die letzten 4 Wochen.",
 	"{period}, counted in plays.": "{period}, gezählt in Plays.",
 	"{plays} in all.": "Insgesamt {plays}.",
+	"{plays}, too few for a pattern": "{plays}, zu wenig für ein Muster",
+	"Several tied at {plays}": "Mehrere gleichauf mit {plays}",
 	"{plays} so far": "{plays} bisher",
 	"{plays} so far. Here's where they took you.": "Bisher {plays}. So klingt dein Jahr.",
 	"{plays}. Here's where they took you.": "{plays}. So klang dein Jahr.",
