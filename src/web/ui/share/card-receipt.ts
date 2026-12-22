@@ -16,6 +16,10 @@ export interface Print {
 	top: number;
 	bottom: number;
 	lines: number[];
+	/** Size unit: 1 on a card 1080 px wide. */
+	u: number;
+	/** Colour of the slot the slip comes out of. */
+	slot: string;
 }
 
 const MONO = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace';
@@ -55,6 +59,7 @@ export function drawReceipt(
 	bw: number,
 	bh: number,
 	u: number,
+	slot: string,
 ): Print {
 	const upper = (x: string) => x.toLocaleUpperCase(LOCALE);
 	const counted = r.items.some((it) => it.value !== undefined);
@@ -206,5 +211,5 @@ export function drawReceipt(
 	ctx.textAlign = "left";
 	// The torn bottom edge comes out last.
 	lines.push(top + h);
-	return { x: sx, w: slipW, top, bottom: top + h, lines: lines.sort((a, b) => a - b) };
+	return { x: sx, w: slipW, top, bottom: top + h, lines: lines.sort((a, b) => a - b), u, slot };
 }

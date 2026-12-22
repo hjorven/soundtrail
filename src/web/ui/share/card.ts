@@ -3,18 +3,22 @@ import { formatShare, genreTitle } from "../../../app/format";
 import { t } from "../../../shared/i18n/i18n";
 import { toneOf } from "../data";
 import type { Persona } from "../insights";
-import { fit, font, logo, palette, pictureOf, wrap } from "./canvas";
+import { fit, font, logo, NIGHT, palette, pictureOf, wrap } from "./canvas";
 import { drawGlance, type Glance } from "./card-glance";
 import { drawLineup } from "./card-lineup";
 import { drawGenres, drawRows } from "./card-lists";
 import { drawFacts, drawTotal } from "./card-numbers";
 import { drawPersona } from "./card-persona";
 import { drawReceipt, type Print, type Receipt } from "./card-receipt";
+import { drawTour, type Tour } from "./card-tour";
 
 export type Format = "story" | "square" | "wide";
 export type Theme = "night" | "mint" | "colour";
 
 export const SIZES: Record<Format, [number, number]> = { story: [1080, 1920], square: [1080, 1080], wide: [1600, 900] };
+
+/** Night is too dark for a slot on the Night card: the app's line colour. */
+const SLOT_ON_NIGHT = "#2b312d";
 
 interface Row {
 	rank: number;
@@ -41,6 +45,26 @@ export interface Card {
 	glance?: Glance;
 	/** A till receipt: top tracks as line items, totals underneath. */
 	receipt?: Receipt;
+	/** A calendar year, month by month: the top artist of each. */
+	tour?: Tour;
+}
+
+/** Where one ranked entry stands; `at` is the height of its number. */
+export interface Place {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	at: number;
+}
+
+/** A ranked list, first place first, so the video can count down to it along a trail. */
+export interface Countdown {
+	places: Place[];
+	dot: string;
+	ring: string;
+	/** Size unit: 1 on a card 1080 px wide. */
+	u: number;
 }
 
 /** Where the content sits on the card, so the video can bring it in piece by piece. */
@@ -57,6 +81,8 @@ export interface CardBox {
 	lift?: number;
 	/** The receipt slip, so it can be printed line by line instead of rising in bands. */
 	print?: Print;
+	/** Ranked lists: the places, for the countdown. */
+	countdown?: Countdown;
 	bg: string;
 }
 
@@ -78,6 +104,7 @@ export function describe(card: Card): string {
 		body.push(`${t("Top tracks")}: ${tracks.map((x, i) => `${i + 1}. ${list([x.name, x.sub])}`).join("; ")}`);
 		body.push(`${big} ${bigLabel}`);
 	}
+	for (const s of card.tour?.stops ?? []) if (!s.open) body.push(fact([s.when, list([s.name, s.value])]));
 	if (card.persona) body.push(card.persona.name, card.persona.line, ...card.persona.facts.map(fact));
 	if (card.receipt) {
 		card.receipt.items.forEach((it, i) => {
@@ -187,6 +214,7 @@ export async function draw(
 			(card.receipt ? card.receipt.items.length + 4 : 0) ||
 			(card.numbers ? 1 + Math.ceil(card.numbers.facts.length / 2) : 0) ||
 			(card.lineup ? 3 : 0) ||
+			card.tour?.stops.length ||
 			4,
 		lift: 0.09,
 		bg: p.bg,
@@ -194,7 +222,7 @@ export async function draw(
 	if (!withContent) return box;
 
 	if (card.rows?.length) {
-		box.bands = drawRows(ctx, card.rows, bitmaps, pictures, theme, format, bx, by, bw, bh, u, p);
+		box.countdown = drawRows(ctx, card.rows, bitmaps, pictures, theme, format, bx, by, bw, bh, u, p);
 	} else if (card.genres?.length) {
 		box.bands = drawGenres(ctx, card.genres, theme, format, bx, by, bw, bh, u, p);
 	} else if (card.persona) {
@@ -204,7 +232,9 @@ export async function draw(
 	} else if (card.lineup?.length) {
 		box.bands = drawLineup(ctx, card.lineup, bx, by, bw, bh, u, p);
 	} else if (card.receipt?.items.length) {
-		box.print = drawReceipt(ctx, card.receipt, bx, by, bw, bh, u);
+		box.print = drawReceipt(ctx, card.receipt, bx, by, bw, bh, u, p.bg === NIGHT ? SLOT_ON_NIGHT : NIGHT);
+	} else if (card.tour) {
+		box.bands = drawTour(ctx, card.tour, bx, by, bw, bh, u, p);
 	} else if (card.numbers) {
 		box.bands = drawFacts(ctx, card.numbers, format, bx, by, bw, bh, u, k, p);
 	}
