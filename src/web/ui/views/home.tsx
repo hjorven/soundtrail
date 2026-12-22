@@ -1,17 +1,24 @@
 /** Home. */
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { genreTitle } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
 import { playThreshold } from "../../../shared/io/import";
+import { forgetAnswers } from "../../../shared/providers/once";
 import { PERIOD_LABELS, type PeriodId } from "../../../shared/providers/periods";
+import { forgetPlays } from "../../../shared/providers/play-log";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
-import { Loaded, NEW_TAB, NoteSlot, Shelf, SrOnly, useNoteSlot } from "../components/basics";
-import { Art } from "../components/cards";
+import { focusHeading } from "../a11y";
+import { Loaded, NoteSlot, Shelf, SrOnly, useNoteSlot } from "../components/basics";
+import { Art, artistHref } from "../components/cards";
 import { duration, formatDelta, formatHour, MIN_PLAYS, num, upTo } from "../components/format";
-import { spotifyHref, useStat, useSupports } from "../data";
+import { softName } from "../components/soft-name";
+import { refreshAll, useStat, useSupports } from "../data";
+import { EveryPlay } from "../dots";
 import { shareText } from "../fx/ink-genres";
+import { Roll, useMotion } from "../fx/motion";
+import { useKeepPlace } from "../keep-place";
 import { OnThisDay } from "../onthisday";
 import { soleWinner } from "../winner";
 import { AlbumGrid } from "./albums";
@@ -20,7 +27,7 @@ import { GenreGrid } from "./genres";
 import { RecentList } from "./history";
 import { Insights } from "./home-insights";
 import { MonthNotice, YearNotice } from "./home-notices";
-import { EmptyPeriod, moreIf, RankSwitch, SHELF, Tile, useShownKey, useShownSummary } from "./shared";
+import { EmptyPeriod, moreIf, RankSwitch, SHELF, Tile, useShownKey, useShownSummary, useWayOut } from "./shared";
 import { HourChart, RhythmNote, WeekdayChart } from "./times";
 import { TrackList } from "./tracks";
 
@@ -36,48 +43,171 @@ function playsDelta(now: number, before: number | undefined, periodId: string): 
 const together = (a: { old?: { of?: string } }, b: { old?: { of?: string } }) =>
 	!!a.old === !!b.old && a.old?.of === b.old?.of;
 
-function Hero({ slot }: { slot: ReactNode }) {
+/** The old picture's way out and the new one's way in, in ms (styles/page.css). */
+const CHANGE_MS = 360;
+
+/** The artist who was on top until this moment, for as long as the change is seen. */
+function useDethroned(top: TopArtist | undefined): TopArtist | null {
+	const motion = useMotion();
+	const shown = useRef(top);
+	const [gone, setGone] = useState<TopArtist | null>(null);
+	// Before the paint, so the new picture never stands there first.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: another name is the event, not another object
+	useLayoutEffect(() => {
+		const was = shown.current;
+		shown.current = top;
+		setGone(motion && was && top && was.name !== top.name ? was : null);
+		const done = setTimeout(() => setGone(null), CHANGE_MS);
+		return () => clearTimeout(done);
+	}, [top?.name]);
+	return gone;
+}
+
+/** Long names take a smaller step, so the numbers below stay in the first view. */
+const nameSize = (name: string) => (name.length > 40 ? " is-longest" : name.length > 22 ? " is-long" : "");
+
+/** The name beside it is the same link, with words; for a mouse or a finger the picture is a larger place to press. */
+function HeroArt({ top, gone }: { top: TopArtist; gone: TopArtist | null }) {
+	return (
+		<span className="hero-link" aria-hidden="true">
+			<a className="hero-art" href={artistHref(top.name)} tabIndex={-1} data-fly>
+				{gone && (
+					<span className="hero-gone">
+						<Art src={gone.image} name={gone.name} round />
+					</span>
+				)}
+				<Art key={top.name} src={top.image} name={top.name} round />
+			</a>
+		</span>
+	);
+}
+
+/** The heading of the page in every state: the same h1 stays, so the focus on it does too. */
+function Hero({ slot, none }: { slot: ReactNode; none: boolean }) {
 	const { periodId } = useApp();
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
 	const summary = useStat<Summary>("summary");
 	const top = artists.data?.[0];
+	const gone = useDethroned(top);
 	const plays = summary.data?.plays;
 	// One fact the tiles below don't repeat: how big #1 is in your listening.
 	const share =
 		top?.count !== undefined && plays && together(artists, summary) ? Math.round((top.count / plays) * 100) : undefined;
-	if (!top && artists.status !== "loading") return null;
+	const loading = !top && artists.status === "loading";
+	const period = PERIOD_LABELS[(artists.old?.of as PeriodId) ?? periodId];
 	return (
-		<header className="hero">
-			{top ? (
-				<a className="hero-art" href={spotifyHref(top.uri, top.name)} target="_blank" rel="noreferrer noopener">
-					<Art src={top.image} name={top.name} round />
-					<SrOnly>
-						{top.name}
-						{NEW_TAB}
-					</SrOnly>
-				</a>
-			) : (
-				<span className="hero-art skeleton is-round" />
-			)}
+		<header className={`hero is-home${gone ? " is-changing" : ""}`}>
 			<div className="hero-text">
-				<h1 className="hero-title">
+				<h1 className={`hero-title${top ? nameSize(top.name) : ""}`}>
 					<span className="kicker">
 						{/* The period the name is from: while a new one loads, that is still the old one. */}
-						{t("Top artist")} · {PERIOD_LABELS[(artists.old?.of as PeriodId) ?? periodId]}
+						{none ? t("Your stats") : top || loading ? `${t("Top artist")} · ${period}` : period}
 						<SrOnly>: </SrOnly>
 						{slot}
 					</span>
-					{top?.name ?? " "}
+					{top ? (
+						<a key={top.name} className="hero-name" href={artistHref(top.name)}>
+							{softName(top.name)}
+						</a>
+					) : loading ? (
+						"\u00a0"
+					) : artists.data ? (
+						none ? (
+							t("No plays yet")
+						) : (
+							t("No plays")
+						)
+					) : (
+						t("Home")
+					)}
 				</h1>
 				{top && (
 					<p className="hero-meta">
-						{top.count !== undefined ? tn(top.count, "{n} play", "{n} plays", num(top.count)) : t("#1 of your artists")}
+						{top.count !== undefined ? (
+							<Roll text={tn(top.count, "{n} play", "{n} plays", num(top.count))} />
+						) : (
+							t("#1 of your artists")
+						)}
 						{share !== undefined && share > 0 && ` · ${t("{n}% of everything you played", { n: share })}`}
 						{top.genres?.length ? ` · ${top.genres.slice(0, 2).map(genreTitle).join(", ")}` : ""}
 					</p>
 				)}
 			</div>
+			{top ? <HeroArt top={top} gone={gone} /> : loading && <span className="hero-art skeleton is-round" />}
 		</header>
+	);
+}
+
+/** Where plays come from, for a source that is connected but has none yet. */
+function firstStep(providerId: string): { text: string; href?: string; label?: string } {
+	if (providerId === "listenbrainz")
+		return {
+			text: t("Connect Spotify in ListenBrainz, so it writes down what you play."),
+			href: "https://listenbrainz.org/settings/music-services/details/",
+			label: t("Open ListenBrainz settings"),
+		};
+	if (providerId === "lastfm")
+		return {
+			text: t("Connect Spotify in Last.fm, under Settings, Applications."),
+			href: "https://www.last.fm/settings/applications",
+			label: t("Open Last.fm settings"),
+		};
+	if (providerId === "statsfm") return { text: t("Open stats.fm and check that your Spotify account is connected.") };
+	return { text: t("Check under Sources where your plays come from."), href: "#/sources", label: t("Sources") };
+}
+
+/** Home for an account without a single play: what to do, instead of empty blocks. */
+function EmptyAccount() {
+	const { providerId } = useApp();
+	const summary = useStat<Summary>("summary");
+	const [asked, setAsked] = useState(false);
+	const first = firstStep(providerId);
+	const outside = first.href?.startsWith("https:");
+	return (
+		<section className="empty-account" aria-labelledby="empty-title">
+			<h2 id="empty-title">{t("Three steps to your first stats")}</h2>
+			<ol>
+				<li>
+					<p>{first.text}</p>
+					{first.href && (
+						<a
+							className="btn-outline is-small"
+							href={first.href}
+							{...(outside && { target: "_blank", rel: "noreferrer noopener" })}
+						>
+							{first.label}
+							{outside && <SrOnly>{t(" (opens in a new tab)")}</SrOnly>}
+						</a>
+					)}
+				</li>
+				<li>
+					<p>{t("Want your older plays too? Import your Spotify export here.")}</p>
+					<a className="btn-outline is-small" href="#/sources?add=import">
+						{t("Import export")}
+					</a>
+				</li>
+				<li>
+					<p>{t("Play a song, then check again.")}</p>
+					<button
+						type="button"
+						className="btn is-small"
+						aria-disabled={summary.refreshing}
+						onClick={() => {
+							if (summary.refreshing) return;
+							setAsked(true);
+							forgetAnswers();
+							forgetPlays();
+							refreshAll();
+						}}
+					>
+						{t("Check again")}
+					</button>
+					<p className="empty-answer" role="status">
+						{asked && !summary.refreshing && t("Still no plays. New ones can take a few minutes to arrive.")}
+					</p>
+				</li>
+			</ol>
+		</section>
 	);
 }
 
@@ -86,7 +216,7 @@ function Hero({ slot }: { slot: ReactNode }) {
  * value: a made-up zero would be wrong, not empty.
  */
 function StatTiles() {
-	const { window: win, providerId, rank } = useApp();
+	const { window: win, providerId, rank, periodId } = useApp();
 	const [h24] = useSetting("use24HourTime");
 	const { q: summary, comparedId } = useShownSummary();
 	const byTime = useShownKey(summary, rank) === "minutes";
@@ -149,21 +279,24 @@ function StatTiles() {
 							key="artists"
 							label={t("Artists")}
 							value={num(s.uniqueArtists)}
+							href="#/artists"
 							sub={s.newArtists ? t("{n} heard for the first time", { n: num(s.newArtists) }) : undefined}
 						/>,
 					);
 				if (s.uniqueTracks !== undefined)
-					tiles.push(<Tile key="tracks" label={t("Tracks")} value={num(s.uniqueTracks)} />);
+					tiles.push(<Tile key="tracks" href="#/tracks" label={t("Tracks")} value={num(s.uniqueTracks)} />);
 				if (s.activeDays !== undefined && s.windowDays > 1)
 					tiles.push(
 						<Tile
 							key="days"
 							label={t("Active days")}
+							href="#/times"
 							value={t("{n} of {total}", { n: num(s.activeDays), total: num(s.windowDays) })}
 							note={until}
 						/>,
 					);
-				if (s.streak !== undefined && s.streak >= 1)
+				// The run of days up to now is no part of a month that is over.
+				if (s.streak !== undefined && s.streak >= 1 && (summary.old?.of ?? periodId) !== "last-month")
 					tiles.push(
 						<Tile
 							key="streak"
@@ -185,6 +318,7 @@ function StatTiles() {
 						<Tile
 							key="hour"
 							label={t("Busiest hour")}
+							href="#/times"
 							value={together(hourly, summary) ? formatHour(peak, h24) : "–"}
 						/>,
 					);
@@ -193,6 +327,7 @@ function StatTiles() {
 						<Tile
 							key="genre"
 							label={t("Top genre")}
+							href="#/genres"
 							value={genreTitle(s.topGenre.name)}
 							sub={shareText(s.topGenre.share, byTime)}
 						/>,
@@ -252,10 +387,28 @@ function HomeGenres() {
 }
 
 export function HomeView() {
+	const { periodId } = useApp();
+	useKeepPlace(periodId);
 	const hasRhythm = useSupports("hourly");
 	const summary = useStat<Summary>("summary");
 	const [slot, slotEl] = useNoteSlot();
-	const nothing = summary.data?.plays === 0 && !summary.refreshing;
+	const nothing = summary.data?.plays === 0 && !summary.old;
+	const { none } = useWayOut(nothing);
+	const wasNone = useRef(none);
+	useLayoutEffect(() => {
+		// The first plays are there: "Check again" went with the empty page.
+		if (wasNone.current && !none) focusHeading();
+		wasNone.current = none;
+	}, [none]);
+	if (none)
+		return (
+			<>
+				<Hero slot={slot} none />
+				<div className="content">
+					<EmptyAccount />
+				</div>
+			</>
+		);
 	return (
 		<>
 			<div className="notice-slot">
@@ -269,12 +422,13 @@ export function HomeView() {
 				)}
 			</div>
 			<NoteSlot.Provider value={slotEl}>
-				<Hero slot={slot} />
-				<Insights />
+				<Hero slot={slot} none={false} />
+				{!nothing && <Insights />}
 			</NoteSlot.Provider>
 			<div className="content">
 				<NoteSlot.Provider value={slotEl}>
 					<StatTiles />
+					{!nothing && <EveryPlay />}
 				</NoteSlot.Provider>
 				{/* A period without plays says so once (in the tiles), not again in every list. */}
 				{!nothing && <HomeArtists />}

@@ -79,7 +79,7 @@ export function logPlay(log: PlayLog, e: PlayEvent): void {
 }
 
 /** First play at or after `t`. */
-function indexAt(at: number[], t: number): number {
+export function indexAt(at: number[], t: number): number {
 	let lo = 0;
 	let hi = at.length;
 	while (lo < hi) {

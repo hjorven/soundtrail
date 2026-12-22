@@ -44,6 +44,7 @@ async function everyAnswer() {
 		daily: await p.daily?.({ days: Math.ceil((Date.now() - at(2024, 3, 1)) / 86_400_000) }),
 		monthly: await p.monthly?.({ window: all.window }),
 		habits: await p.habits?.(all),
+		dots: await p.playDots?.({ ...all, limit: 100 }),
 		artist: await p.artistDetail?.({ name: "Geheim" }),
 		mix: await p.artistDetail?.({ name: "Mix" }),
 		track: await p.trackDetail?.({ name: "Nacht0", artist: "Geheim" }),
@@ -66,6 +67,7 @@ test("private sessions count like any other play until they are left out", async
 	assert.equal(a.summary?.privatePlays, 4);
 	assert.equal(a.tracks?.length, 9);
 	assert.equal(a.artist?.plays, 3);
+	assert.equal(a.dots?.plays, 10);
 	assert.equal(a.mix?.plays, 2);
 	assert.equal(a.track?.plays, 1);
 	assert.equal(a.album?.plays, 3);
@@ -108,6 +110,8 @@ test("left out: no list, number, hour, day, song, album or artist page has them,
 		a.daily?.reduce((n, d) => n + (d.count ?? 0), 0),
 		6,
 	);
+	assert.equal(a.dots?.plays, 6);
+	assert.deepEqual(a.dots?.artists, ["Offen", "Mix"]);
 	assert.equal(await newestPlayAt(), at(2024, 3, 11, 8));
 	assert.equal((await importSummary(10)).plays, 6);
 	setSetting("countPrivate", true);

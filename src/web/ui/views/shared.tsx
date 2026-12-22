@@ -1,12 +1,15 @@
 /** What several pages share: the page frame, empty states, the rank switch, grid and rank helpers. */
-import { useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
-import { PERIOD_LABELS } from "../../../shared/providers/periods";
+import { PERIOD_LABELS, type PeriodId, periodWindow } from "../../../shared/providers/periods";
 import type { Summary } from "../../../shared/providers/types";
+import { getSetting } from "../../../shared/settings/registry";
+import { focusHeading } from "../a11y";
 import { Choice, NoteSlot, SrOnly, useNoteSlot } from "../components/basics";
 import type { Move } from "../components/cards";
 import { comparisonId, MIN_PLAYS } from "../components/format";
+import { Icon } from "../components/icons";
 import { itemKey, type Query, useStat } from "../data";
 import { Roll } from "../fx/motion";
 
@@ -95,25 +98,61 @@ export function moreIf(list: unknown[] | undefined, limit: number, href: string)
 	return list && list.length >= limit ? href : undefined;
 }
 
-/** Offers the next step when a period is empty: jump to all time. */
+/**
+ * Where to go from a period without plays: a period that has some. `none` means the whole account
+ * is empty, so no period would help. Asks the source only while `on`.
+ */
+export function useWayOut(on = true): { to?: PeriodId; none: boolean } {
+	const { provider, periodId } = useApp();
+	const has = (id: PeriodId) => provider.periods.includes(id);
+	// Early in the day "Today" is empty for everyone: the week has yesterday in it.
+	const askWeek = on && periodId === "today" && has("this-week");
+	const askAll = on && periodId !== "all-time" && has("all-time");
+	const [weekWin, allWin] = useMemo(
+		() => [periodWindow("this-week", Date.now(), getSetting("weekStart")), periodWindow("all-time")],
+		[],
+	);
+	const week = useStat<Summary>("summary", { window: weekWin, off: !askWeek });
+	const all = useStat<Summary>("summary", { window: allWin, off: !askAll });
+	const waiting = (q: Query<Summary>, asked: boolean) => asked && q.data === undefined && q.status !== "error";
+	if (askWeek && week.data?.plays) return { to: "this-week", none: false };
+	if (waiting(week, askWeek) || waiting(all, askAll)) return { none: false };
+	const none = on && (askAll ? all.data?.plays === 0 : periodId === "all-time");
+	return { to: askAll && !none ? "all-time" : undefined, none };
+}
+
+const SHOW: Partial<Record<PeriodId, string>> = {
+	"this-week": t("Show this week"),
+	"all-time": t("Show all time"),
+};
+
+/** A period without plays: says so once and leads to one that has some. */
 export function EmptyPeriod() {
-	const { setPeriod, provider, periodId } = useApp();
-	// Early in the day "Today" is empty for everyone: point to the week, which has yesterday in it.
-	if (periodId === "today" && provider.periods.includes("this-week"))
+	const { setPeriod, periodId } = useApp();
+	const { to, none } = useWayOut();
+	if (none)
 		return (
 			<span>
-				{t("Nothing played today yet.")}{" "}
-				<button type="button" className="link" onClick={() => setPeriod("this-week")}>
-					{t("Show this week")}
-				</button>
+				{t("There are no plays in this account yet.")}{" "}
+				<a className="link" href="#/">
+					{t("What to do now")}
+				</a>
 			</span>
 		);
 	return (
 		<span>
-			{t("No plays in this period.")}{" "}
-			{provider.periods.includes("all-time") && (
-				<button type="button" className="link" onClick={() => setPeriod("all-time")}>
-					{t("Show all time")}
+			{periodId === "today" ? t("Nothing played today yet.") : t("No plays in this period.")}{" "}
+			{to && (
+				<button
+					type="button"
+					className="link"
+					onClick={() => {
+						setPeriod(to);
+						// The button goes with the empty period.
+						requestAnimationFrame(() => focusHeading());
+					}}
+				>
+					{SHOW[to]}
 				</button>
 			)}
 		</span>
@@ -154,25 +193,39 @@ export function Tile({
 	note,
 	tone,
 	main,
+	href,
 }: {
 	label: string;
-	value: React.ReactNode;
-	sub?: React.ReactNode;
+	value: ReactNode;
+	sub?: ReactNode;
 	/** A second line that is never coloured, such as the day the data ends. */
 	note?: string;
 	tone?: "up" | "down";
 	main?: boolean;
+	/** The page that shows more of it. */
+	href?: string;
 }) {
-	return (
-		<div className={`stat${main ? " is-main" : ""}`}>
-			<span className="stat-label">{label}</span>
+	const inside = (
+		<>
+			<span className="stat-label">
+				{label}
+				{href && <Icon name="chevron" size={14} />}
+			</span>
 			{/* Numbers roll to their new value when the period changes. */}
 			<span className="stat-value">
 				{typeof value === "string" && /\d/.test(value) ? <Roll text={value} /> : value}
 			</span>
 			{sub && <span className={`stat-sub${tone ? ` is-${tone}` : ""}`}>{sub}</span>}
 			{note && <span className="stat-sub">{note}</span>}
-		</div>
+		</>
+	);
+	const className = `stat${main ? " is-main" : ""}`;
+	return href ? (
+		<a className={`${className} is-link`} href={href}>
+			{inside}
+		</a>
+	) : (
+		<div className={className}>{inside}</div>
 	);
 }
 
@@ -200,7 +253,7 @@ export function useGridColumns(): [number, (el: HTMLOListElement | null) => void
 export const shelfCount = (cols: number) => (cols <= 3 ? cols * 2 : cols);
 
 /** Enough for one row on the widest layout. */
-export const SHELF = 8;
+export const SHELF = 11;
 
 export function Page({
 	title,

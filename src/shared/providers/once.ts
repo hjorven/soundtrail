@@ -6,6 +6,9 @@
 const shared = new Map<string, { answer: Promise<unknown>; until: number }>();
 const SHARE_MS = 60_000;
 
+/** "Check again" means now: the next question goes out, however fresh the last answer is. */
+export const forgetAnswers = (): void => shared.clear();
+
 export function once<T>(key: string, make: () => Promise<T>, signal?: AbortSignal): Promise<T> {
 	const hit = shared.get(key);
 	let p = hit && Date.now() < hit.until ? (hit.answer as Promise<T>) : undefined;

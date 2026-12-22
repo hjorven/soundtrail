@@ -7,7 +7,7 @@
  */
 import { IS_WEB } from "../../constants/env";
 import { t } from "../../i18n/i18n";
-import type { ProviderId } from "../../settings/registry";
+import { getSetting, type ProviderId } from "../../settings/registry";
 import { allArtistRecords } from "../../storage/artists";
 import { countTrackPlays, forEachPlayEventChunk, lastWriteAt, recentPlayEvents } from "../../storage/play-events";
 import type { ArtistRecord, PlayEvent } from "../../types/play-event";
@@ -36,6 +36,7 @@ import { artistDetailOf, readArtist } from "./artist-detail";
 import { canTellNew, comparable } from "./coverage";
 import { genreStats } from "./genre-stats";
 import { emptyLog, habitsOf, logPlay, type PlayLog } from "./habits";
+import { playDots } from "./plays";
 import { counted, leavesOutPrivate, privateStamp } from "./private-plays";
 import { readTrack } from "./track-detail";
 
@@ -347,6 +348,12 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		async habits(a) {
 			const [idx, records] = await Promise.all([allTimeIndex(), store.allArtistRecords()]);
 			return habitsOf(a.window, idx, { aggregate: (from, to) => aggregateRange(from, stableEnd(to)), records });
+		},
+
+		async playDots(a) {
+			const read = (from: number, to: number) => aggregateRange(from, stableEnd(to));
+			const { rank, limit } = a;
+			return playDots(a.window, await allTimeIndex(), read, { rank, limit, weekStart: getSetting("weekStart") });
 		},
 
 		async playCount({ track, window }) {

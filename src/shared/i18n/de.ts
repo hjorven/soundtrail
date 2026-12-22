@@ -531,6 +531,35 @@ export const DE: Record<string, string> = {
 	"No plays in this period yet. Pick a wider period above to compare.":
 		"In diesem Zeitraum noch keine Plays. Wähl oben einen längeren Zeitraum zum Vergleichen.",
 	"No plays in this period.": "Keine Plays in diesem Zeitraum.",
+	"No plays yet": "Noch keine Plays",
+	"Your stats": "Deine Stats",
+	"There are no plays in this account yet.": "In diesem Konto sind noch keine Plays.",
+	"What to do now": "Was jetzt zu tun ist",
+	"Three steps to your first stats": "Drei Schritte zu deinen ersten Stats",
+	"Connect Spotify in ListenBrainz, so it writes down what you play.":
+		"Verbinde Spotify in ListenBrainz, damit es mitschreibt, was du hörst.",
+	"Open ListenBrainz settings": "ListenBrainz-Einstellungen öffnen",
+	"Connect Spotify in Last.fm, under Settings, Applications.":
+		"Verbinde Spotify in Last.fm, unter Einstellungen, Anwendungen.",
+	"Open Last.fm settings": "Last.fm-Einstellungen öffnen",
+	"Open stats.fm and check that your Spotify account is connected.":
+		"Öffne stats.fm und prüf, ob dein Spotify-Konto verbunden ist.",
+	"Check under Sources where your plays come from.": "Sieh unter Quellen nach, woher deine Plays kommen.",
+	"Want your older plays too? Import your Spotify export here.":
+		"Willst du auch deine älteren Plays? Importiere hier deinen Spotify-Export.",
+	"Import export": "Export importieren",
+	"Play a song, then check again.": "Hör einen Song und prüf dann nochmal.",
+	"Check again": "Nochmal prüfen",
+	"Still no plays. New ones can take a few minutes to arrive.":
+		"Noch immer keine Plays. Neue brauchen manchmal ein paar Minuten.",
+	"{n} play, one dot": "{n} Play, ein Punkt",
+	"{n} plays, one dot each": "{n} Plays, jeder ein Punkt",
+	"{n} plays, one dot for every {each}": "{n} Plays, ein Punkt für je {each}",
+	"Order by": "Ordnen nach",
+	Date: "Datum",
+	"Follow an artist": "Künstler verfolgen",
+	"All others": "Alle anderen",
+	"Week from {date}": "Woche ab {date}",
 	"No plays in {year} yet.": "Noch keine Plays in {year}.",
 	"No plays in {year}.": "Keine Plays in {year}.",
 	"No plays of this song in your history yet.": "Noch keine Plays von diesem Song in deinem Verlauf.",
