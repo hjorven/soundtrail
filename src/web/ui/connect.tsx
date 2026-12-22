@@ -6,18 +6,24 @@
  * only that source's fields appear. The logo's trail on the left is the
  * progress: every letter you type lights one more dot, and connecting draws
  * the solid line home to the ring, which is the brand book's "you are here".
+ * What to do comes first, what to read after it: on a phone the source and its
+ * field are in the first view, promises and the cover note follow below.
  * Motion only happens in answer to typing or connecting; with reduced motion
  * the trail just shows its end state.
  */
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../app/state";
 import { t } from "../../shared/i18n/i18n";
-import { HttpError } from "../../shared/net/http";
-import { connectLastFm, connectListenBrainz, connectStatsFm } from "../../shared/providers/connections";
+import {
+	connectErrorText,
+	connectLastFm,
+	connectListenBrainz,
+	connectStatsFm,
+	parseProfileLink,
+} from "../../shared/providers/connections";
 import type { ProviderId } from "../../shared/settings/registry";
 import { Busy, Choice, Lockup, Progress, SrOnly } from "./components/basics";
 import { Icon } from "./components/icons";
-import { errorText } from "./data";
 import { ImportDone, useImport } from "./sources/import";
 import { Field } from "./sources/parts";
 
@@ -138,7 +144,15 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	const nameRef = useRef<HTMLInputElement>(null);
 	const keyRef = useRef<HTMLInputElement>(null);
 	const fileRef = useRef<HTMLInputElement>(null);
+	// The field an error belongs to, focused once it can take the focus again.
+	const focusNext = useRef<"name" | "key" | null>(null);
+	// A pasted link picked another source: said once, until the next change.
+	const [linkNote, setLinkNote] = useState("");
 	const imp = useImport();
+	// An import's outcome belongs to the import: gone once another source is picked.
+	const [seenMsg, setSeenMsg] = useState<typeof imp.msg>(null);
+	const impMsg = imp.msg === seenMsg ? null : imp.msg;
+	const outcomeRef = useRef<HTMLDivElement>(null);
 	const info = SOURCES.find((s) => s.value === source) ?? SOURCES[0];
 	const isImport = source === "import";
 
@@ -166,8 +180,42 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		setTimeout(() => onBusy(false), reduced ? 500 : hold);
 	};
 
+	// The fields are disabled while a name is checked, and a disabled field takes no focus.
+	useEffect(() => {
+		if (state !== "idle" || !focusNext.current) return;
+		(focusNext.current === "key" ? keyRef : nameRef).current?.focus();
+		focusNext.current = null;
+	}, [state]);
+
+	// How an import went must be on screen when it happens, on a short window too.
+	const outcome = isImport && (state === "done" || impMsg !== null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: state adds the count above the message, so look again
+	useEffect(() => {
+		if (outcome) outcomeRef.current?.scrollIntoView({ block: "nearest" });
+	}, [outcome, state]);
+
+	const chooseSource = (v: SourceKey) => {
+		setSource(v);
+		setErrors({});
+		setLinkNote("");
+		setSeenMsg(imp.msg);
+	};
+
+	/** A profile link says which source it is: pick that one and keep only the name. */
+	const takeLink = (text: string): boolean => {
+		const link = parseProfileLink(text);
+		if (!link || link.source === source) return false;
+		chooseSource(link.source);
+		setName(link.name);
+		const label = SOURCES.find((s) => s.value === link.source)?.label ?? "";
+		setLinkNote(t("That link is from {source}, so {source} is selected now.", { source: label }));
+		return true;
+	};
+
 	const connect = async (e: React.FormEvent) => {
 		e.preventDefault();
+		// Typed letter by letter, the link of another source is only complete now.
+		if (takeLink(name)) return;
 		const next: { name?: string; key?: string } = {};
 		const label = info.label;
 		if (!name.trim()) next.name = t("Enter your {source} username.", { source: label });
@@ -175,6 +223,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		setErrors(next);
 		if (next.name) return nameRef.current?.focus();
 		if (next.key) return keyRef.current?.focus();
+		setLinkNote("");
 		setState("busy");
 		try {
 			if (source === "listenbrainz") {
@@ -189,17 +238,11 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 			}
 		} catch (err) {
 			setState("idle");
-			const text =
-				err instanceof HttpError && err.kind === "not-found"
-					? t("There's no public {source} profile with that name. Check the spelling.", { source: label })
-					: errorText(err);
-			if (source === "lastfm" && /key/i.test(text)) {
-				setErrors({ key: text });
-				keyRef.current?.focus();
-			} else {
-				setErrors({ name: text });
-				nameRef.current?.focus();
-			}
+			const text = connectErrorText(err, label);
+			// Put the message on the field it's about.
+			const field = source === "lastfm" && /key/i.test(text) ? "key" : "name";
+			setErrors({ [field]: text });
+			focusNext.current = field;
 		}
 	};
 
@@ -213,54 +256,38 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 		else setState("idle");
 	};
 
+	const tone = state === "done" || (isImport && impMsg?.ok) ? " is-ok" : isImport ? " is-error" : "";
+	const said = state === "done" ? doneText : isImport ? impMsg?.text : linkNote;
+	const status = (
+		<p className={said ? `note${tone}` : "sr-only"} role="status">
+			{said}
+		</p>
+	);
+
 	return (
 		<div className="connect">
 			<div className="connect-art">
 				<Trail lit={lit} busy={state === "busy"} done={state === "done"} />
 			</div>
-			<div className="connect-form">
+			<div className="connect-head">
 				<Lockup size={28} />
 				<h1 tabIndex={-1}>{t("Bring your listening.")}</h1>
+			</div>
+			<div className="connect-form">
 				<p className="muted">
 					{t("Pick where your plays are. Soundtrail only reads them and keeps them in your browser.")}
 				</p>
-				<ul className="connect-promises">
-					<li>
-						<Icon name="check" size={16} />
-						{t("Free, and no Spotify login")}
-					</li>
-					<li>
-						<Icon name="check" size={16} />
-						{t("No account here, nothing on a server")}
-					</li>
-					<li>
-						<Icon name="check" size={16} />
-						{t("Four sources, one place")}
-					</li>
-				</ul>
-				<p className="muted small connect-note">
-					{t(
-						"For covers and artist photos, Soundtrail sends song, album and artist names to MusicBrainz and song ids to Spotify, then loads the pictures from the Cover Art Archive and Wikimedia. You can turn that off in Settings.",
-					)}
-				</p>
-				<p className="connect-demo">
-					<button type="button" className="btn-outline" onClick={() => setProvider("demo")}>
-						{t("Look around with sample data")}
-					</button>
-					<span className="muted small">{t("See every page before you connect anything.")}</span>
-				</p>
-
-				<Choice
-					variant="chips"
-					legend={t("Where are your plays?")}
-					value={source}
-					onChange={(v) => {
-						setSource(v);
-						setErrors({});
-					}}
-					options={SOURCES.map((s) => ({ value: s.value, label: s.label }))}
-					className="connect-sources"
-				/>
+				{/* Locked while connecting, so an answer always lands on the source it is about. */}
+				<fieldset className="connect-lock" disabled={state !== "idle"}>
+					<Choice
+						variant="chips"
+						legend={t("Where are your plays?")}
+						value={source}
+						onChange={chooseSource}
+						options={SOURCES.map((s) => ({ value: s.value, label: s.label }))}
+						className="connect-sources"
+					/>
+				</fieldset>
 				<p className="connect-what">{info.what}</p>
 
 				{isImport ? (
@@ -287,6 +314,10 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 						</button>
 						<span className="muted">{t("or drop it here")}</span>
 						{state === "busy" && <Progress label={t("Reading your file. Big exports can take a minute.")} />}
+						<div ref={outcomeRef} className={`connect-outcome${outcome ? "" : " is-empty"}`}>
+							{state === "done" && imp.added > 0 && <ImportDone n={imp.added} trail={false} />}
+							{status}
+						</div>
 						<ol className="steps">
 							<li>
 								{t("On Spotify's privacy page, tick")} <strong>{t("Extended streaming history")}</strong>.{" "}
@@ -328,7 +359,11 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 							value={name}
 							disabled={state !== "idle"}
 							onChange={(e) => {
-								setName(e.target.value);
+								const text = e.target.value;
+								// More than one letter at once is a paste. Not while typing: "stats.fm/a" is a link already.
+								if (text.length > name.length + 1 && takeLink(text)) return;
+								setName(text);
+								setLinkNote("");
 								if (errors.name) setErrors({ ...errors, name: undefined });
 							}}
 						/>
@@ -359,15 +394,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 						</button>
 					</form>
 				)}
-				{state === "done" && isImport && imp.added > 0 && <ImportDone n={imp.added} trail={false} />}
-				<p
-					className={
-						state === "done" || imp.msg ? `note ${state === "done" || imp.msg?.ok ? "is-ok" : "is-error"}` : "sr-only"
-					}
-					role="status"
-				>
-					{state === "done" ? doneText : imp.msg?.text}
-				</p>
+				{!isImport && status}
 				{source === "listenbrainz" && (
 					<p className="muted small">
 						{t("New to ListenBrainz?")}{" "}
@@ -390,6 +417,16 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 				)}
 				{source === "lastfm" && (
 					<p className="muted small">
+						<a
+							className="credit"
+							href="https://www.last.fm/api/account/create"
+							target="_blank"
+							rel="noreferrer noopener"
+						>
+							{t("Get your API key at last.fm/api")}
+							<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
+						</a>
+						{". "}
 						{t("No Last.fm Pro? Import your scrobbles into ListenBrainz for free, then connect ListenBrainz here.")}{" "}
 						<a className="credit" href="https://listenbrainz.org/add-data/" target="_blank" rel="noreferrer noopener">
 							{t("How to import")}
@@ -397,6 +434,31 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 						</a>
 					</p>
 				)}
+				<p className="connect-demo">
+					<button type="button" className="btn-outline" disabled={state !== "idle"} onClick={() => setProvider("demo")}>
+						{t("Look around with sample data")}
+					</button>
+					<span className="muted small">{t("See every page before you connect anything.")}</span>
+				</p>
+				<ul className="connect-promises">
+					<li>
+						<Icon name="check" size={16} />
+						{t("Free, and no Spotify login")}
+					</li>
+					<li>
+						<Icon name="check" size={16} />
+						{t("No account here, nothing on a server")}
+					</li>
+					<li>
+						<Icon name="check" size={16} />
+						{t("Four sources, one place")}
+					</li>
+				</ul>
+				<p className="muted small connect-note">
+					{t(
+						"For covers and artist photos, Soundtrail sends song, album and artist names to MusicBrainz and song ids to Spotify, then loads the pictures from the Cover Art Archive and Wikimedia. You can turn that off in Settings.",
+					)}
+				</p>
 				{/* The credit to Listening Stats stands in the footer below, once. */}
 			</div>
 		</div>

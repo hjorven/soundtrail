@@ -8,7 +8,7 @@
  * loops, and the last frames are the still card exactly.
  */
 import { loadPictures, within } from "./share/canvas";
-import { type Card, draw, type Format, pictureUrls, SIZES, type Theme } from "./share/card";
+import { type Card, type CardBox, draw, type Format, pictureUrls, SIZES, type Theme } from "./share/card";
 import type { Print } from "./share/card-receipt";
 
 export const VIDEO_MS = 5000;
@@ -55,6 +55,42 @@ export function printFrame(ctx: CanvasRenderingContext2D, full: HTMLCanvasElemen
 	ctx.restore();
 }
 
+/**
+ * The content, band by band, each clipped to its own strip so pieces never overlap. They arrive in
+ * the order of `box.bands` (the lineup's from the bottom up). `progress` runs 0..1.
+ */
+export function bandFrame(ctx: CanvasRenderingContext2D, full: HTMLCanvasElement, box: CardBox, progress: number) {
+	const u = Math.min(full.width, full.height) / 1080;
+	const rise = 36 * u;
+	// The content may reach a little outside its box: the highest and lowest band reach past it too.
+	const top = box.y - 24 * u;
+	const bottom = Math.min(full.height, box.y + box.h + 24 * u);
+	const n = Math.max(1, Math.min(box.bands?.length ?? box.pieces, 16));
+	const strips: [number, number][] =
+		box.bands?.slice(0, n) ??
+		Array.from({ length: n }, (_, i) => [box.y + (box.h / n) * i, box.y + (box.h / n) * (i + 1)]);
+	const highest = Math.min(...strips.map((s) => s[0]));
+	const lowest = Math.max(...strips.map((s) => s[1]));
+	// Bands stay in the content's own column: in the wide format the title sits beside it on the same rows.
+	const left = Math.max(0, box.x - 24 * u);
+	const cw = Math.min(full.width, box.x + box.w + 24 * u) - left;
+	const piece = PIECE_MS / CONTENT_SPAN;
+	strips.forEach((s, i) => {
+		const e = easeOut((progress - (n === 1 ? 0 : ((1 - piece) * i) / (n - 1))) / piece);
+		if (e <= 0) return;
+		const y0 = s[0] === highest ? Math.min(top, s[0]) : s[0];
+		const y1 = s[1] === lowest ? Math.max(bottom, s[1]) : s[1];
+		const way = box.lift === undefined ? rise : Math.min(rise, (s[1] - s[0]) * box.lift);
+		ctx.save();
+		ctx.beginPath();
+		ctx.rect(left, y0, cw, y1 - y0);
+		ctx.clip();
+		ctx.globalAlpha = e;
+		ctx.drawImage(full, left, y0, cw, y1 - y0, left, y0 + (1 - e) * way, cw, y1 - y0);
+		ctx.restore();
+	});
+}
+
 /** Why there is no video: the tab was left, or the browser's recorder gave up. */
 export class VideoError extends Error {
 	constructor(readonly why: "hidden" | "failed") {
@@ -92,21 +128,6 @@ export async function recordCardVideo(
 	if (!ctx) throw new Error("no canvas");
 	const u = Math.min(W, H) / 1080;
 	const rise = 36 * u;
-	// The content may reach a little outside its box (the receipt's torn edges): bands span the full width,
-	// and the first and last band reach a little above and below the box.
-	const top = box.y - 24 * u;
-	const bottom = Math.min(H, box.y + box.h + 24 * u);
-	const n = Math.max(1, Math.min(box.bands?.length ?? box.pieces, 16));
-	const strips: [number, number][] =
-		box.bands?.slice(0, n) ??
-		Array.from({ length: n }, (_, i) => [box.y + (box.h / n) * i, box.y + (box.h / n) * (i + 1)]);
-	strips[0] = [Math.min(top, strips[0][0]), strips[0][1]];
-	strips[n - 1] = [strips[n - 1][0], Math.max(bottom, strips[n - 1][1])];
-	// Bands stay in the content's own column: in the wide format the title sits beside it on the same rows.
-	const left = Math.max(0, box.x - 24 * u);
-	const right = Math.min(W, box.x + box.w + 24 * u);
-	const cw = right - left;
-
 	const frame = (ms: number) => {
 		ctx.globalAlpha = 1;
 		ctx.fillStyle = box.bg;
@@ -115,25 +136,10 @@ export async function recordCardVideo(
 		const h = easeOut(ms / HEAD_MS);
 		ctx.globalAlpha = h;
 		ctx.drawImage(base, 0, (1 - h) * rise);
-		if (box.print) {
-			ctx.globalAlpha = 1;
-			printFrame(ctx, full, box.print, (ms - CONTENT_START) / CONTENT_SPAN);
-			return;
-		}
-		// Content, band by band; the band stays clipped to its own strip so pieces never overlap.
-		for (let i = 0; i < n; i++) {
-			const start = CONTENT_START + (CONTENT_SPAN - PIECE_MS) * (n === 1 ? 0 : i / (n - 1));
-			const e = easeOut((ms - start) / PIECE_MS);
-			if (e <= 0) continue;
-			const [y0, y1] = strips[i];
-			ctx.save();
-			ctx.beginPath();
-			ctx.rect(left, y0, cw, y1 - y0);
-			ctx.clip();
-			ctx.globalAlpha = e;
-			ctx.drawImage(full, left, y0, cw, y1 - y0, left, y0 + (1 - e) * rise, cw, y1 - y0);
-			ctx.restore();
-		}
+		ctx.globalAlpha = 1;
+		const progress = (ms - CONTENT_START) / CONTENT_SPAN;
+		if (box.print) printFrame(ctx, full, box.print, progress);
+		else bandFrame(ctx, full, box, progress);
 	};
 
 	frame(0);

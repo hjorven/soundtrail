@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatShare, genreTitle } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
-import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
+import { LANG, LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { readLastFmConfig } from "../../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/client";
 import { ANY_WINDOW_SOURCES, PERIOD_LABELS, type PeriodWindow, yearWindow } from "../../../shared/providers/periods";
@@ -23,7 +23,7 @@ import { duration, formatHour, num } from "../components/format";
 import { errorText, type Query, sourceInSentence, useReportBusy, useStat } from "../data";
 import { useLite, useMotion } from "../fx/motion";
 import { listenerPersona } from "../insights";
-import { printFrame, recordCardVideo, VideoError, videoType } from "../video";
+import { bandFrame, printFrame, recordCardVideo, VideoError, videoType } from "../video";
 import { loadPictures, within } from "./canvas";
 import { type Card, type CardBox, describe, draw, type Format, pictureUrls, SIZES, type Theme } from "./card";
 
@@ -84,17 +84,18 @@ function save(blob: Blob, name: string) {
 }
 
 /**
- * A card that comes in piece by piece: how long that takes, and one frame of it at 0..1
- * over `base` (the card without its content). Undefined: the card is simply there.
+ * Two cards come in piece by piece: the receipt prints, the lineup arrives from the bottom up. How
+ * long that takes, and one frame of it at 0..1 over `base` (the card without its content).
  */
 function entrance(card: Card, box: CardBox | undefined) {
-	const print = box?.print;
-	if (!card.receipt || !print) return undefined;
+	if (!box || !(card.receipt || card.lineup)) return undefined;
+	const { print } = box;
 	return {
-		ms: Math.min(2200, 140 * print.lines.length),
+		ms: print ? Math.min(2200, 140 * print.lines.length) : 1800,
 		frame: (ctx: CanvasRenderingContext2D, full: HTMLCanvasElement, base: HTMLCanvasElement, p: number) => {
 			ctx.drawImage(base, 0, 0);
-			printFrame(ctx, full, print, p);
+			if (print) printFrame(ctx, full, print, p);
+			else bandFrame(ctx, full, box, p);
 		},
 	};
 }
@@ -236,6 +237,8 @@ export function ShareView() {
 			const s = summary.data;
 			const totals: [string, string][] = [];
 			if (s) totals.push([t("Plays"), num(s.plays)]);
+			const skips = Math.round((s?.skipRate ?? 0) * 100);
+			if (skips > 0) totals.push([t("Voided (skips)"), t("{n}%", { n: skips })]);
 			if (s?.durationMs !== undefined) totals.push([t("Time"), duration(s.durationMs)]);
 			if (s?.uniqueArtists !== undefined) totals.push([t("Artists"), num(s.uniqueArtists)]);
 			const now = new Date();
@@ -247,10 +250,10 @@ export function ShareView() {
 					items: tracks.data.slice(0, n).map((x) => ({
 						name: x.name,
 						sub: x.artistName,
-						value: x.count !== undefined ? num(x.count) : `#${x.rank}`,
+						value: x.count !== undefined ? num(x.count) : undefined,
 					})),
 					totals,
-					stamp: `${now.toLocaleDateString(LOCALE)} ${now.toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit" })}`,
+					stamp: `${now.toLocaleDateString(LOCALE)} ${now.toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit", hourCycle: h24 || LANG === "de" ? "h23" : "h12" })}`,
 				},
 			};
 		}
@@ -454,7 +457,7 @@ export function ShareView() {
 		if (card.genres)
 			return `${card.title} (${where}): ${card.genres.map((g) => `${genreTitle(g.name)} ${formatShare(g.share)}`).join(", ")}.${tail}`;
 		if (card.persona) return `${card.title} (${where}): ${stop(card.persona.name)} ${card.persona.line}${tail}`;
-		if (card.lineup) return `${stop(`${card.title} (${where}): ${card.lineup.join(", ")}`)}${tail}`;
+		if (card.lineup) return `${stop(`${card.title} (${where}): ${card.lineup.join(" · ")}`)}${tail}`;
 		if (card.receipt)
 			return `${stop(`${card.title} (${where}): ${card.receipt.items.map((it, i) => item(i + 1, it.name)).join(", ")}`)}${tail}`;
 		// "This year: 54 days 8 hr of music." The title ("My listening", „Meine Musik“) would say music twice.
