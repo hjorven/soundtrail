@@ -6,11 +6,14 @@ import {
 	ART_FOUND,
 	type ArtWant,
 	artKey,
+	artStatus,
 	forgetArt,
+	forgetArtWants,
 	knownArt,
 	photoCredit,
 	plainText,
 	resetArtMemory,
+	searchArtAgain,
 	setStatsFmArtistLookup,
 } from "../src/shared/enrichment/art";
 import { mainArtist, sameName, titleParts } from "../src/shared/enrichment/art-match";
@@ -512,4 +515,44 @@ test("names from Commons are plain text", () => {
 	assert.equal(plainText("&#74;o &#x26; &lt;script&gt;"), "Jo & <script>");
 	assert.equal(plainText("<span></span>"), undefined);
 	assert.equal(plainText(7), undefined);
+});
+
+test("the search says what it found, what doesn't exist and what is open, and asks again on demand", async () => {
+	const nobody = { artists: [] };
+	const songs: ArtWant[] = [1, 2].map((n) => ({ kind: "track", name: `Song ${n}`, artist: "Band", trackUri: uri(n) }));
+	const artist: ArtWant = { kind: "artist", name: "Niemand" };
+	answer = (u) => (u.host === "musicbrainz.org" ? nobody : undefined);
+	const before = await artStatus();
+	await knownArt([...songs, artist]);
+	assert.equal((await artStatus()).open, 3);
+	await pass(5000);
+	const after = await artStatus();
+	assert.deepEqual([after.found - before.found, after.missing - before.missing, after.open], [2, 1, 0]);
+
+	// The service knows the artist by now; without a second press nobody asks for a month.
+	answer = (u) =>
+		u.host !== "musicbrainz.org"
+			? undefined
+			: u.pathname.endsWith("/artist")
+				? { artists: [{ id: "n", name: "Niemand", score: 100 }] }
+				: { relations: [{ type: "image", url: { resource: "https://commons.wikimedia.org/wiki/File:N.jpg" } }] };
+	sent = [];
+	await knownArt([artist]);
+	await pass(3000);
+	assert.equal(sent.length, 0);
+	assert.ok((await searchArtAgain()) >= 1);
+	await pass(60_000);
+	assert.equal((await knownArt([artist])).get(artKey(artist)), "https://wm/N.jpg");
+});
+
+test("names without a picture are forgotten when they may no longer be asked for", async () => {
+	const artist: ArtWant = { kind: "artist", name: "Geheim" };
+	answer = (u) => (u.host === "musicbrainz.org" ? { artists: [] } : undefined);
+	await knownArt([artist]);
+	await pass(3000);
+	await forgetArtWants();
+	sent = [];
+	await searchArtAgain();
+	await pass(30_000);
+	assert.equal(sent.filter((s) => s.url.includes("Geheim")).length, 0);
 });

@@ -26,6 +26,21 @@ export const DE: Record<string, string> = {
 	"1 day": "1 Tag",
 	"1 play": "1 Play",
 	"24-hour clock": "24-Stunden-Uhr",
+	"Your busiest hour:": "Deine stärkste Stunde:",
+	"An hour in the evening:": "Eine Stunde am Abend:",
+	Morning: "Morgen",
+	Afternoon: "Nachmittag",
+	Evening: "Abend",
+	Display: "Anzeige",
+	"Motion and sound": "Bewegung und Ton",
+	"What counts": "Was zählt",
+	"Automatic ({language})": "Automatisch ({language})",
+	"Press Enter to switch. The page loads again.": "Mit Enter umstellen. Die Seite lädt dann neu.",
+	"Switch to {language}": "Auf {language} umstellen",
+	"Clock, week, animations and sound back to standard": "Uhr, Woche, Animationen und Ton auf Standard",
+	"Clock, week, animations and sound are back to standard.":
+		"Uhr, Woche, Animationen und Ton stehen wieder auf Standard.",
+	Undo: "Rückgängig",
 	"32 characters, from last.fm/api": "32 Zeichen, von last.fm/api",
 	"4 weeks": "4 Wochen",
 	"6 months": "6 Monate",
@@ -68,8 +83,8 @@ export const DE: Record<string, string> = {
 	"Away from home": "Nicht zu Hause",
 	Back: "Zurück",
 	"Backup (JSON)": "Backup (JSON)",
-	"Bars play a soft plucked note when you point at them. Taller bars sound higher.":
-		"Balken spielen einen leisen gezupften Ton, wenn du auf sie zeigst. Höhere Balken klingen höher.",
+	"Bars in charts play a soft plucked note when you point at them. Taller bars sound higher.":
+		"Balken in Diagrammen spielen einen leisen gezupften Ton, wenn du darauf zeigst. Höhere Balken klingen höher.",
 	"Based on your most recent plays only.": "Nur aus deinen neuesten Plays.",
 	"Biggest climb:": "Größter Aufstieg:",
 	"Biggest day": "Stärkster Tag",
@@ -90,8 +105,10 @@ export const DE: Record<string, string> = {
 	Caption: "Text zum Posten",
 	"Caption copied.": "Text kopiert.",
 	Car: "Auto",
-	"Charts and numbers move in once, and phones tick softly when you change page. Off shows everything right away.":
-		"Diagramme und Zahlen bewegen sich einmal herein, und Handys ticken leise beim Seitenwechsel. Aus zeigt alles sofort.",
+	"Charts and numbers move in once. Off shows everything right away.":
+		"Diagramme und Zahlen bewegen sich einmal herein. Aus zeigt alles sofort.",
+	"With it on, this phone vibrates briefly when you change page.":
+		"Ist es an, vibriert dieses Handy kurz, wenn du die Seite wechselst.",
 	Checking: "Wird geprüft",
 	"Choose a zip, JSON or CSV file": "Zip-, JSON- oder CSV-Datei wählen",
 	"Choose another source": "Andere Quelle wählen",
@@ -636,6 +653,21 @@ export const DE: Record<string, string> = {
 	"Pressed next": "Weiter gedrückt",
 	"Private session": "Private Session",
 	"Private sessions": "Private Sessions",
+	"Count private sessions": "Private Sessions mitzählen",
+	"Leave them out": "Weglassen",
+	"No imported play is marked as a private session.": "Kein importierter Play ist als Private Session markiert.",
+	"Older imports and CSV files don't say which plays were private. Import Spotify's zip once more to add that. No play is counted twice.":
+		"Ältere Importe und CSV-Dateien sagen nicht, welche Plays privat waren. Importiere das Zip von Spotify nochmal, um das nachzutragen. Kein Play zählt doppelt.",
+	"{n} play from a private session counts here.": "{n} Play aus einer Private Session zählt hier mit.",
+	"{n} plays from private sessions count here.": "{n} Plays aus Private Sessions zählen hier mit.",
+	"{n} play from a private session counts in lists, numbers, share cards and compare links.":
+		"{n} Play aus einer Private Session zählt in Listen, Zahlen, Share-Karten und Vergleichslinks mit.",
+	"{n} plays from private sessions count in lists, numbers, share cards and compare links.":
+		"{n} Plays aus Private Sessions zählen in Listen, Zahlen, Share-Karten und Vergleichslinks mit.",
+	"{n} play from a private session is left out, for lookups too. The data trail and your backup keep it.":
+		"{n} Play aus einer Private Session bleibt weg, auch beim Nachschlagen. Datenspur und Backup behalten ihn.",
+	"{n} plays from private sessions are left out, for lookups too. The data trail and your backup keep them.":
+		"{n} Plays aus Private Sessions bleiben weg, auch beim Nachschlagen. Datenspur und Backup behalten sie.",
 	"Rank by": "Sortieren nach",
 	"Next in the ranking": "Weiter in der Rangliste",
 	"Photo:": "Foto:",
@@ -704,9 +736,51 @@ export const DE: Record<string, string> = {
 	"See what else Spotify kept with every play": "Sieh nach, was Spotify sonst noch zu jedem Play festgehalten hat",
 	"See what you played most.": "Sieh, was du am meisten gehört hast.",
 	"Send your link": "Schick deinen Link",
-	"For sources without pictures. Sends song, album and artist names, never your account, to MusicBrainz and Wikimedia, and song ids to Spotify.":
-		"Für Quellen ohne Bilder. Schickt Song-, Album- und Künstlernamen, nie dein Konto, an MusicBrainz und Wikimedia und Song-IDs an Spotify.",
 	"Load covers and artist photos": "Cover und Künstlerfotos laden",
+	"For sources without pictures. Sends song, album and artist names to MusicBrainz and song ids to Spotify, never your account.":
+		"Für Quellen ohne Bilder. Schickt Song-, Album- und Künstlernamen an MusicBrainz und Song-IDs an Spotify, nie dein Konto.",
+	"Artist names go to stats.fm first, because genres may be looked up there.":
+		"Künstlernamen gehen zuerst an stats.fm, weil dort Genres nachgeschlagen werden dürfen.",
+	"What leaves this device": "Was dieses Gerät verlässt",
+	"Your Spotify export is never uploaded. Only this goes out, straight from your browser.":
+		"Dein Spotify-Export wird nie hochgeladen. Nur das hier geht raus, direkt aus deinem Browser.",
+	"This browser": "Dieser Browser",
+	"Ids of songs without a cover.": "IDs von Songs ohne Cover.",
+	"MusicBrainz and Cover Art Archive": "MusicBrainz und Cover Art Archive",
+	"Names of songs, albums and artists without a picture, then the id of the album found.":
+		"Namen von Songs, Alben und Künstlern ohne Bild, danach die ID des gefundenen Albums.",
+	"Wikidata and Wikimedia Commons": "Wikidata und Wikimedia Commons",
+	"The id of an artist and the file name of the photo.": "Die ID eines Künstlers und der Dateiname des Fotos.",
+	"Names of your artists, for genres and photos.": "Namen deiner Künstler, für Genres und Fotos.",
+	"Your stats.fm username and the period you look at.": "Dein Name bei stats.fm und der Zeitraum, den du ansiehst.",
+	"Your username there and the period you look at. On Compare, the username you enter.":
+		"Dein Name dort und der Zeitraum, den du ansiehst. Beim Vergleichen der Name, den du eingibst.",
+	"Your username there, your API key and the period you look at.":
+		"Dein Name dort, dein API-Key und der Zeitraum, den du ansiehst.",
+	"Picture servers of these services": "Bildserver dieser Dienste",
+	"The address of every picture you see.": "Die Adresse jedes Bildes, das du siehst.",
+	"Every service also sees your IP address, as any website does. The requests are counted by your browser.":
+		"Jeder Dienst sieht auch deine IP-Adresse, wie jede Website. Die Anfragen zählt dein Browser.",
+	"{n} request this visit": "{n} Anfrage bei diesem Besuch",
+	"{n} requests this visit": "{n} Anfragen bei diesem Besuch",
+	"Search again": "Nochmal suchen",
+	"{service} needs a break. The search goes on in {n} s.":
+		"{service} braucht eine Pause. Die Suche geht in {n} s weiter.",
+	"They are searched for again as soon as a page shows them.":
+		"Sie werden wieder gesucht, sobald eine Seite sie zeigt.",
+	"{found} of {n} picture found.": "{found} von {n} Bild gefunden.",
+	"{found} of {n} pictures found.": "{found} von {n} Bildern gefunden.",
+	"{n} doesn't exist.": "{n} gibt es nicht.",
+	"{n} don't exist.": "{n} gibt es nicht.",
+	"{n} is still open.": "{n} ist noch offen.",
+	"{n} are still open.": "{n} sind noch offen.",
+	"Searching for {n} picture again.": "{n} Bild wird nochmal gesucht.",
+	"Searching for {n} pictures again.": "{n} Bilder werden nochmal gesucht.",
+	"Delete what was looked up": "Nachgeschlagenes löschen",
+	"Genres and picture addresses. What is switched on is looked up again when a page needs it.":
+		"Genres und Bildadressen. Was eingeschaltet ist, wird wieder nachgeschlagen, sobald eine Seite es braucht.",
+	"Delete the genres and pictures found so far?": "Die bisher gefundenen Genres und Bilder löschen?",
+	"Genres and pictures are deleted from this browser.": "Genres und Bilder sind aus diesem Browser gelöscht.",
 	"Sends artist names, never your account, to stats.fm's public search.":
 		"Schickt Künstlernamen, nie dein Konto, an die öffentliche Suche von stats.fm.",
 	Settings: "Einstellungen",

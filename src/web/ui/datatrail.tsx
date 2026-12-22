@@ -21,7 +21,7 @@
 import { Children, type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
-import { LOCALE, t, tn } from "../../shared/i18n/i18n";
+import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type {
 	DataTrail,
 	DeviceFamily,
@@ -61,7 +61,7 @@ const STAMP: Intl.DateTimeFormatOptions = {
 	minute: "2-digit",
 	second: "2-digit",
 };
-const stampFmt = new Intl.DateTimeFormat(LOCALE, STAMP);
+const stampFmt = new Intl.DateTimeFormat(LOCALE, { ...STAMP, hourCycle: LANG === "de" ? "h23" : "h12" });
 /** With "24-hour clock" on in Settings, "13:12:28" in English too. */
 const stamp24Fmt = new Intl.DateTimeFormat(LOCALE, { ...STAMP, hourCycle: "h23" });
 const day = (ts: number) => dayFmt.format(ts);
