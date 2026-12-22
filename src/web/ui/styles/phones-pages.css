@@ -12,9 +12,6 @@
 	.page-head {
 		padding-top: 24px;
 	}
-	.stats {
-		grid-template-columns: 1fr 1fr;
-	}
 	.stat.is-main .stat-value {
 		font-size: 1.75rem;
 	}
