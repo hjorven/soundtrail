@@ -42,6 +42,7 @@ export function useShownSummary(): { q: Query<Summary>; comparedId: string } {
  * null when there is nothing to compare with.
  */
 export const MOVE_SOURCES = new Set(["local", "demo", "statsfm"]);
+const WHOLE_LISTS = new Set(["local", "demo"]);
 export function usePreviousRanks(
 	kind: "topTracks" | "topArtists" | "topAlbums",
 	limit: number,
@@ -53,8 +54,9 @@ export function usePreviousRanks(
 			: undefined;
 	// While the ruler is dragged the rows themselves move; the marks are back on release.
 	const ok = MOVE_SOURCES.has(providerId) && !!prevWin && !trying;
-	// Deep enough that "New" really means new, not "was 51st".
-	const depth = Math.max(limit * 4, 200);
+	// Deep enough that "New" really means new, not "was 51st". Where the plays are on this device the
+	// whole list is there anyway; a service hands out a part of it.
+	const depth = WHOLE_LISTS.has(providerId) ? Number.POSITIVE_INFINITY : Math.max(limit * 4, 200);
 	const q = useStat<(Parameters<typeof itemKey>[0] & { rank: number; count?: number })[]>(kind, {
 		limit: depth,
 		window: prevWin,
@@ -101,9 +103,10 @@ export function moreIf(list: unknown[] | undefined, limit: number, href: string)
 
 /**
  * Where to go from a period without plays: a period that has some. `none` means the whole account
- * is empty, so no period would help. Asks the source only while `on`.
+ * is empty, so no period would help. `hidden`: the period, or the whole account, does have plays, all of
+ * them from private sessions that are left out. Asks the source only while `on`.
  */
-export function useWayOut(on = true): { to?: PeriodId; none: boolean } {
+export function useWayOut(on = true): { to?: PeriodId; none: boolean; hidden?: "period" | "account" } {
 	const { provider, periodId } = useApp();
 	const has = (id: PeriodId) => provider.periods.includes(id);
 	// Early in the day "Today" is empty for everyone: the week has yesterday in it.
@@ -113,13 +116,18 @@ export function useWayOut(on = true): { to?: PeriodId; none: boolean } {
 		() => [periodWindow("this-week", Date.now(), getSetting("weekStart")), periodWindow("all-time")],
 		[],
 	);
+	const here = useStat<Summary>("summary", { off: !on });
 	const week = useStat<Summary>("summary", { window: weekWin, off: !askWeek });
 	const all = useStat<Summary>("summary", { window: allWin, off: !askAll });
 	const waiting = (q: Query<Summary>, asked: boolean) => asked && q.data === undefined && q.status !== "error";
-	if (askWeek && week.data?.plays) return { to: "this-week", none: false };
-	if (waiting(week, askWeek) || waiting(all, askAll)) return { none: false };
-	const none = on && (askAll ? all.data?.plays === 0 : periodId === "all-time");
-	return { to: askAll && !none ? "all-time" : undefined, none };
+	const onlyPrivate = (s?: Summary) => s?.plays === 0 && !!s.privatePlays;
+	const hidden = on && onlyPrivate(here.data) ? "period" : undefined;
+	if (askWeek && week.data?.plays) return { to: "this-week", none: false, hidden };
+	if (waiting(week, askWeek) || waiting(all, askAll)) return { none: false, hidden };
+	const empty = on && (askAll ? all.data?.plays === 0 : periodId === "all-time");
+	// Plays that are only left out are no empty account: the way out is to count them.
+	if (empty && onlyPrivate(askAll ? all.data : here.data)) return { none: false, hidden: "account" };
+	return { to: askAll && !empty ? "all-time" : undefined, none: empty, hidden };
 }
 
 const SHOW: Partial<Record<PeriodId, string>> = {
@@ -130,7 +138,7 @@ const SHOW: Partial<Record<PeriodId, string>> = {
 /** A period without plays: says so once and leads to one that has some. */
 export function EmptyPeriod() {
 	const { setPeriod, periodId } = useApp();
-	const { to, none } = useWayOut();
+	const { to, none, hidden } = useWayOut();
 	if (none)
 		return (
 			<span>
@@ -142,7 +150,20 @@ export function EmptyPeriod() {
 		);
 	return (
 		<span>
-			{periodId === "today" ? t("Nothing played today yet.") : t("No plays in this period.")}{" "}
+			{hidden ? (
+				<>
+					{hidden === "account"
+						? t("All plays in this account are from private sessions, and those are left out.")
+						: t("All plays in this period are from private sessions, and those are left out.")}{" "}
+					<a className="link" href="#/settings?show=private">
+						{t("Count private sessions")}
+					</a>{" "}
+				</>
+			) : periodId === "today" ? (
+				t("Nothing played today yet.")
+			) : (
+				t("No plays in this period.")
+			)}{" "}
 			{to && (
 				<button
 					type="button"
