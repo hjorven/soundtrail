@@ -24,9 +24,6 @@ import {
 } from "./share/card";
 import type { Print } from "./share/card-receipt";
 
-/** The encoder's own file, named by the build (build.mjs). */
-declare const __MP4__: string;
-
 const VIDEO_MS = 5000;
 const FPS = 30;
 const BITRATE = 8_000_000;
@@ -284,7 +281,8 @@ export async function makeCardVideo(
 	signal.throwIfAborted();
 	if (codec) {
 		try {
-			const { encodeMp4 } = (await import(new URL(__MP4__, document.baseURI).href)) as typeof import("./mp4");
+			// Fetched for the first video only, and not stored for offline use (build.mjs): nobody else needs it.
+			const { encodeMp4 } = await import("./mp4");
 			signal.throwIfAborted();
 			const blob = await encodeMp4(out, {
 				codec,

@@ -13,7 +13,8 @@ const DEDUP_WINDOW_MS = 3000;
 
 function markWritten(): void {
 	try {
-		localStorage.setItem(V2_KEYS.LAST_WRITE, String(Date.now()));
+		// Never the same value twice: whoever compares it must notice two writes in one millisecond.
+		localStorage.setItem(V2_KEYS.LAST_WRITE, String(Math.max(Date.now(), lastWriteAt() + 1)));
 	} catch {
 		// storage full; the event below still reaches an open page
 	}

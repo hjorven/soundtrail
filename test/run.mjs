@@ -18,6 +18,7 @@ mkdirSync(out, { recursive: true });
 const tests = readdirSync(here).filter((f) => f.endsWith(".test.ts"));
 await esbuild.build({
 	entryPoints: [join(here, "env.ts"), ...tests.map((f) => join(here, f))],
+	inject: [join(here, "german.ts")],
 	bundle: true,
 	platform: "node",
 	format: "esm",

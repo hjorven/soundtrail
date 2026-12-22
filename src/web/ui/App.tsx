@@ -10,20 +10,40 @@ import { AppStateProvider, useApp } from "../../app/state";
 import { EVENTS, listen } from "../../shared/constants/events";
 import { t } from "../../shared/i18n/i18n";
 import { PERIOD_LABELS } from "../../shared/providers/periods";
+import { lastWriteAt } from "../../shared/storage/play-events";
 import { BRAND } from "../brand";
 import { ANNOUNCER_ID } from "./a11y";
 import { useArtRefresh, useLiveRefresh } from "./data";
 import { DropZone } from "./drop-zone";
 import { probeFrames, useMotion } from "./fx/motion";
-import { setParams, shareYear, startRoute, useRoute } from "./route";
+import { currentRoute, setParams, shareYear, startRoute, useRoute, waitForPages } from "./route";
 import { hasAnySource } from "./shell/active-source";
 import { dropBootLogo, keepBootLogo } from "./shell/boot-logo";
 import { useDataEnd } from "./shell/data-end";
 import { Main } from "./shell/main";
 import { BottomNav, Sidebar } from "./shell/navigation";
-import { LIST_OF, NO_PERIOD, PAGES } from "./shell/routes";
+import { isPageReady, loadOtherPages, loadPage, type PageCode } from "./shell/pages";
+import { LIST_OF, NO_PERIOD, needsConnect, PAGES } from "./shell/routes";
 import { UpdateNotice } from "./shell/update";
-import { usePlayCount } from "./sources/import";
+import { usePlayCount } from "./sources/play-count";
+
+/** True once the code of the first page is there, or can't be had. From then on route.ts waits for the next ones. */
+function useFirstPage(page: PageCode | null): boolean {
+	const [done, setDone] = useReducer(() => true, false);
+	useEffect(() => {
+		if (page !== null && !done) loadPage(page).then(setDone, setDone);
+	}, [page, done]);
+	return done || (page !== null && isPageReady(page));
+}
+
+/** Before anything is drawn: the page that will most likely come first is fetched while the plays are counted. */
+function startPages(): void {
+	startRoute();
+	waitForPages((page) => (isPageReady(page) ? null : loadPage(page)));
+	const { page } = currentRoute();
+	const likely = needsConnect(page) && !hasAnySource(null) && !lastWriteAt() ? "connect" : page;
+	loadPage(likely).catch(() => {});
+}
 
 function Shell() {
 	const route = useRoute();
@@ -61,7 +81,7 @@ function Shell() {
 	useEffect(() => {
 		const { page, params } = route;
 		// Without a source every other page shows the connect screen.
-		if (count !== null && !connected && page !== "sources" && page !== "settings" && page !== "compare") {
+		if (count !== null && !connected && needsConnect(page)) {
 			document.title = BRAND.name;
 			return;
 		}
@@ -75,15 +95,21 @@ function Shell() {
 	// stats: the start logo stays instead of empty stats. A connected account needs no count.
 	const [waited, stopWaiting] = useReducer(() => true, false);
 	const undecided = count === null && !waited && !hasAnySource(null);
+	const page = count !== null && !connected && needsConnect(route.page) ? "connect" : route.page;
+	const started = useFirstPage(undecided ? null : page) || waited;
 	useEffect(() => {
 		// A blocked database must not lock anyone out of Settings.
 		const timeout = setTimeout(stopWaiting, 4000);
 		return () => clearTimeout(timeout);
 	}, []);
 	useLayoutEffect(() => {
-		if (!undecided) dropBootLogo();
-	}, [undecided]);
-	if (undecided) return null;
+		if (started) dropBootLogo();
+	}, [started]);
+	useEffect(() => {
+		// Without a network the pages come from the service worker, or say themselves what is missing.
+		if (started) loadOtherPages().catch(() => {});
+	}, [started]);
+	if (!started) return null;
 	return (
 		<div className="shell">
 			{/* A button, not a "#main" link: the hash is the router here. */}
@@ -104,7 +130,7 @@ export function WebApp() {
 	// Runs before the first commit, which empties the element the logo stands in.
 	useState(keepBootLogo);
 	// Before the app state reads its period and source: a link can name both.
-	useState(startRoute);
+	useState(startPages);
 	return (
 		<AppStateProvider>
 			<Shell />

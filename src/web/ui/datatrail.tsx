@@ -43,7 +43,8 @@ import { DATA_CHANGED } from "./data";
 import { Enter, haptic, useMotion } from "./fx/motion";
 import { frameFor, needsTrip, onMap, viewsOf } from "./map-camera";
 import { freshStrike, pluck } from "./sound";
-import { useImport, usePlayCount } from "./sources/import";
+import { useImport } from "./sources/import";
+import { usePlayCount } from "./sources/play-count";
 import { Tile } from "./views/shared";
 import { type MapTrip, WorldMap } from "./worldmap";
 

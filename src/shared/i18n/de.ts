@@ -956,6 +956,8 @@ export const DE: Record<string, string> = {
 	"This isn't a zip file.": "Das ist keine Zip-Datei.",
 	"This month": "Dieser Monat",
 	"This part couldn't be shown.": "Dieser Teil ließ sich nicht anzeigen.",
+	"This page couldn't be loaded.": "Diese Seite konnte nicht geladen werden.",
+	"Check your internet connection, then load it again.": "Prüf deine Internetverbindung und lade sie dann neu.",
 	"This period": "Dieser Zeitraum",
 	"This stats.fm profile keeps its stats private. In the stats.fm app, open Settings, Privacy and make your stats public, then try again.":
 		"Dieses stats.fm-Profil hält seine Stats privat. Öffne in der stats.fm-App Einstellungen, Privatsphäre, mach deine Stats öffentlich und versuch es nochmal.",

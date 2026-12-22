@@ -10,7 +10,8 @@ import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
 import { SrOnly } from "../components/basics";
 import { LastFmCard, ListenBrainzCard, StatsFmCard } from "./accounts";
-import { ImportCard, usePlayCount } from "./import";
+import { ImportCard } from "./import";
+import { usePlayCount } from "./play-count";
 
 export function SourcesView({ focus }: { focus?: string }) {
 	const [count, , skips] = usePlayCount();

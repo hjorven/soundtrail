@@ -6,11 +6,11 @@
  * shows English instead of a key. Placeholders are {name}: t("{n} plays",
  * { n: "12" }). The language is fixed for a page load; switching it in
  * Sources reloads the page, so labels built at import time follow too.
+ * The German lines are a file of their own: src/web/main.tsx fetches them for German pages only.
  * scripts/check-i18n.mjs fails CI when a text passed to t() has no German line.
  */
 import { IS_WEB } from "../constants/env";
 import { getSetting } from "../settings/registry";
-import { DE } from "./de";
 
 export type Lang = "en" | "de";
 
@@ -42,8 +42,14 @@ export const LANG: Lang = detect();
 export const LOCALE =
 	LANG === "de" ? "de-DE" : englishLocale((IS_WEB && typeof navigator !== "undefined" && navigator.languages) || []);
 
+let german: Record<string, string> = {};
+/** The German lines. Called before any other module loads, because labels are built when modules load. */
+export function setGerman(lines: Record<string, string>): void {
+	german = lines;
+}
+
 export function t(text: string, vars?: Record<string, string | number>): string {
-	const s = LANG === "de" ? (DE[text] ?? text) : text;
+	const s = LANG === "de" ? (german[text] ?? text) : text;
 	return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
 }
 

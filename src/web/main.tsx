@@ -1,25 +1,18 @@
 /**
- * Entry of the browser app (GitHub Pages). Own UI in src/web/ui on top of the
- * shared data layer (providers, storage, import). The shim goes first: shared
- * modules and the JSX factory read the Spicetify global.
+ * Entry of the browser app: the language first, then the app (start.tsx). Labels are built when
+ * their module loads, so on a German page the German lines have to be there before that.
  */
-import "./shim";
 import "./ui/style.css";
-import { createRoot } from "react-dom/client";
-import { LANG } from "../shared/i18n/i18n";
-import { WebApp } from "./ui/App";
-import { watchForUpdates } from "./ui/shell/update";
-import { startUpkeep } from "./ui/sources/upkeep";
+import { LANG, setGerman } from "../shared/i18n/i18n";
 
-// Screen readers and hyphenation follow the language the texts are in.
-document.documentElement.lang = LANG;
-
-const el = document.getElementById("app");
-if (el) createRoot(el).render(<WebApp />);
-startUpkeep();
-
-// Installable app that opens offline (public/sw.js) and updates itself. Only in production builds,
-// so a development build never serves stale files from the cache.
-if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-	watchForUpdates();
+async function open(): Promise<void> {
+	if (LANG === "de") {
+		try {
+			setGerman((await import("../shared/i18n/de")).DE);
+		} catch {
+			// Without them the page is in English, which beats no page.
+		}
+	}
+	await import("./start");
 }
+void open();
