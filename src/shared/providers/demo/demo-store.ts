@@ -159,6 +159,8 @@ const ARTISTS: DemoArtist[] = [
 
 const DAY = 86_400_000;
 const SPAN_DAYS = 430;
+/** Whoever comes to look finds a milestone: this artist's 100 hours are full a few days before today. */
+const HUNDRED_HOURS = { artist: "Kiko Lindqvist", ms: 100 * 3_600_000, daysAgo: 3 };
 
 /** Mulberry32: small, fast, good enough for sample data. */
 function rng(seed: number): () => number {
@@ -185,6 +187,33 @@ function pick<T>(items: T[], weights: number[], r: number): T {
 		if (x <= 0) return items[i];
 	}
 	return items[items.length - 1];
+}
+
+/**
+ * Gets an artist who has about 100 hours before `until` to just that, with the last play before it.
+ * Skipped songs become played ones or the other way round; every fifth one first, so no month stands out.
+ */
+function fillHundredHours(rows: PlayEvent[], until: number): void {
+	const { artist, ms } = HUNDRED_HOURS;
+	const theirs = rows.filter((e) => e.artistName === artist && e.startedAt < until);
+	let missing = theirs.reduce((left, e) => (e.type === "skip" ? left : left - e.playedMs), ms);
+	const tooFew = missing > 0;
+	const set = (e: PlayEvent, type: "play" | "skip", playedMs: number) => {
+		e.type = type;
+		e.playedMs = playedMs;
+		e.endedAt = e.startedAt + playedMs;
+	};
+	for (let first = 0; first < 5; first++)
+		for (let i = first; i < theirs.length; i += 5) {
+			const e = theirs[i];
+			if (tooFew && missing > 0 && e.type === "skip") {
+				set(e, "play", e.durationMs);
+				missing -= e.durationMs;
+			} else if (!tooFew && e.type === "play" && missing + e.durationMs <= 0) {
+				set(e, "skip", 15_000);
+				missing += e.durationMs;
+			}
+		}
 }
 
 let cache: { rows: PlayEvent[]; artists: Map<string, ArtistRecord>; builtFor: number } | null = null;
@@ -253,6 +282,7 @@ function build(): { rows: PlayEvent[]; artists: Map<string, ArtistRecord> } {
 		}
 	}
 	rows.sort((a, b) => a.startedAt - b.startedAt);
+	fillHundredHours(rows, stamp - HUNDRED_HOURS.daysAgo * DAY);
 	cache = { rows, artists, builtFor: stamp };
 	return cache;
 }

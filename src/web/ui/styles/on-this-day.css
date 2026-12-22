@@ -62,7 +62,7 @@
 /* Two links on top of each other: each line is high enough for a finger (WCAG 2.5.8). */
 .otd-name,
 .otd-sub {
-	line-height: 24px;
+	line-height: 1.5rem;
 }
 .otd-name {
 	font-weight: 700;
@@ -70,13 +70,17 @@
 .otd-text a:hover {
 	text-decoration: underline;
 }
-/* Only the name gives way; the number stays whole. */
-.otd-sub {
+/* Only the name gives way; the number stays whole. Stronger than the measure for reading text. */
+.otd-sub.muted.small {
 	display: flex;
+	flex-wrap: wrap;
 	max-width: 100%;
 }
+/* It takes what is left; with less than 5em, in very large type, the number goes below it. */
 .otd-sub > :first-child {
+	flex: 1 1 5em;
 	min-width: 0;
+	max-width: max-content;
 }
 .otd-value {
 	flex: none;
@@ -171,5 +175,22 @@
 	from {
 		opacity: 0;
 		transform: scale(0.3);
+	}
+}
+
+/* Contrast themes take away every background, and the dots are nothing else. */
+@media (forced-colors: active) {
+	.otd-hours i,
+	.otd-trail i {
+		forced-color-adjust: none;
+		background: GrayText;
+	}
+	.otd-hours .is-on,
+	.otd-trail i {
+		background: CanvasText;
+	}
+	.otd-trail .is-now {
+		border-color: Highlight;
+		background: none;
 	}
 }
