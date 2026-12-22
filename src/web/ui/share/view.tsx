@@ -11,11 +11,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatShare, genreTitle } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
+import { useQuery } from "../../../app/query/useQuery";
 import { useApp } from "../../../app/state";
 import { LANG, LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { readLastFmConfig } from "../../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/client";
-import { PERIOD_LABELS, type PeriodWindow, yearWindow } from "../../../shared/providers/periods";
+import { ANY_WINDOW_SOURCES, PERIOD_LABELS, type PeriodWindow, yearWindow } from "../../../shared/providers/periods";
 import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import { Choice, SrOnly } from "../components/basics";
@@ -24,11 +25,12 @@ import { errorText, type Query, sourceInSentence, useReportBusy, useStat } from 
 import { useLite, useMotion } from "../fx/motion";
 import { listenerPersona } from "../insights";
 import { leaveLink, setParams, shareYear, useRoute } from "../route";
-import { bandFrame, printFrame, recordCardVideo, VideoError, videoType } from "../video";
+import { bandFrame, canMakeVideo, makeCardVideo, printFrame, VideoError } from "../video";
 import { soleWinner } from "../winner";
 import { loadPictures, within } from "./canvas";
 import { type Card, type CardBox, describe, draw, type Format, pictureUrls, SIZES, type Theme } from "./card";
 import { glanceOf } from "./card-glance";
+import { loadTour, type TourData, tourInWords, tourOf } from "./card-tour";
 import { periodInside, periodText } from "./period-text";
 
 const CONTENTS = [
@@ -36,6 +38,7 @@ const CONTENTS = [
 	"glance",
 	"lineup",
 	"receipt",
+	"tour",
 	"persona",
 	"tracks",
 	"albums",
@@ -159,6 +162,15 @@ export function ShareView() {
 	const genres = useStat<TopGenre[]>("topGenres", { limit: 10, window: yearWin });
 	const summary = useStat<Summary>("summary", { window: yearWin });
 	const hourly = useStat<Buckets>("hourly", { window: yearWin });
+	// Twelve questions, so they are only asked for the card that needs them.
+	const canTour = ANY_WINDOW_SOURCES.includes(providerId) && artists.supported;
+	const tourYear = `${year ?? "latest"}:${new Date().toDateString()}`;
+	const tourQuery = useQuery<TourData>(
+		canTour && content === "tour" ? `web:${source}:tour:${tourYear}:${rank}` : null,
+		(signal) => loadTour(provider, year, rank, signal),
+		{ persist: false },
+	);
+	const tour: Query<TourData> = { ...tourQuery, supported: canTour };
 
 	// Only offer what this source can fill.
 	const contents = (
@@ -167,6 +179,7 @@ export function ShareView() {
 			["glance", t("At a glance"), summary.supported && artists.supported && tracks.supported],
 			["lineup", t("Lineup"), artists.supported],
 			["receipt", t("Receipt"), tracks.supported],
+			["tour", t("Tour"), canTour],
 			["persona", t("Your type"), summary.supported],
 			["tracks", t("Tracks"), tracks.supported],
 			["albums", t("Albums"), albums.supported],
@@ -187,6 +200,7 @@ export function ShareView() {
 		artists: { needs: artists, uses: [] },
 		lineup: { needs: artists, uses: [] },
 		receipt: { needs: tracks, uses: [summary] },
+		tour: { needs: tour, uses: [] },
 		persona: { needs: summary, uses: [artists, hourly, genres] },
 		tracks: { needs: tracks, uses: [] },
 		albums: { needs: albums, uses: [] },
@@ -245,6 +259,19 @@ export function ShareView() {
 				lineup: artists.data.map((a) => a.name),
 				colourOf: artists.data[0]?.name,
 			};
+		if (chosen === "tour" && tour.data) {
+			const twelve = tourOf(tour.data);
+			// Its own year, whatever period is picked above.
+			return twelve
+				? {
+						...base,
+						kicker: periodText(yearWindow(tour.data.year), { dataUntil: tour.data.dataUntil }),
+						title: t("My tour"),
+						tour: twelve,
+						colourOf: twelve.stops.find((s) => s.best)?.name,
+					}
+				: { ...base, title: "", rows: [] };
+		}
 		if (chosen === "receipt" && tracks.data) {
 			const s = summary.data;
 			const totals: [string, string][] = [];
@@ -328,11 +355,13 @@ export function ShareView() {
 		genres.data,
 		summary.data,
 		hourly.data,
+		tour.data,
 		h24,
 		settled,
 	]);
 
-	const slug = yearWin && year !== null ? String(year) : periodId;
+	const slug =
+		chosen === "tour" && tour.data ? String(tour.data.year) : yearWin && year !== null ? String(year) : periodId;
 	// The same card built again (a cover lookup, a refresh in the background) stays the same object.
 	const last = useRef<{ key: string; shown: Shown | null }>({ key: "", shown: null });
 	const latest = useMemo<Shown | null>(() => {
@@ -375,7 +404,7 @@ export function ShareView() {
 			<p className="note">
 				{chosen === "genres"
 					? t("No genres for this period.")
-					: periodId === "all-time"
+					: periodId === "all-time" || chosen === "tour"
 						? t("Nothing to share here yet.")
 						: t("Nothing to share for this period yet. Pick a longer period above.")}
 			</p>
@@ -470,6 +499,7 @@ export function ShareView() {
 		if (card.glance)
 			return `${stop(`${card.title} (${where}): ${[card.glance.artist, ...card.glance.tracks].map((x) => x.name).join(" · ")}`)}${tail}`;
 		if (card.persona) return `${card.title} (${where}): ${stop(card.persona.name)} ${card.persona.line}${tail}`;
+		if (card.tour) return `${stop(`${card.title} (${where}): ${tourInWords(card.tour)}`)}${tail}`;
 		if (card.lineup) return `${stop(`${card.title} (${where}): ${card.lineup.join(" · ")}`)}${tail}`;
 		if (card.receipt)
 			return `${stop(`${card.title} (${where}): ${card.receipt.items.map((it, i) => item(i + 1, it.name)).join(", ")}`)}${tail}`;
@@ -564,12 +594,15 @@ export function ShareView() {
 		setStatus("");
 		if (!take.current) return;
 		endTake();
-		setStatus(t("The recording stopped because the card changed."));
+		setStatus(t("The video was stopped because the card changed."));
 	}, [made]);
 	// Leaving the page stops it too: no file turns up on another page.
 	useEffect(() => () => take.current?.stop.abort(), []);
 
-	const canVideo = videoType() !== undefined;
+	const [canVideo, setCanVideo] = useState(false);
+	useEffect(() => {
+		void canMakeVideo().then(setCanVideo);
+	}, []);
 	const makeVideo = async () => {
 		if (!card) return;
 		const mine = { stop: new AbortController(), since: performance.now() };
@@ -579,14 +612,14 @@ export function ShareView() {
 		setVideo(undefined);
 		setRecording(true);
 		const loading = pictures && loadPictures(pictureUrls(card)) !== null;
-		setStatus(loading ? t("Loading the pictures…") : t("Recording a 5-second video…"));
+		setStatus(loading ? t("Loading the pictures…") : t("Making your 5-second video…"));
 		showStatus();
 		let started = false;
 		try {
-			const { blob: v, ext } = await recordCardVideo(card, format, theme, pictures, {
+			const { blob: v, ext } = await makeCardVideo(card, format, theme, pictures, {
 				signal,
 				onFrame: (frame, progress) => {
-					if (!started && loading) setStatus(t("Recording a 5-second video…"));
+					if (!started && loading) setStatus(t("Making your 5-second video…"));
 					started = true;
 					if (bar.current) {
 						bar.current.style.setProperty("--done", String(progress));
@@ -621,8 +654,8 @@ export function ShareView() {
 			endTake();
 			setStatus(
 				err instanceof VideoError && err.why === "hidden"
-					? t("The recording stopped because you left the tab. Try again.")
-					: t("This browser can't record the video. Use Download for a picture instead."),
+					? t("The video was stopped because you left the tab. Try again.")
+					: t("This browser can't make the video. Use Download for a picture instead."),
 				true,
 			);
 		}
@@ -631,7 +664,7 @@ export function ShareView() {
 		// The second click of a double click doesn't cancel what the first one started.
 		if (!take.current || performance.now() - take.current.since < 500) return;
 		endTake();
-		setStatus(t("Recording cancelled."));
+		setStatus(t("Video cancelled."));
 	};
 
 	const shareVideo = async () => {
@@ -679,6 +712,9 @@ export function ShareView() {
 						options={contents.map(([value, label]) => ({ value, label }))}
 						className="share-choice"
 					/>
+					{chosen === "tour" && !yearWin && (
+						<p className="note">{t("The tour always covers a calendar year, whatever period you picked.")}</p>
+					)}
 					<Choice
 						variant="chips"
 						legend={t("Shape")}
@@ -703,21 +739,26 @@ export function ShareView() {
 						]}
 						className="share-choice"
 					/>
-					{chosen !== "numbers" && chosen !== "glance" && chosen !== "lineup" && chosen !== "persona" && !empty && (
-						<Choice
-							variant="chips"
-							legend={t("How many")}
-							value={count}
-							onChange={setCount}
-							options={[
-								{ value: "3", label: "3" },
-								{ value: "5", label: "5" },
-								{ value: "10", label: "10" },
-							]}
-							unavailable={format === "wide" ? { values: ["10"], reason: t("Wide fits 5 at most.") } : undefined}
-							className="share-choice"
-						/>
-					)}
+					{chosen !== "numbers" &&
+						chosen !== "glance" &&
+						chosen !== "lineup" &&
+						chosen !== "persona" &&
+						chosen !== "tour" &&
+						!empty && (
+							<Choice
+								variant="chips"
+								legend={t("How many")}
+								value={count}
+								onChange={setCount}
+								options={[
+									{ value: "3", label: "3" },
+									{ value: "5", label: "5" },
+									{ value: "10", label: "10" },
+								]}
+								unavailable={format === "wide" ? { values: ["10"], reason: t("Wide fits 5 at most.") } : undefined}
+								className="share-choice"
+							/>
+						)}
 					{/* Several independent options: checkboxes, squares with a check. */}
 					{(chosen === "artists" ||
 						chosen === "glance" ||
@@ -797,7 +838,7 @@ export function ShareView() {
 								ref={bar}
 								className="share-progress"
 								role="progressbar"
-								aria-label={t("Recording")}
+								aria-label={t("Video progress")}
 								aria-valuemin={0}
 								aria-valuemax={100}
 								aria-valuenow={0}

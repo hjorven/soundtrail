@@ -5,6 +5,7 @@
  * are commented where the decision is made. The parts live in shell/.
  */
 import { useEffect, useLayoutEffect, useReducer, useState } from "react";
+import { genreTitle } from "../../app/format";
 import { AppStateProvider, useApp } from "../../app/state";
 import { EVENTS, listen } from "../../shared/constants/events";
 import { t } from "../../shared/i18n/i18n";
@@ -16,6 +17,7 @@ import { probeFrames, useMotion } from "./fx/motion";
 import { setParams, shareYear, startRoute, useRoute } from "./route";
 import { hasAnySource } from "./shell/active-source";
 import { dropBootLogo, keepBootLogo } from "./shell/boot-logo";
+import { useDataEnd } from "./shell/data-end";
 import { Main } from "./shell/main";
 import { BottomNav, Sidebar } from "./shell/navigation";
 import { NO_PERIOD, PAGES } from "./shell/routes";
@@ -26,6 +28,7 @@ function Shell() {
 	const route = useRoute();
 	const { periodId, providerId } = useApp();
 	const [count, recount] = usePlayCount();
+	const dataEnd = useDataEnd(count);
 	useLiveRefresh();
 	useArtRefresh();
 	// CSS-only motion (the "Updating" dots) follows the same switch.
@@ -63,7 +66,7 @@ function Shell() {
 		}
 		const artist = page === "artist" ? params.get("name") : null;
 		const genre = page === "artists" ? params.get("genre") : null;
-		const name = artist ?? (genre ? t("{genre} artists", { genre }) : PAGES[page].label);
+		const name = artist ?? (genre ? t("{genre} artists", { genre: genreTitle(genre) }) : PAGES[page].label);
 		const span = NO_PERIOD.has(page) ? "" : ` – ${year ?? PERIOD_LABELS[periodId]}`;
 		document.title = `${name}${span} · ${BRAND.name}`;
 	}, [route, periodId, count, connected, year]);
@@ -86,8 +89,8 @@ function Shell() {
 			<button type="button" className="skip-link" onClick={() => document.getElementById("main")?.focus()}>
 				{t("Skip to content")}
 			</button>
-			<Sidebar route={route} count={count} />
-			<Main route={route} count={count} />
+			<Sidebar route={route} count={count} dataEnd={dataEnd} />
+			<Main route={route} count={count} dataEnd={dataEnd} />
 			<BottomNav route={route} />
 			<UpdateNotice />
 			<div id={ANNOUNCER_ID} className="sr-only" role="status" />

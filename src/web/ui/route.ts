@@ -5,6 +5,7 @@
  *
  * - A choice on a page replaces the address, so Back leaves the page instead of undoing choices.
  * - A link to the page that is already open scrolls to its top and adds nothing to the history.
+ * - On phones an open sheet holds Back: the first step closes it, the next one leaves the page.
  * - Every history entry has an id in `history.state`. Under it the scroll position and the opened
  *   link are kept, so Back, Forward and a reload return to the same spot.
  */
@@ -17,6 +18,7 @@ import { haptic } from "./fx/motion";
 import { rememberPortrait } from "./shell/page-change";
 import { NO_PERIOD, PAGES, type Page } from "./shell/routes";
 import { placeTop, scrollPage } from "./shell/scroll";
+import { openingYear } from "./year-core";
 
 export interface Address {
 	page: Page;
@@ -88,8 +90,15 @@ export function shareYear(
 	return Number.isInteger(year) && year > 1990 && year < thisYear ? year : null;
 }
 
-/** The Share link of a page opens on the card that shows the same thing. */
-export function shareLink(from: Page): string {
+/** The Share link of a page opens on the card that shows the same thing; `params` are the page's own. */
+export function shareLink(from: Page, params?: URLSearchParams, now = new Date()): string {
+	if (from === "") return "#/share?what=glance";
+	if (from === "year") {
+		const thisYear = now.getFullYear();
+		const year = Number(params?.get("year")) || openingYear([thisYear, thisYear - 1], now);
+		return `#/share?what=glance&${year === thisYear ? "period=this-year" : `year=${year}`}`;
+	}
+	if (from === "artists" && params?.has("genre")) return "#/share?what=genres";
 	if (from === "tracks" || from === "albums" || from === "genres") return `#/share?what=${from}`;
 	return from === "times" ? "#/share?what=numbers" : "#/share";
 }
@@ -142,6 +151,8 @@ let places = new Map<string, Place>();
 /** The last link clicked on this page. */
 let opened: string | undefined;
 let started = false;
+/** Closes the open sheet or menu, while there is one. */
+let held: (() => void) | null = null;
 const subs = new Set<() => void>();
 
 function show(next: Route): void {
@@ -149,10 +160,42 @@ function show(next: Route): void {
 	for (const fn of subs) fn();
 }
 
+/** Whether a history entry is the one of a sheet. */
+const isHeld = (state: unknown) => (state as { held?: boolean } | null)?.held === true;
+
+/**
+ * Tells the route about an open sheet. It is closed before another page is shown, so the focus is
+ * free for that page. With `ownEntry` Back only closes it: the sheet gets a history entry of its
+ * own, with the same address. Call the returned function when the sheet has closed another way.
+ */
+export function sheetOpened(close: () => void, ownEntry: boolean): () => void {
+	held = close;
+	if (ownEntry)
+		try {
+			history.pushState({ visit: route.visit, held: true }, "");
+		} catch {
+			// Too many changes for Safari: Back leaves the page, as without a sheet.
+		}
+	return () => {
+		if (held !== close) return;
+		held = null;
+		if (isHeld(history.state)) history.back();
+	};
+}
+
+/** Closes the open sheet. If it has a history entry, that stays; the caller uses it up. */
+function letGo(): void {
+	const close = held;
+	held = null;
+	close?.();
+}
+
 function writeAddress(): void {
 	try {
 		const url = `${location.pathname}${location.search}${addressOf(route.page, route.params)}`;
-		history.replaceState({ visit: route.visit }, "", url);
+		// The entry of a sheet keeps its mark only as long as the sheet is open.
+		const ofSheet = held !== null && isHeld(history.state);
+		history.replaceState({ visit: route.visit, ...(ofSheet && { held: true }) }, "", url);
 	} catch {
 		// Safari allows 100 changes in 30 seconds. The page is right all the same, and the next change writes it.
 	}
@@ -195,7 +238,12 @@ const visitOf = (state: unknown) => (state as { visit?: string } | null)?.visit;
 function arrive(): void {
 	// The browser reports a step twice (popstate, hashchange); an entry that was seen before has an id.
 	const known = visitOf(history.state);
-	if (started && known === route.visit) return;
+	if (held && !isHeld(history.state)) letGo();
+	if (started && known === route.visit) {
+		// Back from a sheet: what was chosen in it isn't in the address below it yet.
+		if (location.hash !== addressOf(route.page, route.params) || isHeld(history.state)) writeAddress();
+		return;
+	}
 	if (started) rememberPlace();
 	opened = undefined;
 
@@ -251,7 +299,10 @@ function onClick(e: MouseEvent): void {
 	if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 	if (link.target && link.target !== "_self") return;
 	const href = link.getAttribute("href") ?? "";
-	if (isSameView(href, route)) {
+	if (held) {
+		e.preventDefault();
+		navigate(href);
+	} else if (isSameView(href, route)) {
 		e.preventDefault();
 		scrollPage(0, true);
 	} else opened = plainLink(href);
@@ -297,8 +348,18 @@ export function setParams(change: Record<string, string | null>): void {
 
 /** Opens a page from code; the same rules as for a link. */
 export function navigate(link: string): void {
-	if (isSameView(link, route)) scrollPage(0, true);
-	else location.hash = link;
+	const same = isSameView(link, route);
+	const ownEntry = held !== null && isHeld(history.state);
+	letGo();
+	if (ownEntry) {
+		// The new page takes the sheet's entry, so Back leads straight to the page below it.
+		if (same) history.back();
+		else {
+			history.replaceState(null, "", link);
+			arrive();
+		}
+	} else if (!same) location.hash = link;
+	if (same) scrollPage(0, true);
 }
 
 /** A period was picked: it takes the place of a year in the link, and a note about the link is settled. */

@@ -1,8 +1,8 @@
-/** Share cards: ranked lists (artists, tracks, albums) and genres. Both return each row's strip (top, bottom). */
+/** Share cards: ranked lists (artists, tracks, albums) and genres. Both return where each entry stands. */
 import { formatShare, genreTitle } from "../../../app/format";
 import { genreTones, tonesFor } from "../data";
 import { clamp, drawPicture, font, type Palette, whole } from "./canvas";
-import type { Card, Format, Theme } from "./card";
+import type { Card, Countdown, Format, Place, Theme } from "./card";
 
 type Row = NonNullable<Card["rows"]>[number];
 
@@ -33,7 +33,7 @@ export function drawRows(
 	bh: number,
 	u: number,
 	p: Palette,
-): [number, number][] {
+): Countdown {
 	const story = format === "story";
 	// The same colours as the list on the page: neighbours never share one.
 	const tones = tonesFor(all.map((row) => row.name)).map((tone) =>
@@ -44,13 +44,13 @@ export function drawRows(
 	const n = rows.length;
 	const { cols, perCol, width, step } = columns(format, n, bw, u);
 	const rowH = n ? Math.min((hero ? bh * 0.4 : bh) / perCol, (story ? (hero ? 230 : 330) : 230) * u) : 0;
-	const bands: [number, number][] = [];
+	const places: Place[] = [];
 	let top = by;
 	if (hero) {
 		const h = bh - rowH * n - (n ? 24 * u : 0);
-		drawFirst(ctx, all[0], bitmaps[0], pictures, tones[0], bx, by, bw, h, u, n > 0, p);
+		const at = drawFirst(ctx, all[0], bitmaps[0], pictures, tones[0], bx, by, bw, h, u, n > 0, p);
 		top = by + bh - rowH * n;
-		bands.push([by, top]);
+		places.push({ x: bx, y: by, w: bw, h: top - by, at });
 	} else top += (bh - rowH * perCol) / 2;
 
 	// Every number and picture in the list takes the same room, so the names line up.
@@ -102,6 +102,7 @@ export function drawRows(
 		const x = bx + Math.floor(i / perCol) * step;
 		const cy = top + rowH * (i % perCol) + rowH / 2;
 		const { sub, end, side } = parts[i];
+		places.push({ x, y: cy - rowH / 2, w: width, h: rowH, at: cy });
 		ctx.textBaseline = "middle";
 		ctx.fillStyle = p.sub;
 		ctx.font = font(800, rankSize);
@@ -145,11 +146,10 @@ export function drawRows(
 			ctx.fillText(clamp(ctx, sub, left, 1)[0] ?? "", x + textX, subY);
 		}
 	});
-	for (let i = 0; i < perCol; i++) bands.push([top + rowH * i, top + rowH * (i + 1)]);
-	return bands;
+	return { places, dot: p.sub, ring: p.accent, u };
 }
 
-/** Number one on the story card: a wide picture with the name under it, or the name on a panel without pictures. */
+/** Number one on the story card: a wide picture with the name under it, or the name on a panel without pictures. Returns the middle of the name's first line. */
 function drawFirst(
 	ctx: CanvasRenderingContext2D,
 	r: Row,
@@ -163,7 +163,7 @@ function drawFirst(
 	u: number,
 	ranked: boolean,
 	p: Palette,
-) {
+): number {
 	const pad = pictures ? 0 : 48 * u;
 	const subSize = 42 * u;
 	const sub = [r.sub, r.value].filter(Boolean).join(" · ");
@@ -200,6 +200,7 @@ function drawFirst(
 	ctx.textBaseline = "alphabetic";
 	const tx = x + pad;
 	let base = (pictures ? top + picH + gap : top + picH - pad - textH) + size * 0.84;
+	const middle = base - size * 0.34;
 	ctx.font = font(900, size);
 	ctx.fillStyle = pictures ? p.accent : tone.ink;
 	ctx.fillText(rank, tx, base);
@@ -211,6 +212,7 @@ function drawFirst(
 	ctx.fillStyle = pictures ? p.sub : tone.ink;
 	ctx.font = font(600, subSize);
 	if (sub) ctx.fillText(clamp(ctx, sub, w - 2 * pad - indent, 1)[0], tx + indent, base - size * 0.84 + subSize * 1.05);
+	return middle;
 }
 
 /** Name and share per genre, with a bar under them. */
