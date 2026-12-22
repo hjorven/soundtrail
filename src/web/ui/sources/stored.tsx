@@ -149,7 +149,7 @@ const BACK_MS = 900;
 const DOTS = 14;
 
 /**
- * The other end of `ImportDone`: the number runs down to 0 while the trail's dots go out from right
+ * The other end of `ImportCount`: the number runs down to 0 while the trail's dots go out from right
  * to left. Once, and without motion it shows the end right away. The status line says it in words.
  */
 export function DeleteDone({ n }: { n: number }) {
