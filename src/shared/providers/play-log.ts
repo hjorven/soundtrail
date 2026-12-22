@@ -74,18 +74,26 @@ const FRESH_S = 60;
 /** Plays can also arrive late, with old dates (offline listening, an import), so start over after an hour. */
 const KEEP_S = 3600;
 
+let asked = 0;
+/** "Check again" on an empty account: the first plays can carry times from before the last look, so start over. */
+export const forgetPlays = (): void => {
+	asked++;
+};
+
 export class PlayLog<T extends { at: number }> {
 	private live?: Stretch<T>;
 	private past: Stretch<T>[] = [];
 	private born = now();
+	private asked = asked;
 
 	constructor(private source: PlaySource<T>) {}
 
 	async read(from: number, to: number, signal?: AbortSignal): Promise<PlaySpan<T>> {
-		if (now() - this.born > KEEP_S) {
+		if (now() - this.born > KEEP_S || this.asked !== asked) {
 			this.live = undefined;
 			this.past = [];
 			this.born = now();
+			this.asked = asked;
 		}
 		const s = await this.stretchFor(from, to, signal);
 		await this.reach(s, from, signal);
