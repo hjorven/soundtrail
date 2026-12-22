@@ -297,8 +297,8 @@ export function OptionsCard({
 	// How often each switch was used: its example plays once for every time.
 	const [moved, setMoved] = useState(0);
 	const [clocked, setClocked] = useState(0);
-	// Named only where one hour is ahead and all plays were counted.
-	const busiest = hours && !hourly?.partial ? soleWinner(hours) : -1;
+	// Named only where one hour is ahead and all plays were counted by their own time.
+	const busiest = hours && !hourly?.partial && !hourly?.approx ? soleWinner(hours) : -1;
 	const time = formatHour(busiest >= 0 ? busiest : 18, h24);
 	const vibrates = typeof navigator.vibrate === "function" && matchMedia("(pointer: coarse)").matches;
 	const moving = motion && !systemReduced;
