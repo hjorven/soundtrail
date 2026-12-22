@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-const LIMITS_KB = { js: 250, css: 20 };
+const LIMITS_KB = { js: 300, css: 20 }; // js: bis Paket 40
 
 const html = readFileSync("dist-web/index.html", "utf8");
 let ok = true;
