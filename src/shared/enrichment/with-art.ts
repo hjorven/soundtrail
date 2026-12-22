@@ -5,13 +5,17 @@
  * itself are never replaced.
  */
 import type { Provider, RecentPlay, TopAlbum, TopArtist, TopTrack } from "../providers/types";
+import { isUnknownArtist } from "../util/unknown-artist";
 import { type ArtWant, artKey, knownArt } from "./art";
 
 /** Only the first ones are looked up: they're the ones on screen. */
 const LOOKUP_LIMIT = 50;
 
 async function fill<T extends { image?: string }>(items: T[], want: (item: T, i: number) => ArtWant): Promise<T[]> {
-	const missing = items.slice(0, LOOKUP_LIMIT).flatMap((it, i) => (it.image ? [] : [{ it, w: want(it, i) }]));
+	const missing = items
+		.slice(0, LOOKUP_LIMIT)
+		.flatMap((it, i) => (it.image ? [] : [{ it, w: want(it, i) }]))
+		.filter(({ w }) => !isUnknownArtist(w.kind === "artist" ? w.name : (w.artist ?? "")) || !!w.trackUri);
 	if (!missing.length) return items;
 	const found = await knownArt(missing.map((m) => m.w)).catch(() => new Map<string, string>());
 	if (!found.size) return items;

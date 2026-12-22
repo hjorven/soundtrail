@@ -62,6 +62,7 @@ import {
 	type Taste,
 	windowOfDays,
 } from "./compare-core";
+import { friendMet, friendWaits } from "./compare-return";
 import { Busy, NEW_TAB, SrOnly } from "./components/basics";
 import { num } from "./components/format";
 import { Icon } from "./components/icons";
@@ -288,6 +289,8 @@ export function CompareView({ connected, code }: { connected: boolean; code: str
 
 	const friendName =
 		partner?.kind === "link" ? partner.taste.name : partner?.kind === "listenbrainz" ? partner.name : undefined;
+	const waits = !!partner && partner.kind !== "me" && (!connected || providerId === "demo");
+	useEffect(() => (waits ? friendWaits(friendName) : friendMet()), [waits, friendName]);
 	return (
 		<>
 			<header className="page-head">

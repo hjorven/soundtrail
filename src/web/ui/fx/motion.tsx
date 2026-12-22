@@ -342,7 +342,7 @@ const MID = 550;
 const SHORT = 360;
 
 /** Where an element is laid out on the page, whatever is scrolled or moving right now. */
-function layoutPlace(el: HTMLElement): { x: number; y: number } {
+export function layoutPlace(el: HTMLElement): { x: number; y: number } {
 	let x = 0;
 	let y = 0;
 	for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) {

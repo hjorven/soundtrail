@@ -1,5 +1,6 @@
 /** Share card: the festival lineup. */
-import { fit, font, type Palette } from "./canvas";
+import { softName } from "../components/soft-name";
+import { characters, fit, font, type Palette } from "./canvas";
 
 /** Width of a text at a weight and size, in px. */
 export type Measure = (text: string, weight: number, size: number) => number;
@@ -39,10 +40,18 @@ const BLOCK = 1.04;
 
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
 
-/** What a reader sees as one character: an emoji or an accented letter is never cut in half. */
-function characters(text: string): string[] {
-	if (typeof Intl.Segmenter !== "function") return Array.from(text);
-	return Array.from(new Intl.Segmenter().segment(text), (s) => s.segment);
+/** From this many letters on a word may be divided to be set larger. */
+const LONG_WORD = 10;
+/** Without a capital inside it takes more letters: a syllable is a worse place to divide a name. */
+const VERY_LONG_WORD = 16;
+
+/** The parts a long word may be divided into: "AnnenMay" and "Kantereit", or its syllables. */
+function partsOf(word: string): { parts: string[]; syllables: boolean } {
+	const whole = { parts: [word], syllables: false };
+	if (word.length < LONG_WORD) return whole;
+	const parts = word.split(/(?<=\p{Ll}{2})(?=\p{Lu}\p{Ll}{2})/u);
+	if (parts.length > 1) return { parts, syllables: false };
+	return word.length < VERY_LONG_WORD ? whole : { parts: softName(word).split("\u00ad"), syllables: true };
 }
 
 /** Words to lines of at most `max` px. Only a single word wider than that is divided, with a hyphen. */
@@ -60,13 +69,19 @@ function breakAt(name: string, max: number, width: (text: string) => number): st
 		if (width(word) <= max) continue;
 		const hyphen = CJK.test(word) ? "" : "-";
 		line = "";
-		for (const c of characters(word)) {
-			if (line && width(line + c + hyphen) > max) {
+		const add = (piece: string, last: boolean) => {
+			if (line && width(line + piece + (last ? "" : hyphen)) > max) {
 				lines.push(line + hyphen);
 				line = "";
 			}
-			line += c;
-		}
+			line += piece;
+		};
+		const { parts } = partsOf(word);
+		parts.forEach((part, i) => {
+			const last = i === parts.length - 1;
+			if (width(part + (last ? "" : hyphen)) <= max) add(part, last);
+			else for (const c of characters(part)) add(c, false);
+		});
 	}
 	if (line) lines.push(line);
 	return lines;
@@ -110,25 +125,38 @@ function setTier(names: string[], size: number, bw: number, width: (text: string
 	return blocks;
 }
 
-/** The headliner's largest size: on more lines only where that makes it clearly larger. */
-function headSize(name: string, bw: number, cap: number, width: (text: string) => number): number {
-	const words = name.split(" ");
+/**
+ * The headliner's largest size: on more lines only where that makes it clearly larger. With `divide`
+ * a line may also end inside a long word, so one word doesn't keep the whole bill small.
+ */
+function headSize(name: string, bw: number, cap: number, divide: boolean, width: (text: string) => number): number {
+	const pieces = name.split(" ").flatMap((word) => {
+		const { parts, syllables } = divide ? partsOf(word) : { parts: [word], syllables: false };
+		// What follows the piece on its line, what it takes to end the line there, and how good a place that is.
+		return parts.map((text, i) =>
+			i < parts.length - 1
+				? { text, after: "", end: "-", worth: syllables ? 0.8 : 1 }
+				: { text, after: " ", end: "", worth: 1 },
+		);
+	});
 	let size = 0;
 	let score = 0;
-	const at100 = (from: number, to: number) => width(words.slice(from, to).join(" ")) || 1;
-	const visit = (from: number, lines: number, widest: number) => {
-		if (from === words.length) {
+	const at100 = (from: number, to: number) => {
+		const line = pieces.slice(from, to - 1).reduce((text, x) => text + x.text + x.after, "");
+		return width(line + pieces[to - 1].text + pieces[to - 1].end) || 1;
+	};
+	const visit = (from: number, lines: number, widest: number, worth: number) => {
+		if (from === pieces.length) {
 			const s = Math.min(cap, (bw / widest) * 100);
-			if (s * 0.8 ** (lines - 1) > score) {
-				score = s * 0.8 ** (lines - 1);
-				size = s;
-			}
+			const value = s * 0.8 ** (lines - 1) * worth;
+			if (value > score) [score, size] = [value, s];
 			return;
 		}
 		if (lines === 3) return;
-		for (let to = from + 1; to <= words.length; to++) visit(to, lines + 1, Math.max(widest, at100(from, to)));
+		for (let to = from + 1; to <= pieces.length; to++)
+			visit(to, lines + 1, Math.max(widest, at100(from, to)), worth * pieces[to - 1].worth);
 	};
-	visit(0, 0, 0);
+	visit(0, 0, 0, 1);
 	return size;
 }
 
@@ -154,7 +182,7 @@ export function layoutLineup(all: string[], by: number, bw: number, bh: number, 
 			const cap = i ? Math.min(caps[i] * bw, most[i - 1] * STEP) : caps[0] * bw;
 			// A long word makes its tier smaller, but never smaller than the tier below may be.
 			const word = Math.max(...tier.flatMap((x) => x.split(" ")).map(width), 1);
-			const size = i ? Math.min(cap, (bw / word) * 100) : headSize(tier[0], bw, cap, width);
+			const size = i ? Math.min(cap, (bw / word) * 100) : headSize(tier[0], bw, cap, bh > bw, width);
 			most.push(Math.max(least[i], size));
 		});
 		for (let q = 1; q >= 0; q = q > 0 ? Math.max(0, q - 0.04) : -1) {

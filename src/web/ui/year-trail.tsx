@@ -33,10 +33,13 @@ export function YearTrail({
 	months,
 	year,
 	dataUntil,
+	begins = 0,
 }: {
 	months: (number | undefined)[];
 	year: number;
 	dataUntil?: number;
+	/** The month the data begins in (0 to 11): the ones before it aren't months without music. */
+	begins?: number;
 }) {
 	const motion = useMotion();
 	const known = months.map((m) => m ?? 0);
@@ -44,7 +47,7 @@ export function YearTrail({
 	const calendar = now.getFullYear() === year ? now.getMonth() : 11;
 	const last = lastMonth(year, dataUntil, now);
 	const first = Math.max(
-		0,
+		begins,
 		months.findIndex((m) => m !== undefined),
 	);
 	const peak = biggestMonth(months);
@@ -119,7 +122,7 @@ export function YearTrail({
 	const state = (m: number) =>
 		m > calendar
 			? t("still to come")
-			: m > last
+			: m > last || m < begins
 				? t("not in your data")
 				: months[m] === undefined
 					? t("not loaded")

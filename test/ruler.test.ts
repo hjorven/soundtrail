@@ -12,10 +12,12 @@ import type { PlayEvent } from "../src/shared/types/play-event";
 import { decodeTaste, encodeTaste, sideLabel, sideWindow } from "../src/web/ui/compare-core";
 import { follow, parseAddress } from "../src/web/ui/route";
 import {
+	allDaysOf,
 	dayNumber,
 	daysOf,
 	dayTime,
 	dotCounts,
+	firstOnRuler,
 	keyMove,
 	moveBy,
 	moveEdge,
@@ -90,6 +92,12 @@ test("a free period is called by its days", () => {
 	assert.equal(comparisonId("2026-12-01..2026-12-21"), "free");
 	assert.equal(comparisonId("2026-12-01..2026-12-21", NOW), "part");
 	assert.ok(formatDelta(9e7, 6e7, "free"));
+	assert.equal(comparisonId("2026-03-29..2026-03-29"), "day");
+	assert.equal(comparisonId("2026-03-29..2026-03-29", NOW), "part");
+	assert.equal(
+		plain(formatDelta(9e7, 6e7, "day")?.text ?? ""),
+		LANG === "de" ? "50 % mehr als am Tag davor" : "50% more than the day before",
+	);
 });
 
 function history(rows: PlayEvent[]) {
@@ -214,9 +222,49 @@ test("moved along, the days keep their number and whole months stay whole", () =
 	const march = { from: n(2026, 3, 1), to: n(2026, 3, 31) };
 	assert.equal(wholeMonths(march), 1);
 	assert.deepEqual(moveBy(march, -31, REACH), { from: n(2026, 2, 1), to: n(2026, 2, 28) });
-	// December isn't over and January 2025 isn't whole: November and February are the last ones that fit.
-	assert.deepEqual(moveBy(march, 999, REACH), { from: n(2026, 11, 1), to: n(2026, 11, 30) });
-	assert.deepEqual(moveBy(march, -999, REACH), { from: n(2025, 2, 1), to: n(2025, 2, 28) });
+	assert.deepEqual(moveBy(march, 245, REACH), { from: n(2026, 11, 1), to: n(2026, 11, 30) });
+});
+
+test("a whole month goes into the one that still runs, and becomes whole again on the way back", () => {
+	const november = { from: n(2026, 11, 1), to: n(2026, 11, 30) };
+	// December isn't over: 30 days up to today.
+	const end = { from: n(2026, 11, 23), to: n(2026, 12, 22) };
+	for (const key of ["End", "PageUp"]) assert.deepEqual(keyMove(november, "all", key, REACH), end, key);
+	assert.deepEqual(moveBy(november, 20, REACH), end);
+	assert.deepEqual(moveBy(november, 5, REACH), november);
+	assert.deepEqual(moveBy({ from: n(2026, 3, 1), to: n(2026, 3, 31) }, 999, REACH), end);
+	// Back again, as one month that was moved there. The same 30 days on their own stay days.
+	assert.deepEqual(moveBy(end, -20, REACH, 1), november);
+	assert.deepEqual(moveBy(end, 5, REACH, 1), end);
+	assert.deepEqual(keyMove(end, "all", "PageDown", REACH, 1), november);
+	assert.deepEqual(moveBy(end, -20, REACH), { from: n(2026, 11, 3), to: n(2026, 12, 2) });
+	// At the other end the plays begin on 10 January 2025: 28 days, as February has.
+	const february = { from: n(2025, 2, 1), to: n(2025, 2, 28) };
+	const start = { from: n(2025, 1, 10), to: n(2025, 2, 6) };
+	for (const key of ["Home", "PageDown"]) assert.deepEqual(keyMove(february, "all", key, REACH), start, key);
+	assert.deepEqual(keyMove(start, "all", "PageUp", REACH, 1), february);
+	// On the first days of a month the end is close, and can be reached all the same.
+	const early = { from: REACH.from, to: n(2026, 12, 2) };
+	assert.deepEqual(keyMove(november, "all", "End", early), { from: n(2026, 11, 3), to: n(2026, 12, 2) });
+	// Months of every length, one key at a time.
+	let d = february;
+	for (let m = 3; m <= 23; m++) {
+		d = keyMove(d, "all", "PageUp", REACH) ?? d;
+		assert.deepEqual(d, { from: n(2025, m, 1), to: n(2025, m + 1, 1) - 1 });
+	}
+	// A whole year moves by months, and ends with today at the latest.
+	const year = { from: n(2025, 2, 1), to: n(2026, 1, 31) };
+	assert.deepEqual(keyMove(year, "all", "End", REACH), { from: n(2025, 12, 23), to: n(2026, 12, 22) });
+});
+
+test("a period from before the first play keeps its days, and comes in at the beginning", () => {
+	const old = periodWindow("2020-01-01..2020-12-31", NOW);
+	assert.deepEqual(allDaysOf(old, REACH), { from: n(2020, 1, 1), to: n(2020, 12, 31) });
+	assert.deepEqual(firstOnRuler(allDaysOf(old, REACH), REACH), { from: n(2025, 1, 10), to: n(2026, 1, 10) });
+	const short = { from: n(2026, 12, 20), to: REACH.to };
+	assert.deepEqual(firstOnRuler(allDaysOf(old, short), short), short);
+	assert.deepEqual(allDaysOf(periodWindow("this-year", NOW), short), { from: n(2026, 1, 1), to: REACH.to });
+	assert.deepEqual(allDaysOf(periodWindow("all-time", NOW), REACH), REACH);
 });
 
 test("keys: a day, a month, or the period's own length", () => {
@@ -242,9 +290,13 @@ test("dots add up to all plays, and ticks keep their distance", () => {
 	assert.deepEqual([dots.length, dots[0], dots[88]], [89, 6, 7]);
 	for (const width of [240, 334, 670, 1500])
 		for (const from of [n(2009, 5, 3), n(2025, 1, 10), n(2026, 12, 1)]) {
-			const ticks = ticksFor({ from, to: REACH.to }, width, 44);
-			for (const [i, x] of ticks.slice(1).entries()) assert.ok((x.at - ticks[i].at) * width >= 40, `${width} ${from}`);
-			assert.ok(ticks.every((x) => x.at >= 0 && x.at < 1));
+			// At a browser font of 16, 24 and 32 px.
+			for (const room of [44, 66, 88]) {
+				const ticks = ticksFor({ from, to: REACH.to }, width, room);
+				for (const [i, x] of ticks.slice(1).entries())
+					assert.ok((x.at - ticks[i].at) * width >= room * 0.9, `${width} ${from} ${room}`);
+				assert.ok(ticks.every((x) => x.at >= 0 && x.at < 1));
+			}
 		}
 });
 

@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from "react";
 import { enrichArtists } from "../../shared/enrichment/artists";
 import { t, tn } from "../../shared/i18n/i18n";
+import type { LeftOut, LeftOutKind } from "../../shared/io/formats";
 import {
 	type ImportProgress,
 	type ImportResult,
@@ -23,7 +24,7 @@ import { openChannel } from "../../shared/storage/channel";
 import { afterBackup } from "./backup";
 import { num } from "./components/format";
 import { refreshAll } from "./data";
-import { importErrorText, StopRequest } from "./import-errors";
+import { importErrorText, leftOutText, StopRequest } from "./import-errors";
 import { followYears, NO_YEARS, type YearsRead } from "./import-years";
 import { holdUpdate } from "./shell/hold-update";
 
@@ -95,12 +96,22 @@ const fileNames = (files: File[]): string =>
 
 const failedFiles = (r: ImportResult): number => r.files.filter((f) => f.status === "failed").length;
 
+/** Why entries were left out, over all files. */
+function leftOutOf(r: ImportResult): LeftOut {
+	const sum: LeftOut = {};
+	for (const f of r.files)
+		for (const [kind, n] of Object.entries(f.leftOut ?? {}) as [LeftOutKind, number][])
+			sum[kind] = (sum[kind] ?? 0) + n;
+	return sum;
+}
+
 function outcomeOf(r: ImportResult, files: File[]): ImportOutcome {
 	const plays = r.imported - r.skips;
 	const secs = String(Math.round(playThreshold() / 1000));
 	const base = { added: plays, trail: r.trail, result: r };
 	if (plays === 0 && r.duplicates === 0) {
 		const file = fileNames(files);
+		const left = leftOutOf(r);
 		const text =
 			r.skips > 0
 				? // Only very short entries: stored as skips, but there is nothing to show.
@@ -109,11 +120,19 @@ function outcomeOf(r: ImportResult, files: File[]): ImportOutcome {
 						s: secs,
 					})
 				: r.ignored > 0
-					? // Podcasts or videos only: the file was read, but there is nothing to count.
-						t(
-							"{file} has no music plays, only podcasts or videos. Pick the Streaming_History_Audio files or the whole zip.",
-							{ file },
-						)
+					? // The file was read, but there is nothing to count.
+						left.silent || left.untitled
+						? t(
+								"{file} has nothing that counts as a play: {list}. Pick every Streaming_History_Audio file or the whole zip.",
+								{
+									file,
+									list: leftOutText(left),
+								},
+							)
+						: t(
+								"{file} has no music plays, only podcasts, audiobooks or videos. Pick the Streaming_History_Audio files or the whole zip.",
+								{ file },
+							)
 					: t("No plays found in {file}. Pick the zip from Spotify or a backup file.", { file });
 		return { ...base, tone: "error", text };
 	}

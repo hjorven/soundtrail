@@ -2,6 +2,7 @@
 import { mainArtist } from "../../shared/enrichment/art-match";
 import { dateKey, type TimeSpan } from "../../shared/providers/periods";
 import type { ArtistDetail, TopTrack } from "../../shared/providers/types";
+import { soleWinner } from "./winner";
 
 export const sameArtist = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -68,6 +69,14 @@ export function trailOf(d: Pick<ArtistDetail, "months" | "dataUntil">, now = Dat
 	return { size, start, counts, running: next < counts.length };
 }
 
+/** Whether the last month isn't over yet. In quarters it can be over while its quarter still runs. */
+export function lastMonthRuns(d: Pick<ArtistDetail, "months" | "dataUntil">, now = Date.now()): boolean {
+	const t = new Date(d.dataUntil ?? now);
+	const tomorrow = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1);
+	const last = d.months[d.months.length - 1];
+	return last !== undefined && tomorrow.getFullYear() * 12 + tomorrow.getMonth() <= monthOf(last.key);
+}
+
 /** The first day of a step. */
 export function stepStart(t: Trail, i: number): Date {
 	const m = t.start + i * t.size;
@@ -82,6 +91,46 @@ export function placeOf(t: Trail, at: number): number {
 	const to = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
 	const place = (month + (at - from) / (to - from) - t.start) / t.size - 0.5;
 	return Math.max(0, Math.min(t.counts.length - 1, place));
+}
+
+/** A moment named below the trail and marked on it. */
+export interface Moment {
+	at: number;
+	/** Where on the trail, when that isn't simply its moment. */
+	place?: number;
+}
+
+/**
+ * Moments from left to right. The strongest month stands at its middle, so a first play late in it
+ * would come after it, and a last play early in it before: the first is always the start, the last the end.
+ */
+export function inOrder<T extends Moment>(t: Trail, first: T, between: T[], last?: T): (T & { place: number })[] {
+	const placed = <M extends Moment>(m: M) => ({ ...m, place: m.place ?? placeOf(t, m.at) });
+	const middle = between.map(placed).sort((a, b) => a.place - b.place || a.at - b.at);
+	const start = placed(first);
+	const out = [{ ...start, place: Math.min(start.place, ...middle.map((m) => m.place)) }, ...middle];
+	if (!last) return out;
+	const end = placed(last);
+	return [...out, { ...end, place: Math.max(end.place, ...out.map((m) => m.place)) }];
+}
+
+/** Plays a song needs before its page names an hour for it, and how many of them in that hour. */
+const HABIT_PLAYS = 20;
+const HABIT_IN_HOUR = 5;
+
+/** The hour a song is played most often, or -1 while that says nothing about a habit. */
+export function habitHour(hours: readonly number[]): number {
+	const at = soleWinner(hours);
+	return at >= 0 && hours[at] >= HABIT_IN_HOUR && hours.reduce((a, v) => a + v, 0) >= HABIT_PLAYS ? at : -1;
+}
+
+/** Where a period lies outside the data, so that no play in it says nothing. */
+export function outsideData(
+	d: Pick<ArtistDetail, "dataFrom" | "dataUntil">,
+	span: TimeSpan,
+): "before" | "after" | null {
+	if (d.dataUntil !== undefined && d.dataUntil < span.start) return "after";
+	return d.dataFrom !== undefined && span.end <= d.dataFrom ? "before" : null;
 }
 
 /** The part of the trail a period covers, in steps. Null when the trail has nothing of it. */

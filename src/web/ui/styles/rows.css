@@ -89,9 +89,31 @@
 .rank-list .row-title {
 	white-space: normal;
 	overflow: visible;
+	/* Titles come in any language: no hyphens by the rules of the page's own. */
 	overflow-wrap: anywhere;
-	hyphens: auto;
+	hyphens: manual;
 	text-wrap: pretty;
+}
+.rank-list .row {
+	grid-template-columns: var(--cols, 2rem 40px minmax(0, 1fr) auto);
+}
+/* Small windows and split screens: the title keeps its room. First the album goes, then the number
+   the list is not ranked by. Phones have their own columns (tablet.css). */
+@container page (max-width: 580px) {
+	.rank-list .row {
+		grid-template-columns: var(--cols-small, 2rem 40px minmax(0, 1fr) auto);
+	}
+	.rank-list .row .row-cell.is-text {
+		display: none;
+	}
+}
+@container page (max-width: 520px) {
+	.rank-list .row {
+		grid-template-columns: var(--cols-one, 2rem 40px minmax(0, 1fr) auto);
+	}
+	.rank-list .row .row-cell:not(.is-measure) {
+		display: none;
+	}
 }
 .rank-list .row-cell.is-measure {
 	color: var(--text);

@@ -54,14 +54,6 @@ const GLUED = /\}\s*(?:\{" "\}\s*)?\$?\{\s*t\(\s*"(?:plays|days)"\s*\)/g;
 // t("plays") or t("times this year"): a text that begins with what is counted belongs under a number, wherever
 // that number stands, and needs the form for one as well.
 const COUNTED = /\bt\(\s*"((?:plays|times|days|weeks|months|years|hours|songs|skips)\b[^"]*)"\s*[,)]/g;
-// Written before this rule and still without a form for one. Nothing new goes here.
-const COUNTED_BEFORE = new Set([
-	"times this year.",
-	"times that year.",
-	"times the app quit during a play or a pause",
-	"plays, reported once you were back online",
-	"plays, logged anyway",
-]);
 
 const used = new Map();
 const dynamic = [];
@@ -73,7 +65,7 @@ for (const file of files(ROOT)) {
 	const rel = file.slice(ROOT.length);
 	for (const m of src.matchAll(T_CALL)) used.set(unquote(m[1]), rel);
 	for (const m of src.matchAll(COUNTED))
-		if (!COUNTED_BEFORE.has(m[1])) counted.push(`${rel}:${src.slice(0, m.index).split("\n").length}: ${JSON.stringify(m[1])}`);
+		counted.push(`${rel}:${src.slice(0, m.index).split("\n").length}: ${JSON.stringify(m[1])}`);
 	for (const m of src.matchAll(GLUED)) glued.push(`${rel}:${src.slice(0, m.index).split("\n").length}`);
 	if (!file.endsWith("i18n.ts"))
 		for (const m of src.matchAll(T_OTHER)) {

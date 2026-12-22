@@ -12,6 +12,10 @@ export function daysSince(year: number, now = new Date()): number {
 	);
 }
 
+/** The start of the day that many days before today. */
+export const daysAgo = (days: number, now = new Date()): number =>
+	new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).getTime();
+
 export const daysIn = (year: number): number =>
 	Math.round((Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86_400_000);
 
@@ -38,12 +42,24 @@ export interface YearDays {
 	months: (number | undefined)[];
 	/** False when the source could only load part of the year. */
 	complete: boolean;
+	/** The day ("2025-10-15") the data begins on, when that is after 1 January of this year. */
+	from?: string;
 }
 
-/** `dataUntil` (ms): an export that ends earlier says nothing about the days after it, so they don't count. */
-export function yearDays(all: DayCount[], year: number, dataUntil?: number): YearDays {
+/**
+ * The data says nothing about the days before its first play and after its last entry, so those
+ * don't count as days without music. `firstPlayAt` can be the day an account was made; plays that
+ * are older than that (scrobbled later) win.
+ */
+export function yearDays(all: DayCount[], year: number, dataUntil?: number, firstPlayAt?: number): YearDays {
 	const lastDay = dataUntil === undefined ? "9999" : dateKey(dataUntil);
-	const inYear = all.filter((d) => d.date.startsWith(`${year}-`) && d.date <= lastDay);
+	const ofYear = all.filter((d) => d.date.startsWith(`${year}-`) && d.date <= lastDay);
+	const firstDay = ofYear.reduce(
+		(first, d) => (d.count > 0 && d.date < first ? d.date : first),
+		firstPlayAt === undefined ? "" : dateKey(firstPlayAt),
+	);
+	// A day that couldn't be loaded stays: whether it had plays is not known.
+	const inYear = ofYear.filter((d) => d.unknown || d.date >= firstDay);
 	const months: (number | undefined)[] = Array(12).fill(0);
 	const unknown = new Set<number>();
 	for (const d of inYear) {
@@ -52,7 +68,26 @@ export function yearDays(all: DayCount[], year: number, dataUntil?: number): Yea
 		else months[m] = (months[m] ?? 0) + d.count;
 	}
 	for (const m of unknown) months[m] = undefined;
-	return { days: inYear.filter((d) => !d.unknown), months, complete: unknown.size === 0 };
+	return {
+		days: inYear.filter((d) => !d.unknown),
+		months,
+		complete: unknown.size === 0,
+		from: firstDay > `${year}-01-01` && firstDay <= `${year}-12-31` ? firstDay : undefined,
+	};
+}
+
+/** The first month (0 to 11) the data has something to say about; `from` as in YearDays. */
+export function firstMonth(months: (number | undefined)[], from: string | undefined): number {
+	if (!from) return 0;
+	const month = Number(from.slice(5, 7)) - 1;
+	const played = months.findIndex((m) => m !== undefined && m > 0);
+	return played >= 0 ? Math.min(month, played) : month;
+}
+
+/** The days with the most plays, all of them where several share the top. */
+export function biggestDays(days: DayCount[]): DayCount[] {
+	const most = Math.max(0, ...days.map((d) => d.count));
+	return most > 0 ? days.filter((d) => d.count === most) : [];
 }
 
 /** The year's twelve months from monthly totals; undefined where a month couldn't be loaded. */

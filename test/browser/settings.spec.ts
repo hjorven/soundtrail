@@ -130,7 +130,8 @@ test("the switch for private sessions is there before the plays are read", async
 	await expect(row).toBeFocused({ timeout: 2500 });
 	await expect(page.getByText(/^Plays from private sessions count/)).toBeVisible();
 	const before = await row.boundingBox();
-	await expect(page.getByText(/^60 plays from private sessions count/)).toBeVisible();
+	// Two late answers in a row when the reload came before the fast copy was written: 6 seconds.
+	await expect(page.getByText(/^60 plays from private sessions count/)).toBeVisible({ timeout: 15_000 });
 	expect((await row.boundingBox())?.y).toBe(before?.y);
 });
 

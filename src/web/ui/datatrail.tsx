@@ -1104,14 +1104,22 @@ function Habits({ trail }: { trail: DataTrail }) {
 					<Tile
 						label={t("Offline")}
 						value={num(trail.offline.yes)}
-						sub={t("plays, reported once you were back online")}
+						sub={tn(
+							trail.offline.yes,
+							"play, reported once you were back online",
+							"plays, reported once you were back online",
+						)}
 					/>
 				)}
 				{trail.crashes > 0 && (
 					<Tile
 						label={t("Unexpected exits")}
 						value={num(trail.crashes)}
-						sub={t("times the app quit during a play or a pause")}
+						sub={tn(
+							trail.crashes,
+							"time the app quit during a play or a pause",
+							"times the app quit during a play or a pause",
+						)}
 					/>
 				)}
 			</Tiles>
@@ -1402,7 +1410,11 @@ export function DataTrailView() {
 								}
 							/>
 							{trail.private.plays > 0 && (
-								<Tile label={t("Private session")} value={num(trail.private.plays)} sub={t("plays, logged anyway")} />
+								<Tile
+									label={t("Private session")}
+									value={num(trail.private.plays)}
+									sub={tn(trail.private.plays, "play, logged anyway", "plays, logged anyway")}
+								/>
 							)}
 							{trail.ms > 0 && (
 								<Tile label={t("Time logged")} value={duration(trail.ms)} sub={t("counted in milliseconds")} />

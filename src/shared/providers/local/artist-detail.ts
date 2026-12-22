@@ -7,6 +7,7 @@ import type { PlayEvent } from "../../types/play-event";
 import { dateKey } from "../periods";
 import { type ArtistDetail, isPlayableUri } from "../types";
 import { isPlay } from "./aggregate";
+import { leavesOutPrivate } from "./private-plays";
 
 const DAY = 86_400_000;
 /** Plays worth a mark of their own. */
@@ -23,9 +24,11 @@ export interface ArtistPlays {
 	plays: PlayEvent[];
 	/** How often theirs was skipped. */
 	skips: number;
-	/** Of the whole history, skips included. */
+	/** Of the whole history, with skips and with private sessions that are left out: how far the data reaches. */
 	firstEntryAt?: number;
 	lastEntryAt?: number;
+	/** The first entry that counts. */
+	firstCountedAt?: number;
 	/** Listening time of everyone's plays. */
 	totalMs: number;
 }
@@ -33,13 +36,16 @@ export interface ArtistPlays {
 export const nameKey = (name: string) => name.trim().toLowerCase();
 const listened = (e: PlayEvent) => Math.max(0, e.playedMs || 0);
 
-/** One pass over the history, keeping the plays that `isTheirs` picks. */
+/** One pass over the history, keeping the plays that count and that `isTheirs` picks. `read` gives every row. */
 export async function readPlays(read: ReadAll, isTheirs: (e: PlayEvent) => boolean): Promise<ArtistPlays> {
 	const out: ArtistPlays = { plays: [], skips: 0, totalMs: 0 };
+	const leavesOut = leavesOutPrivate();
 	await read(0, Number.MAX_SAFE_INTEGER, (rows) => {
 		for (const e of rows) {
 			out.firstEntryAt = Math.min(out.firstEntryAt ?? e.startedAt, e.startedAt);
 			out.lastEntryAt = Math.max(out.lastEntryAt ?? e.startedAt, e.startedAt);
+			if (leavesOut && e.incognito) continue;
+			out.firstCountedAt = Math.min(out.firstCountedAt ?? e.startedAt, e.startedAt);
 			if (!isPlay(e)) {
 				if (isTheirs(e)) out.skips++;
 				continue;
@@ -127,10 +133,11 @@ export function artistDetailOf(h: ArtistPlays, now = Date.now()): ArtistDetail |
 		timeShare: h.totalMs > 0 ? durationMs / h.totalMs : undefined,
 		firstPlayAt: first.startedAt,
 		firstTrack: first.trackName,
-		startsWithData: h.firstEntryAt !== undefined && first.startedAt - h.firstEntryAt < DATA_START_DAYS * DAY,
+		startsWithData: h.firstCountedAt !== undefined && first.startedAt - h.firstCountedAt < DATA_START_DAYS * DAY,
 		lastPlayAt: last.startedAt,
 		lastTrack: last.trackName,
 		dataUntil,
+		dataFrom: h.firstEntryAt,
 		milestones: MILESTONES.filter((n) => n <= plays.length).map((n) => ({
 			n,
 			at: plays[n - 1].startedAt,

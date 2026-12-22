@@ -138,7 +138,8 @@ dialog.sheet.is-at-button::backdrop {
 }
 .sheet-pages .nav-group {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	/* Two columns; one when larger text needs the width. */
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, max(9rem, 50% - 3px)), 1fr));
 	gap: 2px 6px;
 }
 .sheet-pages .nav-title {
@@ -146,14 +147,14 @@ dialog.sheet.is-at-button::backdrop {
 	padding: 8px 12px 2px;
 }
 .is-at-button .sheet-pages {
-	width: 400px;
+	width: 25rem;
 	max-width: 100%;
 }
-/* Held sideways there is no height for headings: four columns, same order. */
+/* Held sideways there is no height for headings: up to four columns, same order. */
 @media (min-width: 561px) and (max-height: 500px) {
 	.sheet-pages {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8.25rem, 25% - 4.5px)), 1fr));
 		gap: 2px 6px;
 	}
 	.sheet-pages .nav-group {

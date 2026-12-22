@@ -3,7 +3,19 @@ import { test } from "node:test";
 import { artistDetailOf, readArtist } from "../src/shared/providers/local/artist-detail";
 import { periodWindow } from "../src/shared/providers/periods";
 import type { PlayEvent } from "../src/shared/types/play-event";
-import { heightAt, isBy, pieceOf, placeOf, playsIn, stretchOf, trailOf } from "../src/web/ui/artist-core";
+import {
+	habitHour,
+	heightAt,
+	inOrder,
+	isBy,
+	lastMonthRuns,
+	outsideData,
+	pieceOf,
+	placeOf,
+	playsIn,
+	stretchOf,
+	trailOf,
+} from "../src/web/ui/artist-core";
 import allExpected from "./expected-artist.json";
 import { at } from "./helpers";
 
@@ -95,6 +107,74 @@ test("an older export: the trail ends where the data ends, a skip counts as data
 	assert.equal(trailOf(d).running, false, "May was over with the data");
 	const fresh = await detailOf(rows, "A", at(2025, 5, 31, 20));
 	assert.equal(fresh?.dataUntil, undefined);
+});
+
+test("a time before the data begins or after it ends is unknown, not quiet", async () => {
+	const rows = [
+		play(at(2025, 3, 5, 9), "B", 3000, { type: "skip" }),
+		play(at(2025, 4, 1), "A", 60_000),
+		play(at(2025, 5, 31, 12), "B", 60_000),
+	];
+	const d = await detailOf(rows, "A", at(2026, 6, 15));
+	assert.ok(d);
+	assert.equal(d.dataFrom, at(2025, 3, 5, 9), "a skip counts as data");
+	const of = (start: number, end: number) => outsideData(d, { start, end });
+	assert.equal(of(at(2025, 1, 1), at(2025, 3, 1)), "before");
+	assert.equal(of(at(2025, 1, 1), at(2025, 3, 6)), null, "the first day is known");
+	assert.equal(of(at(2025, 4, 10), at(2025, 5, 1)), null);
+	assert.equal(of(at(2025, 5, 31), at(2025, 7, 1)), null, "the last day is known");
+	assert.equal(of(at(2025, 6, 1), at(2025, 7, 1)), "after");
+});
+
+test("the moments on the trail go by date, also around the strongest month", async () => {
+	const names = async (rows: PlayEvent[], now: number, peak: number) => {
+		const d = await detailOf(rows, "A", now);
+		assert.ok(d?.firstPlayAt !== undefined && d.lastPlayAt !== undefined);
+		const trail = trailOf(d, now);
+		const placed = inOrder(
+			trail,
+			{ at: d.firstPlayAt, name: "first" },
+			[{ at: 0, place: peak, name: "peak" }, ...(d.milestones ?? []).map((m) => ({ at: m.at, name: String(m.n) }))],
+			{ at: d.lastPlayAt, name: "last" },
+		);
+		const places = placed.map((m) => m.place);
+		assert.deepEqual(
+			places,
+			[...places].sort((a, b) => a - b),
+			"the marks stand in the order of the list",
+		);
+		return placed.map((m) => m.name);
+	};
+	const burst = (from: number, n: number) => Array.from({ length: n }, (_, i) => play(from + i * 3_600_000, "A", 1000));
+	// Found on 25 March, the strongest month at once.
+	const late = [...burst(at(2024, 3, 25), 20), play(at(2024, 5, 2), "A", 1000)];
+	assert.deepEqual(await names(late, at(2024, 6, 20), 0), ["first", "peak", "last"]);
+	// The strongest month is the last one, and it is young.
+	const young = [play(at(2024, 8, 20), "A", 1000), ...burst(at(2024, 11, 1), 120)];
+	assert.deepEqual(await names(young, at(2024, 11, 10), 3), ["first", "100", "peak", "last"]);
+});
+
+test("whether the last month still runs, also inside a quarter", () => {
+	const months = (n: number) =>
+		Array.from({ length: n }, (_, i) => {
+			const d = new Date(2026, 10 - (n - 1) + i, 1);
+			return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, count: 1 };
+		});
+	assert.equal(lastMonthRuns({ months: months(3) }, at(2026, 11, 29, 12)), true);
+	assert.equal(lastMonthRuns({ months: months(3) }, at(2026, 11, 30, 12)), false, "its last day");
+	const long = { months: months(70) };
+	assert.equal(lastMonthRuns(long, at(2026, 11, 30, 12)), false);
+	assert.equal(trailOf(long, at(2026, 11, 30, 12)).running, true, "the quarter goes on in December");
+	assert.equal(lastMonthRuns({ months: months(3), dataUntil: at(2026, 11, 13) }, at(2027, 5, 1)), true);
+});
+
+test("an hour is a habit from 20 plays on, 5 of them in it", () => {
+	const hours = (at: Record<number, number>) => Array.from({ length: 24 }, (_, h) => at[h] ?? 0);
+	assert.equal(habitHour(hours({ 19: 2, 3: 1, 8: 1, 12: 1 })), -1, "2 of 5");
+	assert.equal(habitHour(hours({ 19: 10, 3: 9 })), -1, "19 plays");
+	assert.equal(habitHour(hours({ 19: 11, 3: 9 })), 19);
+	assert.equal(habitHour(hours({ 19: 4, 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3 })), -1, "4 in the hour");
+	assert.equal(habitHour(hours({ 19: 10, 3: 10 })), -1, "two alike");
 });
 
 test("names with spaces around them are the same artist", async () => {

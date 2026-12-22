@@ -54,6 +54,7 @@
 }
 .story {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 12px;
 	padding: 0 var(--gutter) 24px;
 }
@@ -119,10 +120,15 @@
 .story-slide.tone-mint {
 	--st-bg: var(--accent);
 	--st-ink: var(--bg);
-	--st-sub: #0b3d2a;
+	--st-sub: var(--bg);
 }
 .story-stage.tone-mint:focus-visible {
 	outline-color: var(--text);
+}
+/* On the Mint slide itself neither Mint nor Paper can be seen, so its buttons get a Night ring. */
+.story-stage.tone-mint .btn:focus-visible,
+.story-stage.tone-mint .btn-outline:focus-visible {
+	outline-color: var(--bg);
 }
 .story-stage.tone-data,
 .story-slide.tone-data {
@@ -154,6 +160,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	flex-wrap: wrap;
 	gap: 12px;
 }
 .st-center {
@@ -172,7 +179,7 @@
 }
 .st-huge {
 	margin: 0;
-	font-size: min(clamp(5rem, 22vw, 11rem), 24cqh);
+	font-size: min(clamp(5rem, 22vw, 11rem), 24cqh, 40cqw);
 	font-weight: 900;
 	letter-spacing: -0.06em;
 	line-height: 0.9;
@@ -180,7 +187,7 @@
 }
 .st-number {
 	margin: 0;
-	font-size: min(clamp(3rem, 11vw, 6.5rem), 18cqh);
+	font-size: min(clamp(3rem, 11vw, 6.5rem), 18cqh, 22cqw);
 	font-weight: 900;
 	letter-spacing: -0.05em;
 	line-height: 1;
@@ -224,6 +231,7 @@
 	font-size: clamp(1.0625rem, 2.4vw, 1.375rem);
 	font-weight: 600;
 	line-height: 1.35;
+	overflow-wrap: anywhere;
 	text-wrap: balance;
 }
 .st-lead.is-wide {
@@ -239,6 +247,7 @@
 .st-small.is-list {
 	display: -webkit-box;
 	overflow: hidden;
+	overflow-wrap: anywhere;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
@@ -368,7 +377,6 @@
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	text-transform: capitalize;
 	white-space: nowrap;
 }
 .st-genre-track {
@@ -433,7 +441,7 @@
 	line-height: 1.1;
 }
 .st-facts dd.st-date {
-	white-space: nowrap;
+	text-wrap: balance;
 }
 .st-facts dd.st-sub {
 	margin-top: 4px;
@@ -455,7 +463,7 @@
 	color: var(--accent);
 }
 .btn.is-night:hover:not(:disabled) {
-	background: #1a1f1c;
+	background: var(--elev);
 }
 .btn-outline.is-night {
 	border-color: var(--bg);
@@ -745,15 +753,16 @@
 	}
 }
 
-@container (max-height: 320px) {
+/* In rem, so a larger browser font gets the tight layouts sooner. */
+@container (max-height: 20rem) {
 	.st-small.is-list {
 		-webkit-line-clamp: 1;
 		line-clamp: 1;
 	}
 }
 /* The smallest phones: the bars of the two years take the room of the gaps. */
-@container (max-height: 360px) {
-	.st-center:has(> .st-versus) {
+@container (max-height: 22.5rem) {
+	.st-center:has(> .st-versus, > .year-trail) {
 		gap: 8px;
 	}
 }
@@ -778,7 +787,7 @@
 		padding: 12px 20px;
 	}
 
-	@container (max-height: 340px) {
+	@container (max-height: 21.25rem) {
 		.st-center,
 		.st-intro {
 			gap: 6px;

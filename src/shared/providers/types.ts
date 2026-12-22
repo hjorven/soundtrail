@@ -156,6 +156,8 @@ export interface MonthCount {
 export interface DayTotal {
 	year: number;
 	count: number;
+	/** The plays are from 29 February, asked for on the 28th of a year without one. */
+	leapDay?: boolean;
 }
 
 /** Something that happened today or in the last seven days, now or years ago. */
@@ -212,6 +214,8 @@ export interface ArtistDetail {
 	startsWithData?: boolean;
 	/** The last entry of the whole history, when it ends more than a day ago (an older export). */
 	dataUntil?: number;
+	/** The first entry of the whole history: nothing is known about the time before it. */
+	dataFrom?: number;
 	/** The 100th, 1,000th ... play. */
 	milestones?: { n: number; at: number; track: string }[];
 	/** Local days with plays, oldest first. */

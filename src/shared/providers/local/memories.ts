@@ -6,9 +6,11 @@
  * A milestone only counts today and for the seven days after it. At most one is shown: a round
  * play or 100 hours with an artist happens once, so it goes before an anniversary, which returns.
  */
+
+import type { RankMode } from "../../settings/registry";
 import type { PlayEvent } from "../../types/play-event";
 import { dateKey, type PeriodWindow } from "../periods";
-import type { DayTotal, Milestone, RecentPlay, YearNews } from "../types";
+import type { DayTotal, Milestone, RecentPlay, TopArtist, YearNews } from "../types";
 import { type ArtistRow, artistNameKey } from "./aggregate";
 
 const HOUR = 3_600_000;
@@ -33,24 +35,49 @@ export function sameDate(like: number, year: number): number {
 	return new Date(year, d.getMonth(), Math.min(d.getDate(), last)).getTime();
 }
 
-/** The whole day of `now`'s date in another year. */
-export function dayInYear(year: number, now: number): PeriodWindow {
-	const start = sameDate(now, year);
+/** The whole day of `now`'s date in another year, or 29 February there. */
+export function dayInYear(year: number, now: number, leapDay = false): PeriodWindow {
+	const start = leapDay ? new Date(year, 1, 29).getTime() : sameDate(now, year);
 	return { id: "today", start, end: dayStart(start, 1) };
 }
 
-/** Earlier years with plays on today's date, newest first. */
+const hasLeapDay = (year: number) => new Date(year, 1, 29).getMonth() === 1;
+
+/**
+ * Earlier years with plays on today's date, newest first. On 28 February of a year that ends the
+ * month there, a year with nothing on the 28th gives its 29th, which would have no day otherwise.
+ */
 export function daysLikeToday(daily: Map<string, { count: number }>, firstPlayAt: number, now: number): DayTotal[] {
 	const out: DayTotal[] = [];
+	const d = new Date(now);
+	const lastOfFebruary = d.getMonth() === 1 && d.getDate() === 28 && !hasLeapDay(d.getFullYear());
 	for (let year = new Date(now).getFullYear() - 1; year >= new Date(firstPlayAt).getFullYear(); year--) {
 		const count = daily.get(dateKey(sameDate(now, year)))?.count ?? 0;
 		if (count > 0) out.push({ year, count });
+		else if (lastOfFebruary && hasLeapDay(year)) {
+			const extra = daily.get(`${year}-02-29`)?.count ?? 0;
+			if (extra > 0) out.push({ year, count: extra, leapDay: true });
+		}
 	}
 	return out;
 }
 
+/**
+ * The artist most of a day was, by what its list is ranked by; undefined on a tie. A single play is
+ * no majority, and in time a lead has to be a minute, because that is what the numbers show.
+ */
+export function mostPlayed(artists: TopArtist[], rank: RankMode): string | undefined {
+	const [first, second] = artists;
+	if (!first) return undefined;
+	if (rank === "minutes" && first.durationMs !== undefined) {
+		if (!second && (first.count ?? 0) <= 1) return undefined;
+		return first.durationMs - (second?.durationMs ?? 0) >= 60_000 ? first.name : undefined;
+	}
+	return (first.count ?? 0) > Math.max(1, second?.count ?? 0) ? first.name : undefined;
+}
+
 /** At most three of them: the newest, the oldest, and of the others the one with the most plays. */
-export function pickDays(days: DayTotal[]): DayTotal[] {
+export function pickDays<T extends DayTotal>(days: T[]): T[] {
 	if (days.length <= 3) return days;
 	const best = days.slice(1, -1).reduce((a, d) => (d.count > a.count ? d : a));
 	return [days[0], best, days[days.length - 1]];

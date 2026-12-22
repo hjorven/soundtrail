@@ -8,7 +8,7 @@
 .stats.fill4-3 > .stat:last-child {
 	grid-column: span 4;
 }
-@container page (min-width: 528.01px) and (max-width: 748px) {
+@container page (min-width: 33.001em) and (max-width: 46.75em) {
 	.stats > .stat:last-child:not(.is-main) {
 		grid-column: auto;
 	}
@@ -19,7 +19,7 @@
 		grid-column: span 3;
 	}
 }
-@container page (max-width: 528px) {
+@container page (max-width: 33em) {
 	.stats > .stat:last-child:not(.is-main) {
 		grid-column: auto;
 	}
@@ -32,5 +32,38 @@
 @container (max-width: 110px) {
 	.stat .stat-value {
 		font-size: 1.125rem;
+	}
+}
+/* With large text on a narrow phone the closing button goes below the other one, not off the page. */
+.notice-slot .notice-actions {
+	flex-wrap: wrap;
+}
+/* The page fills from the top, so nothing you read moves down again. Own data: the rest shows once
+   the notice and the sentences above it are there, a moment later. Not `visibility`: the heading
+   has the focus. Online the sentences come much later, and keep the room they were given. */
+.notice-slot.is-own:has(> .is-waiting) ~ :is(.hero, .home-words, .content),
+.home-words.is-own:has(> .is-waiting) ~ .content :is(.stat > *, figure, .shelf-head) {
+	opacity: 0;
+}
+/* Its line stands higher or lower by how long the name is, so it comes with the name. */
+.hero.is-home:has(.hero-title .shape-text) .kicker {
+	opacity: 0;
+}
+.home-words:not(.is-own) {
+	min-height: 4rem;
+}
+.home-words:not(.is-own) > .insights.is-waiting {
+	min-height: 0;
+}
+/* The top genre there always has a second line. */
+.content.is-statsfm > .stats.shapes {
+	padding-bottom: 18px;
+}
+@media (max-width: 560px) {
+	.home-words:not(.is-own) {
+		min-height: 5.5rem;
+	}
+	.content.is-statsfm > .stats.shapes {
+		padding-bottom: 30px;
 	}
 }

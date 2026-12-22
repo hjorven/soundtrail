@@ -4,6 +4,7 @@ import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
 import { playThreshold } from "../../../shared/io/import";
 import { type ImportSummary, importSummary } from "../../../shared/providers/local/import-summary";
+import { waitingFriend } from "../compare-return";
 import { Busy, SrOnly } from "../components/basics";
 import { num } from "../components/format";
 import { Icon } from "../components/icons";
@@ -56,6 +57,17 @@ export function ImportCount({ n }: { n: number }) {
 			</span>{" "}
 			<span className="import-done-label">{tn(n, "play added", "plays added")}</span>
 		</p>
+	);
+}
+
+/** Leads back to the compare link that was opened before there were plays; null when there is none. */
+export function friendLink(ref: React.Ref<HTMLAnchorElement>, className: string): React.ReactNode {
+	const name = waitingFriend();
+	if (name === null) return null;
+	return (
+		<a ref={ref} className={className} href="#/compare">
+			{name ? t("Compare with {name}", { name }) : t("Back to the compare link")}
+		</a>
 	);
 }
 
@@ -136,6 +148,8 @@ export function ImportCard({ count, skips, focus }: { count: number | null; skip
 	const summary = useImportSummary(outcome);
 	const fresh = !!outcome && outcome !== old;
 	const toStats = !!outcome && outcome.added > 0 && providerId === "local";
+	const goOn = useRef<HTMLAnchorElement>(null);
+	const friend = toStats && friendLink(goOn, "btn-outline");
 	// Again once the years are counted, which makes it taller.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: summary re-runs it
 	useEffect(() => {
@@ -144,16 +158,16 @@ export function ImportCard({ count, skips, focus }: { count: number | null; skip
 		if (fresh) landing.current?.scrollIntoView({ block: "nearest" });
 	}, [outcome, fresh, summary]);
 	// The button was off while the import ran and lost the focus. Whoever went on elsewhere keeps theirs.
-	const goOn = useRef<HTMLAnchorElement>(null);
+	// The way on is there once the import is the source, which can be a moment later (sample data).
 	const choose = useRef<HTMLButtonElement>(null);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: once per outcome
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once per outcome, and when the way on appears
 	useEffect(() => {
 		if (!fresh || busy) return;
 		const at = document.activeElement;
 		// A heading only holds the focus after a page change; nobody is typing there.
 		if (!at || at === document.body || at === choose.current || /^H\d$/.test(at.tagName))
 			(goOn.current ?? choose.current)?.focus({ preventScroll: true });
-	}, [outcome, busy]);
+	}, [outcome, busy, toStats]);
 	// Right after the first import every play here is a new one: the same number twice.
 	const counted = !!outcome && outcome.added > 0 && (count ?? 0) <= outcome.added;
 	const pick = (files: FileList | null | undefined) => {
@@ -212,8 +226,9 @@ export function ImportCard({ count, skips, focus }: { count: number | null; skip
 				<ImportStatus outcome={outcome} />
 				{(toStats || outcome?.trail) && (
 					<div className="button-row import-next">
+						{friend}
 						{toStats && (
-							<a ref={goOn} className="btn-outline" href="#/">
+							<a ref={friend ? undefined : goOn} className="btn-outline" href="#/">
 								{t("Go to your stats")}
 							</a>
 						)}

@@ -86,7 +86,7 @@ function AlbumPage({ name, artist }: { name: string; artist: string }) {
 				</Loaded>
 				{!detail.supported && (
 					<>
-						{top && <ListTiles x={top} period={list.old?.of} />}
+						{list.data && <ListTiles x={top} period={list.old?.of} />}
 						<Loaded q={tracks} skeleton={<div className="skeleton chart" />}>
 							{(all) => (
 								<Songs items={all.filter((x) => !!x.albumName && sameArtist(x.albumName, title) && ofArtist(x, by))}>
