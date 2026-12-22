@@ -212,6 +212,8 @@ export interface ArtistDetail {
 	startsWithData?: boolean;
 	/** The last entry of the whole history, when it ends more than a day ago (an older export). */
 	dataUntil?: number;
+	/** The first entry of the whole history: nothing is known about the time before it. */
+	dataFrom?: number;
 	/** The 100th, 1,000th ... play. */
 	milestones?: { n: number; at: number; track: string }[];
 	/** Local days with plays, oldest first. */

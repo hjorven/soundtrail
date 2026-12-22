@@ -6,9 +6,9 @@ import { listen } from "../../shared/constants/events";
 import { ART_FOUND, type ArtWant, artKey, knownArt } from "../../shared/enrichment/art";
 import { midSentence, t } from "../../shared/i18n/i18n";
 import { type PeriodId, periodLabel } from "../../shared/providers/periods";
-import type { ArtistDetail, DayCount } from "../../shared/providers/types";
-import { playsIn, stepStart, trailOf } from "./artist-core";
-import { MONTH, monthOnly, stepName } from "./artist-trail";
+import type { ArtistDetail } from "../../shared/providers/types";
+import { lastMonthRuns, outsideData, playsIn, stepStart, trailOf } from "./artist-core";
+import { dayName, MONTH, monthOnly, stepName, textScale } from "./artist-trail";
 import { SrOnly } from "./components/basics";
 import { Art } from "./components/cards";
 import { Bars, ChartFigure } from "./components/charts";
@@ -16,9 +16,9 @@ import { num, plays } from "./components/format";
 import { Icon } from "./components/icons";
 import { type Query, spotifyHref } from "./data";
 import { goBack, parseAddress, useRoute } from "./route";
-import { clickedPicture } from "./shell/page-change";
+import { clickedPicture, clickedTone } from "./shell/page-change";
 import { LIST_OF, PAGES } from "./shell/routes";
-import { soleWinner } from "./winner";
+import { MIN_FOR_WINNER, soleWinner } from "./winner";
 
 /** As deep as the list pages go, so it is the same request. */
 export const TOP = 50;
@@ -88,12 +88,15 @@ export function DetailHead({
 	const { providerId } = useApp();
 	// Until the page has its own picture: the one that was clicked.
 	const [clicked] = useState(clickedPicture);
+	const [tone] = useState(clickedTone);
+	// The covers of the sample data are drawn, and a list draws some in another colour.
+	const src = providerId === "demo" ? (clicked ?? image) : (image ?? clicked);
 	return (
 		<header className="artist-hero">
 			<BackLink list={list} />
 			<div className="artist-hero-row">
 				<span className={`artist-portrait${list === "artists" ? "" : " is-cover"}`}>
-					<Art src={image ?? clicked} name={name} round={list === "artists"} />
+					<Art src={src} name={name} round={list === "artists"} tone={tone} />
 				</span>
 				<div className="artist-hero-text">
 					<h1 className="page-title">
@@ -141,20 +144,19 @@ export function useShownPeriod(q: Query<unknown>): string {
 	return midSentence(periodLabel((q.old?.of as PeriodId | undefined) ?? periodId));
 }
 
+type Known = Pick<ArtistDetail, "days" | "dataFrom" | "dataUntil">;
+
 /**
  * Why something isn't in the top list of the period. Undefined while nobody knows. `whole`: a list
  * with room left holds everything that was heard, so what is missing wasn't.
  */
-export function useMissing(
-	q: Query<unknown[]>,
-	d: { days?: DayCount[]; dataUntil?: number } | null | undefined,
-	whole = true,
-) {
+export function useMissing(q: Query<unknown[]>, d: Known | null | undefined, whole = true) {
 	const { window: win } = useApp();
 	const period = useShownPeriod(q);
 	if (!q.data) return undefined;
-	if (d?.dataUntil !== undefined && !q.old && d.dataUntil < win.start)
-		return t("Your data ends before this period ({period})", { period });
+	const outside = d && !q.old ? outsideData(d, win) : null;
+	if (outside === "after") return t("Your data ends before this period ({period})", { period });
+	if (outside === "before") return t("Your data starts after this period ({period})", { period });
 	const inPeriod = d?.days && !q.old ? playsIn(d.days, win).count : undefined;
 	return inPeriod === 0 || (whole && q.data.length < TOP && !inPeriod)
 		? t("Not heard in this period ({period})", { period })
@@ -162,10 +164,9 @@ export function useMissing(
 }
 
 /** Plays and time in the chosen period, where the source can tell and the period isn't everything anyway. */
-export function useInPeriod(d: { days?: DayCount[]; dataUntil?: number }) {
+export function useInPeriod(d: Known) {
 	const { periodId, window: win } = useApp();
-	// An older export says nothing about a period after its end.
-	const covered = periodId !== "all-time" && (d.dataUntil === undefined || d.dataUntil >= win.start);
+	const covered = periodId !== "all-time" && !outsideData(d, win);
 	return covered && d.days ? playsIn(d.days, win) : undefined;
 }
 
@@ -198,36 +199,68 @@ export function Ranking({ items, covers }: { items: Item[]; covers?: boolean }) 
 /** Plays per month, in quarters once the history is long. Nothing for a single month: the tiles say it all. */
 export function MonthChart({ d }: { d: Pick<ArtistDetail, "months" | "dataUntil"> }) {
 	const trail = trailOf(d);
-	const { counts, size } = trail;
+	const { counts, size, running } = trail;
 	if (counts.length < 2) return null;
 	const names = counts.map((_, i) => stepName(trail, i));
 	const peak = soleWinner(counts);
 	const byYear = counts.length * size > 14;
 	const starts = counts.map((_, i) => stepStart(trail, i));
 	const years = starts.filter((x) => x.getMonth() === 0).length;
+	const minor = starts.map((x, i) => (byYear ? years > 5 && x.getFullYear() % 2 === 1 : i % 2 === 1));
 	const ticks = starts.map((x) => (x.getMonth() === 0 ? String(x.getFullYear()) : byYear ? "" : monthOnly(x)));
+	if (byYear && !ticks[0]) {
+		// The year it begins in, where it fits before the next one. As shares of the width, wide and narrow.
+		const room = (from: (i: number) => boolean) =>
+			ticks.findIndex((x, i) => x !== "" && from(i)) / counts.length / textScale();
+		if (room(() => true) >= 0.09) {
+			minor[0] = room((i) => !minor[i]) < 0.18;
+			ticks[0] = String(starts[0].getFullYear());
+		}
+	}
+	const most = Math.max(...counts);
 	const summary =
 		peak < 0
-			? undefined
+			? counts.reduce((a, v) => a + v, 0) >= MIN_FOR_WINNER
+				? t("Several tied at {plays}", { plays: plays(most) })
+				: undefined
 			: size === 1
 				? t("Most in {month}", { month: names[peak] })
 				: t("Most in the quarter {months}", { months: names[peak] });
+	const end = counts.length - 1;
+	// A step without plays has no bar that could look like a drop.
+	const unfinished = running && counts[end] > 0;
+	const open = unfinished && d.dataUntil === undefined;
+	const soFar = (text: string, isOpen: boolean) => (isOpen ? t("{plays} so far", { plays: text }) : text);
+	const monthOpen = open && lastMonthRuns(d);
 	return (
-		<section className="shelf">
+		<section className={`shelf${unfinished ? " has-open-end" : ""}`}>
 			<ChartFigure
 				level={2}
 				title={size === 1 ? t("Plays per month") : t("Plays per quarter")}
 				summary={summary}
 				head={[t("Month"), t("Plays")]}
-				rows={d.months.map((m) => [MONTH.format(new Date(`${m.key}-01T00:00`)), num(m.count)])}
+				rows={d.months.map((m, i) => [
+					MONTH.format(new Date(`${m.key}-01T00:00`)),
+					soFar(num(m.count), monthOpen && m.count > 0 && i === d.months.length - 1),
+				])}
 			>
 				<Bars
 					values={counts}
 					labels={names}
 					ticks={ticks}
-					minor={starts.map((x, i) => (byYear ? years > 5 && x.getFullYear() % 2 === 1 : i % 2 === 1))}
-					tip={(i) => `${names[i]}: ${plays(counts[i])}`}
+					minor={minor}
+					tip={(i) => `${names[i]}: ${soFar(plays(counts[i]), open && i === end)}`}
 				/>
+				{unfinished && (
+					<p className="note chart-note">
+						{d.dataUntil === undefined
+							? t("{month} isn't over yet: {plays} so far.", { month: names[end], plays: plays(counts[end]) })
+							: t("{month} isn't complete: your data ends on {date}.", {
+									month: names[end],
+									date: dayName(d.dataUntil),
+								})}
+					</p>
+				)}
 			</ChartFigure>
 		</section>
 	);

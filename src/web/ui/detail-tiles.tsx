@@ -42,10 +42,22 @@ export function DetailTiles({ d, songs }: { d: Numbers; songs?: string }) {
 	);
 }
 
-/** From all other sources: what the top list of the period says. */
-export function ListTiles({ x, period }: { x: { count?: number; durationMs?: number }; period?: string }) {
-	const { periodId } = useApp();
+/** From all other sources: what the top list of the period says, or why it says nothing. */
+export function ListTiles({ x, period }: { x?: { count?: number; durationMs?: number }; period?: string }) {
+	const { periodId, provider, providerId } = useApp();
 	const of = periodLabel((period as PeriodId | undefined) ?? periodId);
+	if (providerId === "statsfm" && !provider.perItemCounts())
+		return (
+			<p className="note">{t("stats.fm only gives play counts and listening time per song and album with Plus.")}</p>
+		);
+	if (!x)
+		return (
+			<p className="note">
+				{t("{source} only gives numbers for your top 50 of each period. Try another period.", {
+					source: provider.name,
+				})}
+			</p>
+		);
 	if (x.count === undefined && !x.durationMs) return null;
 	return (
 		<div className="stats">

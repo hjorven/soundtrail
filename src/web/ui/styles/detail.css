@@ -77,3 +77,21 @@
 .row-cell .name-link {
 	padding-block: 4px;
 }
+
+/* ---------- plays per month: the month that still runs is an outline, not a drop ---------- */
+
+.has-open-end .bar-col:last-child .bar {
+	box-sizing: border-box;
+	border: 2px solid var(--bar);
+	border-bottom-width: 0;
+	background: none;
+}
+.has-open-end .bar-col:last-child.is-read .bar {
+	border-color: var(--sub);
+}
+.has-open-end .bar-col:last-child .bar.is-peak {
+	border-color: var(--accent);
+}
+.chart-note {
+	margin: 10px 0 0;
+}
