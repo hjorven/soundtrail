@@ -101,15 +101,6 @@ export function useRecent<T>(limit: number): Query<T> {
 	);
 }
 
-/**
- * Whole Monday-to-Sunday weeks ending today, so the calendar's last column is
- * the current week. The date is in the key so the grid rolls over at midnight.
- */
-export function calendarDays(weeks = 26): number {
-	const todayIdx = (new Date().getDay() + 6) % 7;
-	return (weeks - 1) * 7 + todayIdx + 1;
-}
-
 export function useDaily<T>(days: number, opts: { end?: number; off?: boolean } = {}): Query<T> {
 	const { provider, source } = useApp();
 	const { end } = opts;
