@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { LANG, t } from "../src/shared/i18n/i18n";
+import { type PeriodId, periodWindow } from "../src/shared/providers/periods";
+import {
+	compareTastes,
+	decodeTaste,
+	encodeTaste,
+	firstSides,
+	listenBrainzPartner,
+	matchPercent,
+	matchWords,
+	ownPartner,
+	readPartner,
+	sharedDays,
+	sideLabel,
+	sideOptions,
+	sideWindow,
+	spanLabel,
+	spanOf,
+	spanOfList,
+	type Taste,
+	windowOfDays,
+} from "../src/web/ui/compare-core";
+import { at } from "./helpers";
+
+const artists: Taste["artists"] = [["Björk", 3]];
+const span = (id: PeriodId, now: number) => spanOf(periodWindow(id, now));
+const code = (body: object) => Buffer.from(JSON.stringify({ v: 1, a: artists, ...body })).toString("base64url");
+
+test("compare: the match by hand", () => {
+	// Shares 60/30/10 against 20/20/60: min(60,20) + min(30,60) = 50 %.
+	const a: Taste = {
+		period: "all-time",
+		artists: [
+			["A", 6],
+			["B", 3],
+			["C", 1],
+		],
+		genres: [],
+	};
+	const b: Taste = {
+		period: "all-time",
+		artists: [
+			["b", 30],
+			["D", 10],
+			["a", 10],
+		],
+		genres: [],
+	};
+	const r = compareTastes(a, b);
+	assert.equal(matchPercent(r.match), 50);
+	assert.deepEqual(
+		r.shared.map((s) => [s.name, s.mine, s.theirs]),
+		[
+			["B", 2, 1],
+			["A", 1, 3],
+		],
+	);
+	assert.deepEqual([r.onlyMine, r.onlyTheirs], [["C"], ["D"]]);
+});
+
+test("compare: number and words agree at every limit", () => {
+	const words = (m: number) => [matchPercent(m), matchWords(m)];
+	assert.deepEqual(words(0), [0, t("Two different trails")]);
+	assert.deepEqual(words(0.004), [0, t("A few crossings")]);
+	assert.deepEqual(words(0.144), [14, t("A few crossings")]);
+	assert.deepEqual(words(0.146), [15, t("Some common ground")]);
+	assert.deepEqual(words(0.346), [35, t("A lot in common")]);
+	assert.deepEqual(words(0.596), [60, t("Very close")]);
+	assert.deepEqual(words(0.846), [85, t("Practically the same playlist")]);
+	assert.equal(matchPercent(0.998), 99);
+	assert.equal(matchPercent(0.9999999999), 100);
+});
+
+test("compare: a link carries its days and says when it is sample data", () => {
+	const taste: Taste = {
+		period: "last-month",
+		from: "2026-11-01",
+		to: "2026-11-30",
+		sample: true,
+		artists,
+		genres: [],
+	};
+	assert.deepEqual(decodeTaste(encodeTaste({ ...taste, name: "Lena" })), { ...taste, name: "Lena" });
+	// Links from before the days, and days that make no sense: readable, but without days.
+	for (const days of [
+		{},
+		{ f: "2026-02-31", u: "2026-03-01" },
+		{ f: "2026-03-02", u: "2026-03-01" },
+		{ f: 5, u: "x" },
+	]) {
+		const old = decodeTaste(code({ p: "last-month", ...days }));
+		assert.equal(old?.artists.length, 1);
+		assert.deepEqual([old?.from, old?.to], [undefined, undefined]);
+	}
+});
+
+test("compare: a period is called the same only while its days are", () => {
+	const dec = at(2026, 12, 22, 10);
+	const jan = at(2027, 1, 5, 10);
+	const label = (id: PeriodId, made: number, read: number) => spanLabel(span(id, made), read, "monday");
+	assert.deepEqual(span("last-month", dec), { period: "last-month", from: "2026-11-01", to: "2026-11-30" });
+	assert.deepEqual(label("last-month", dec, dec), { text: t("Last month"), known: true });
+	// In January "last month" is December, so the link's November is named by its dates.
+	assert.match(label("last-month", dec, jan).text, LANG === "de" ? /1\..*30.*11.*2026/ : /Nov 1.*30, 2026/);
+	assert.equal(sharedDays(span("last-month", dec), span("last-month", jan)), 0);
+	assert.notEqual(label("this-year", dec, jan).text, t("This year"));
+	assert.notEqual(label("today", dec, at(2026, 12, 23, 10)).text, t("Today"));
+	// A link from yesterday still means the same six months.
+	assert.equal(label("last-6-months", dec, at(2026, 12, 23, 10)).text, t("Last 6 months"));
+	assert.equal(label("all-time", dec, dec).text, t("All time"));
+	assert.notEqual(label("all-time", dec, jan).text, t("All time"));
+	// An old link names a period, but not which one.
+	assert.deepEqual(spanLabel({ period: "last-month" }, jan, "monday"), { text: t("Last month"), known: false });
+	assert.equal(sharedDays({ period: "last-month" }, span("last-month", jan)), undefined);
+});
+
+test("compare: shared days, counted by hand", () => {
+	const d = (from: string, to: string) => ({ period: "this-month" as const, from, to });
+	// 1 to 3 March inside 1 to 22 March; across the change to summer time; next to each other.
+	assert.equal(sharedDays(d("2026-03-01", "2026-03-03"), d("2026-03-01", "2026-03-22")), 3 / 22);
+	assert.equal(sharedDays(d("2026-03-28", "2026-03-31"), d("2026-03-30", "2026-04-02")), 2 / 6);
+	assert.equal(sharedDays(d("2026-03-01", "2026-03-31"), d("2026-04-01", "2026-04-30")), 0);
+	// An export that ends on the 5th covers five days of the month, not all of it.
+	assert.equal(spanOf(periodWindow("this-month", at(2026, 12, 22)), at(2026, 12, 5, 9)).to, "2026-12-05");
+});
+
+test("compare: a saved copy from last month keeps its own days", () => {
+	const jan = at(2027, 1, 5, 10);
+	const last = periodWindow("last-month", jan);
+	assert.equal(spanOfList(last, at(2026, 12, 22), "monday").from, "2026-11-01");
+	assert.equal(spanOfList(last, jan, "monday").from, "2026-12-01");
+	assert.deepEqual(spanOfList(periodWindow("this-year", jan), at(2026, 12, 22), "monday"), {
+		period: "this-year",
+		from: "2026-01-01",
+		to: "2026-12-22",
+	});
+});
+
+test("compare: the window for a link's days starts and ends at local midnight", () => {
+	const w = windowOfDays({ period: "this-month", from: "2026-03-01", to: "2026-03-31" });
+	assert.deepEqual([w?.start, w?.end], [at(2026, 3, 1), at(2026, 4, 1)]);
+	assert.equal(windowOfDays({ period: "all-time", to: "2026-03-31" }), undefined);
+});
+
+test("compare: you against you, what can be chosen", () => {
+	const now = at(2026, 12, 22, 10);
+	const o = sideOptions(["this-month", "last-month", "this-year", "all-time"], at(2024, 8, 20), now);
+	assert.deepEqual(o.years, ["y2025", "y2024"]);
+	// October 2026 and back 24 months from now; the first play is older.
+	assert.deepEqual([o.months[0], o.months.at(-1), o.months.length], ["m2026-10", "m2024-12", 23]);
+	assert.deepEqual(sideOptions(["this-year"], at(2026, 9, 20), now).months, ["m2026-10", "m2026-09"]);
+	assert.deepEqual(firstSides(o), ["this-year", "y2025"]);
+	assert.deepEqual(firstSides(sideOptions(["this-month", "last-month"], undefined, now)), ["this-month", "last-month"]);
+	const feb = sideWindow("m2024-02", now, "monday");
+	assert.deepEqual([feb?.start, feb?.end], [at(2024, 2, 1), at(2024, 3, 1)]);
+	const year = sideWindow("y2025", now, "monday");
+	assert.deepEqual([year?.start, year?.end], [at(2025, 1, 1), at(2026, 1, 1)]);
+	assert.equal(sideWindow("m2024-13", now, "monday"), null);
+	assert.equal(sideLabel("m2024-03"), LANG === "de" ? "März 2024" : "March 2024");
+});
+
+test("compare: what this browser remembers", () => {
+	assert.deepEqual(readPartner(listenBrainzPartner("Mo B")), { kind: "listenbrainz", name: "Mo B" });
+	assert.deepEqual(readPartner(ownPartner("this-year", "y2025")), { kind: "me", a: "this-year", b: "y2025" });
+	assert.equal(readPartner(code({ p: "today" }))?.kind, "link");
+	for (const bad of ["lb:", "me:", "me:today", "me:today~today", "me:today~x", "%%%", ""])
+		assert.equal(readPartner(bad), null);
+});
