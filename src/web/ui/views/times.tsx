@@ -124,7 +124,11 @@ export function HourChart({ level = 3, ring }: { level?: 2 | 3; ring?: boolean }
 			level={level}
 			title={t("Time of day")}
 			waiting={q.data === undefined && q.status === "loading"}
-			summary={peakText(b?.counts, (h) => t("Busiest at {hour}", { hour: formatHour(h, h24) }))}
+			summary={peakText(b?.counts, (h) =>
+				b?.approx
+					? t("Busiest around {hour}", { hour: formatHour(h, h24) })
+					: t("Busiest at {hour}", { hour: formatHour(h, h24) }),
+			)}
 			head={[t("Hour"), t("Plays")]}
 			rows={anyPlays(b) ? b?.counts.map((_, h) => [formatHour(h, h24), cell(h)]) : undefined}
 		>
@@ -147,6 +151,7 @@ export function HourChart({ level = 3, ring }: { level?: 2 | 3; ring?: boolean }
 								tip={(h) => `${formatHour(h, h24)}: ${cell(h)}`}
 							/>
 						)}
+						{d.approx && <p className="note">{t("These hours are approximate and can be off by one hour.")}</p>}
 						<CoverageNote of={d} />
 					</>
 				)}

@@ -86,6 +86,8 @@ export const DE: Record<string, string> = {
 	"Bars in charts play a soft plucked note when you point at them. Taller bars sound higher.":
 		"Balken in Diagrammen spielen einen leisen gezupften Ton, wenn du darauf zeigst. Höhere Balken klingen höher.",
 	"Based on your most recent plays only.": "Nur aus deinen neuesten Plays.",
+	"These hours are approximate and can be off by one hour.":
+		"Diese Stunden sind ungefähr und können um eine Stunde daneben liegen.",
 	"Biggest climb:": "Größter Aufstieg:",
 	"Biggest day": "Stärkster Tag",
 	"Biggest week: {date}": "Stärkste Woche: {date}",
@@ -99,6 +101,7 @@ export const DE: Record<string, string> = {
 	"Bring yours first": "Bring zuerst deine mit",
 	broad: "breit",
 	"Busiest at {hour}": "Am meisten um {hour}",
+	"Busiest around {hour}": "Am meisten gegen {hour}",
 	"Busiest hour": "Aktivste Stunde",
 	"Busiest on {day}": "Am meisten am {day}",
 	"{n} a day": "{n} am Tag",
