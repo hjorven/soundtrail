@@ -1,7 +1,7 @@
 /** Pieces the Sources, Settings, connect and compare forms share. */
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { t } from "../../../shared/i18n/i18n";
-import { focusHeading } from "../a11y";
+import { announce, focusHeading } from "../a11y";
 import { SrOnly } from "../components/basics";
 
 /**
@@ -132,7 +132,11 @@ export function Card({
 	);
 }
 
-/** Label, then hint, then error, then the input (GOV.UK order), wired with aria-describedby. */
+/**
+ * Label, then hint, then error, then the input (GOV.UK order), wired with aria-describedby.
+ * A field that gets the focus with its error has it read out. After Enter the focus was in the
+ * field all along, so nothing would be read: then the error is announced.
+ */
 export function Field({
 	label,
 	hint,
@@ -146,6 +150,9 @@ export function Field({
 	inputRef?: React.Ref<HTMLInputElement>;
 } & React.InputHTMLAttributes<HTMLInputElement>) {
 	const id = useId();
+	useEffect(() => {
+		if (error && document.activeElement?.id === id) announce(t("Error: ") + error);
+	}, [error, id]);
 	const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-err` : null].filter(Boolean).join(" ") || undefined;
 	return (
 		<div className={`field${error ? " has-error" : ""}`}>

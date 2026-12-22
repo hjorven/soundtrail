@@ -2,7 +2,7 @@
 
 .hour-ring {
 	position: relative;
-	width: min(100%, 360px);
+	width: min(100%, 22.5rem); /* 360 px, and it grows with the text in it */
 	aspect-ratio: 1;
 	margin: 0 auto;
 	border-radius: 50%;
@@ -129,6 +129,21 @@
 	font-size: 0.75rem;
 	line-height: 1.25;
 	text-wrap: balance;
+}
+
+/* Large text on a phone: first the hours at the sides make room for the number, then the other two. */
+@container (max-width: 15rem) {
+	.hr-tick:is(.is-6, .is-18) {
+		display: none;
+	}
+}
+@container (max-width: 10rem) {
+	.hr-tick {
+		display: none;
+	}
+	.hr-mid {
+		inset: 20%;
+	}
 }
 
 /* Beside the dial the seven days share its height. */
