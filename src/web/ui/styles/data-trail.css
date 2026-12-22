@@ -17,6 +17,7 @@
 	line-height: 1.55;
 }
 .data-trail code {
+	overflow-wrap: anywhere;
 	font-family: inherit;
 }
 /* Running text keeps a readable line, however wide the panel is. */

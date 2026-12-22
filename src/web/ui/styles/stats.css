@@ -1,26 +1,34 @@
 /* ---------- stats ---------- */
 
-/* Four columns; listening time is the main figure and takes two, so the first row reads main, then details. */
+/* Four columns; listening time is the main figure and takes two, so the first row reads main, then details.
+   The steps are in em: with larger text in the browser there are fewer columns, not cut numbers. */
 .stats {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 8px;
 	margin-top: 16px;
 }
-@container page (max-width: 748px) {
+@container page (max-width: 46.75em) {
 	.stats {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 }
 /* Four equal tiles: two and two, never three and one. */
-@container page (max-width: 748px) {
+@container page (max-width: 46.75em) {
 	.artist-page .stats {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
-@container page (max-width: 528px) {
+@container page (max-width: 33em) {
 	.stats {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+/* Very large text on a phone: one below the other. Not a grid, so the tiles that span columns need no reset. */
+@container page (max-width: 13em) {
+	.stats {
+		display: flex;
+		flex-direction: column;
 	}
 }
 .stat {
@@ -44,6 +52,7 @@
 	color: var(--sub);
 	font-size: 0.8125rem;
 	font-weight: 700;
+	overflow-wrap: break-word;
 }
 /* A tile that leads to its page: the arrow says so, pointing at it changes the ground only. */
 .stat.is-link .stat-label {
@@ -75,6 +84,7 @@
 .stat-sub {
 	color: var(--sub);
 	font-size: 0.8125rem;
+	overflow-wrap: break-word;
 }
 /* More listening is Mint; less stays neutral, because listening less isn't an error. */
 .stat-sub.is-up {

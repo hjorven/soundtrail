@@ -2,12 +2,12 @@
  * Share card: a calendar year like the back of a tour shirt, the top artist of each month.
  * Months instead of dates and no places, so nobody takes it for a band's real tour.
  */
-import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
-import { monthWindow, periodWindow, yearWindow } from "../../../shared/providers/periods";
+import { LOCALE, t } from "../../../shared/i18n/i18n";
+import { freeDays, monthWindow, periodWindow, yearWindow } from "../../../shared/providers/periods";
 import type { Provider, TopArtist } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
-import { num } from "../components/format";
 import { soleWinner } from "../winner";
+import { amount } from "./amount";
 import { clamp, font, type Palette, sizeFor, whole } from "./canvas";
 
 export interface Stop {
@@ -19,7 +19,7 @@ export interface Stop {
 	open?: boolean;
 	/** No plays in a month between others. */
 	quiet?: boolean;
-	/** The month whose top artist had the most plays of all twelve. */
+	/** The month whose top artist had the most plays (or time, when ranked by it) of all twelve. */
 	best?: boolean;
 }
 
@@ -34,6 +34,19 @@ export interface TourData {
 	months: (TopArtist | undefined)[];
 	/** Where an older export ends (ms). */
 	dataUntil?: number;
+}
+
+/** The year of days picked on the time ruler, when they all lie in one: the tour shows that one. */
+export function yearOfDays(periodId: string): number | null {
+	const days = freeDays(periodId);
+	const year = days?.first.getFullYear();
+	return year !== undefined && year === days?.last.getFullYear() ? year : null;
+}
+
+/** The year the tour starts from when none is picked: this one, in January the one just finished. */
+export function usualYear(now = Date.now()): number {
+	const today = new Date(now);
+	return today.getFullYear() - (today.getMonth() === 0 ? 1 : 0);
 }
 
 /**
@@ -58,7 +71,7 @@ export async function loadTour(
 		);
 		return { year: y, months };
 	};
-	const wanted = year ?? today.getFullYear() - (today.getMonth() === 0 ? 1 : 0);
+	const wanted = year ?? usualYear(now);
 	let tour = await load(wanted);
 	const empty = () => tour.months.every((m) => !m);
 	if (year === null && empty()) {
@@ -75,11 +88,12 @@ export async function loadTour(
 }
 
 /** What the card says; null when the year has nothing to show. */
-export function tourOf({ year, months }: TourData): Tour | null {
+export function tourOf({ year, months }: TourData, rank: RankMode): Tour | null {
 	const first = months.findIndex(Boolean);
 	if (first < 0) return null;
 	const last = months.reduce((at, m, i) => (m ? i : at), first);
-	const best = soleWinner(months.map((m) => m?.count ?? 0));
+	const byTime = rank === "minutes" && months.every((m) => !m || m.durationMs !== undefined);
+	const best = soleWinner(months.map((m) => (byTime ? m?.durationMs : m?.count) ?? 0));
 	const name = new Intl.DateTimeFormat(LOCALE, { month: "short" });
 	return {
 		note: t("My top artist, month by month"),
@@ -88,11 +102,14 @@ export function tourOf({ year, months }: TourData): Tour | null {
 			// Before the first and after the last play nobody knows whether there was music.
 			if (i < first || i > last) return { when, name: "", open: true };
 			if (!m) return { when, name: t("No plays"), quiet: true };
-			const value = m.count === undefined ? undefined : tn(m.count, "{n} play", "{n} plays", num(m.count));
-			return { when, name: m.name, value, best: i === best };
+			return { when, name: m.name, value: amount(m, byTime ? "minutes" : "streams"), best: i === best };
 		}),
 	};
 }
+
+/** Whose colour "Your colour" is: the artist of the biggest month, without one the first on the tour. */
+export const tourColour = ({ stops }: Tour): string | undefined =>
+	(stops.find((s) => s.best) ?? stops.find((s) => !s.open && !s.quiet))?.name;
 
 /** The tour in a sentence; months in a row with the same artist count as one: "Jan to Mar Queen · Apr Björk". */
 export function tourInWords(tour: Tour): string {

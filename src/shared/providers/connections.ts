@@ -76,6 +76,9 @@ export function connectErrorText(err: unknown, source: string): string {
 		case "rate-limited":
 		case "circuit-open":
 			return t("{source} isn't answering right now. Wait a minute, then try again.", { source });
+		case "private":
+			// The text says which switch to turn, in that service's own settings.
+			return `${err.message} ${t("Then try again.")}`;
 		case "auth":
 			// Last.fm's own text already says what is wrong with the key.
 			return source === "Last.fm"
