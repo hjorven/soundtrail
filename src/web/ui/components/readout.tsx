@@ -66,6 +66,8 @@ function swing(el: Element, height: number, across: "x" | "y"): void {
 }
 
 interface Options {
+	/** Names the slider where the component that reads stands outside its ChartFigure. */
+	label?: string;
 	count: number;
 	/** The mark the reading starts from: the highest one, else the latest. */
 	rest: number;
@@ -145,6 +147,7 @@ export function useReadout(o: Options): Readout {
 		role: "slider",
 		tabIndex: 0,
 		"aria-labelledby": title,
+		"aria-label": title ? undefined : o.label,
 		"aria-valuemin": 1,
 		"aria-valuemax": o.count,
 		"aria-valuenow": (index ?? rest) + 1,
@@ -246,7 +249,7 @@ export function useRowReadout({
 	bar,
 	end,
 	...o
-}: Pick<Options, "count" | "rest" | "top" | "tip" | "height"> & {
+}: Pick<Options, "label" | "count" | "rest" | "top" | "tip" | "height"> & {
 	/** Selectors of a row, of the space its bar lies in, and of the bar. */
 	row: string;
 	track: string;

@@ -19,6 +19,7 @@
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:size": "node scripts/check-size.mjs",
     "test": "node test/run.mjs",
+    "test:browser": "playwright test",
     "lint": "biome check src test",
     "lint:fix": "biome check --write src test",
     "check": "pnpm lint && pnpm typecheck && pnpm check:i18n && pnpm test && pnpm build"
@@ -26,9 +27,11 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.13",
     "@fal-works/esbuild-plugin-global-externals": "^2.1.2",
+    "@playwright/test": "1.63.0",
     "@types/node": "^25.9.6",
     "@types/react": "18.3.18",
     "@types/react-dom": "18.3.5",
+    "axe-core": "4.14.1",
     "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.9",
     "mediabunny": "^1.66.8",

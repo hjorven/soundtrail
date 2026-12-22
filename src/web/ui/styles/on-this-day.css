@@ -30,7 +30,7 @@
 }
 .otd-list {
 	display: grid;
-	gap: 10px;
+	gap: 6px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -58,6 +58,11 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+/* Two links on top of each other: each line is high enough for a finger (WCAG 2.5.8). */
+.otd-name,
+.otd-sub {
+	line-height: 24px;
 }
 .otd-name {
 	font-weight: 700;
