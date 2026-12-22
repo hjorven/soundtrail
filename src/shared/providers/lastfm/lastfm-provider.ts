@@ -12,6 +12,7 @@
 import { t } from "../../i18n/i18n";
 import { withSpotify } from "../../spotify/resolve";
 import { dayInYear } from "../local/memories";
+import { mergeSame, mergeTracks } from "../merge-same";
 import { once } from "../once";
 import { PERIOD_IDS } from "../periods";
 import { bucketCounts, dayCounts, monthsOf } from "../play-days";
@@ -64,9 +65,14 @@ function totalIn(from: number, to: number, signal?: AbortSignal): Promise<number
 }
 
 type Scrobble = { at: number };
-type RecentPage = { recenttracks?: { track?: LfmTrack | LfmTrack[]; "@attr"?: { totalPages?: string } } };
+type RecentPage = {
+	recenttracks?: { track?: LfmTrack | LfmTrack[]; "@attr"?: { total?: string; totalPages?: string } };
+};
 
-/** Pages count back from one fixed moment, so the same page never moves while more are loaded. */
+/**
+ * Pages count back from one fixed moment, so new plays don't move them. Late ones, from before that
+ * moment, still do; the total tells by how many.
+ */
 const scrobblePages = (c: LastFmConfig): PlaySource<Scrobble> => ({
 	maxPages: MAX_PAGES,
 	pageSize: PAGE_SIZE,
@@ -89,6 +95,7 @@ const scrobblePages = (c: LastFmConfig): PlaySource<Scrobble> => ({
 				.map((x) => ({ at: Number(x.date?.uts) })),
 			pages,
 			end: page + pages >= total,
+			total: count(got[0].recenttracks?.["@attr"]?.total) || undefined,
 		};
 	},
 });
@@ -181,14 +188,17 @@ export const lastFmProvider: Provider = {
 				);
 		return withSpotify(
 			"track",
-			items.slice(0, a.limit).map((t, i) => ({
-				rank: i + 1,
-				uri: "",
-				name: t.name,
-				artistName: lfmArtistName(t.artist),
-				image: lfmImage(t.image),
-				count: count(t.playcount),
-			})),
+			mergeTracks(
+				items.map((t, i) => ({
+					rank: i + 1,
+					uri: "",
+					name: t.name,
+					artistName: lfmArtistName(t.artist),
+					image: lfmImage(t.image),
+					count: count(t.playcount),
+				})),
+				a,
+			),
 		);
 	},
 
@@ -217,9 +227,16 @@ export const lastFmProvider: Provider = {
 				);
 		return withSpotify(
 			"artist",
-			items
-				.slice(0, a.limit)
-				.map((r, i) => ({ rank: i + 1, uri: "", name: r.name, image: lfmImage(r.image), count: count(r.playcount) })),
+			mergeSame(
+				items.map((r, i) => ({
+					rank: i + 1,
+					uri: "",
+					name: r.name,
+					image: lfmImage(r.image),
+					count: count(r.playcount),
+				})),
+				a,
+			),
 		);
 	},
 
@@ -242,14 +259,17 @@ export const lastFmProvider: Provider = {
 				);
 		return withSpotify(
 			"album",
-			items.slice(0, a.limit).map((r, i) => ({
-				rank: i + 1,
-				uri: "",
-				name: r.name,
-				artistName: lfmArtistName(r.artist),
-				image: lfmImage(r.image),
-				count: count(r.playcount),
-			})),
+			mergeSame(
+				items.map((r, i) => ({
+					rank: i + 1,
+					uri: "",
+					name: r.name,
+					artistName: lfmArtistName(r.artist),
+					image: lfmImage(r.image),
+					count: count(r.playcount),
+				})),
+				a,
+			),
 		);
 	},
 

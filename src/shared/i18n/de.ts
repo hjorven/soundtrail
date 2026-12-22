@@ -83,9 +83,11 @@ export const DE: Record<string, string> = {
 	"Away from home": "Nicht zu Hause",
 	Back: "Zurück",
 	"Backup (JSON)": "Backup (JSON)",
-	"Bars in charts play a soft plucked note when you point at them. Taller bars sound higher.":
-		"Balken in Diagrammen spielen einen leisen gezupften Ton, wenn du darauf zeigst. Höhere Balken klingen höher.",
+	"Charts and the country map play a soft plucked note when you point at them. Higher values sound higher.":
+		"Diagramme und die Länderkarte spielen einen leisen gezupften Ton, wenn du darauf zeigst. Höhere Werte klingen höher.",
 	"Based on your most recent plays only.": "Nur aus deinen neuesten Plays.",
+	"These hours are approximate and can be off by one hour.":
+		"Diese Stunden sind ungefähr und können um eine Stunde daneben liegen.",
 	"Biggest climb:": "Größter Aufstieg:",
 	"Biggest day": "Stärkster Tag",
 	"Biggest week: {date}": "Stärkste Woche: {date}",
@@ -99,6 +101,7 @@ export const DE: Record<string, string> = {
 	"Bring yours first": "Bring zuerst deine mit",
 	broad: "breit",
 	"Busiest at {hour}": "Am meisten um {hour}",
+	"Busiest around {hour}": "Am meisten gegen {hour}",
 	"Busiest hour": "Aktivste Stunde",
 	"Busiest on {day}": "Am meisten am {day}",
 	"{n} a day": "{n} am Tag",
@@ -110,8 +113,8 @@ export const DE: Record<string, string> = {
 	Car: "Auto",
 	"Charts and numbers move in once. Off shows everything right away.":
 		"Diagramme und Zahlen bewegen sich einmal herein. Aus zeigt alles sofort.",
-	"With it on, this phone vibrates briefly when you change page.":
-		"Ist es an, vibriert dieses Handy kurz, wenn du die Seite wechselst.",
+	"With it on, this phone vibrates briefly when you change page or slide and when you touch the highest value.":
+		"Ist es an, vibriert dieses Handy kurz, wenn du die Seite oder Folie wechselst und wenn du den höchsten Wert berührst.",
 	Checking: "Wird geprüft",
 	"Choose a zip, JSON or CSV file": "Zip-, JSON- oder CSV-Datei wählen",
 	"Choose another source": "Andere Quelle wählen",
@@ -138,6 +141,8 @@ export const DE: Record<string, string> = {
 	"Two periods of your own: what stayed and what changed. You can change both afterwards.":
 		"Zwei eigene Zeiträume: was geblieben ist und was sich geändert hat. Beide kannst du danach ändern.",
 	"{a} and {b}": "{a} und {b}",
+	"Your plays are too few for two different periods. Come back when there are more.":
+		"Deine Plays reichen noch nicht für zwei verschiedene Zeiträume. Schau wieder vorbei, wenn es mehr sind.",
 	"You, first period": "Du, erster Zeitraum",
 	"You, second period": "Du, zweiter Zeitraum",
 	Years: "Jahre",
@@ -199,6 +204,10 @@ export const DE: Record<string, string> = {
 	Dismiss: "Ausblenden",
 	Download: "Herunterladen",
 	"Download your imported plays.": "Lade deine importierten Plays herunter.",
+	"No plays are imported right now, so there is nothing to save.":
+		"Gerade sind keine Plays importiert, also gibt es nichts zu sichern.",
+	"Nothing is imported right now, so there is nothing to delete.":
+		"Gerade ist nichts importiert, also gibt es nichts zu löschen.",
 	"Drag one genre into another to add them up.": "Zieh ein Genre in ein anderes, um sie zusammenzurechnen.",
 	"Drop the zip here as it is. No need to unpack it.": "Zieh die Zip-Datei einfach hierher. Entpacken ist nicht nötig.",
 	"Let go to import": "Loslassen zum Importieren",
@@ -377,6 +386,12 @@ export const DE: Record<string, string> = {
 	"In 4 weeks, at least 70 of 100 plays are different songs.":
 		"In 4 Wochen sind von 100\u00a0Plays mindestens 70 verschiedene Songs.",
 	"In 4 weeks, each song played {n} times on average.": "In 4 Wochen lief jeder Song im Schnitt {n}\u00a0Mal.",
+	"In 4 weeks ({span}), each song played {n} times on average.":
+		"In 4 Wochen ({span}) lief jeder Song im Schnitt {n}\u00a0Mal.",
+	"In 4 weeks ({span}), {n} of 100 plays are different songs.":
+		"In 4 Wochen ({span}) sind von 100\u00a0Plays {n} verschiedene Songs.",
+	"In 4 weeks ({span}), {p}% of your artists were new to you.":
+		"In 4 Wochen ({span}) waren {p}\u00a0% deiner Künstler neu für dich.",
 	"In 4 weeks, each song plays at least 4 times on average.":
 		"In 4 Wochen läuft jeder Song im Schnitt mindestens 4\u00a0Mal.",
 	"In 4 weeks, {n} of 100 plays are different songs.": "In 4 Wochen sind von 100\u00a0Plays {n} verschiedene Songs.",
@@ -424,7 +439,8 @@ export const DE: Record<string, string> = {
 	"Link copied. Send it to a friend.": "Link kopiert. Schick ihn an jemanden.",
 	"Linux computer": "Linux-Rechner",
 	"ListenBrainz asked us to slow down": "ListenBrainz bittet um eine Pause",
-	"ListenBrainz has no {period} stats for {name} yet.": "ListenBrainz hat für {name} noch keine Stats für „{period}“.",
+	"ListenBrainz has no stats for {name} yet ({period}).":
+		"ListenBrainz hat für {name} noch keine Stats für „{period}“.",
 	"ListenBrainz is busy right now. Try again in a minute.":
 		"ListenBrainz ist gerade ausgelastet. Versuch es in einer Minute nochmal.",
 	"ListenBrainz isn't answering properly right now. Try again later.":
@@ -463,7 +479,8 @@ export const DE: Record<string, string> = {
 	"Make it a card": "Mach eine Karte draus",
 	Manage: "Verwalten",
 	"Manage sources": "Quellen verwalten",
-	"Measured over the last 4 weeks.": "Gemessen über die letzten 4 Wochen.",
+	"The 4-week values are measured from {from} to {to}.": "Die Werte zu 4 Wochen sind gemessen vom {from} bis {to}.",
+	"Measured from {from} to {to}.": "Gemessen vom {from} bis {to}.",
 	Mint: "Mint",
 	"Mix your genres": "Misch deine Genres",
 	Monday: "Montag",
@@ -578,6 +595,7 @@ export const DE: Record<string, string> = {
 	"No plays of this album in your history yet.": "Noch keine Plays von diesem Album in deinem Verlauf.",
 	"No plays of this artist in your history yet.": "Noch keine Plays von diesem Künstler in deinem Verlauf.",
 	"No source yet.": "Noch keine Quelle.",
+	"No time of day stands out": "Keine Tageszeit sticht heraus",
 	"No time of day stands out.": "Keine Tageszeit sticht heraus.",
 	'No streaming history found in the zip. Request "Extended streaming history" from Spotify.':
 		"Kein Streamingverlauf in der Zip gefunden. Beantrage bei Spotify den „Erweiterten Streamingverlauf“.",
@@ -611,12 +629,22 @@ export const DE: Record<string, string> = {
 	"There are no cards for {year} here. You're seeing “{shown}”.":
 		"Für {year} gibt es hier keine Karten. Du siehst „{shown}“.",
 	"There is no year “{year}” here. You're seeing {shown}.": "Das Jahr „{year}“ gibt es hier nicht. Du siehst {shown}.",
+	"This period has too few plays for your listening style. It takes at least 20.":
+		"Dieser Zeitraum hat zu wenige Plays für deinen Hörstil. Es braucht mindestens 20.",
+	"This period is too short for your listening style. It takes at least 7 days and 20 plays.":
+		"Dieser Zeitraum ist zu kurz für deinen Hörstil. Es braucht mindestens 7 Tage und 20\u00a0Plays.",
 	"There isn't enough data yet for your listening style. It takes at least 7 days and 20 plays.":
 		"Für deinen Hörstil fehlen noch Daten. Er braucht mindestens 7 Tage und 20\u00a0Plays.",
 	"Nothing here for this period yet.": "Für diesen Zeitraum gibt es hier noch nichts.",
 	"Nothing imported yet.": "Noch nichts importiert.",
 	"Nothing played yet.": "Noch nichts gehört.",
 	"Nothing to share here yet.": "Hier gibt es noch nichts zu teilen.",
+	"Your listening style needs the hours of all your plays. From {source}, only the newest {n} of this period are loaded.":
+		"Dein Hörstil braucht die Uhrzeiten aller Plays. Von {source} werden nur die neuesten {n} aus diesem Zeitraum geladen.",
+	"Your listening style needs the exact hours of your plays. For this many, {source} only gives rough ones. Pick a shorter period above.":
+		"Dein Hörstil braucht die genauen Uhrzeiten deiner Plays. Bei so vielen liefert {source} nur ungefähre. Wähl oben einen kürzeren Zeitraum.",
+	"Pick a shorter period above, {n} days at most.": "Wähl oben einen kürzeren Zeitraum, höchstens {n}\u00a0Tage.",
+	"They cover less than the 7 days it takes.": "Sie decken weniger als die nötigen 7\u00a0Tage ab.",
 	"Nothing to share for this period yet. Pick a longer period above.":
 		"Für diesen Zeitraum gibt es noch nichts zu teilen. Wähl oben einen längeren Zeitraum.",
 	"Number one, all year": "Platz eins des Jahres",
@@ -698,7 +726,12 @@ export const DE: Record<string, string> = {
 	"Private sessions": "Private Sessions",
 	"Count private sessions": "Private Sessions mitzählen",
 	"Leave them out": "Weglassen",
-	"No imported play is marked as a private session.": "Kein importierter Play ist als Private Session markiert.",
+	"Plays from private sessions count in lists, numbers, share cards and compare links.":
+		"Plays aus Private Sessions zählen in Listen, Zahlen, Share-Karten und Vergleichslinks mit.",
+	"Plays from private sessions are left out, for lookups too. The data trail and your backup keep them.":
+		"Plays aus Private Sessions bleiben weg, auch beim Nachschlagen. Datenspur und Backup behalten sie.",
+	"No imported play is marked as a private session, so this changes nothing right now.":
+		"Kein importierter Play ist als Private Session markiert, also ändert das gerade nichts.",
 	"Older imports and CSV files don't say which plays were private. Import Spotify's zip once more to add that. No play is counted twice.":
 		"Ältere Importe und CSV-Dateien sagen nicht, welche Plays privat waren. Importier die Zip von Spotify nochmal, um das nachzutragen. Kein Play zählt doppelt.",
 	"{n} play from a private session counts here.": "{n}\u00a0Play aus einer Private Session zählt hier mit.",
@@ -716,6 +749,7 @@ export const DE: Record<string, string> = {
 	"Photo:": "Foto:",
 	"Rank {n}": "Platz {n}",
 	"Half of your plays, up to here": "Bis hier: die Hälfte deiner Plays",
+	"{p}% of your plays come from just {n} artists.": "{p}\u00a0% deiner Plays kommen von nur {n} Künstlern.",
 	"Half your plays come from just {n} artists.": "Die Hälfte deiner Plays kommt von nur {n} Künstlern.",
 	"These {n} songs: {share} of your plays": "Diese {n} Songs: {share} deiner Plays",
 	"Rarely the same song twice.": "Selten zweimal derselbe Song.",
@@ -809,6 +843,11 @@ export const DE: Record<string, string> = {
 		"Dein Name dort, dein API-Key und der Zeitraum, den du ansiehst.",
 	"Picture servers of these services": "Bildserver dieser Dienste",
 	"The address of every picture you see.": "Die Adresse jedes Bildes, das du siehst.",
+	"Pictures already found or brought along by an import still load.":
+		"Schon gefundene Bilder und solche aus einem Import laden weiter.",
+	"Switched off, pictures already found still load from their servers.":
+		"Ist es aus, laden schon gefundene Bilder weiter von ihren Servern.",
+	"Only on Compare": "Nur beim Vergleichen",
 	"Every service also sees your IP address, as any website does. The requests are counted by your browser.":
 		"Jeder Dienst sieht auch deine IP-Adresse, wie jede Website. Die Anfragen zählt dein Browser.",
 	"{n} request this visit": "{n} Anfrage bei diesem Besuch",
@@ -925,12 +964,14 @@ export const DE: Record<string, string> = {
 	"The file isn't valid JSON or CSV.": "Die Datei ist weder gültiges JSON noch CSV.",
 	"The file isn't valid JSON. It may be cut off.":
 		"Die Datei ist kein gültiges JSON. Vielleicht ist sie abgeschnitten.",
-	"The last 26 weeks. Mint marks the weeks of your chosen period ({period}).":
-		"Die letzten 26 Wochen. Mint zeigt die Wochen deines gewählten Zeitraums ({period}).",
-	"The last 26 weeks. The Mint point is the week of your chosen period ({period}).":
-		"Die letzten 26 Wochen. Der Mint-Punkt ist die Woche deines gewählten Zeitraums ({period}).",
-	"The last 26 weeks. Your period ({period}) reaches further back, so all of them are in Mint.":
-		"Die letzten 26 Wochen. Dein Zeitraum ({period}) reicht weiter zurück, darum sind alle in Mint.",
+	"The last 26 weeks.": "Die letzten 26 Wochen.",
+	"Mint marks the weeks of your chosen period ({period}).":
+		"Mint zeigt die Wochen deines gewählten Zeitraums ({period}).",
+	"The Mint point is the week of your chosen period ({period}).":
+		"Der Mint-Punkt ist die Woche deines gewählten Zeitraums ({period}).",
+	"Your period ({period}) reaches further back, so all of them are in Mint.":
+		"Dein Zeitraum ({period}) reicht weiter zurück, darum sind alle in Mint.",
+	"Your chosen period ({period}) lies before them.": "Dein gewählter Zeitraum ({period}) liegt davor.",
 	"The newest week is still running.": "Die neueste Woche läuft noch.",
 	"The browser didn't allow copying. Allow access to the clipboard for this page, or use Download.":
 		"Der Browser hat das Kopieren nicht erlaubt. Erlaub dieser Seite den Zugriff auf die Zwischenablage oder nimm „Herunterladen“.",
@@ -982,6 +1023,8 @@ export const DE: Record<string, string> = {
 	"This isn't a zip file.": "Das ist keine Zip-Datei.",
 	"This month": "Dieser Monat",
 	"This part couldn't be shown.": "Dieser Teil ließ sich nicht anzeigen.",
+	"Soundtrail couldn't start. Check your connection and reload the page. If that doesn't help, try another browser.":
+		"Soundtrail konnte nicht starten. Prüf deine Verbindung und lade die Seite neu. Hilft das nicht, nimm einen anderen Browser.",
 	"This page couldn't be loaded.": "Diese Seite konnte nicht geladen werden.",
 	"Check your internet connection, then load it again.": "Prüf deine Internetverbindung und lade sie dann neu.",
 	"This period": "Dieser Zeitraum",
@@ -1067,6 +1110,8 @@ export const DE: Record<string, string> = {
 	"To try, from {name}": "Zum Ausprobieren, von {name}",
 	"In {name}'s top {n}, but not in yours. You may know some of them.":
 		"In den Top {n} von {name}, aber nicht in deinen. Einige kennst du vielleicht.",
+	"In {name}'s top {n}, and not among your counted plays. Private sessions are left out.":
+		"In den Top {n} von {name} und nicht unter deinen gezählten Plays. Private Sessions sind ausgenommen.",
 	"In {name}'s top {n}, and nowhere in your history.": "In den Top {n} von {name} und nirgends in deinem Hörverlauf.",
 	"In {name}'s top {n}, and not among your {m} most played artists of all time.":
 		"In den Top {n} von {name} und nicht unter deinen {m} meistgehörten Künstlern insgesamt.",
@@ -1163,7 +1208,6 @@ export const DE: Record<string, string> = {
 	"of {n}": "von {n}",
 	"of {total}": "von {total}",
 	on: "auf",
-	"On average around {hour}": "Im Schnitt gegen {hour} Uhr",
 	"or drop it here": "oder hierher ziehen",
 	"or drop it anywhere on this page": "oder irgendwo auf dieser Seite ablegen",
 	"place down": "Platz runter",
@@ -1294,6 +1338,7 @@ export const DE: Record<string, string> = {
 	"{n} plays in private sessions are in the file like any other, with their titles.":
 		"{n}\u00a0Plays aus Private Sessions stehen in der Datei wie alle anderen, mit Titel.",
 	"{n} plays in this browser.": "{n}\u00a0Plays in diesem Browser.",
+	"{n} play per song in 4 weeks": "{n}\u00a0Play pro Song in 4 Wochen",
 	"{n} plays per song in 4 weeks": "{n}\u00a0Plays pro Song in 4 Wochen",
 	"{n} reason": "{n} Grund",
 	"{n} reasons": "{n} Gründe",
@@ -1305,8 +1350,8 @@ export const DE: Record<string, string> = {
 	"{n} years ago": "Vor {n} Jahren",
 	"{n}%": "{n}\u00a0%",
 	"{n}% of everything you played": "{n}\u00a0% von allem, was du gehört hast",
-	"{period} is too short for a pattern. Showing the last 4 weeks instead.":
-		"„{period}“ ist zu kurz für ein Muster. Stattdessen die letzten 4 Wochen.",
+	"{period} is too short for a pattern. Measured over 28 days: {days}.":
+		"„{period}“ ist zu kurz für ein Muster. Gemessen über 28 Tage: {days}.",
 	"{period}, counted in plays.": "{period}, gezählt in Plays.",
 	"{plays} in all.": "Insgesamt {plays}.",
 	"{plays}, too few for a pattern": "{plays}, zu wenig für ein Muster",
@@ -1319,6 +1364,7 @@ export const DE: Record<string, string> = {
 	"{n} times as much as {than}": "{n}-mal so viel wie {than}",
 	"{p}% of plays": "{p}\u00a0% der Plays",
 	"{p} of plays": "{p} der Plays",
+	"{p}% of plays between {from} and {to}": "{p}\u00a0% der Plays zwischen {from} und {to} Uhr",
 	"{p}% new artists in 4 weeks": "{p}\u00a0% neue Künstler in 4 Wochen",
 	"{p} of listening time": "{p} der Hörzeit",
 	"{source} doesn't record time": "{source} speichert keine Zeit",
@@ -1358,13 +1404,19 @@ export const DE: Record<string, string> = {
 	"This link is older and doesn't say which days it covers. They may not be the same as yours.":
 		"Dieser Link ist älter und sagt nicht, welche Tage er umfasst. Es sind vielleicht andere als bei dir.",
 	"Your side now covers the same days as the link.": "Deine Seite umfasst jetzt dieselben Tage wie der Link.",
-	"Use my plays from {dates}": "Meine Plays vom {dates} nehmen",
+	"Use my plays from {dates}": "Meine Plays aus dem Zeitraum {dates} nehmen",
 	"Back to {period}": "Zurück zu {period}",
 	"{period} up to {date}": "{period} bis {date}",
 	"This link was made with sample data, so the artists in it are made up.":
 		"Dieser Link stammt aus Beispieldaten, die Künstler darin sind erfunden.",
 	"You're looking at sample data. The link says so to whoever opens it.":
 		"Du siehst gerade Beispieldaten. Wer den Link öffnet, erfährt das.",
+	"The link holds your top 50 artists for {period} in their order, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.":
+		"Der Link enthält deine Top 50 Künstler aus {period} in ihrer Reihenfolge, deine Top-Genres, die Daten des Zeitraums und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
+	"stats.fm without Plus only tells the order of your artists, not how often you played them. That's why the place in the list counts here, for both sides.":
+		"stats.fm ohne Plus nennt nur die Reihenfolge deiner Künstler, nicht, wie oft du sie gehört hast. Deshalb zählt hier auf beiden Seiten der Platz in der Liste.",
+	"This link only holds the order of the artists, not how often each was played. That's why the place in the list counts here, for both sides.":
+		"Dieser Link enthält nur die Reihenfolge der Künstler, nicht, wie oft sie gehört wurden. Deshalb zählt hier auf beiden Seiten der Platz in der Liste.",
 	"The link holds your top 50 artists for {period} and how much you played each, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.":
 		"Der Link enthält deine Top 50 Künstler aus {period} und wie viel du sie gehört hast, deine Top-Genres, die Daten des Zeitraums und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
 	"Switch to {period}": "Zu {period} wechseln",

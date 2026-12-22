@@ -98,17 +98,6 @@ function useSourceQuery<T>(
 	return { ...q, supported: !!fetcher && name !== "" };
 }
 
-/**
- * Hour and weekday charts over "today" or a single Monday show one bar, which
- * reads as broken. Periods under two weeks are widened to the last four weeks
- * and the chart says so. Peak hour in the summary keeps the real period.
- */
-export function rhythmWindow(win: PeriodWindow): { win: PeriodWindow; widened: boolean } {
-	const days = (win.end - win.start) / 86_400_000;
-	if (days >= 14) return { win, widened: false };
-	return { win: periodWindow("last-4-weeks", Date.now(), getSetting("weekStart")), widened: true };
-}
-
 /** The part of a query's key that says which days it is about. */
 const dayOf = (w: PeriodWindow) => `${w.id}:${w.start}:${dateKey(w.end - 1)}:`;
 

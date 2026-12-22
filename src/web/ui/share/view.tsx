@@ -24,11 +24,12 @@ import { Choice, SrOnly } from "../components/basics";
 import { duration, formatHour, num } from "../components/format";
 import { errorText, type Query, sourceInSentence, spanOf, useReportBusy, useShownDays, useStat } from "../data";
 import { useLite, useMotion } from "../fx/motion";
-import { listenerPersona } from "../insights";
+import { listenerPersona, noStyle, type StyleInput } from "../insights";
 import { PrivateNote } from "../private-note";
 import { leaveLink, setParams, shareYear, useRoute } from "../route";
 import { bandFrame, canMakeVideo, makeCardVideo, printFrame, VideoError } from "../video";
-import { soleWinner } from "../winner";
+import { busiestHour, skipPercent } from "../winner";
+import { amount, receiptItems } from "./amount";
 import { loadPictures, within } from "./canvas";
 import { type Card, type CardBox, describe, draw, type Format, pictureUrls, SIZES, type Theme } from "./card";
 import { glanceOf } from "./card-glance";
@@ -118,8 +119,6 @@ function entrance(card: Card, box: CardBox | undefined) {
 		},
 	};
 }
-
-const plays = (n?: number) => (n === undefined ? undefined : tn(n, "{n} play", "{n} plays", num(n)));
 
 /** Failed, and no earlier numbers to show instead. */
 const failedWithout = (q: Query<object>) => q.status === "error" && q.data === undefined;
@@ -242,7 +241,7 @@ export function ShareView() {
 		const footer = line.charAt(0).toLocaleUpperCase(LOCALE) + line.slice(1);
 		const base = { kicker: periodText(cardWin, summary.data), footer };
 		if (chosen === "glance" && summary.data) {
-			const glance = glanceOf(summary.data, artists.data, tracks.data, hourly.data, h24);
+			const glance = glanceOf(summary.data, artists.data, tracks.data, hourly.data, h24, rank);
 			return glance
 				? { ...base, title: t("At a glance"), glance, colourOf: glance.artist.name }
 				: { ...base, title: "", rows: [] };
@@ -253,23 +252,22 @@ export function ShareView() {
 				title: t("My top artists"),
 				rows: artists.data
 					.slice(0, n)
-					.map((a) => ({ rank: a.rank, name: a.name, value: plays(a.count), image: a.image, round: true })),
+					.map((a) => ({ rank: a.rank, name: a.name, value: amount(a, rank), image: a.image, round: true })),
 			};
 		if (chosen === "persona" && summary.data) {
-			const per = listenerPersona(
-				{
-					summary: summary.data,
-					top: artists.data?.[0],
-					hourly: hourly.data,
-					genreCount: genres.data?.length,
-					habits: habits.data,
-				},
-				h24,
-			);
-			// Too few plays for a type: an empty card says "pick a longer period".
-			return per
-				? { ...base, title: t("My listening type"), persona: per, colourOf: artists.data?.[0]?.name }
-				: { ...base, title: "", rows: [] };
+			const input: StyleInput = {
+				summary: summary.data,
+				top: artists.data?.[0],
+				hourly: hourly.data,
+				genreCount: genres.data?.length,
+				habits: habits.data,
+			};
+			const per = listenerPersona(input, h24);
+			if (per) return { ...base, title: t("My listening type"), persona: per, colourOf: artists.data?.[0]?.name };
+			// Without a single play the empty card says "pick a longer period".
+			const why =
+				summary.data.plays > 0 ? (noStyle(input, cardWin, via) ?? t("Nothing to share here yet.")) : undefined;
+			return { ...base, title: "", rows: [], why };
 		}
 		if (chosen === "lineup" && artists.data)
 			return {
@@ -295,7 +293,7 @@ export function ShareView() {
 			const s = summary.data;
 			const totals: [string, string][] = [];
 			if (s) totals.push([t("Plays"), num(s.plays)]);
-			const skips = Math.round((s?.skipRate ?? 0) * 100);
+			const skips = skipPercent(s?.skipRate ?? 0, s?.plays ?? 0);
 			if (skips > 0) totals.push([t("Voided (skips)"), t("{n}%", { n: skips })]);
 			if (s?.durationMs !== undefined) totals.push([t("Time"), duration(s.durationMs)]);
 			if (s?.uniqueArtists !== undefined) totals.push([t("Artists"), num(s.uniqueArtists)]);
@@ -305,11 +303,7 @@ export function ShareView() {
 				title: t("My listening receipt"),
 				colourOf: tracks.data[0]?.name,
 				receipt: {
-					items: tracks.data.slice(0, n).map((x) => ({
-						name: x.name,
-						sub: x.artistName,
-						value: x.count !== undefined ? num(x.count) : undefined,
-					})),
+					...receiptItems(tracks.data.slice(0, n), rank),
 					totals,
 					stamp: `${now.toLocaleDateString(LOCALE)} ${now.toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit", hourCycle: h24 || LANG === "de" ? "h23" : "h12" })}`,
 				},
@@ -321,7 +315,7 @@ export function ShareView() {
 				title: t("My top tracks"),
 				rows: tracks.data
 					.slice(0, n)
-					.map((t) => ({ rank: t.rank, name: t.name, sub: t.artistName, value: plays(t.count), image: t.image })),
+					.map((x) => ({ rank: x.rank, name: x.name, sub: x.artistName, value: amount(x, rank), image: x.image })),
 			};
 		if (chosen === "albums" && albums.data)
 			return {
@@ -329,7 +323,7 @@ export function ShareView() {
 				title: t("My top albums"),
 				rows: albums.data
 					.slice(0, n)
-					.map((a) => ({ rank: a.rank, name: a.name, sub: a.artistName, value: plays(a.count), image: a.image })),
+					.map((a) => ({ rank: a.rank, name: a.name, sub: a.artistName, value: amount(a, rank), image: a.image })),
 			};
 		if (chosen === "genres" && genres.data)
 			return {
@@ -341,7 +335,7 @@ export function ShareView() {
 			const s = summary.data;
 			// "0 min of music" is nothing to share, as on every other card.
 			if (s.plays === 0) return { ...base, title: "", rows: [] };
-			const peak = soleWinner(hourly.data?.counts ?? []);
+			const peak = busiestHour(hourly.data);
 			const facts: [string, string][] = [];
 			if (s.durationMs !== undefined) facts.push([t("Plays"), num(s.plays)]);
 			if (s.uniqueArtists !== undefined) facts.push([t("Artists"), num(s.uniqueArtists)]);
@@ -355,7 +349,7 @@ export function ShareView() {
 				colourOf: artists.data?.[0]?.name,
 				numbers: {
 					big: s.durationMs !== undefined ? duration(s.durationMs) : num(s.plays),
-					bigLabel: s.durationMs !== undefined ? t("of music") : t("plays"),
+					bigLabel: s.durationMs !== undefined ? t("of music") : tn(s.plays, "play", "plays"),
 					facts: facts.slice(0, 6),
 				},
 			};
@@ -377,6 +371,7 @@ export function ShareView() {
 		habits.data,
 		tour.data,
 		h24,
+		rank,
 		settled,
 	]);
 
@@ -424,9 +419,11 @@ export function ShareView() {
 			<p className="note">
 				{chosen === "genres"
 					? t("No genres for this period.")
-					: periodId === "all-time" || chosen === "tour"
-						? t("Nothing to share here yet.")
-						: t("Nothing to share for this period yet. Pick a longer period above.")}
+					: card?.why
+						? card.why
+						: periodId === "all-time" || chosen === "tour"
+							? t("Nothing to share here yet.")
+							: t("Nothing to share for this period yet. Pick a longer period above.")}
 			</p>
 		);
 

@@ -11,6 +11,7 @@ import { comebackOf, halfOf, startsOf } from "../src/shared/providers/local/habi
 import { type HistoryStore, makeHistoryProvider } from "../src/shared/providers/local/local-provider";
 import { type PeriodId, type PeriodWindow, periodWindow } from "../src/shared/providers/periods";
 import type { Summary } from "../src/shared/providers/types";
+import type { RankMode } from "../src/shared/settings/registry";
 import type { PlayEvent } from "../src/shared/types/play-event";
 import { dayPart, listenerPersona, type StyleInput, statement, tooLittle } from "../src/web/ui/insights";
 import { at } from "./helpers";
@@ -58,9 +59,9 @@ function providerOf(rows: PlayEvent[]) {
 	return makeHistoryProvider(store, "local", "Local");
 }
 
-async function ask(rows: PlayEvent[], id: PeriodId | PeriodWindow, now = NOW) {
+async function ask(rows: PlayEvent[], id: PeriodId | PeriodWindow, now = NOW, rank: RankMode = "streams") {
 	const p = providerOf(rows);
-	const args = { window: typeof id === "string" ? periodWindow(id, now) : id, rank: "streams" as const, limit: 10 };
+	const args = { window: typeof id === "string" ? periodWindow(id, now) : id, rank, limit: 10 };
 	const [summary, habits, top, hourly] = await Promise.all([
 		p.summary?.(args),
 		p.habits?.(args),
@@ -97,22 +98,27 @@ test("the same listening gives the same style for four weeks, six months, a year
 	assert.deepEqual([...names], [LANG === "de" ? "Dauerschleife" : "The Repeater"]);
 });
 
-test("a style for a short period is measured on the last four weeks and says so", async () => {
+test("a short period borrows four weeks for repeats and new artists, and says which", async () => {
 	// Tuesday, 22 December: the month has 22 days so far, the week two.
 	const rows = history(500, 0, (ago) =>
 		Array.from({ length: 10 }, (_, i) => [12, `Artist ${i}`, `Song ${(ago * 10 + i) % 40}`]),
 	);
 	const month = await ask(rows, "this-month");
-	assert.equal(month.habits?.style?.widened, true);
+	assert.deepEqual(month.habits?.style?.measured, { start: day(27), end: NOW + 1 });
 	near(month.habits?.style?.perSong, 7); // 280 plays, 40 songs
-	assert.match(month.style?.why ?? "", /4 weeks\.$|4 Wochen\.$/);
+	assert.match(
+		month.style?.why ?? "",
+		/ Measured from November\s25 to December\s22,\s2026\.$| Gemessen vom 25\.\sNovember bis 22\.\sDezember\s2026\.$/,
+	);
+	assert.match(month.style?.proof ?? "", /\(.*2026\)/);
 	const weeks = await ask(rows, "last-4-weeks");
-	assert.equal(weeks.habits?.style?.widened, false);
+	assert.equal(weeks.habits?.style?.measured, undefined);
+	assert.doesNotMatch(`${weeks.style?.why} ${weeks.style?.proof}`, /2026/);
 	assert.equal(weeks.style?.name, month.style?.name);
 	const week = await ask(rows, "this-week");
 	assert.equal(week.habits?.style, undefined);
 	assert.equal(week.style, null);
-	assert.equal(tooLittle(week.input), true);
+	assert.equal(tooLittle(week.input), "days");
 });
 
 test("today with five plays has no style and no sentence, only the note that data is missing", async () => {
@@ -124,7 +130,7 @@ test("today with five plays has no style and no sentence, only the note that dat
 	const { input, habits, style } = await ask([...before, ...today], "today", at(2026, 12, 22, 8));
 	assert.equal(input.summary?.plays, 5);
 	assert.equal(style, null);
-	assert.equal(tooLittle(input), true);
+	assert.equal(tooLittle(input), "days");
 	assert.equal(statement(habits, { before: 3, other: "Other", complete: true }, 5), null);
 });
 
@@ -149,11 +155,52 @@ test("new artists count per four weeks, and only with enough history before", as
 	assert.equal((await ask(recent, "last-4-weeks")).habits?.style?.newShare, undefined);
 });
 
+test("artist, share, days and hours are those of the chosen period, not of the four weeks around it", async () => {
+	// Bruno every evening until 30 November, Anna every night since: 10 December, "this month".
+	const rows = history(400, 0, (ago) => {
+		const anna = day(ago) >= new Date(2026, 11, 1).getTime();
+		return [
+			...Array.from({ length: 6 }, (_, i): [number, string, string] => [9, `Band ${i}`, `Song ${(ago * 6 + i) % 90}`]),
+			...Array.from({ length: anna ? 4 : 20 }, (_, i): [number, string, string] =>
+				anna ? [1, "Anna", `A${i}`] : [18, "Bruno", `B${i}`],
+			),
+		];
+	}).filter((r) => r.startedAt < at(2026, 12, 11));
+	const { habits, input, style } = await ask(rows, "this-month", at(2026, 12, 10, 23, 50));
+	assert.deepEqual(habits?.style?.top, { name: "Anna", share: 0.4, days: 10, musicDays: 10 });
+	assert.equal(input.top?.name, "Anna");
+	assert.deepEqual(habits?.style?.hours, input.hourly?.counts);
+	assert.doesNotMatch(JSON.stringify(style), /Bruno/);
+	// The four weeks end with the period, also when that was years ago.
+	const past = await ask(rows, "2025-12-15..2025-12-24");
+	assert.deepEqual(past.habits?.style?.measured, {
+		start: new Date(2025, 10, 27).getTime(),
+		end: new Date(2025, 11, 25).getTime(),
+	});
+	assert.deepEqual(past.habits?.style?.top, { name: "Bruno", share: 20 / 26, days: 10, musicDays: 10 });
+	assert.match(
+		past.style?.measured ?? past.style?.why ?? "",
+		/from November\s27 to December\s24,\s2025|vom 27\.\sNovember bis 24\.\sDezember\s2025/,
+	);
+	assert.doesNotMatch(JSON.stringify(past.style), /last 4 weeks|letzten 4 Wochen/);
+});
+
+test("ranked by time, the style names the same number 1 as the list, still with its share of the plays", async () => {
+	const rows = history(60, 0, () => [
+		[14, "Long", "One"],
+		...Array.from({ length: 3 }, (_, i): [number, string, string] => [17, "Short", `S${i}`]),
+	]).map((r) => (r.artistName === "Long" ? { ...r, playedMs: 900_000 } : { ...r, playedMs: 60_000 }));
+	const { habits, input } = await ask(rows, "last-4-weeks", NOW, "minutes");
+	assert.equal(input.top?.name, "Long");
+	assert.deepEqual(habits?.style?.top, { name: "Long", share: 0.25, days: 28, musicDays: 28 });
+	assert.equal((await ask(rows, "last-4-weeks")).habits?.style?.top?.name, "Short");
+});
+
 /* ---------------- each rule: true, false, and right at the mark ---------------- */
 
 const summary = (more: Partial<Summary> = {}): Summary => ({ plays: 1000, windowDays: 28, ...more });
 const EVENING = Array.from({ length: 24 }, (_, h) => (h >= 17 && h < 23 ? 10 : 0));
-const numbers = (more: Partial<StyleNumbers>): StyleNumbers => ({ widened: false, hours: EVENING, ...more });
+const numbers = (more: Partial<StyleNumbers>): StyleNumbers => ({ hours: EVENING, ...more });
 const styleOf = (more: Partial<StyleNumbers>, h24 = true) =>
 	listenerPersona(
 		{ summary: summary(), habits: { style: numbers(more) }, top: undefined, hourly: undefined, genreCount: undefined },
@@ -182,6 +229,34 @@ test("each type begins exactly at the number its text names", () => {
 	assert.equal(fresh(0.3), NAMES.explore);
 	assert.equal(fresh(0.31), NAMES.explore);
 	assert.notEqual(fresh(0.29), NAMES.explore);
+});
+
+test("a rule and the number on screen never disagree", () => {
+	const axis = (n: Partial<StyleNumbers>, id: string) => styleOf(n)?.axes.find((a) => a.id === id)?.value ?? "";
+	// 3.97 is shown as 4, so "at least 4" holds; 3.94 is shown as 3.9.
+	assert.match(axis({ perSong: 3.97 }, "songs"), /^4\s/);
+	assert.equal(styleOf({ perSong: 3.97 })?.name, NAMES.repeat);
+	assert.match(axis({ perSong: 3.94 }, "songs"), /^3[.,]9\s/);
+	assert.notEqual(styleOf({ perSong: 3.94 })?.name, NAMES.repeat);
+	assert.equal(styleOf({ top: { name: "X", share: 0.196 } })?.name, NAMES.loyal);
+	assert.notEqual(styleOf({ top: { name: "X", share: 0.194 } })?.name, NAMES.loyal);
+	assert.equal(styleOf({ newShare: 0.296 })?.name, NAMES.explore);
+	assert.match(axis({ perSong: 1.04 }, "songs"), /^1 play per song|^1\u00a0Play pro Song/);
+	assert.match(axis({ perSong: 1.2 }, "songs"), /plays per song|Plays pro Song/);
+});
+
+test("the time axis stands in the part of the day it names", () => {
+	const time = (...n: number[]) => styleOf({ hours: parts(...n) })?.axes.find((a) => a.id === "time");
+	// A night owl who also listens at noon: the average hour would be the evening.
+	const owl = time(10, 45, 0, 46);
+	assert.equal(owl?.at, 0.875);
+	assert.match(
+		owl?.value ?? "",
+		/^46% of plays between 23:00 and 05:00$|^46\u00a0% der Plays zwischen 23:00 und 05:00/,
+	);
+	assert.equal(time(45, 10, 5, 40)?.at, 0.125);
+	assert.equal(time(40, 10, 10, 40)?.at, 0.5);
+	assert.match(time(40, 10, 10, 40)?.value ?? "", /^(No time of day|Keine Tageszeit)/);
 });
 
 test("the axis that makes the type is the only one marked, and lies in an outer quarter", () => {
@@ -240,26 +315,30 @@ test("times follow the clock setting; German always has 24 hours", () => {
 });
 
 test("7 days and 20 plays are the least for a style", () => {
-	const early = (plays: number, windowDays: number) =>
-		tooLittle({
-			summary: summary({ plays, windowDays }),
-			top: undefined,
-			hourly: undefined,
-			genreCount: 0,
-			habits: undefined,
-		});
-	assert.equal(early(20, 7), false);
-	assert.equal(early(19, 7), true);
-	assert.equal(early(20, 6), true);
-	assert.equal(early(0, 1), false, "an empty period has its own text");
+	const early = (plays: number, windowDays: number, allTime?: boolean) =>
+		tooLittle(
+			{
+				summary: summary({ plays, windowDays }),
+				top: undefined,
+				hourly: undefined,
+				genreCount: 0,
+				habits: undefined,
+			},
+			allTime,
+		);
+	assert.equal(early(20, 7), null);
+	assert.equal(early(19, 7), "plays");
+	assert.equal(early(20, 6), "days");
+	assert.equal(early(20, 6, true), "data", "all there is: a longer period would not help");
+	assert.equal(early(0, 1), null, "an empty period has its own text");
 });
 
-test("sources with totals only: repeats need about four weeks, partial hours say nothing", () => {
-	const from = (s: Partial<Summary>, partial?: boolean) =>
+test("sources with totals only: repeats need about four weeks, partial or shifted hours say nothing", () => {
+	const from = (s: Partial<Summary>, partial?: boolean, approx?: boolean) =>
 		listenerPersona({
 			summary: summary(s),
 			top: undefined,
-			hourly: { counts: EVENING, durationMs: [], partial },
+			hourly: { counts: EVENING, durationMs: [], partial, approx },
 			genreCount: undefined,
 			habits: undefined,
 		});
@@ -267,6 +346,7 @@ test("sources with totals only: repeats need about four weeks, partial hours say
 	assert.notEqual(from({ uniqueTracks: 200, windowDays: 183 })?.name, NAMES.repeat);
 	assert.ok(from({}));
 	assert.equal(from({}, true), null);
+	assert.equal(from({}, false, true), null);
 	assert.ok(!from({ uniqueTracks: 200 }, true)?.facts.some(([, v]) => v === "17:00"));
 });
 
@@ -285,6 +365,13 @@ test("half of the plays: the fewest artists, exactly half counts", () => {
 	assert.equal(halfOf(artists(40, 40, 27, 27, 26)), undefined, "3 of 5 artists are not a few");
 	assert.equal(halfOf(artists(10, 10, ...Array(19).fill(1))), undefined, "39 plays");
 	assert.equal(halfOf(artists(...Array(60).fill(5))), undefined, "30 of 60 artists");
+});
+
+test("half is only said of about half", () => {
+	const text = (...counts: number[]) => statement({ half: halfOf(artists(...counts)) }, undefined, 100)?.text ?? "";
+	assert.match(text(27, 27, ...Array(46).fill(1)), /^Half|^Die Hälfte/); // 54 of 100
+	assert.match(text(28, 27, ...Array(45).fill(1)), /^55% of your plays|^55\u00a0% deiner Plays/);
+	assert.match(text(48, 47, ...Array(5).fill(1), 0), /^95%|^95\u00a0%/);
 });
 
 test("weekends: an hour apart, with enough days of both", () => {
@@ -353,6 +440,18 @@ test("a song of one day: from 8 plays and 60% on one day", async () => {
 		statement(habits, undefined, 300)?.text ?? "",
 		/Afterglow (played 14 times, 11|lief 14\u00a0Mal, davon 11\u00a0Mal)/,
 	);
+});
+
+test("a date has its year unless it can only be this one", async () => {
+	const text = (h: Partial<Habits>, on: string) =>
+		statement({ song: { name: "S", artistName: "A", count: 9, onDay: 9, day: on }, ...h }, undefined, 9, true, NOW)
+			?.text ?? "";
+	assert.doesNotMatch(text({}, "2026-12-02"), /2026/);
+	assert.match(text({}, "2024-12-02"), /2024/);
+	assert.match(text({ years: true }, "2026-12-02"), /2026/);
+	const rows = history(400, 0, () => [[12, "A", "S"]]);
+	assert.equal((await ask(rows, "all-time")).habits?.years, true);
+	assert.equal((await ask(rows, "this-year")).habits?.years, undefined);
 });
 
 test("back after a pause: 90 days, 10 plays before and after, and music in between", async () => {

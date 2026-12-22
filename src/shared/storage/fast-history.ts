@@ -74,6 +74,20 @@ async function make(stamp: string): Promise<Copy> {
 	};
 }
 
+/**
+ * Whether a saved copy can be read row by row. One that was cut short or has another shape than this
+ * version writes would break every page at every visit, and nothing but a new import would end that.
+ */
+function isWhole(c: Copy, rows: number): boolean {
+	const lists = [c.start, c.end, c.played];
+	if (!lists.every((l) => l instanceof Float64Array && l.length === rows)) return false;
+	if (!(c.of instanceof Uint32Array) || c.of.length !== rows || !Array.isArray(c.shared)) return false;
+	const named = (s: Shared) =>
+		[s?.trackUri, s?.trackName, s?.artistUri, s?.artistName].every((text) => typeof text === "string");
+	if (!c.shared.every(named)) return false;
+	return c.of.every((at) => at < c.shared.length) && c.start.every((t, i) => i === 0 || t >= c.start[i - 1]);
+}
+
 async function save(copy: Copy, stampNow: Stamp): Promise<void> {
 	if (stampNow() !== copy.stamp) return;
 	await v3Put("meta", copy, KEY);
@@ -90,7 +104,7 @@ export async function forgetFastHistory(): Promise<void> {
 async function load(stamp: string, stampNow: Stamp): Promise<Copy> {
 	// A blocked database or a copy that can't be read costs time, never the page.
 	const [saved, rows] = await Promise.all([v3Get<Copy>("meta", KEY).catch(() => undefined), countPlayEvents()]);
-	if (saved?.version === VERSION && saved.stamp === stamp && saved.start.length === rows) return saved;
+	if (saved?.version === VERSION && saved.stamp === stamp && isWhole(saved, rows)) return saved;
 	const copy = await make(stamp);
 	// Without rows there is nothing to copy, and after deleting the import nothing should be left.
 	if (copy.start.length) void save(copy, stampNow).catch(() => {});

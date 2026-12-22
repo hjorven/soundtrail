@@ -5,7 +5,9 @@
  * What was loaded is a set of stretches: gapless runs of plays from `top`
  * backwards. The one that starts at "now" serves everything recent and only
  * goes further back when a widget needs older days; a finished span (a past
- * year, "on this day") gets its own. A refresh asks for the new plays only.
+ * year, "on this day") gets its own. A refresh loads the last hour again plus
+ * what came after it, because plays show up late: they carry the time the song
+ * began and are only listed once it has played, or minutes later.
  * Each stretch stops after `maxPages` requests, and the answer then says so.
  *
  * Times are Unix seconds. Spans are [from, to).
@@ -30,6 +32,8 @@ export interface PageResult<T> {
 	pages: number;
 	/** Nothing older exists. */
 	end: boolean;
+	/** For numbered pages: how many plays the source counts below the anchor now. */
+	total?: number;
 }
 
 export interface PlaySource<T> {
@@ -57,6 +61,8 @@ interface Stretch<T> {
 	plays: T[];
 	/** Plays below the anchor, which is what page numbers count. */
 	belowAnchor: number;
+	/** The source's own count below the anchor; when it grows, late plays have pushed the pages down. */
+	total?: number;
 	page: number;
 	requests: number;
 	/** Just took over another stretch: the next page may repeat plays already here. */
@@ -71,7 +77,9 @@ interface Stretch<T> {
 const now = () => Math.floor(Date.now() / 1000);
 /** New plays are asked for at most once a minute. */
 const FRESH_S = 60;
-/** Plays can also arrive late, with old dates (offline listening, an import), so start over after an hour. */
+/** How late a play may show up and still be found by a refresh; an hour of plays fits on its one page. */
+const LATE_S = 3600;
+/** Plays can also arrive later than that (offline listening, an import), so start over after an hour. */
 const KEEP_S = 3600;
 
 let asked = 0;
@@ -109,13 +117,12 @@ export class PlayLog<T extends { at: number }> {
 	}
 
 	private async stretchFor(from: number, to: number, signal?: AbortSignal): Promise<Stretch<T>> {
-		const recent = to > now() - FRESH_S;
-		if (recent) {
-			this.live ??= this.start(now() + 1);
-			const s = this.live;
-			if (to > s.top && now() - s.toppedAt >= FRESH_S) await this.topUp(s);
-			return this.live ?? s;
-		}
+		// A span that ended within the hour may still get plays, so it counts as recent too.
+		const recent = to > now() - LATE_S;
+		if (recent) this.live ??= this.start(now() + 1);
+		const live = this.live;
+		if (live && to > live.top - LATE_S && now() - live.toppedAt >= FRESH_S) await this.topUp(live);
+		if (live && recent) return this.live ?? live;
 		const all = this.live ? [this.live, ...this.past] : this.past;
 		const ready = all.find((s) => s.top >= to && this.covers(s, from));
 		if (ready) return ready;
@@ -190,8 +197,12 @@ export class PlayLog<T extends { at: number }> {
 			page: s.page,
 			room: this.source.maxPages - s.requests,
 		});
-		const fresh = s.overlap ? r.plays.filter((p) => p.at < s.bottom) : r.plays;
-		s.overlap = false;
+		// Plays that came in late move everything below them down, so a numbered page starts with
+		// as many plays from the page before.
+		let repeats = Math.max(0, (r.total ?? 0) - (s.total ?? r.total ?? 0));
+		s.total = r.total;
+		const fresh = r.plays.filter((p) => p.at < s.bottom || (p.at === s.bottom && !s.overlap && repeats-- <= 0));
+		if (fresh.length) s.overlap = false;
 		s.plays = [...s.plays, ...fresh];
 		s.belowAnchor += fresh.length;
 		s.bottom = fresh.at(-1)?.at ?? s.bottom;
@@ -200,17 +211,19 @@ export class PlayLog<T extends { at: number }> {
 		s.end = r.end;
 	}
 
-	/** Adds what was played since the last look. */
+	/** Loads the last hour before the last look again, with everything since, and puts it in place of what was there. */
 	private topUp(s: Stretch<T>): Promise<void> {
 		s.topping ??= (async () => {
+			const from = s.top - LATE_S;
 			const add = this.start(now() + 1);
-			await this.reach(add, s.top);
-			if (this.covers(add, s.top)) {
-				s.plays = [...add.plays.filter((p) => p.at >= s.top), ...s.plays];
+			await this.reach(add, from);
+			if (this.covers(add, from) && s.bottom < from) {
+				s.plays = [...add.plays.filter((p) => p.at >= from), ...s.plays.filter((p) => p.at < from)];
 				s.top = add.top;
 				s.toppedAt = now();
-			} else {
-				// More new plays than one stretch holds: carry on from the new ones.
+			} else if (this.live === s) {
+				// Everything here was loaded again, or there are more new plays than one stretch holds:
+				// carry on from the new ones.
 				this.live = add;
 			}
 		})().finally(() => {
