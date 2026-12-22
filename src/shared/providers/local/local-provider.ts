@@ -25,6 +25,7 @@ import {
 } from "./aggregate";
 import { canTellNew, comparable } from "./coverage";
 import { genreStats } from "./genre-stats";
+import { daysLikeToday, MemoryLog } from "./memories";
 
 /**
  * Where the history comes from. The real source is IndexedDB; the demo
@@ -56,6 +57,7 @@ interface AllTimeIndex {
 	lastEntryAt: number | undefined;
 	artistFirstSeen: Map<string, number>;
 	daily: Map<string, { count: number; ms: number }>;
+	memories: MemoryLog;
 }
 
 export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: string): Provider {
@@ -116,12 +118,14 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 					lastEntryAt: undefined,
 					artistFirstSeen: new Map(),
 					daily: new Map(),
+					memories: new MemoryLog(),
 				};
 				await store.forEachPlayEventChunk(0, Number.MAX_SAFE_INTEGER, (rows) => {
 					for (const e of rows) {
 						idx.lastEntryAt = e.startedAt;
 						if (!isPlay(e)) continue;
 						idx.firstPlayAt ??= e.startedAt;
+						idx.memories.add(e);
 						const ak = artistKey(e);
 						if (!idx.artistFirstSeen.has(ak)) idx.artistFirstSeen.set(ak, e.startedAt);
 						const k = dateKey(e.startedAt);
@@ -278,6 +282,17 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				out.push({ date: key, count: d?.count ?? 0, durationMs: d?.ms ?? 0 });
 			}
 			return out;
+		},
+
+		async memories() {
+			const { firstPlayAt, daily, memories } = await allTimeIndex();
+			if (firstPlayAt === undefined) return { days: [] };
+			return { days: daysLikeToday(daily, firstPlayAt, Date.now()), milestone: memories.milestone(Date.now()) };
+		},
+
+		async yearNews({ window: w }) {
+			const [agg, idx] = await Promise.all([aggregateRange(w.start, stableEnd(w.end)), allTimeIndex()]);
+			return idx.memories.yearNews(w, agg.artists.values(), canTellNew(w, idx.firstPlayAt));
 		},
 
 		artistDetail({ name }) {

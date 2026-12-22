@@ -63,3 +63,50 @@ export function yearMonths(all: MonthCount[], year: number): (number | undefined
 		return by.has(key) ? by.get(key) : 0;
 	});
 }
+
+/* ---------------- the trail: two rows of six months, joined by a turn on the right ---------------- */
+
+const STEP = 64;
+const TURN = 60;
+const LEFT = 40;
+const TOP = 60;
+const RIGHT = LEFT + 5 * STEP;
+
+export const TRAIL_PATH = `M${LEFT} ${TOP} H${RIGHT} a${TURN} ${TURN} 0 0 1 0 ${2 * TURN} H${LEFT}`;
+export const TRAIL_LENGTH = 10 * STEP + Math.PI * TURN;
+
+/** How far along the trail a month (0 to 11) lies. */
+export const trailAt = (month: number): number => (month < 6 ? month * STEP : (month - 1) * STEP + Math.PI * TURN);
+
+/** The place on the drawing after `length` along the trail. */
+export function trailPoint(length: number): { x: number; y: number } {
+	const s = Math.max(0, Math.min(TRAIL_LENGTH, length));
+	const row = 5 * STEP;
+	const arc = Math.PI * TURN;
+	if (s <= row) return { x: LEFT + s, y: TOP };
+	if (s >= row + arc) return { x: RIGHT - (s - row - arc), y: TOP + 2 * TURN };
+	const angle = (s - row) / TURN;
+	return { x: RIGHT + TURN * Math.sin(angle), y: TOP + TURN - TURN * Math.cos(angle) };
+}
+
+/** The month nearest to a place on the drawing, and how far away it is. */
+export function trailMonth(x: number, y: number): { month: number; distance: number } {
+	let best = { month: 0, distance: Number.POSITIVE_INFINITY };
+	for (let month = 0; month < 12; month++) {
+		const p = trailPoint(trailAt(month));
+		const distance = Math.hypot(p.x - x, p.y - y);
+		if (distance < best.distance) best = { month, distance };
+	}
+	return best;
+}
+
+/** The last month of `year` that has begun and that the data reaches. */
+export function lastMonth(year: number, dataUntil: number | undefined, now = new Date()): number {
+	const end = new Date(Math.min(dataUntil ?? now.getTime(), now.getTime()));
+	return end.getFullYear() > year ? 11 : end.getFullYear() < year ? 0 : end.getMonth();
+}
+
+/** Below this many plays the first months of a year are a beginning, not a review. */
+const FEW_PLAYS = 50;
+export const justBegun = (year: number, plays: number, now = new Date()): boolean =>
+	year === now.getFullYear() && now.getMonth() < 3 && plays > 0 && plays < FEW_PLAYS;

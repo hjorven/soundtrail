@@ -5,8 +5,11 @@
  * - Not "Wrapped" (Spotify's word, brand book 07). The page is "Your year",
  *   the idea is the product name made literal: your year as a trail.
  * - No auto-advance. People read at their own pace and a moving deck can't be
- *   paused by everyone (WCAG 2.2.2). Tap right or left, arrow keys, or the
+ *   paused by everyone (WCAG 2.2.2). Tap right or left, swipe, arrow keys, or the
  *   Back and Next buttons; the segments on top jump to any slide.
+ * - A swipe moves the slide with the finger. What comes next arrives from the side it was
+ *   asked from, so Back feels like going back.
+ * - A year of a few plays has no artist of the year: until spring it is told as a beginning.
  * - Each slide has one movement that says something (a number rolls, bars
  *   rise, the trail draws itself). With motion off, every slide shows its
  *   end state. The slides are the showpiece of this page; nothing else moves.
@@ -18,6 +21,7 @@
 import {
 	type CSSProperties,
 	type KeyboardEvent,
+	type PointerEvent,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
@@ -27,10 +31,11 @@ import {
 } from "react";
 import { formatShare } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
+import { useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
-import { LOCALE, t, tn } from "../../shared/i18n/i18n";
+import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
 import { ANY_WINDOW_SOURCES, type PeriodWindow, periodWindow, yearWindow } from "../../shared/providers/periods";
-import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
+import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack, YearNews } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { focusHeading } from "./a11y";
 import { Choice, SrOnly } from "./components/basics";
@@ -52,12 +57,8 @@ import {
 import { haptic, Roll, useMotion } from "./fx/motion";
 import { navigate, setParams, useRoute } from "./route";
 import { soleWinner } from "./winner";
-import { daysIn, daysSince, openingYear, yearDays, yearMonths, yearsWithPlays } from "./year-core";
-
-// Month names from Intl in the UI language ("Jan" / "Jan.", "March" / "März").
-const monthName = (m: number, month: "short" | "long") => new Date(2026, m, 1).toLocaleDateString(LOCALE, { month });
-const MONTHS = Array.from({ length: 12 }, (_, m) => monthName(m, "short"));
-const MONTHS_LONG = Array.from({ length: 12 }, (_, m) => monthName(m, "long"));
+import { daysIn, daysSince, justBegun, openingYear, yearDays, yearMonths, yearsWithPlays } from "./year-core";
+import { biggestMonth, MONTHS_LONG, YearTrail } from "./year-trail";
 
 const playsText = (n: number) => tn(n, "1 play", "{n} plays", num(n));
 
@@ -101,8 +102,53 @@ interface Slide {
 	label: string;
 	tone: "night" | "panel" | "mint" | "data";
 	data?: Tone;
+	/** The slide in a sentence or two, for screen readers: they hear it when the slide comes up. */
+	say: string;
 	body: React.ReactNode;
 }
+
+const dayMonth = (ms: number) => new Date(ms).toLocaleDateString(LOCALE, { day: "numeric", month: "long" });
+
+/** Only the discovery and the first play; a year is asked for once, not with every refresh. */
+function useYearNews(win: PeriodWindow, off: boolean): Query<YearNews> {
+	const { provider, source, providerId } = useApp();
+	const fn = off ? undefined : provider.yearNews;
+	const q = useQuery<YearNews>(
+		fn ? `web:${source}:yearNews:${win.start}` : null,
+		(signal) => (fn ? fn.call(provider, { window: win, signal }) : Promise.reject()),
+		{ persist: providerId !== "local" && providerId !== "demo" },
+	);
+	return { ...q, supported: !!fn };
+}
+
+/** This year against the one before, on the same scale. */
+function AgainstLastYear({ year, now, before }: { year: number; now: number; before: number }) {
+	const most = Math.max(now, before, 1);
+	return (
+		<div className="st-versus st-in" style={{ "--i": 2 } as CSSProperties} aria-hidden="true">
+			{[
+				{ y: year - 1, ms: before },
+				{ y: year, ms: now },
+			].map(({ y, ms }, n) => (
+				<div key={y} className={n ? "st-vs is-now" : "st-vs"} style={{ "--i": n + 2 } as CSSProperties}>
+					<span>{y}</span>
+					<span className="st-vs-track">
+						<span className="st-vs-bar" style={{ width: `${Math.max(1, (ms / most) * 100)}%` }} />
+					</span>
+					<span className="st-vs-value">{duration(ms)}</span>
+				</div>
+			))}
+		</div>
+	);
+}
+
+/** Sideways travel (px) before a touch counts as a swipe and not as a tap or a scroll. */
+const SWIPE_START = 10;
+/** Released after this share of the width, or this fast (px per ms), it turns the page. */
+const SWIPE_FAR = 0.22;
+const SWIPE_FAST = 0.3;
+/** Matches st-leave in year.css. */
+const LEAVE_MS = 300;
 
 /**
  * A number that rolls once it can be seen: it stands at zeros while its line fades in. Each
@@ -128,78 +174,10 @@ function LateRoll({ text, i }: { text: string; i: number }) {
 	);
 }
 
-/* ---------------- the year trail (concept 09) ---------------- */
-
-/**
- * Twelve months on one winding path, each dot sized by plays. The ring sits
- * on the biggest month; drag it (or use the arrow keys, it's a slider) to
- * walk the year. Past months are solid, months still to come stay dotted.
- */
-function YearTrail({ months, year }: { months: (number | undefined)[]; year: number }) {
-	const complete = months.every((m) => m !== undefined);
-	const known = months.map((m) => m ?? 0);
-	const now = new Date();
-	const thisMonth = now.getFullYear() === year ? now.getMonth() : 11;
-	// A "biggest month" needs the whole year; with a part of it the ring starts on the latest month.
-	// Neither is there one when two months tie.
-	const peak = complete ? soleWinner(known) : -1;
-	const first = Math.max(
-		0,
-		months.findIndex((m) => m !== undefined),
-	);
-	const [at, setAt] = useState(peak >= 0 ? peak : thisMonth);
-	const max = Math.max(1, ...known);
-	// Two rows of six, joined by a turn on the right: a trail, not a chart.
-	const pts = months.map((_, i) => {
-		const row = i < 6 ? 0 : 1;
-		const col = row === 0 ? i : 11 - i;
-		return { x: 40 + col * 64, y: 60 + row * 120 };
-	});
-	const d = `M${pts[0].x} ${pts[0].y} H${pts[5].x} a60 60 0 0 1 0 120 H${pts[11].x}`;
-	const p = pts[at];
-	return (
-		<div className="year-trail">
-			<svg viewBox="0 0 420 240" aria-hidden="true">
-				<path d={d} className="yt-path" pathLength={1} />
-				{pts.map((pt, i) => {
-					const r = 4 + (known[i] / max) * 16;
-					return (
-						<g key={MONTHS[i]} style={{ "--i": i } as CSSProperties} className="yt-month">
-							<circle
-								cx={pt.x}
-								cy={pt.y}
-								r={r}
-								className={`yt-dot${i === peak ? " is-peak" : ""}${i > thisMonth || i < first ? " is-future" : ""}`}
-							/>
-							<text x={pt.x} y={pt.y + (i < 6 ? -34 : 46)} className="yt-label">
-								{MONTHS[i]}
-							</text>
-						</g>
-					);
-				})}
-				<circle cx={p.x} cy={p.y} r={26} className="yt-ring" />
-			</svg>
-			<label className="yt-slider">
-				<span className="sr-only">{t("Month")}</span>
-				<input
-					type="range"
-					min={first}
-					max={11}
-					step={1}
-					value={at}
-					aria-valuetext={`${MONTHS_LONG[at]}: ${playsText(known[at])}`}
-					onChange={(e) => setAt(Number(e.target.value))}
-				/>
-			</label>
-			<p className="yt-readout" aria-live="polite">
-				<strong>{MONTHS_LONG[at]}</strong> {playsText(known[at])}
-				{at === peak && known[at] > 0 && <span className="yt-badge">{t("your biggest month")}</span>}
-			</p>
-		</div>
-	);
-}
-
 /* ---------------- the page ---------------- */
+
+const toneVars = (s: Slide): Record<string, string | number> =>
+	s.data ? { "--st-bg": s.data.bg, "--st-ink": s.data.ink } : {};
 
 export function YearView() {
 	const { provider, providerId, source } = useApp();
@@ -254,6 +232,17 @@ export function YearView() {
 		off: off || ownHistory,
 	});
 	const daily = ownHistory ? history : yearDaily;
+	// Too early for a review: the year's first song instead of an artist of the year.
+	const begun = justBegun(year, summary.data?.plays ?? 0);
+	// History kept here answers at once; an account is only asked when the answer is shown.
+	const news = useYearNews(win, off || (!ownHistory && !begun));
+	const found = news.data?.discovery;
+	// The top list of the moment it was first heard is the artist, with the picture the other lists show.
+	const foundWin = useMemo<PeriodWindow>(
+		() => ({ id: "today", start: found?.firstPlayAt ?? 0, end: (found?.firstPlayAt ?? 0) + 1 }),
+		[found?.firstPlayAt],
+	);
+	const foundArt = useStat<TopArtist[]>("topArtists", { window: foundWin, limit: 3, off: !found });
 	// Exact months, from sources that can only hand over a part of the days.
 	const monthly = useMonthly(win, { off });
 
@@ -265,6 +254,27 @@ export function YearView() {
 	const stage = useRef<HTMLElement>(null);
 	const story = useRef<HTMLElement>(null);
 	const nav = useRef<HTMLDivElement>(null);
+	// The slide on its way out, and which way things move: 1 is on, -1 is back.
+	const [leaving, setLeaving] = useState<{ key: string; id: string; dir: 1 | -1; dx: number } | null>(null);
+	const [dir, setDir] = useState<1 | -1 | 0>(0);
+	useEffect(() => {
+		if (!leaving) return;
+		const timer = setTimeout(() => setLeaving(null), LEAVE_MS);
+		return () => clearTimeout(timer);
+	}, [leaving]);
+	const layer = useRef<HTMLDivElement>(null);
+	const touch = useRef<{
+		id: number;
+		x: number;
+		y: number;
+		dx: number;
+		on: boolean;
+		since: number;
+		last: number;
+		/** The latest movement went back towards where the touch began. */
+		undo: boolean;
+	} | null>(null);
+	const swiped = useRef(false);
 
 	// Wait for every query, so slides don't appear (and shift the index) one by one, and never
 	// show another year's data under this year's number. Covers that come in ask the lists again,
@@ -276,6 +286,7 @@ export function YearView() {
 		yearsKnown &&
 		answered(daily) &&
 		answered(monthly) &&
+		answered(news) &&
 		lists.every((q, n) => answered(q) || (q.data !== undefined && q.data !== shownBefore.current[n]));
 	const [readyFor, setReadyFor] = useState("");
 	const ready = readyFor === yearKey || allAnswered;
@@ -287,7 +298,7 @@ export function YearView() {
 		if (ready) shownBefore.current = [summary.data, artists.data, tracks.data, genres.data, hourly.data];
 	}, [ready, summary.data, artists.data, tracks.data, genres.data, hourly.data]);
 
-	const failed = [...lists, daily, monthly, allTime, lastSummary].filter(
+	const failed = [...lists, daily, monthly, news, allTime, lastSummary].filter(
 		(q) => q.supported && q.status === "error" && q.data === undefined,
 	);
 	const broken = ready && failed.includes(summary);
@@ -303,10 +314,23 @@ export function YearView() {
 		const out: Slide[] = [];
 		// The current year isn't over until 31 December, so it is "so far" all year.
 		const soFar = current;
+		const early = !!s && begun;
+		const lead = s
+			? noPlays
+				? soFar
+					? t("No plays in {year} yet.", { year })
+					: t("No plays in {year}.", { year })
+				: early
+					? t("Your {year} has begun: {plays} so far.", { year, plays: playsText(s.plays) })
+					: soFar
+						? t("{plays} so far. Here's where they took you.", { plays: playsText(s.plays) })
+						: t("{plays}. Here's where they took you.", { plays: playsText(s.plays) })
+			: t("Gathering your plays…");
 		out.push({
 			id: "intro",
 			label: t("Start"),
 			tone: "night",
+			say: `${yearsKnown ? `${year}. ` : ""}${lead}`,
 			body: (
 				<div className="st-intro">
 					<svg className="st-mark" viewBox="9 5 34 40" aria-hidden="true">
@@ -338,15 +362,7 @@ export function YearView() {
 						{yearsKnown ? year : "\u00a0"}
 					</h2>
 					<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
-						{s
-							? noPlays
-								? soFar
-									? t("No plays in {year} yet.", { year })
-									: t("No plays in {year}.", { year })
-								: soFar
-									? t("{plays} so far. Here's where they took you.", { plays: playsText(s.plays) })
-									: t("{plays}. Here's where they took you.", { plays: playsText(s.plays) })
-							: t("Gathering your plays…")}
+						{lead}
 					</p>
 					{noPlays && providerId === "local" && (
 						<a className="btn st-in" style={{ "--i": 5 } as CSSProperties} href="#/sources">
@@ -358,12 +374,122 @@ export function YearView() {
 		});
 		if (!ready || !s || s.plays === 0) return out;
 
+		if (early) {
+			const song = news.data?.firstPlay;
+			if (song) {
+				const when = new Date(song.playedAt).toLocaleString(LOCALE, {
+					day: "numeric",
+					month: "long",
+					hour: "numeric",
+					minute: "2-digit",
+					hour12: LANG === "en" && !h24,
+				});
+				out.push({
+					id: "first",
+					label: t("First song"),
+					tone: "panel",
+					say: `${song.name}, ${song.artistName}. ${when}.`,
+					body: (
+						<div className="st-center">
+							<p className="st-kicker st-in">{t("The first song of your {year}", { year })}</p>
+							<span className="st-cover st-pop" style={{ "--i": 1 } as CSSProperties}>
+								<Art src={song.image} name={song.name} />
+							</span>
+							<h2 className={`st-name st-in${nameSize(song.name)}`} style={{ "--i": 3 } as CSSProperties}>
+								{song.name}
+							</h2>
+							<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
+								{song.artistName}
+							</p>
+							<p className="st-small st-in" style={{ "--i": 5 } as CSSProperties}>
+								{when}
+							</p>
+						</div>
+					),
+				});
+			}
+			const past = years.includes(year - 1);
+			const wait = t("Your year grows with every play. Come back in a few weeks for the first look back.");
+			out.push({
+				id: "soon",
+				label: t("What's next"),
+				tone: "mint",
+				say: wait,
+				body: (
+					<div className="st-center">
+						<p className="st-kicker st-in">{t("To be continued")}</p>
+						<h2 className="st-huge st-in" style={{ "--i": 1 } as CSSProperties}>
+							{year}
+						</h2>
+						<p className="st-lead st-in" style={{ "--i": 2 } as CSSProperties}>
+							{wait}
+						</p>
+						{past && (
+							<div className="st-actions st-in" style={{ "--i": 3 } as CSSProperties}>
+								<button
+									type="button"
+									className="btn is-night"
+									onClick={() => {
+										setParams({ year: String(year - 1), slide: null });
+										step();
+									}}
+								>
+									{t("Look back at {year}", { year: year - 1 })}
+								</button>
+							</div>
+						)}
+					</div>
+				),
+			});
+			return out;
+		}
+
 		const big = s.durationMs !== undefined ? duration(s.durationMs) : num(s.plays);
 		const days = s.durationMs !== undefined ? s.durationMs / 86_400_000 : 0;
+		const from =
+			s.uniqueArtists === undefined
+				? ""
+				: tn(s.uniqueArtists, " From 1 artist.", " From {n} artists.", num(s.uniqueArtists));
+		const before = s.previousDurationMs;
+		let sum: string;
+		let versus = "";
+		if (s.durationMs === undefined) sum = (current ? t("times this year.") : t("times that year.")) + from;
+		else if (before) {
+			// Up to the same day where this year isn't over, or the data ends earlier.
+			const until = s.dataUntil ?? (current ? Date.now() : undefined);
+			const last = { year: year - 1, date: until === undefined ? "" : dayMonth(until) };
+			const diff = s.durationMs - before;
+			// Under an hour, or one percent, is no difference anyone would hear.
+			if (Math.abs(diff) < Math.max(3_600_000, before / 100))
+				versus = last.date ? t("About as much as in {year} by {date}.", last) : t("About as much as in {year}.", last);
+			else {
+				const vars = { ...last, time: duration(Math.abs(diff)) };
+				if (diff > 0)
+					versus = last.date
+						? t("{time} more than in {year} by {date}.", vars)
+						: t("{time} more than in {year}.", vars);
+				else
+					versus = last.date
+						? t("{time} less than in {year} by {date}.", vars)
+						: t("{time} less than in {year}.", vars);
+			}
+			sum = t("{plays} in all.", { plays: playsText(s.plays) }) + from;
+		} else
+			sum =
+				(days >= 1
+					? Math.floor(days) === 1
+						? t("That's 1 full day of music, {plays}.", { plays: playsText(s.plays) })
+						: t("That's {n} full days of music, {plays}.", {
+								// Full days: 30 days 20 hours is 30 full days, not 31.
+								n: num(Math.floor(days)),
+								plays: playsText(s.plays),
+							})
+					: t("{plays} in all.", { plays: playsText(s.plays) })) + from;
 		out.push({
 			id: "time",
 			label: s.durationMs !== undefined ? t("Listening time") : t("Plays"),
 			tone: "panel",
+			say: [s.durationMs === undefined ? big : `${big.replace(/\.$/, "")}.`, versus, sum].filter(Boolean).join(" "),
 			body: (
 				<div className="st-center">
 					<p className="st-kicker st-in">
@@ -372,22 +498,16 @@ export function YearView() {
 					<p className="st-number st-in" style={{ "--i": 1 } as CSSProperties}>
 						<LateRoll text={big} i={1} />
 					</p>
-					<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
-						{s.durationMs !== undefined
-							? days >= 1
-								? Math.floor(days) === 1
-									? t("That's 1 full day of music, {plays}.", { plays: playsText(s.plays) })
-									: t("That's {n} full days of music, {plays}.", {
-											// Full days: 30 days 20 hours is 30 full days, not 31.
-											n: num(Math.floor(days)),
-											plays: playsText(s.plays),
-										})
-								: t("{plays} in all.", { plays: playsText(s.plays) })
-							: current
-								? t("times this year.")
-								: t("times that year.")}
-						{s.uniqueArtists !== undefined &&
-							tn(s.uniqueArtists, " From 1 artist.", " From {n} artists.", num(s.uniqueArtists))}
+					{versus && s.durationMs !== undefined && before && (
+						<>
+							<AgainstLastYear year={year} now={s.durationMs} before={before} />
+							<p className="st-lead is-wide st-in" style={{ "--i": 4 } as CSSProperties}>
+								{versus}
+							</p>
+						</>
+					)}
+					<p className={`${versus ? "st-small" : "st-lead"} st-in`} style={{ "--i": 5 } as CSSProperties}>
+						{sum}
 					</p>
 				</div>
 			),
@@ -397,11 +517,15 @@ export function YearView() {
 		if (top) {
 			const tone = toneOf(top.name);
 			const share = top.count !== undefined && s.plays ? Math.round((top.count / s.plays) * 100) : undefined;
+			const much =
+				(top.count !== undefined ? playsText(top.count) : t("Number one, all year")) +
+				(share !== undefined && share > 0 ? t(", {p}% of everything you played", { p: share }) : "");
 			out.push({
 				id: "artist",
 				label: t("Top artist"),
 				tone: "data",
 				data: tone,
+				say: `${top.name}. ${much}.`,
 				body: (
 					<div className="st-center">
 						<p className="st-kicker st-in">{t("Your artist of the year")}</p>
@@ -412,8 +536,7 @@ export function YearView() {
 							{top.name}
 						</h2>
 						<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
-							{top.count !== undefined ? playsText(top.count) : t("Number one, all year")}
-							{share !== undefined && share > 0 && t(", {p}% of everything you played", { p: share })}
+							{much}
 						</p>
 					</div>
 				),
@@ -428,6 +551,9 @@ export function YearView() {
 				id: "artists",
 				label: t("Top five"),
 				tone: "night",
+				say: `${five
+					.map((a, i) => `${i + 1} ${a.name}${a.count === undefined ? "" : `, ${playsText(a.count)}`}`)
+					.join(". ")}.`,
 				body: (
 					<div className="st-list">
 						<p className="st-kicker st-in">{t("The ones you kept coming back to")}</p>
@@ -453,10 +579,50 @@ export function YearView() {
 											</span>
 										)}
 									</span>
-									{a.count !== undefined && <span className="st-row-value">{num(a.count)}</span>}
+									{a.count !== undefined && (
+										<span className="st-row-value">
+											<span aria-hidden="true">{num(a.count)}</span>
+											<SrOnly>{playsText(a.count)}</SrOnly>
+										</span>
+									)}
 								</li>
 							))}
 						</ol>
+					</div>
+				),
+			});
+		}
+
+		if (found && s.newArtists) {
+			const tone = toneOf(found.name);
+			const heard = tn(s.newArtists, "artist heard for the first time", "artists heard for the first time");
+			const since = t("The one you played most: {plays} since {date}.", {
+				plays: playsText(found.count),
+				date: dayMonth(found.firstPlayAt),
+			});
+			out.push({
+				id: "new",
+				label: t("New in your year"),
+				tone: "night",
+				say: `${num(s.newArtists)} ${heard}. ${found.name}. ${since}`,
+				body: (
+					<div className="st-center st-new">
+						<p className="st-kicker st-in">{t("New in your year")}</p>
+						<p className="st-new-count st-in" style={{ "--i": 1 } as CSSProperties}>
+							<strong>
+								<LateRoll text={num(s.newArtists)} i={1} />
+							</strong>{" "}
+							{heard}
+						</p>
+						<span className="st-portrait st-pop" style={{ "--i": 3 } as CSSProperties}>
+							<Art src={foundArt.data?.find((a) => a.name === found.name)?.image} name={found.name} round tone={tone} />
+						</span>
+						<h2 className={`st-name st-in${nameSize(found.name)}`} style={{ "--i": 4 } as CSSProperties}>
+							{found.name}
+						</h2>
+						<p className="st-lead st-in" style={{ "--i": 5 } as CSSProperties}>
+							{since}
+						</p>
 					</div>
 				),
 			});
@@ -468,6 +634,7 @@ export function YearView() {
 				id: "track",
 				label: t("Top track"),
 				tone: "panel",
+				say: `${song.name}, ${song.artistName}${song.count === undefined ? "" : `, ${playsText(song.count)}`}.`,
 				body: (
 					<div className="st-center">
 						<p className="st-kicker st-in">{t("The song of your year")}</p>
@@ -502,6 +669,7 @@ export function YearView() {
 				id: "genres",
 				label: t("Genres"),
 				tone: "night",
+				say: `${g.map((x) => `${x.name} ${formatShare(x.share)}`).join(", ")}.`,
 				body: (
 					<div className="st-list">
 						<p className="st-kicker st-in">{t("What it sounded like")}</p>
@@ -534,10 +702,21 @@ export function YearView() {
 			// -1: no hour stands out, so none is named.
 			const peak = soleWinner(counts);
 			const most = Math.max(1, ...counts);
+			const total = counts.reduce((a, b) => a + b, 0);
+			const inHour = [
+				peak >= 0 && t("{n}% of your plays fell in that hour.", { n: Math.round((counts[peak] / total) * 100) }),
+				hourly.data?.partial && t("Based on your most recent plays only."),
+			]
+				.filter(Boolean)
+				.join(" ");
 			out.push({
 				id: "rhythm",
 				label: t("Your hours"),
 				tone: "panel",
+				say:
+					peak >= 0
+						? `${t("Your busiest hour")}: ${formatHour(peak, h24)}. ${inHour}`
+						: `${t("No single hour stands out.")} ${inHour}`,
 				body: (
 					<div className="st-center">
 						{/* The hour is the headline, not a type name: Home and the share card name the listener
@@ -558,18 +737,7 @@ export function YearView() {
 							))}
 						</div>
 						<p className="st-lead is-wide st-in" style={{ "--i": 6 } as CSSProperties}>
-							{peak >= 0 &&
-								t("{n}% of your plays fell in that hour.", {
-									n: Math.round(
-										(counts[peak] /
-											Math.max(
-												1,
-												counts.reduce((a, b) => a + b, 0),
-											)) *
-											100,
-									),
-								})}
-							{hourly.data?.partial && ` ${t("Based on your most recent plays only.")}`}
+							{inHour}
 						</p>
 					</div>
 				),
@@ -583,21 +751,28 @@ export function YearView() {
 			// Too many plays for the source to hand over: say from when the trail is known. The next
 			// slide, with the biggest day and the longest run, needs every day and is left out then.
 			const from = months.findIndex((m) => m !== undefined && m > 0);
+			const missing = allMonths
+				? ""
+				: from >= 0
+					? t("Too many plays to load the whole year. The trail starts in {month}.", { month: MONTHS_LONG[from] })
+					: t("Too many plays to load the whole year, so there is no trail here.");
+			const big = biggestMonth(months);
 			out.push({
 				id: "trail",
 				label: t("Your trail"),
 				tone: "night",
+				say:
+					missing ||
+					(big >= 0
+						? `${MONTHS_LONG[big]}, ${playsText(months[big] ?? 0)}, ${t("your biggest month")}.`
+						: t("No single month stands out.")),
 				body: (
 					<div className="st-center">
 						<p className="st-kicker st-in">{t("Your year as a trail")}</p>
-						{(allMonths || from >= 0) && <YearTrail months={months} year={year} />}
+						{(allMonths || from >= 0) && <YearTrail months={months} year={year} dataUntil={s.dataUntil} />}
 						{!allMonths && (
 							<p className="st-small st-in" style={{ "--i": 5 } as CSSProperties}>
-								{from >= 0
-									? t("Too many plays to load the whole year. The trail starts in {month}.", {
-											month: MONTHS_LONG[from],
-										})
-									: t("Too many plays to load the whole year, so there is no trail here.")}
+								{missing}
 							</p>
 						)}
 					</div>
@@ -623,6 +798,11 @@ export function YearView() {
 				id: "days",
 				label: t("Days"),
 				tone: "panel",
+				say: [
+					`${t("Your biggest day")}: ${bestLabel}, ${playsText(best.count)}.`,
+					`${t("Longest run")}: ${tn(longest, "1 day", "{n} days", num(longest))}.`,
+					`${t("Days with music")}: ${num(active)} ${t("of {n}", { n: num(dayList.length) })}.`,
+				].join(" "),
 				body: (
 					<div className="st-facts">
 						<p className="st-kicker st-in">{t("Day by day")}</p>
@@ -656,6 +836,7 @@ export function YearView() {
 			id: "outro",
 			label: t("End"),
 			tone: "mint",
+			say: `${year}. ${t("Every play left a mark. Keep the trail going.")}`,
 			body: (
 				<div className="st-center">
 					<p className="st-kicker st-in">{current ? t("Your year so far") : t("That was")}</p>
@@ -680,6 +861,7 @@ export function YearView() {
 							type="button"
 							className="btn-outline is-night"
 							onClick={() => {
+								setDir(0);
 								setParams({ slide: null });
 								setRun((r) => r + 1);
 								step();
@@ -701,6 +883,11 @@ export function YearView() {
 		hourly.data,
 		daily.data,
 		monthly.data,
+		news.data,
+		foundArt.data,
+		found,
+		begun,
+		years,
 		h24,
 		year,
 		current,
@@ -714,10 +901,14 @@ export function YearView() {
 		0,
 		slides.findIndex((s) => s.id === params.get("slide")),
 	);
-	const go = (n: number) => {
+	const layerKey = (id: string) => `${id}-${year}-${run}`;
+	const go = (n: number, dx = 0) => {
 		const next = Math.max(0, Math.min(last, n));
 		if (next === i) return;
 		haptic();
+		const way = next > i ? 1 : -1;
+		setDir(way);
+		setLeaving(motion ? { key: layerKey(slides[i].id), id: slides[i].id, dir: way, dx } : null);
 		setParams({ slide: next === 0 ? null : slides[next].id });
 		step();
 	};
@@ -798,9 +989,19 @@ export function YearView() {
 			</div>
 		);
 
-	const pick = (y: number) => setParams({ year: String(y), slide: null });
+	const pick = (y: number) => {
+		setDir(0);
+		setLeaving(null);
+		setParams({ year: String(y), slide: null });
+	};
 
 	const slide = slides[i];
+	// The old slide keeps its place in the page (same key), so nothing on it starts over while it leaves.
+	const gone = leaving && leaving.key !== layerKey(slide.id) ? slides.find((x) => x.id === leaving.id) : undefined;
+	const layers = [
+		...(gone && leaving ? [{ key: leaving.key, slide: gone, out: leaving }] : []),
+		{ key: layerKey(slide.id), slide, out: null },
+	];
 	const onKey = (e: KeyboardEvent) => {
 		if (e.target instanceof HTMLInputElement) return;
 		if (e.key === "ArrowRight" || e.key === "PageDown") {
@@ -818,8 +1019,62 @@ export function YearView() {
 		}
 	};
 	keyRef.current = onKey;
+
+	// A finger moves the slide along; up and down stays scrolling (touch-action in year.css).
+	const pull = (dx: number, back = false) => {
+		const el = layer.current;
+		if (!el) return;
+		el.style.transition = back && motion ? "transform 0.25s var(--ease-glide)" : "none";
+		el.style.transform = dx ? `translateX(${dx}px)` : "";
+	};
+	const onDown = (e: PointerEvent) => {
+		swiped.current = false;
+		touch.current = null;
+		if (e.pointerType === "mouse" || !e.isPrimary || (e.target as HTMLElement).closest("input")) return;
+		touch.current = {
+			id: e.pointerId,
+			x: e.clientX,
+			y: e.clientY,
+			dx: 0,
+			on: false,
+			since: e.timeStamp,
+			last: e.timeStamp,
+			undo: false,
+		};
+	};
+	const onMove = (e: PointerEvent<HTMLElement>) => {
+		const f = touch.current;
+		if (!f || f.id !== e.pointerId) return;
+		const dx = e.clientX - f.x;
+		if (!f.on) {
+			if (Math.abs(dx) < SWIPE_START || Math.abs(dx) <= Math.abs(e.clientY - f.y)) return;
+			f.on = true;
+			e.currentTarget.setPointerCapture(e.pointerId);
+		}
+		if (dx !== f.dx) f.undo = Math.abs(dx) < Math.abs(f.dx);
+		f.last = e.timeStamp;
+		f.dx = dx;
+		// At either end there is nothing to turn to, so the slide gives only a little.
+		const stuck = dx > 0 ? i === 0 : i === last;
+		if (motion) pull(stuck ? dx / 5 : dx);
+	};
+	const onUp = (e: PointerEvent<HTMLElement>) => {
+		const f = touch.current;
+		touch.current = null;
+		if (!f?.on) return;
+		swiped.current = true;
+		const far = Math.abs(f.dx) > e.currentTarget.clientWidth * SWIPE_FAR;
+		// A finger that rested before it let go isn't flicking.
+		const fast = e.timeStamp - f.last < 80 && Math.abs(f.dx) / Math.max(1, f.last - f.since) > SWIPE_FAST;
+		const next = f.dx < 0 ? i + 1 : i - 1;
+		if (e.type === "pointerup" && !f.undo && (far || fast) && next >= 0 && next <= last) {
+			pull(0);
+			go(next, motion ? f.dx : 0);
+		} else pull(0, true);
+	};
 	// Taps: the left third goes back, the rest forward. Links and buttons keep their own click.
 	const onTap = (e: React.MouseEvent) => {
+		if (swiped.current) return;
 		const t = e.target as HTMLElement;
 		if (t.closest("a, button, input, label")) return;
 		const r = e.currentTarget.getBoundingClientRect();
@@ -834,10 +1089,10 @@ export function YearView() {
 					{/* "from your Spotify export": the import is yours, and needs its article. */}
 					{providerId === "local"
 						? coarse
-							? t("{year} from your Spotify export. Tap to go through it.", { year })
+							? t("{year} from your Spotify export. Tap or swipe to go through it.", { year })
 							: t("{year} from your Spotify export. Tap or use the arrow keys.", { year })
 						: coarse
-							? t("{year} from {source}. Tap to go through it.", { year, source: sourceInSentence(provider) })
+							? t("{year} from {source}. Tap or swipe to go through it.", { year, source: sourceInSentence(provider) })
 							: t("{year} from {source}. Tap or use the arrow keys.", { year, source: sourceInSentence(provider) })}
 				</p>
 				{yearsKnown && picked !== null && picked !== year && (
@@ -906,26 +1161,45 @@ export function YearView() {
 					<section
 						ref={stage}
 						className={`story-stage tone-${slide.tone}${motion ? " is-moving" : ""}`}
-						style={
-							{
-								height: stageH,
-								...(slide.data && { "--st-bg": slide.data.bg, "--st-ink": slide.data.ink }),
-							} as CSSProperties
-						}
+						style={{ height: stageH, ...toneVars(slide) } as CSSProperties}
 						// biome-ignore lint/a11y/noNoninteractiveTabindex: the slide takes arrow keys, so it must be focusable
 						tabIndex={0}
 						aria-roledescription={t("slide")}
 						aria-label={t("{label}, {n} of {m}", { label: slide.label, n: i + 1, m: slides.length })}
 						onKeyDown={onKey}
 						onClick={onTap}
+						onPointerDown={onDown}
+						onPointerMove={onMove}
+						onPointerUp={onUp}
+						onPointerCancel={onUp}
 					>
-						<div key={`${slide.id}-${year}-${run}`} className="story-slide">
-							{slide.body}
-						</div>
+						{layers.map((l) =>
+							l.out ? (
+								<div
+									key={l.key}
+									className={`story-slide is-leaving tone-${l.slide.tone}`}
+									style={{ ...toneVars(l.slide), "--st-dx": `${l.out.dx}px`, "--st-dir": l.out.dir } as CSSProperties}
+									aria-hidden="true"
+								>
+									{l.slide.body}
+								</div>
+							) : (
+								<div
+									key={l.key}
+									ref={layer}
+									className={`story-slide tone-${l.slide.tone}${dir ? " is-turned" : ""}`}
+									style={{ ...toneVars(l.slide), "--st-dir": dir || 1 } as CSSProperties}
+								>
+									{l.slide.body}
+								</div>
+							),
+						)}
 						{loading && i === 0 && <p className="st-small story-wait">{t("Loading your year…")}</p>}
 					</section>
 					<p className="sr-only" aria-live="polite">
-						{mounted.current ? t("{label}, slide {n} of {m}", { label: slide.label, n: i + 1, m: slides.length }) : ""}
+						{mounted.current
+							? `${t("{label}, slide {n} of {m}", { label: slide.label, n: i + 1, m: slides.length })}. ${slide.say}`
+							: ""}
 					</p>
 					<div className="story-nav" ref={nav}>
 						<button type="button" className="btn-outline" disabled={i === 0} onClick={() => go(i - 1)}>
