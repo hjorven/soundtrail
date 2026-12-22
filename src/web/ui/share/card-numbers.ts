@@ -1,12 +1,12 @@
 /** Share card: your numbers. */
 
-import { fit, font, type Palette } from "./canvas";
+import { clamp, fit, font, type Palette, sizeFor } from "./canvas";
 import type { Card, Format } from "./card";
 
 /** The big total and what it counts; returns where the label's baseline ends up. */
 export function drawTotal(
 	ctx: CanvasRenderingContext2D,
-	nb: NonNullable<Card["numbers"]>,
+	nb: { big: string; bigLabel: string },
 	x: number,
 	top: number,
 	w: number,
@@ -38,8 +38,9 @@ export function drawTotal(
 
 /**
  * The numbers card: the total on top (in the wide format it stands under the title instead),
- * then the facts in a grid. Facts and total scale together until they fit the box, and the
- * story card centres them so its lower half isn't left empty. Returns each row's strip.
+ * then the facts in a grid. Facts and total scale together until they fit the box, and what is
+ * left over goes above and below. A long value (an artist's name) takes a second line before it
+ * is cut. Returns each row's strip.
  */
 export function drawFacts(
 	ctx: CanvasRenderingContext2D,
@@ -55,42 +56,52 @@ export function drawFacts(
 ): [number, number][] {
 	const wide = format === "wide";
 	const cols = format === "square" && nb.facts.length > 4 ? 3 : 2;
-	const rows = Math.ceil(nb.facts.length / cols);
-	const rowH = (s: number) => 150 * u * s;
-	const factsH = (s: number) => (rows ? rows * rowH(s) - 50 * u * s : 0);
-	const bigSize = (format === "story" ? 190 : 150) * u;
-	const total = (s: number) =>
-		wide ? factsH(s) : drawTotal(ctx, nb, bx, by, bw, bigSize, u, s, p, false) - by + 96 * u * s + factsH(s);
-	let s = wide ? 1.5 : k;
-	while (total(s) > bh && s > 0.6) s -= 0.05;
-	const top = by + (format === "square" ? 0 : Math.max(0, (bh - total(s)) / 2));
-	const bands: [number, number][] = [];
-	let y = top;
-	if (!wide) {
-		y = drawTotal(ctx, nb, bx, top, bw, bigSize, u, s, p) + 96 * u * s;
-		bands.push([by, y - 40 * u * s]);
-	}
 	const cw = bw / cols;
 	const room = cw - 24 * u;
-	for (let r = 0; r < rows; r++) bands.push([y + rowH(s) * r - 20 * u * s, y + rowH(s) * (r + 1) - 20 * u * s]);
+	const bigSize = (format === "story" ? 190 : 150) * u;
+	const lay = (s: number) => {
+		const labelSize = Math.max((format === "square" ? 31 : 28) * u, 28 * u * s);
+		const facts = nb.facts.map(([label, value]) => {
+			const size = sizeFor(ctx, [value], 800, room, 2, 50 * u * s, 36 * u * s);
+			ctx.font = font(800, size);
+			return { label, size, lines: clamp(ctx, value, room, 2) };
+		});
+		const rows: { facts: typeof facts; h: number }[] = [];
+		for (let i = 0; i < facts.length; i += cols) {
+			const row = facts.slice(i, i + cols);
+			const values = Math.max(...row.map((f) => f.size * (0.95 + (f.lines.length - 1) * 1.05)));
+			rows.push({ facts: row, h: labelSize * 1.25 + values + 44 * u * s });
+		}
+		const head = wide ? 0 : drawTotal(ctx, nb, bx, by, bw, bigSize, u, s, p, false) - by + 60 * u * s;
+		return { labelSize, rows, head, height: head + rows.reduce((h, r) => h + r.h, 0) - 44 * u * s };
+	};
+	let s = wide ? 1.5 : k;
+	while (lay(s).height > bh && s > 0.6) s -= 0.05;
+	const { labelSize, rows, head, height } = lay(s);
+	let y = by + Math.max(0, bh - height) / 2;
+	const bands: [number, number][] = [];
+	if (!wide) {
+		drawTotal(ctx, nb, bx, y, bw, bigSize, u, s, p);
+		y += head;
+		bands.push([by, y - 22 * u * s]);
+	}
 	ctx.textBaseline = "alphabetic";
 	ctx.textAlign = "left";
-	nb.facts.forEach(([label, value], i) => {
-		const fx = bx + (i % cols) * cw;
-		const fy = y + Math.floor(i / cols) * rowH(s) + 28 * u * s;
-		ctx.fillStyle = p.sub;
-		ctx.font = font(700, 28 * u * s);
-		ctx.fillText(fit(ctx, label, room), fx, fy);
-		// A long value (an artist's name) gets a little smaller before it is cut.
-		let vs = 50 * u * s;
-		ctx.font = font(800, vs);
-		while (ctx.measureText(value).width > room && vs > 38 * u * s) {
-			vs -= 2 * u;
-			ctx.font = font(800, vs);
-		}
-		ctx.fillStyle = p.fg;
-		ctx.fillText(fit(ctx, value, room), fx, fy + 60 * u * s);
-	});
+	for (const row of rows) {
+		row.facts.forEach(({ label, size, lines }, i) => {
+			const x = bx + i * cw;
+			ctx.fillStyle = p.sub;
+			ctx.font = font(700, labelSize);
+			ctx.fillText(fit(ctx, label, room), x, y + labelSize * 0.85);
+			ctx.fillStyle = p.fg;
+			ctx.font = font(800, size);
+			lines.forEach((l, j) => {
+				ctx.fillText(l, x, y + labelSize * 1.25 + size * (0.8 + j * 1.05));
+			});
+		});
+		bands.push([y - 22 * u * s, y + row.h - 22 * u * s]);
+		y += row.h;
+	}
 	if (bands.length) bands[bands.length - 1][1] = Math.max(bands[bands.length - 1][1], by + bh);
 	return bands;
 }

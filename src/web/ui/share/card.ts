@@ -4,6 +4,7 @@ import { t } from "../../../shared/i18n/i18n";
 import { toneOf } from "../data";
 import type { Persona } from "../insights";
 import { fit, font, logo, palette, pictureOf, wrap } from "./canvas";
+import { drawGlance, type Glance } from "./card-glance";
 import { drawLineup } from "./card-lineup";
 import { drawGenres, drawRows } from "./card-lists";
 import { drawFacts, drawTotal } from "./card-numbers";
@@ -36,6 +37,8 @@ export interface Card {
 	/** Festival-bill layout: the top artist headlines, then two smaller tiers. */
 	lineup?: string[];
 	persona?: Persona;
+	/** The period on one picture: top artist, three tracks, time and busiest hour. */
+	glance?: Glance;
 	/** A till receipt: top tracks as line items, totals underneath. */
 	receipt?: Receipt;
 }
@@ -58,7 +61,8 @@ export interface CardBox {
 }
 
 /** Every picture on the card. */
-export const pictureUrls = (card: Card): (string | undefined)[] => card.rows?.map((r) => r.image) ?? [];
+export const pictureUrls = (card: Card): (string | undefined)[] =>
+	card.glance ? [card.glance.artist.image] : (card.rows?.map((r) => r.image) ?? []);
 
 /** Everything the card shows, in words: the preview's text alternative. */
 export function describe(card: Card): string {
@@ -68,6 +72,12 @@ export function describe(card: Card): string {
 	for (const r of card.rows ?? []) body.push(`${r.rank}. ${list([r.name, r.sub, r.value])}`);
 	for (const g of card.genres ?? []) body.push(`${genreTitle(g.name)}: ${formatShare(g.share)}`);
 	if (card.lineup) body.push(list(card.lineup));
+	if (card.glance) {
+		const { artist, tracks, big, bigLabel } = card.glance;
+		body.push(fact([t("Top artist"), list([artist.name, artist.value])]));
+		body.push(`${t("Top tracks")}: ${tracks.map((x, i) => `${i + 1}. ${list([x.name, x.sub])}`).join("; ")}`);
+		body.push(`${big} ${bigLabel}`);
+	}
 	if (card.persona) body.push(card.persona.name, card.persona.line, ...card.persona.facts.map(fact));
 	if (card.receipt) {
 		card.receipt.items.forEach((it, i) => {
@@ -92,7 +102,8 @@ export async function draw(
 	const [W, H] = SIZES[format];
 	const ctx = canvas.getContext("2d");
 	if (!ctx) return undefined;
-	await document.fonts?.load(font(900, 40)).catch(() => {});
+	// One character from each font file, so names like "Łona" are drawn in Figtree too.
+	await document.fonts?.load(font(900, 40), "AŁ").catch(() => {});
 	const bitmaps = pictures ? pictureUrls(card).map(pictureOf) : [];
 	canvas.width = W;
 	canvas.height = H;
@@ -115,11 +126,17 @@ export async function draw(
 	// The square receipt stands beside its title too: a slip needs the height.
 	const beside = wide || (format === "square" && Boolean(card.receipt));
 	const colW = wide ? W * 0.38 : beside ? 340 * u : W - 2 * P;
-	let y = P + (beside ? 220 : 190) * u;
+	// Above its title the square card is short of height: everything stands a little closer there.
+	const tight = format === "square" && !beside;
+	let y = P + (beside ? 220 : tight ? 164 : 190) * u;
 	ctx.font = font(700, 34 * u);
 	ctx.fillStyle = p.sub;
-	ctx.fillText(fit(ctx, card.kicker, colW), P, y);
-	y += 84 * u;
+	// A period is a date or two; in a narrow column it takes a second line.
+	const when = wrap(ctx, card.kicker, colW, 2);
+	when.forEach((part, i) => {
+		ctx.fillText(part, P, y + i * 42 * u);
+	});
+	y += (when.length - 1) * 42 * u + (tight ? 80 : 84) * u;
 	ctx.fillStyle = p.fg;
 	let titleSize = (format === "story" ? 92 : 78) * u;
 	ctx.font = font(900, titleSize);
@@ -138,8 +155,9 @@ export async function draw(
 	}
 	ctx.fillText(line, P, y);
 
-	// The numbers card's total belongs to the title in the wide format: it fills the column under it.
-	if (wide && card.numbers) drawTotal(ctx, card.numbers, P, y + 96 * u, colW, 150 * u, u, 1.3, p);
+	// In the wide format the total of the numbers and the glance card belongs to the title: it fills the column under it.
+	const total = card.numbers ?? card.glance;
+	if (wide && total) drawTotal(ctx, total, P, y + 96 * u, colW, 150 * u, u, 1.3, p);
 
 	// Footer.
 	ctx.font = font(700, (format === "square" ? 31 : 28) * u);
@@ -153,7 +171,7 @@ export async function draw(
 
 	// Content box.
 	const bx = beside ? P + colW + (wide ? 64 : 36) * u : P;
-	const by = beside ? P : y + 64 * u;
+	const by = beside ? P : y + (tight ? 44 : 64) * u;
 	const bw = W - bx - P;
 	const bh = (beside ? H - P : H - P - 72 * u) - by;
 	// The tall story format has room: rows and type grow to use it instead of leaving the lower half empty.
@@ -170,19 +188,21 @@ export async function draw(
 			(card.numbers ? 1 + Math.ceil(card.numbers.facts.length / 2) : 0) ||
 			(card.lineup ? 3 : 0) ||
 			4,
+		lift: 0.09,
 		bg: p.bg,
 	};
 	if (!withContent) return box;
 
 	if (card.rows?.length) {
-		box.bands = drawRows(ctx, card.rows, bitmaps, pictures, theme, format, bx, by, bw, bh, u, k, p);
+		box.bands = drawRows(ctx, card.rows, bitmaps, pictures, theme, format, bx, by, bw, bh, u, p);
 	} else if (card.genres?.length) {
-		box.bands = drawGenres(ctx, card.genres, theme, format, bx, by, bw, bh, u, k, p);
+		box.bands = drawGenres(ctx, card.genres, theme, format, bx, by, bw, bh, u, p);
 	} else if (card.persona) {
-		drawPersona(ctx, card.persona, bx, by, bw, bh, u, k, p, format === "story");
+		box.bands = drawPersona(ctx, card.persona, format, bx, by, bw, bh, u, k, p);
+	} else if (card.glance) {
+		box.bands = drawGlance(ctx, card.glance, bitmaps[0], pictures, theme, format, bx, by, bw, bh, u, p);
 	} else if (card.lineup?.length) {
 		box.bands = drawLineup(ctx, card.lineup, bx, by, bw, bh, u, p);
-		box.lift = 0.09;
 	} else if (card.receipt?.items.length) {
 		box.print = drawReceipt(ctx, card.receipt, bx, by, bw, bh, u);
 	} else if (card.numbers) {
