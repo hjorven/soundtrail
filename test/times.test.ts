@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { freePeriod, periodWindow, rhythmWindow } from "../src/shared/providers/periods";
 import type { DayCount } from "../src/shared/providers/types";
 import { trailDays } from "../src/web/ui/history-core";
 import {
+	beforeOf,
 	calendarAsk,
 	calendarDays,
 	calendarOf,
+	DOT,
 	dayLevels,
+	dialSizes,
 	hourAt,
+	onScaleOf,
 	perWeekday,
 	shortTurn,
 	turnTo,
@@ -195,4 +200,61 @@ test("the trail is solid while music goes on, dotted over a pause, and split by 
 		],
 	);
 	assert.deepEqual(trailDays([]), []);
+});
+
+test("the time before is there only when the data reaches back over all of it", () => {
+	const now = at(2026, 12, 22, 12);
+	const four = rhythmWindow(periodWindow("last-4-weeks", now), now).win;
+	// 25 November to 22 December; the 28 days before begin on 28 October.
+	const before = { start: at(2026, 10, 28), end: at(2026, 11, 24, 12) + 1 };
+	assert.deepEqual(beforeOf(four, { firstPlayAt: at(2026, 1, 1), lastEntryAt: now }), before);
+	assert.equal(beforeOf(four, { firstPlayAt: at(2026, 11, 5), lastEntryAt: now }), undefined);
+	assert.equal(beforeOf(four, { firstPlayAt: undefined, lastEntryAt: undefined }), undefined);
+	// The data ends on 10 December: the same stretch before ends on 12 November.
+	assert.deepEqual(beforeOf(four, { firstPlayAt: at(2026, 1, 1), lastEntryAt: at(2026, 12, 10, 9) }), {
+		start: at(2026, 10, 28),
+		end: at(2026, 11, 12, 9) + 1,
+	});
+	const all = rhythmWindow(periodWindow("all-time", now), now).win;
+	assert.equal(beforeOf(all, { firstPlayAt: at(2020, 1, 1), lastEntryAt: now }), undefined);
+});
+
+test("a short period, measured over four weeks, has the four weeks before those", () => {
+	const now = at(2026, 12, 22, 12);
+	const data = { firstPlayAt: at(2023, 1, 1), lastEntryAt: now };
+	const today = rhythmWindow(periodWindow("today", now), now).win;
+	assert.deepEqual(beforeOf(today, data), { start: at(2026, 10, 28), end: at(2026, 11, 24, 12) + 1 });
+	// 13 to 15 May 2024 is measured from 18 April on; the 28 days before are 21 March to 17 April.
+	const may = periodWindow(freePeriod(at(2024, 5, 13), at(2024, 5, 15)), now);
+	assert.deepEqual(beforeOf(rhythmWindow(may, now).win, data), { start: at(2024, 3, 21), end: at(2024, 4, 18) });
+});
+
+test("dots on the dial compare by share, and the marks keep the size the dots had", () => {
+	const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+	// 100, 25 and 0 of 125 plays: a quarter of the plays is half the width.
+	const alone = dialSizes([100, 25, 0]);
+	near(alone.dots[0], 1);
+	near(alone.dots[1], 0.5);
+	near(alone.dots[2], 2 / DOT);
+	assert.deepEqual(alone.marks, []);
+	// Twice as many plays with the same shares: the same picture.
+	const same = dialSizes([200, 50, 0], [100, 25, 0]);
+	assert.deepEqual(same.dots, alone.dots);
+	assert.deepEqual(same.marks, alone.dots);
+	// A little more in one hour (50% to 60%) is a larger dot; the marks stay.
+	const more = dialSizes([60, 40], [50, 50]);
+	near(more.dots[0], Math.sqrt(1.2));
+	near(more.marks[0], 1);
+	// Everything in one hour doesn't fit: then both get smaller, by the same measure (1 to 0.5).
+	const all = dialSizes([10, 0], [5, 5]);
+	near(all.dots[0], 1.15);
+	near(all.marks[0], 1.15 * Math.sqrt(0.5));
+});
+
+test("the averages of another time stand on the scale of the bars", () => {
+	// 2 a day on Mondays, 4 on Tuesdays, over two weeks: 12 plays, twice the averages.
+	const bars = perWeekday([4, 8], [2, 2]);
+	const marks = onScaleOf([1, 6], bars);
+	assert.ok(Math.abs(marks[0] - 2) < 1e-6 && Math.abs(marks[1] - 12) < 1e-6);
+	assert.deepEqual(onScaleOf([3], { avg: [0], bars: [0] }), [0]);
 });

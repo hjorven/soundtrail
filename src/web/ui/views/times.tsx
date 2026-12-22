@@ -16,15 +16,18 @@ import { slotAt } from "../components/readout-core";
 import { CalendarShapes, HourShapes, WeekdayShapes } from "../components/shapes";
 import { DATA_CHANGED, useDaily, useShownSpan, useStat, useSupports } from "../data";
 import { Enter } from "../fx/motion";
+import { HoldButton } from "../hold-button";
 import { HourRing } from "../hour-ring";
 import { CoverageNote, LoadTrail } from "../load-trail";
 import { Waits } from "../timeline";
 import {
+	beforeOf,
 	type CalendarDay,
 	calendarAsk,
 	calendarOf,
 	dayLevels,
 	mintWeeks,
+	onScaleOf,
 	perWeekday,
 	type Span,
 	weekdayDays,
@@ -75,6 +78,73 @@ function useFirstPlay(off: boolean): number | undefined {
 	return useQuery(summary ? `first-play:${source}` : null, ask, { persist: false }).data ?? undefined;
 }
 
+/** The time before the measured one, on show while its button is held or on. */
+interface Before {
+	on: boolean;
+	show: (on: boolean) => void;
+	/** Its days in words. */
+	text: string;
+	hours: Buckets;
+	weekdays: Buckets;
+	/** How often it has each weekday. */
+	days: number[];
+}
+
+/**
+ * The same charts for the time before. Only where every play is on this device: a service hands out its
+ * newest ones, and "before" would soon be a part of the truth. Undefined as well when the data doesn't
+ * cover that time, or it holds too few plays to have a pattern.
+ */
+function useBefore(): Before | undefined {
+	const { providerId, source, periodId } = useApp();
+	const { win } = useRhythm();
+	const own = providerId === "local" || providerId === "demo";
+	const span = useSpan();
+	const since = useFirstPlay(!own);
+	const first = providerId === "local" ? (span?.counts ?? undefined) : since;
+	const time = own ? beforeOf(win, { firstPlayAt: first, lastEntryAt: span?.last }) : undefined;
+	const opts = { window: { id: win.id, ...(time ?? win) }, off: !time, part: "before" };
+	const hours = useStat<Buckets>("hourly", opts);
+	const weekdays = useStat<Buckets>("weekday", opts);
+	// Another period starts with its own time again.
+	const key = `${source}:${periodId}:${win.start}`;
+	const [at, setAt] = useState<string | null>(null);
+	if (!time || !hours.data || !weekdays.data) return undefined;
+	if (hours.data.counts.reduce((a, v) => a + v, 0) < MIN_FOR_WINNER) return undefined;
+	return {
+		on: at === key && !hours.old && !weekdays.old,
+		show: (on) => setAt(on ? key : null),
+		text: spanText(time.start, time.end - 1),
+		hours: hours.data,
+		weekdays: weekdays.data,
+		days: weekdayDays(time.start, time.end - 1),
+	};
+}
+
+/** The line above the charts with the button for the time before. Both texts keep their room, so nothing below moves. */
+function BeforeRow({ before }: { before: Before | undefined }) {
+	const { periodId } = useApp();
+	const { win, widened } = useRhythm();
+	if (!before) return <RhythmNote />;
+	const marks = widened ? spanText(win.start, win.end - 1) : periodLabel(periodId);
+	return (
+		<div className="before-row">
+			<div className={`before-notes${before.on ? " is-before" : ""}`}>
+				<RhythmNote />
+				<p className="note">
+					{t("Before: {days}. The light marks: {period}. Hours compare as a share of all plays.", {
+						days: before.text,
+						period: marks,
+					})}
+				</p>
+			</div>
+			<HoldButton on={before.on} onChange={before.show}>
+				{t("Show the time before")}
+			</HoldButton>
+		</div>
+	);
+}
+
 /** Said once above both charts, not in each. */
 export function RhythmNote() {
 	const { periodId } = useApp();
@@ -112,11 +182,11 @@ function peakText(
 const anyPlays = (b: Buckets | undefined) => b?.counts.some((v) => v > 0);
 
 /** level: 2 where the charts sit right under the page title, 3 under a shelf heading. ring: the dial instead of bars. */
-export function HourChart({ level = 3, ring }: { level?: 2 | 3; ring?: boolean }) {
+export function HourChart({ level = 3, ring, before }: { level?: 2 | 3; ring?: boolean; before?: Before }) {
 	const [h24] = useSetting("use24HourTime");
 	const r = useRhythm();
 	const q = useStat<Buckets>("hourly", { window: r.win });
-	const b = q.data;
+	const b = before?.on ? before.hours : q.data;
 	const total = b?.counts.reduce((a, v) => a + v, 0) || 1;
 	const cell = (h: number) =>
 		b ? `${playsText(b.counts[h])}${b.durationMs[h] ? `, ${duration(b.durationMs[h])}` : ""}` : "";
@@ -130,7 +200,7 @@ export function HourChart({ level = 3, ring }: { level?: 2 | 3; ring?: boolean }
 					? t("Busiest around {hour}", { hour: formatHour(h, h24) })
 					: t("Busiest at {hour}", { hour: formatHour(h, h24) }),
 			)}
-			head={[t("Hour"), t("Plays")]}
+			head={[t("Hour"), before?.on ? t("Plays before") : t("Plays")]}
 			rows={anyPlays(b) ? b?.counts.map((_, h) => [formatHour(h, h24), cell(h)]) : undefined}
 		>
 			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<HourShapes ring={ring} />}>
@@ -138,10 +208,11 @@ export function HourChart({ level = 3, ring }: { level?: 2 | 3; ring?: boolean }
 					<>
 						{ring ? (
 							<HourRing
-								counts={d.counts}
+								counts={(b ?? d).counts}
+								marks={before?.on ? d.counts : undefined}
 								label={(h) => formatHour(h, h24)}
-								value={(h) => playsText(d.counts[h])}
-								share={(h) => formatShare(d.counts[h] / total)}
+								value={(h) => playsText((b ?? d).counts[h])}
+								share={(h) => formatShare((b ?? d).counts[h] / total)}
 								tip={(h) => `${formatHour(h, h24)}: ${cell(h)}`}
 							/>
 						) : (
@@ -168,25 +239,30 @@ const oneDecimal = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 1, max
  * Plays per weekday, on average for each of its days: a month with five Tuesdays and four Sundays
  * would otherwise call Tuesday the strongest just for coming up more often. The table has the totals.
  */
-export function WeekdayChart({ level = 3 }: { level?: 2 | 3 }) {
+export function WeekdayChart({ level = 3, before }: { level?: 2 | 3; before?: Before }) {
 	const [weekStart] = useSetting("weekStart");
 	const r = useRhythm();
 	const span = useSpan();
 	const q = useStat<Buckets>("weekday", { window: r.win });
-	const b = q.data;
+	const chosen = q.data;
 	// All time has no start of its own, and an account can be younger than the period.
-	const since = useFirstPlay(!b);
+	const since = useFirstPlay(!chosen);
 	// The days have to be those of the numbers on screen, also while another period loads.
 	const { start, end } = q.span ?? r.win;
 	const first = Math.max(
 		start,
 		span?.counts ?? span?.first ?? 0,
 		since !== undefined && since < end ? since : 0,
-		b?.coverage?.since ?? 0,
+		chosen?.coverage?.since ?? 0,
 	);
-	const days = first > 0 ? weekdayDays(first, Math.min(end - 1, span?.last ?? end)) : undefined;
+	const chosenDays = first > 0 ? weekdayDays(first, Math.min(end - 1, span?.last ?? end)) : undefined;
+	const b = before?.on ? before.weekdays : chosen;
+	const days = before?.on ? before.days : chosenDays;
 	const order = weekdayOrder(weekStart);
-	const { avg, bars } = perWeekday(b?.counts ?? [], days ?? Array(7).fill(1));
+	const averages = (of: Buckets | undefined, on: number[] | undefined) =>
+		perWeekday(of?.counts ?? [], on ?? Array(7).fill(1));
+	const { avg, bars } = averages(b, days);
+	const marks = before?.on ? onScaleOf(averages(chosen, chosenDays).avg, { avg, bars }) : undefined;
 	const shown = order.map((i) => bars[i] ?? 0);
 	const mean = (i: number) => (avg[i] ? oneDecimal.format(avg[i]) : "0");
 	const cell = (i: number) => {
@@ -204,7 +280,7 @@ export function WeekdayChart({ level = 3 }: { level?: 2 | 3 }) {
 				(i) => t("Busiest on {day}", { day: WEEKDAYS_LONG[order[i]] }),
 				() => (days ? t("{n} a day", { n: oneDecimal.format(Math.max(...avg)) }) : playsText(Math.max(...avg))),
 			)}
-			head={[t("Day"), t("Plays")]}
+			head={[t("Day"), before?.on ? t("Plays before") : t("Plays")]}
 			rows={anyPlays(b) ? order.map((i) => [WEEKDAYS_LONG[i], cell(i)]) : undefined}
 		>
 			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<WeekdayShapes />}>
@@ -212,8 +288,9 @@ export function WeekdayChart({ level = 3 }: { level?: 2 | 3 }) {
 					<>
 						<HBars
 							values={shown}
+							marks={marks && order.map((i) => marks[i] ?? 0)}
 							labels={order.map((i) => WEEKDAYS_SHORT[i])}
-							value={(k) => (days ? mean(order[k]) : num(d.counts[order[k]]))}
+							value={(k) => (days ? mean(order[k]) : num((b ?? d).counts[order[k]]))}
 							tip={(k) => `${WEEKDAYS_LONG[order[k]]}: ${cell(order[k])}`}
 						/>
 						{days && <p className="note">{t("Average plays per day.")}</p>}
@@ -550,17 +627,27 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 	);
 }
 
+/** The two charts of a pattern, and the way to the time before. */
+function Rhythm() {
+	const before = useBefore();
+	return (
+		<>
+			<BeforeRow before={before} />
+			<div className="two-col has-ring">
+				<HourChart level={2} ring before={before} />
+				<WeekdayChart level={2} before={before} />
+			</div>
+		</>
+	);
+}
+
 export function TimesView() {
 	const ok = useSupports("hourly");
 	return (
 		<Page title={t("Listening times")}>
 			{ok ? (
 				<>
-					<RhythmNote />
-					<div className="two-col has-ring">
-						<HourChart level={2} ring />
-						<WeekdayChart level={2} />
-					</div>
+					<Rhythm />
 					<Waits always>
 						<Calendar heading={2} />
 						<WeekTrail level={2} />

@@ -36,6 +36,25 @@
 .hr-dot.is-on {
 	fill: var(--accent);
 }
+/* A tie: nothing is "this one" until an hour is picked. */
+.hour-ring.is-tied .hr-dot.is-on {
+	fill: var(--text);
+}
+.hour-ring.is-tied .hr-grip::before {
+	border-color: var(--text);
+}
+/* The chosen time, held against the one before. */
+.hr-mark {
+	fill: none;
+	stroke: var(--text);
+	stroke-width: 1.5;
+}
+.hbar-mark {
+	position: absolute;
+	inset: 0 auto 0 calc(100% * var(--at) - 1px);
+	width: 2px;
+	background: var(--text);
+}
 /* The hand turns around the middle and carries the ring at its end. No width, so its corners never leave the card. */
 .hr-hand {
 	position: absolute;
@@ -146,6 +165,41 @@
 	}
 }
 
+/* The line above both charts, and the button for the time before. */
+.before-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 24px;
+	margin-bottom: 12px;
+}
+/* Both texts in one place: the longer one decides the height. */
+.before-notes {
+	display: grid;
+	flex: 1 1 18rem;
+}
+.before-notes > .note {
+	grid-area: 1 / 1;
+	align-self: center;
+	margin: 0;
+}
+.before-notes:not(.is-before) > :last-child,
+.before-notes.is-before > :first-child {
+	visibility: hidden;
+}
+.hold-button {
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+.hold-button[aria-pressed="true"] {
+	border-color: var(--text);
+	background: var(--text);
+	color: var(--bg);
+}
+
 /* Beside the dial the seven days share its height. */
 @media (min-width: 720px) {
 	.two-col.has-ring .chart:has(.hbars) {
@@ -174,6 +228,9 @@
 	:root[data-motion="on"] .hr-dot {
 		transition: transform var(--time-mid) var(--ease-glide);
 	}
+	:root[data-motion="on"] :is(.hr-mark, .hbar-mark) {
+		animation: bar-top 0.2s ease-out backwards;
+	}
 	/* Once round the day, an hour at a time, then on to the strongest one. */
 	.fx-wait .hr-dot {
 		transform: scale(0);
@@ -193,6 +250,7 @@
 	.hour-ring:not(.is-touched) .fx-in .hr-hand {
 		animation: hr-round 1.7s backwards;
 	}
+	.fx-wait :is(.hr-mark, .hbar-mark),
 	.fx-wait + .hr-mid {
 		opacity: 0;
 	}
@@ -240,5 +298,23 @@
 	}
 	.hr-grip::before {
 		border-color: Highlight;
+	}
+	.hour-ring.is-tied .hr-dot.is-on {
+		fill: CanvasText;
+	}
+	.hour-ring.is-tied .hr-grip::before {
+		border-color: CanvasText;
+	}
+	.hr-mark {
+		forced-color-adjust: none;
+		stroke: CanvasText;
+	}
+	.hbar-mark {
+		forced-color-adjust: none;
+		background: CanvasText;
+		outline: 1px solid Canvas;
+	}
+	.hold-button[aria-pressed="true"] {
+		border-width: 3px;
 	}
 }
