@@ -4,7 +4,7 @@ import type { TopArtist } from "../../../shared/providers/types";
 import { Loaded } from "../components/basics";
 import { ArtistCard } from "../components/cards";
 import { Icon } from "../components/icons";
-import { itemKey, spotifyHref, tonesFor, useStat } from "../data";
+import { itemKey, tonesFor, useStat } from "../data";
 import { ArtistOrbit } from "../fx/artist-orbit";
 import { useFlip } from "../fx/motion";
 import { EmptyPeriod, moveOf, Page, RankSwitch, shelfCount, useGridColumns, usePreviousRanks } from "./shared";
@@ -50,9 +50,7 @@ function OrbitPanel() {
 	const q = useStat<TopArtist[]>("topArtists", { limit: 50 });
 	const list = q.data?.slice(0, 10) ?? [];
 	if (list.length < 3) return null;
-	return (
-		<ArtistOrbit artists={list} tones={tonesFor(list.map((a) => a.name))} href={(a) => spotifyHref(a.uri, a.name)} />
-	);
+	return <ArtistOrbit artists={list} tones={tonesFor(list.map((a) => a.name))} />;
 }
 
 export function ArtistsView({ genre }: { genre?: string }) {

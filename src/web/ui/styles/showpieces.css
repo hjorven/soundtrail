@@ -41,7 +41,8 @@
 	display: block;
 	width: 100%;
 	height: 100%;
-	touch-action: none;
+	/* Up and down scrolls the page, sideways spins the orbit. */
+	touch-action: pan-y;
 	cursor: grab;
 }
 .orbit-node {
@@ -49,4 +50,11 @@
 }
 .orbit-node:focus {
 	outline: none;
+}
+/* The hint takes two lines here, an artist's name often one: the stage must not jump under the finger. */
+@media (max-width: 560px) {
+	.orbit-panel .panel-aside {
+		flex-basis: 100%;
+		min-height: 3em;
+	}
 }
