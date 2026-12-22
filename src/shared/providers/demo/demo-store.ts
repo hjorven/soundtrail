@@ -159,8 +159,8 @@ const ARTISTS: DemoArtist[] = [
 
 const DAY = 86_400_000;
 const SPAN_DAYS = 430;
-/** Whoever comes to look finds a milestone: this artist's 100 hours are full a few days before today. */
-const HUNDRED_HOURS = { artist: "Kiko Lindqvist", ms: 100 * 3_600_000, daysAgo: 3 };
+/** Whoever comes to look finds a milestone: this artist's 100 hours are full before yesterday begins. The play that does it can be a few days older. */
+const HUNDRED_HOURS = { artist: "Kiko Lindqvist", ms: 100 * 3_600_000, daysAgo: 1 };
 
 /** Mulberry32: small, fast, good enough for sample data. */
 function rng(seed: number): () => number {
