@@ -62,6 +62,7 @@ export const DE: Record<string, string> = {
 	Album: "Album",
 	"Album: ": "Album: ",
 	Albums: "Alben",
+	All: "Alle",
 	"All artists": "Alle Künstler",
 	"All genres": "Alle Genres",
 	"All time": "Gesamte Zeit",
@@ -1267,6 +1268,16 @@ export const DE: Record<string, string> = {
 	"({n} places up).": "({n} Plätze hoch).",
 	"{n} other climbed as far.": "{n} weiterer stieg genauso weit.",
 	"{n} others climbed as far.": "{n} weitere stiegen genauso weit.",
+	"Show songs": "Songs zeigen",
+	"Moved up": "Aufsteiger",
+	"No plays in the period before: {n} of {of}.": "Ohne Play im Zeitraum davor: {n} von {of}.",
+	"Higher than in the period before: {n} of {of}.": "Weiter oben als im Zeitraum davor: {n} von {of}.",
+	"None of these songs is new: you played all of them in the period before.":
+		"Keiner dieser Songs ist neu: Alle liefen schon im Zeitraum davor.",
+	"None of these songs is higher than in the period before.":
+		"Keiner dieser Songs steht weiter oben als im Zeitraum davor.",
+	"Songs that were not in the top {n} then carry no mark.":
+		"Songs, die damals nicht in den Top {n} waren, haben keine Marke.",
 	"{n} is new.": "{n} ist neu.",
 	"{n} are new.": "{n} sind neu.",
 	"Not in the list anymore": "Nicht mehr dabei",
