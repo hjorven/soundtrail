@@ -4,10 +4,13 @@
  *
  * "Different songs per play" falls and "new artists" rises with every extra week, whoever
  * listens. Both are therefore measured in blocks of 28 days, and the middle block counts, so
- * four weeks and six months of the same listening give the same style.
+ * four weeks and six months of the same listening give the same style. A shorter period borrows
+ * the four weeks that end with it for these two; everything else comes from the period itself.
  */
+
+import type { RankMode } from "../../settings/registry";
 import type { ArtistRecord, PlayEvent } from "../../types/play-event";
-import { dateKey, type PeriodWindow, windowDays } from "../periods";
+import { dateKey, type PeriodWindow, type TimeSpan, windowDays } from "../periods";
 import { type Aggregate, artistNameKey, ranked, songKey } from "./aggregate";
 import { type Coverage, canTellNew, comparable } from "./coverage";
 import { genreStats } from "./genre-stats";
@@ -20,11 +23,11 @@ export const STYLE_PLAYS = 20;
 const NEW_ARTISTS_FROM = 10;
 
 export interface StyleNumbers {
-	/** Measured on the last 28 days of the period's end, because the period itself is shorter. */
-	widened: boolean;
+	/** The four weeks behind `perSong` and `newShare`, when the period itself is shorter. */
+	measured?: TimeSpan;
 	/** Plays per hour of the day. */
 	hours: number[];
-	/** The most played artist; `days` of `musicDays` with at least one play of them. */
+	/** The number 1 of the artists; `share` of the plays, `days` of `musicDays` with at least one play of them. */
 	top?: { name: string; share: number; days?: number; musicDays?: number };
 	/** Plays per different song in 28 days. */
 	perSong?: number;
@@ -39,6 +42,8 @@ export interface Habits {
 	style?: StyleNumbers;
 	/** The fewest artists that together have half of the plays. */
 	half?: { artists: { name: string; count: number }[]; plays: number; of: number };
+	/** The plays are from more than one calendar year, so a date needs its year. */
+	years?: true;
 	/** A song that was played mostly on one day. */
 	song?: { name: string; artistName: string; count: number; onDay: number; day: string };
 	/** The middle first play of a day in minutes after midnight; a day begins at 5 am, so up to 29 hours. */
@@ -113,34 +118,38 @@ interface Read {
 	records: Map<string, Pick<ArtistRecord, "genres">>;
 }
 
-export async function habitsOf(asked: PeriodWindow, idx: History, read: Read): Promise<Habits> {
+export async function habitsOf(asked: PeriodWindow, rank: RankMode, idx: History, read: Read): Promise<Habits> {
 	const { window: w } = comparable(asked, idx);
 	const { firstPlayAt, log } = idx;
 	const agg = await read.aggregate(w.start, w.end);
 	if (firstPlayAt === undefined || agg.plays === 0) return {};
 	const days = windowDays(w, firstPlayAt);
 	const after = dayStart(w.end - 1, 1);
+	const first = Math.max(w.start, dayStart(firstPlayAt));
 	const widened = days < BLOCK_DAYS;
-	const from = widened ? dayStart(after, -BLOCK_DAYS) : Math.max(w.start, dayStart(firstPlayAt));
-	const span = widened ? await read.aggregate(from, w.end) : agg;
+	const from = widened ? Math.max(dayStart(after, -BLOCK_DAYS), dayStart(firstPlayAt)) : first;
 	const styled = days >= STYLE_DAYS && agg.plays >= STYLE_PLAYS;
-	const top = ranked(span.artists.values(), "streams", 1)[0];
+	const top = ranked(agg.artists.values(), rank, 1)[0];
+	const blocks = blockNumbers(log, from, after, firstPlayAt);
+	const borrowed = widened && (blocks.perSong !== undefined || blocks.newShare !== undefined);
+	const years = new Set([...agg.days.keys()].map((d) => d.slice(0, 4)));
 	return {
 		style: styled
 			? {
-					widened,
-					hours: span.hourCounts,
+					measured: borrowed ? { start: from, end: w.end } : undefined,
+					hours: agg.hourCounts,
 					top: top && {
 						name: top.name,
-						share: top.count / span.plays,
-						days: daysWith(log, log.artists.get(artistNameKey(top.name)), from, w.end),
-						musicDays: span.days.size,
+						share: top.count / agg.plays,
+						days: daysWith(log, log.artists.get(artistNameKey(top.name)), w.start, w.end),
+						musicDays: agg.days.size,
 					},
-					...blockNumbers(log, Math.max(from, dayStart(firstPlayAt)), after, firstPlayAt),
-					genre: genreOf(span, read.records),
+					...blocks,
+					genre: genreOf(agg, read.records),
 				}
 			: undefined,
 		half: halfOf(agg),
+		years: years.size > 1 ? true : undefined,
 		song: songOf(agg, log, w),
 		starts: startsOf(firstPlays(log, w)),
 		// "Back" in a view of everything could be years ago.

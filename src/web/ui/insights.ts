@@ -2,12 +2,13 @@
  * What the numbers say about a person, in the brand voice: plain, short, a little warm. The
  * listening style is a set of fixed rules on four axes; the sentence on Home is the most
  * striking of a few rules. Each rule only speaks when its numbers are there, nothing is
- * guessed, and nothing repeats a tile. Every sentence brings the numbers that prove it.
+ * guessed, and nothing repeats a tile. A rule reads the rounded number on screen, so the two never disagree. Every sentence brings the numbers that prove it.
  */
 
 import { formatHour, formatShare, genreTitle } from "../../app/format";
 import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
 import { type Habits, STYLE_DAYS, STYLE_PLAYS, type StyleNumbers } from "../../shared/providers/local/habits";
+import { spanText, type TimeSpan } from "../../shared/providers/periods";
 import type { Buckets, Summary, TopArtist } from "../../shared/providers/types";
 import { num } from "./components/format";
 import { soleWinner } from "./winner";
@@ -40,8 +41,10 @@ export interface Persona {
 	/** "The Loyalist" */
 	name: string;
 	line: string;
-	/** Why this type, in plain words, with the fixed rule it passed. */
+	/** Why this type, in plain words, with the fixed rule it passed and the days it was measured on, if not the period. */
 	why: string;
+	/** The days behind the other axes, when a short period borrowed four weeks for them. */
+	measured?: string;
 	/** The type in your own numbers, for the line on Home. */
 	proof: string;
 	facts: [string, string][];
@@ -70,7 +73,8 @@ function place(v: number, points: [value: number, at: number][]): number {
 	return p[p.length - 1][1];
 }
 
-const oneDigit = (n: number) => n.toLocaleString(LOCALE, { maximumFractionDigits: n < 9.95 ? 1 : 0 });
+/** As shown: one decimal below ten. */
+const oneDigit = (n: number) => (n < 9.95 ? Math.round(n * 10) / 10 : Math.round(n));
 const percent = (part: number) => Math.round(part * 100);
 
 /** Four equal parts of the day, so none is ahead just for being longer. */
@@ -85,6 +89,11 @@ export function dayPart(hours: number[]): { part: number; share: number } | null
 	return { part: sums.indexOf(max), share: max / total };
 }
 
+const partHours = (part: number, h24: boolean) => ({
+	from: formatHour(DAY_PARTS[part], h24),
+	to: formatHour((DAY_PARTS[part] + 6) % 24, h24),
+});
+
 /** The numbers from a source that only has totals. What depends on the length of the period needs about four weeks. */
 function fromTotals({ summary: s, top, hourly, genreCount }: StyleInput): StyleNumbers | undefined {
 	if (!s || s.plays < STYLE_PLAYS || s.windowDays < STYLE_DAYS) return undefined;
@@ -93,7 +102,6 @@ function fromTotals({ summary: s, top, hourly, genreCount }: StyleInput): StyleN
 	const share = g && (g.playShare ?? g.share);
 	const tagged = g?.tagged ?? 1;
 	return {
-		widened: false,
 		// Hours from only a part of the period say nothing about all of it.
 		hours: hourly && !hourly.partial ? hourly.counts : [],
 		top: top?.count !== undefined ? { name: top.name, share: top.count / s.plays } : undefined,
@@ -105,10 +113,15 @@ function fromTotals({ summary: s, top, hourly, genreCount }: StyleInput): StyleN
 	};
 }
 
-/** Whether there is simply not enough yet for a style, whatever the numbers are. */
-export function tooLittle(input: StyleInput): boolean {
-	const s = input.summary;
-	return !!s && s.plays > 0 && (s.plays < STYLE_PLAYS || s.windowDays < STYLE_DAYS);
+/**
+ * Why there can't be a style yet, whatever the numbers are: the period has too few days, or too
+ * few plays, or that is all the data there is (`allTime`). Null when there is enough.
+ */
+export function tooLittle({ summary: s }: StyleInput, allTime = false): "days" | "plays" | "data" | null {
+	if (!s || s.plays === 0) return null;
+	const days = s.windowDays < STYLE_DAYS;
+	if (!days && s.plays >= STYLE_PLAYS) return null;
+	return allTime ? "data" : days ? "days" : "plays";
 }
 
 /**
@@ -127,6 +140,8 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 	const axes: Omit<Axis, "decides">[] = [];
 
 	const { top, genre, perSong, newShare } = n;
+	const topShare = percent(top?.share ?? 0) / 100;
+	const span = n.measured && spanText(n.measured.start, n.measured.end - 1);
 	// Plays without a known genre say nothing: with half of them unknown there is no type.
 	const hops = !!genre && genre.tagged >= 0.5 && (genre.of ?? 8) >= 8 && genre.known <= HOPS;
 	if (top || hops) {
@@ -135,7 +150,7 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 					[HOPS, 0.75],
 					[0, 1],
 				])
-			: place(top?.share ?? 0, [
+			: place(topShare, [
 					[0.5, 0],
 					[LOYAL, 0.25],
 					[0.05, 0.75],
@@ -151,7 +166,7 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 					? t("Top genre: {p}% of plays", { p: percent(genre?.share ?? 0) })
 					: t("Top artist: {p}% of plays", { p: percent(top.share) }),
 		});
-		if (top && !hops && top.share >= LOYAL)
+		if (top && !hops && topShare >= LOYAL)
 			rules.push({
 				past: 0.25 - at,
 				rule: {
@@ -160,7 +175,7 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 					line: t("{name} is your constant.", { name: top.name }),
 					why: t("One artist has at least 20% of your plays."),
 					proof:
-						top.days && top.musicDays
+						top.days && top.musicDays && top.musicDays > 1
 							? t("{name} played on {a} of {b} days with music.", {
 									name: top.name,
 									a: num(top.days),
@@ -186,7 +201,10 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 			});
 	}
 	if (perSong !== undefined) {
-		const at = place(perSong, [
+		const shown = oneDigit(perSong);
+		const times = shown.toLocaleString(LOCALE);
+		const different = percent(1 / perSong);
+		const at = place(different > 50 ? 100 / different : shown, [
 			[12, 0],
 			[REPEATS, 0.25],
 			[1 / VARIES, 0.75],
@@ -197,9 +215,9 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 			from: t("repeats"),
 			to: t("varies"),
 			at,
-			value: t("{n} plays per song in 4 weeks", { n: oneDigit(perSong) }),
+			value: tn(shown, "{n} play per song in 4 weeks", "{n} plays per song in 4 weeks", times),
 		});
-		if (perSong >= REPEATS)
+		if (shown >= REPEATS)
 			rules.push({
 				past: 0.25 - at,
 				rule: {
@@ -207,11 +225,13 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 					name: t("The Repeater"),
 					line: t("When a song is right, it stays."),
 					why: t("In 4 weeks, each song plays at least 4 times on average."),
-					proof: t("In 4 weeks, each song played {n} times on average.", { n: oneDigit(perSong) }),
-					fact: [t("Plays per song in 4 weeks"), oneDigit(perSong)],
+					proof: span
+						? t("In 4 weeks ({span}), each song played {n} times on average.", { n: times, span })
+						: t("In 4 weeks, each song played {n} times on average.", { n: times }),
+					fact: [t("Plays per song in 4 weeks"), times],
 				},
 			});
-		else if (perSong <= 1 / VARIES)
+		else if (different >= VARIES * 100)
 			rules.push({
 				past: at - 0.75,
 				rule: {
@@ -219,18 +239,20 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 					name: t("The Collector"),
 					line: t("Rarely the same song twice."),
 					why: t("In 4 weeks, at least 70 of 100 plays are different songs."),
-					proof: t("In 4 weeks, {n} of 100 plays are different songs.", { n: percent(1 / perSong) }),
-					fact: [t("Different songs"), t("{n} of 100 plays", { n: percent(1 / perSong) })],
+					proof: span
+						? t("In 4 weeks ({span}), {n} of 100 plays are different songs.", { n: different, span })
+						: t("In 4 weeks, {n} of 100 plays are different songs.", { n: different }),
+					fact: [t("Different songs"), t("{n} of 100 plays", { n: different })],
 				},
 			});
 	}
 	if (newShare !== undefined) {
-		const at = place(newShare, [
+		const p = percent(newShare);
+		const at = place(p / 100, [
 			[0, 0],
 			[NEW, 0.75],
 			[0.6, 1],
 		]);
-		const p = percent(newShare);
 		axes.push({
 			id: "new",
 			from: t("familiar"),
@@ -238,7 +260,7 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 			at,
 			value: t("{p}% new artists in 4 weeks", { p }),
 		});
-		if (newShare >= NEW)
+		if (p / 100 >= NEW)
 			rules.push({
 				past: at - 0.75,
 				rule: {
@@ -246,27 +268,34 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 					name: t("The Explorer"),
 					line: t("Always somewhere new."),
 					why: t("In 4 weeks, at least 30% of your artists are new to you."),
-					proof: t("In 4 weeks, {p}% of your artists were new to you.", { p }),
+					proof: span
+						? t("In 4 weeks ({span}), {p}% of your artists were new to you.", { p, span })
+						: t("In 4 weeks, {p}% of your artists were new to you.", { p }),
 					fact: [t("New artists in 4 weeks"), t("{n}%", { n: p })],
 				},
 			});
 	}
 	const total = n.hours.reduce((a, b) => a + b, 0);
 	if (total) {
-		// The day begins at 5 am here, so music after midnight counts as late.
-		const mean = n.hours.reduce((sum, v, h) => sum + v * ((h + 19) % 24), 0) / total;
+		// Not the average hour: of someone who listens at night and at noon that is an evening without music.
+		const best = dayPart(n.hours);
 		axes.push({
 			id: "time",
 			from: t("early"),
 			to: t("late"),
-			at: mean / 23,
-			value: t("On average around {hour}", { hour: formatHour((Math.round(mean) + 5) % 24, h24) }),
+			// The middle of that part. The day begins at 5 am here, so music after midnight counts as late.
+			at: best ? (best.part + 0.5) / DAY_PARTS.length : 0.5,
+			value: best
+				? t("{p}% of plays between {from} and {to}", { p: percent(best.share), ...partHours(best.part, h24) })
+				: t("No time of day stands out"),
 		});
 	}
 
 	const best = rules.sort((a, b) => b.past - a.past)[0]?.rule ?? (total ? hoursRule(n.hours, h24) : null);
 	if (!best) return null;
 	const { axis, fact, ...persona } = best;
+	const days = n.measured && daysFromTo(n.measured);
+	const overFourWeeks = axis === "songs" || axis === "new";
 	const facts: [string, string][] = [[t("Plays"), num(summary.plays)]];
 	if (fact) facts.push(fact);
 	const peak = hourly && !hourly.partial ? soleWinner(hourly.counts) : -1;
@@ -274,7 +303,8 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 	if (!fact && input.top) facts.push([t("Top artist"), input.top.name]);
 	return {
 		...persona,
-		why: n.widened ? `${persona.why} ${t("Measured over the last 4 weeks.")}` : persona.why,
+		why: days && overFourWeeks ? `${persona.why} ${t("Measured from {from} to {to}.", days)}` : persona.why,
+		measured: days && !overFourWeeks ? t("The 4-week values are measured from {from} to {to}.", days) : undefined,
 		facts,
 		axes: axes.map((a) => ({ ...a, decides: a.id === axis })),
 	};
@@ -293,10 +323,9 @@ function hoursRule(hours: number[], h24: boolean) {
 			proof: none,
 		};
 	}
-	const from = DAY_PARTS[best.part];
-	const span = { from: formatHour(from, h24), to: formatHour((from + 6) % 24, h24) };
+	const span = partHours(best.part, h24);
 	const line =
-		best.share > 0.5
+		percent(best.share) > 50
 			? t("Most of your plays start between {from} and {to}.", span)
 			: t("Between {from} and {to} you listen more than in any other part of the day.", span);
 	const names = [t("The Early Riser"), t("The Daytime Listener"), t("The Evening Listener"), t("The Night Owl")];
@@ -351,6 +380,17 @@ function clock(minute: number, h24: boolean): string {
 	});
 }
 
+/** "April 18" and "May 15, 2024": the first and the last day, with one year if it is the same. */
+function daysFromTo({ start, end }: TimeSpan): { from: string; to: string } {
+	const [a, b] = [new Date(start), new Date(end - 1)];
+	// Each date stays in one piece when the line breaks.
+	const solid = (text: string) => text.replace(/\s+/g, "\u00a0");
+	return { from: solid(date(a, a.getFullYear() !== b.getFullYear())), to: solid(date(b, true)) };
+}
+
+/** From this percentage on "half" would be too little said. */
+const MORE_THAN_HALF = 55;
+
 const artistPage = (name: string) => `#/artist?name=${encodeURIComponent(name)}`;
 
 /** The most striking thing the period has to say that no tile says, or null. */
@@ -359,11 +399,13 @@ export function statement(
 	change: TopChange | undefined,
 	plays: number,
 	h24 = false,
+	now = Date.now(),
 ): Statement | null {
 	const found: { weight: number; s: Statement }[] = [];
 	const { half, song, starts, comeback } = h ?? {};
 	if (song) {
-		const day = date(new Date(`${song.day}T00:00`));
+		const on = new Date(`${song.day}T00:00`);
+		const day = date(on, h?.years || on.getFullYear() !== new Date(now).getFullYear());
 		const rest = song.count - song.onDay;
 		const vars = { name: song.name, n: num(song.count), m: num(song.onDay), date: day };
 		found.push({
@@ -428,11 +470,16 @@ export function statement(
 	if (half) {
 		const most = half.artists[0].count;
 		const sum = half.artists.reduce((a, x) => a + x.count, 0);
+		const p = percent(sum / half.plays);
+		const n = num(half.artists.length);
 		found.push({
 			weight: 0.75 - half.artists.length * 0.04,
 			s: {
 				id: "half",
-				text: t("Half your plays come from just {n} artists.", { n: num(half.artists.length) }),
+				text:
+					p < MORE_THAN_HALF
+						? t("Half your plays come from just {n} artists.", { n })
+						: t("{p}% of your plays come from just {n} artists.", { p, n }),
 				rows: half.artists.map((a) => ({ label: a.name, value: num(a.count), part: a.count / most })),
 				note: t("Together {a} of {b} plays. You played {n} artists in all.", {
 					a: num(sum),

@@ -377,6 +377,12 @@ export const DE: Record<string, string> = {
 	"In 4 weeks, at least 70 of 100 plays are different songs.":
 		"In 4 Wochen sind von 100\u00a0Plays mindestens 70 verschiedene Songs.",
 	"In 4 weeks, each song played {n} times on average.": "In 4 Wochen lief jeder Song im Schnitt {n}\u00a0Mal.",
+	"In 4 weeks ({span}), each song played {n} times on average.":
+		"In 4 Wochen ({span}) lief jeder Song im Schnitt {n}\u00a0Mal.",
+	"In 4 weeks ({span}), {n} of 100 plays are different songs.":
+		"In 4 Wochen ({span}) sind von 100\u00a0Plays {n} verschiedene Songs.",
+	"In 4 weeks ({span}), {p}% of your artists were new to you.":
+		"In 4 Wochen ({span}) waren {p}\u00a0% deiner Künstler neu für dich.",
 	"In 4 weeks, each song plays at least 4 times on average.":
 		"In 4 Wochen läuft jeder Song im Schnitt mindestens 4\u00a0Mal.",
 	"In 4 weeks, {n} of 100 plays are different songs.": "In 4 Wochen sind von 100\u00a0Plays {n} verschiedene Songs.",
@@ -463,7 +469,8 @@ export const DE: Record<string, string> = {
 	"Make it a card": "Mach eine Karte draus",
 	Manage: "Verwalten",
 	"Manage sources": "Quellen verwalten",
-	"Measured over the last 4 weeks.": "Gemessen über die letzten 4 Wochen.",
+	"The 4-week values are measured from {from} to {to}.": "Die Werte zu 4 Wochen sind gemessen vom {from} bis {to}.",
+	"Measured from {from} to {to}.": "Gemessen vom {from} bis {to}.",
 	Mint: "Mint",
 	"Mix your genres": "Misch deine Genres",
 	Monday: "Montag",
@@ -578,6 +585,7 @@ export const DE: Record<string, string> = {
 	"No plays of this album in your history yet.": "Noch keine Plays von diesem Album in deinem Verlauf.",
 	"No plays of this artist in your history yet.": "Noch keine Plays von diesem Künstler in deinem Verlauf.",
 	"No source yet.": "Noch keine Quelle.",
+	"No time of day stands out": "Keine Tageszeit sticht heraus",
 	"No time of day stands out.": "Keine Tageszeit sticht heraus.",
 	'No streaming history found in the zip. Request "Extended streaming history" from Spotify.':
 		"Kein Streamingverlauf in der Zip gefunden. Beantrage bei Spotify den „Erweiterten Streamingverlauf“.",
@@ -611,6 +619,10 @@ export const DE: Record<string, string> = {
 	"There are no cards for {year} here. You're seeing “{shown}”.":
 		"Für {year} gibt es hier keine Karten. Du siehst „{shown}“.",
 	"There is no year “{year}” here. You're seeing {shown}.": "Das Jahr „{year}“ gibt es hier nicht. Du siehst {shown}.",
+	"This period has too few plays for your listening style. It takes at least 20.":
+		"Dieser Zeitraum hat zu wenige Plays für deinen Hörstil. Es braucht mindestens 20.",
+	"This period is too short for your listening style. It takes at least 7 days and 20 plays.":
+		"Dieser Zeitraum ist zu kurz für deinen Hörstil. Es braucht mindestens 7 Tage und 20\u00a0Plays.",
 	"There isn't enough data yet for your listening style. It takes at least 7 days and 20 plays.":
 		"Für deinen Hörstil fehlen noch Daten. Er braucht mindestens 7 Tage und 20\u00a0Plays.",
 	"Nothing here for this period yet.": "Für diesen Zeitraum gibt es hier noch nichts.",
@@ -715,6 +727,7 @@ export const DE: Record<string, string> = {
 	"Photo:": "Foto:",
 	"Rank {n}": "Platz {n}",
 	"Half of your plays, up to here": "Bis hier: die Hälfte deiner Plays",
+	"{p}% of your plays come from just {n} artists.": "{p}\u00a0% deiner Plays kommen von nur {n} Künstlern.",
 	"Half your plays come from just {n} artists.": "Die Hälfte deiner Plays kommt von nur {n} Künstlern.",
 	"These {n} songs: {share} of your plays": "Diese {n} Songs: {share} deiner Plays",
 	"Rarely the same song twice.": "Selten zweimal derselbe Song.",
@@ -1162,7 +1175,6 @@ export const DE: Record<string, string> = {
 	"of {n}": "von {n}",
 	"of {total}": "von {total}",
 	on: "auf",
-	"On average around {hour}": "Im Schnitt gegen {hour} Uhr",
 	"or drop it here": "oder hierher ziehen",
 	"or drop it anywhere on this page": "oder irgendwo auf dieser Seite ablegen",
 	"place down": "Platz runter",
@@ -1293,6 +1305,7 @@ export const DE: Record<string, string> = {
 	"{n} plays in private sessions are in the file like any other, with their titles.":
 		"{n}\u00a0Plays aus Private Sessions stehen in der Datei wie alle anderen, mit Titel.",
 	"{n} plays in this browser.": "{n}\u00a0Plays in diesem Browser.",
+	"{n} play per song in 4 weeks": "{n}\u00a0Play pro Song in 4 Wochen",
 	"{n} plays per song in 4 weeks": "{n}\u00a0Plays pro Song in 4 Wochen",
 	"{n} reason": "{n} Grund",
 	"{n} reasons": "{n} Gründe",
@@ -1318,6 +1331,7 @@ export const DE: Record<string, string> = {
 	"{n} times as much as {than}": "{n}-mal so viel wie {than}",
 	"{p}% of plays": "{p}\u00a0% der Plays",
 	"{p} of plays": "{p} der Plays",
+	"{p}% of plays between {from} and {to}": "{p}\u00a0% der Plays zwischen {from} und {to} Uhr",
 	"{p}% new artists in 4 weeks": "{p}\u00a0% neue Künstler in 4 Wochen",
 	"{p} of listening time": "{p} der Hörzeit",
 	"{source} doesn't record time": "{source} speichert keine Zeit",
