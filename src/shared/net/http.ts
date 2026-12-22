@@ -11,6 +11,7 @@ export type HttpErrorKind =
 	| "rate-limited"
 	| "not-found"
 	| "auth"
+	| "private"
 	| "server"
 	| "bad-response"
 	| "circuit-open";
@@ -51,7 +52,7 @@ export async function getJson<T>(
 		signal?: AbortSignal;
 		timeoutMs?: number;
 		headers?: Record<string, string>;
-		/** For APIs that report errors (rate limits too) inside a 200 response. */
+		/** For APIs that explain errors (rate limits too) in the body, whatever the status. */
 		bodyError?: (body: unknown) => HttpError | null;
 	} = {},
 ): Promise<T> {
@@ -69,8 +70,8 @@ export async function getJson<T>(
 	opts.signal?.addEventListener("abort", onAbort);
 
 	const fail = (e: HttpError): never => {
-		// Our own mistakes (404, bad key) don't mean the host is down.
-		if (e.kind !== "not-found" && e.kind !== "auth") {
+		// Our own mistakes (404, bad key) and private profiles don't mean the host is down.
+		if (e.kind !== "not-found" && e.kind !== "auth" && e.kind !== "private") {
 			b.failures++;
 			if (b.failures >= FAILURES_TO_OPEN) b.openUntil = Date.now() + (e.retryAfterMs ?? OPEN_MS);
 		}
@@ -97,6 +98,10 @@ export async function getJson<T>(
 					retry > 0 ? retry * 1000 : undefined,
 				),
 			);
+		}
+		if (!res.ok && opts.bodyError) {
+			const told = opts.bodyError(await res.json().catch(() => null));
+			if (told) return fail(told);
 		}
 		if (res.status === 404) return fail(new HttpError("not-found", t("Not found on {host}", { host }), 404));
 		if (res.status === 401 || res.status === 403)

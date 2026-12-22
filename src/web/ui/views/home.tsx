@@ -35,7 +35,9 @@ function Insights() {
 	const { q: summary, comparedId } = useShownSummary();
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
 	// The same hours as the "Busiest hour" tile below, so the sentence can't contradict it.
-	const hourly = useStat<Buckets>("hourly", { window: win });
+	const hours = useStat<Buckets>("hourly", { window: win });
+	// Hours from only a part of the period say nothing about all of it.
+	const hourly = hours.data?.partial ? { ...hours, data: undefined, status: "error" } : hours;
 	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
 	// Only once every input is in, so the type doesn't flip while the page loads.
 	const ready = [artists, hourly, genres].every((q) => !q.supported || q.data !== undefined || q.status === "error");
@@ -131,7 +133,7 @@ function StatTiles() {
 			{(s) => {
 				const delta = s.durationMs !== undefined ? formatDelta(s.durationMs, s.previousDurationMs, comparedId) : null;
 				const until = s.dataUntil ? upTo(s.dataUntil) : undefined;
-				const counts = hourly.data?.counts;
+				const counts = hourly.data?.partial ? undefined : hourly.data?.counts;
 				const peak = counts?.some((c) => c > 0) ? counts.indexOf(Math.max(...counts)) : -1;
 				// Every tile is built first, so the last one can stretch over the
 				// columns its row would leave empty (4 across, 2 on phones).
