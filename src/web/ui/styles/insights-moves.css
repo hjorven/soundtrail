@@ -85,9 +85,7 @@
 	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 3.5em;
 }
 .proof dt {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	overflow-wrap: anywhere;
 }
 .proof dd {
 	margin: 0;
@@ -153,6 +151,19 @@
 }
 .axis.is-on .axis-value {
 	color: var(--text);
+}
+@media (max-width: 560px) {
+	.proof.has-bars > div {
+		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) 3em;
+	}
+	/* The line gets the whole width, its two ends stand above it. */
+	.axis {
+		grid-template-columns: 1fr 1fr;
+		row-gap: 8px;
+	}
+	.axis-line {
+		grid-area: 2 / 1 / 3 / -1;
+	}
 }
 @media (prefers-reduced-motion: no-preference) {
 	/* A new period moves the dots to their new place. */

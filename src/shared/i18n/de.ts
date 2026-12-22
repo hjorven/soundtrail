@@ -336,9 +336,9 @@ export const DE: Record<string, string> = {
 		"In 4 Wochen sind mindestens 30\u00a0% deiner Künstler neu für dich.",
 	"In 4 weeks, at least 70 of 100 plays are different songs.":
 		"In 4 Wochen sind von 100 Plays mindestens 70 verschiedene Songs.",
-	"In 4 weeks, each song played {n} times on average.": "In 4 Wochen lief jeder Song im Schnitt {n}-mal.",
+	"In 4 weeks, each song played {n} times on average.": "In 4 Wochen lief jeder Song im Schnitt {n}\u00a0Mal.",
 	"In 4 weeks, each song plays at least 4 times on average.":
-		"In 4 Wochen läuft jeder Song im Schnitt mindestens 4-mal.",
+		"In 4 Wochen läuft jeder Song im Schnitt mindestens 4\u00a0Mal.",
 	"In 4 weeks, {n} of 100 plays are different songs.": "In 4 Wochen sind von 100 Plays {n} verschiedene Songs.",
 	"In 4 weeks, {p}% of your artists were new to you.": "In 4 Wochen waren {p}\u00a0% deiner Künstler neu für dich.",
 	"In these 26 weeks": "In diesen 26 Wochen",
@@ -996,8 +996,8 @@ export const DE: Record<string, string> = {
 	"{name} came back after {n} months without a play.": "{name} kam nach {n} Monaten Pause zurück.",
 	"{name} is your constant.": "{name} ist deine Konstante.",
 	"{name} played on {a} of {b} days with music.": "{name} lief an {a} von {b} Tagen mit Musik.",
-	"{name} played {n} times, all on {date}.": "{name} lief {n}-mal, alles am {date}.",
-	"{name} played {n} times, {m} of them on {date}.": "{name} lief {n}-mal, davon {m}-mal am {date}.",
+	"{name} played {n} times, all on {date}.": "{name} lief {n}\u00a0Mal, alles am {date}.",
+	"{name} played {n} times, {m} of them on {date}.": "{name} lief {n}\u00a0Mal, davon {m}\u00a0Mal am {date}.",
 	"{name} sent you their listening": "{name} will Musik mit dir vergleichen",
 	"{n} address": "{n} Adresse",
 	"{n} addresses": "{n} Adressen",

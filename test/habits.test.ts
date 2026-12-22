@@ -351,7 +351,7 @@ test("a song of one day: from 8 plays and 60% on one day", async () => {
 	const { habits } = await ask(withSong(11, 3), "last-4-weeks");
 	assert.match(
 		statement(habits, undefined, 300)?.text ?? "",
-		/Afterglow (played 14 times, 11|lief 14-mal, davon 11-mal)/,
+		/Afterglow (played 14 times, 11|lief 14\u00a0Mal, davon 11\u00a0Mal)/,
 	);
 });
 
