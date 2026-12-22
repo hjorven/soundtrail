@@ -422,13 +422,14 @@ export function ShareView() {
 			const ctx = el.getContext("2d");
 			if (stopped || filming.current) return;
 			if (!comesIn || !ctx) return put();
-			played.current.add(look);
 			playing = true;
 			[el.width, el.height] = SIZES[format];
 			const t0 = performance.now();
 			const tick = () => {
 				if (stopped || filming.current || !full) return;
 				const p = (performance.now() - t0) / comesIn.ms;
+				// Broken off right at the start (the period changed while the page opened), it may begin again.
+				if (p > 0.2) played.current.add(look);
 				if (p >= 1) return put();
 				comesIn.frame(ctx, full, base, p);
 				raf = requestAnimationFrame(tick);
