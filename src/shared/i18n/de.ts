@@ -177,6 +177,8 @@ export const DE: Record<string, string> = {
 	"First heard": "Zuerst gehört",
 	"For example your-name, or a link like stats.fm/your-name":
 		"Zum Beispiel dein-name oder ein Link wie stats.fm/dein-name",
+	"{done} of {total} artist looked up.": "{done} von {total} Künstler nachgeschlagen.",
+	"{done} of {total} artists looked up.": "{done} von {total} Künstlern nachgeschlagen.",
 	"Found genres for {n} artist.": "Genres für {n} Künstler gefunden.",
 	"Found genres for {n} artists.": "Genres für {n} Künstler gefunden.",
 	"Four sources, one place": "Vier Quellen, ein Ort",
@@ -261,6 +263,7 @@ export const DE: Record<string, string> = {
 	"Longest run": "Längste Serie",
 	"Look around with sample data": "Mit Beispieldaten umsehen",
 	"Look up genres for your Spotify export": "Genres für deinen Spotify-Export nachschlagen",
+	"Look up the rest": "Rest nachschlagen",
 	"Look up genres now": "Genres jetzt nachschlagen",
 	"Look them up on the Genres page": "Auf der Seite Genres nachschlagen",
 	"Look up with stats.fm": "Mit stats.fm nachschlagen",
@@ -461,6 +464,7 @@ export const DE: Record<string, string> = {
 	"Spotify's privacy page": "Spotifys Datenschutzseite",
 	"Spreadsheet (CSV)": "Tabelle (CSV)",
 	Square: "Quadrat",
+	Stop: "Stoppen",
 	Start: "Start",
 	"Stopped at": "Beendet am",
 	"Story 9:16": "Story 9:16",
@@ -503,7 +507,6 @@ export const DE: Record<string, string> = {
 		"Die letzten 26 Wochen. Der Mint-Punkt ist die Woche deines gewählten Zeitraums ({period}).",
 	"The last 26 weeks. {period} reaches further back, so all of them are in Mint.":
 		"Die letzten 26 Wochen. {period} reicht weiter zurück, darum sind alle in Mint.",
-	"The lookup didn't finish. Try again later.": "Das Nachschlagen wurde nicht fertig. Versuch es später nochmal.",
 	"The networks you used most": "Deine meistgenutzten Netze",
 	"The newer kind (IPv6)": "Die neuere Art (IPv6)",
 	"The oldest {n} days aren't loaded from Last.fm.": "Die ältesten {n} Tage sind nicht von Last.fm geladen.",
@@ -690,6 +693,16 @@ export const DE: Record<string, string> = {
 	"plays, reported once you were back online": "Plays, nachgemeldet, sobald du wieder online warst",
 	"report it on GitHub": "melde es auf GitHub",
 	slide: "Folie",
+	"stats.fm couldn't be reached. Check your connection and try again.":
+		"stats.fm ist nicht erreichbar. Prüf deine Verbindung und versuch es nochmal.",
+	"stats.fm gets too many requests right now. Try again in a few minutes.":
+		"stats.fm bekommt gerade zu viele Anfragen. Versuch es in ein paar Minuten nochmal.",
+	"stats.fm isn't answering properly right now. Try again later.":
+		"stats.fm antwortet gerade nicht richtig. Versuch es später nochmal.",
+	"stats.fm isn't answering right now. Try again in a minute.":
+		"stats.fm antwortet gerade nicht. Versuch es in einer Minute nochmal.",
+	"stats.fm needs a short break. The lookup goes on by itself.":
+		"stats.fm braucht eine kurze Pause. Das Nachschlagen geht von selbst weiter.",
 	"stats.fm isn't connected": "stats.fm ist nicht verbunden",
 	"stats.fm sent an unexpected profile": "stats.fm hat ein unerwartetes Profil geschickt",
 	"stats.fm sent an unexpected response": "stats.fm hat eine unerwartete Antwort geschickt",
