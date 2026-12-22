@@ -1,11 +1,12 @@
 /**
  * Where the data trail lives, in v3's `meta` store: the totals the page shows,
  * the entries behind them (the ledger, so files can be imported one after
- * another), and the key for the address codes. None of it goes into a backup
- * file, and "Reset" removes it with the database.
+ * another), and the key for the address codes. A backup file takes the entries
+ * along, never the key. "Reset" removes all of it with the database.
  */
 import { type DataTrail, DataTrailCollector, isDataTrail, isTrailLedger, type TrailLedger } from "../io/data-trail";
 import { pacer } from "../io/pause";
+import { CODE } from "../io/trail-backup";
 import { withLock } from "./idb";
 import { v3Delete, v3Get, v3Put } from "./v3-db";
 
@@ -38,6 +39,8 @@ async function withCodes(ledger: TrailLedger): Promise<TrailLedger> {
 	const own = `${Date.now()}-${Math.random()}`;
 	const text = new TextEncoder();
 	const code = async (id: string, i: number) => {
+		// From a backup: a code already.
+		if (id.startsWith(CODE)) return id.slice(CODE.length);
 		if (!key) return `${own}-${i}`;
 		const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, text.encode(id)));
 		return btoa(String.fromCharCode(...mac.subarray(0, 12)));
@@ -106,6 +109,18 @@ async function merge(entries: TrailLedger): Promise<boolean> {
 	if (!reaches) return true;
 	await v3Put("meta", totals, KEY);
 	return true;
+}
+
+/** "part": the page shows more than the entries hold, because it comes from an import before they were kept. */
+export type TrailInBackup = "none" | "part" | "whole";
+
+/** The entries for a backup, and whether they are all there is. */
+export async function trailEntries(): Promise<{ entries: TrailLedger | null; trail: TrailInBackup }> {
+	const [kept, totals] = await Promise.all([v3Get<unknown>("meta", LEDGER).catch(() => undefined), loadDataTrail()]);
+	const entries = isTrailLedger(kept) ? kept : null;
+	if (!totals) return { entries, trail: entries ? "whole" : "none" };
+	const whole = !!totals.rules && !!entries && entries.ts.length >= totals.entries;
+	return { entries, trail: whole ? "whole" : "part" };
 }
 
 export async function clearDataTrail(): Promise<void> {

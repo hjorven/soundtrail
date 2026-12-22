@@ -169,6 +169,18 @@ function rememberPlace(): void {
 	}
 }
 
+/** The places hold the links that were opened, artist names included: deleting the plays drops them too. */
+export function forgetPlaces(): void {
+	places.clear();
+	opened = undefined;
+	route.place = null;
+	try {
+		sessionStorage.removeItem(PLACES_KEY);
+	} catch {
+		// nothing was kept either
+	}
+}
+
 function readPlaces(): Map<string, Place> {
 	try {
 		return new Map(JSON.parse(sessionStorage.getItem(PLACES_KEY) ?? "[]") as [string, Place][]);

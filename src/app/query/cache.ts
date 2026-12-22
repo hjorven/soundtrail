@@ -86,13 +86,14 @@ async function run(key: string): Promise<void> {
 	s.inflight = (async () => {
 		try {
 			const data = await fetcher(ctrl.signal);
+			if (slots.get(key) !== s) return; // forgotten meanwhile
 			// Invalidated while this request ran (e.g. a play was recorded): the
 			// result is already outdated, so keep it stale and fetch again below.
 			s.stale = s.gen !== startGen;
 			const failedBefore = s.entry.error !== undefined;
 			set(key, { status: "success", data, fetchedAt: Date.now(), refreshing: s.stale });
 			if (failedBefore) recoveredAt = Date.now();
-			if (s.persist) void save(s.saveAs ?? key, data);
+			if (s.persist && !closed) void save(s.saveAs ?? key, data);
 		} catch (error) {
 			// Keep showing the last good data, or fall back to the saved copy; the
 			// widget shows the error next to it.
@@ -100,6 +101,7 @@ async function run(key: string): Promise<void> {
 				s.persist && s.entry.data === undefined
 					? await v3Get<Saved>("cache", s.saveAs ?? key).catch(() => undefined)
 					: undefined;
+			if (slots.get(key) !== s) return;
 			const cur = slot(key).entry;
 			if (saved && cur.data === undefined)
 				set(key, { status: "success", data: saved.data, fetchedAt: saved.at, error, refreshing: false });
@@ -184,6 +186,30 @@ async function save(name: string, data: unknown): Promise<void> {
 	} catch {
 		// Without storage there is simply no copy for later.
 	}
+}
+
+/** Set before everything is deleted: a late answer must not be written back. */
+let closed = false;
+export function stopSaving(): void {
+	closed = true;
+}
+
+/** Drops all results of a source, in memory and saved: its account was disconnected, or its plays were deleted. */
+export async function forgetSource(id: string): Promise<void> {
+	const own = new RegExp(`^web:${id}[@:]`);
+	for (const [key, s] of slots) {
+		if (!own.test(key)) continue;
+		s.gen++;
+		s.stale = true;
+		s.persist = false;
+		if (s.listeners.size === 0) slots.delete(key);
+	}
+	const db = await getV3Db();
+	const tx = db.transaction("cache", "readwrite");
+	const done = txDone(tx);
+	// "@" and ":" both come before "A".
+	tx.objectStore("cache").delete(IDBKeyRange.bound(`web:${id}:`, `web:${id}A`, false, true));
+	await done;
 }
 
 export async function tidySaved(): Promise<void> {

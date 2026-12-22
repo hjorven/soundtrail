@@ -41,6 +41,8 @@ export interface Parsed {
 	ignored: number;
 	/** Saved settings from a v3 backup, by localStorage key. */
 	settings?: Record<string, unknown>;
+	/** The data trail from a v3 backup, unchecked (trail-backup.ts reads it). */
+	trail?: unknown;
 }
 
 export class ImportFormatError extends Error {}
@@ -283,7 +285,7 @@ export async function parseImport(
 		if (o.format === "listening-stats" && Array.isArray(o.events)) {
 			const settings =
 				o.settings && typeof o.settings === "object" ? (o.settings as Record<string, unknown>) : undefined;
-			return { ...single(name, "Listening Stats v3 export", o.events), settings };
+			return { ...single(name, "Listening Stats v3 export", o.events), settings, trail: o.trail };
 		}
 		if (o.version === 1 && Array.isArray(o.events)) return single(name, "Listening Stats v2 backup", o.events);
 		if ("topTracks" in o || "totalPlays" in o) {

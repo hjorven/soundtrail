@@ -10,10 +10,13 @@
  * state and the tracker would otherwise carry on with the old data.
  */
 import { V3_PREFIX } from "../constants/storage-keys";
-import { ART_DB_NAME } from "../enrichment/art";
+import { ART_DB_NAME, resetArtMemory } from "../enrichment/art";
 import { MIRROR_DB_NAME } from "./credential-mirror";
+import { clearDataTrail } from "./data-trail";
+import { txDone } from "./idb";
+import { clearPlayEvents } from "./play-events";
 import { BACKUP_DB_NAME } from "./snapshot";
-import { V2_DB_NAME } from "./v2-db";
+import { ARTISTS, getV2Db, V2_DB_NAME } from "./v2-db";
 import { V3_DB_NAME } from "./v3-db";
 
 export const LS_DATABASES = [V2_DB_NAME, BACKUP_DB_NAME, MIRROR_DB_NAME, V3_DB_NAME];
@@ -29,10 +32,37 @@ function deleteDb(name: string): Promise<void> {
 	});
 }
 
+/** Covers and photos looked up so far: they are stored by artist, song and album name. */
+export async function clearPictures(): Promise<void> {
+	resetArtMemory();
+	await deleteDb(ART_DB_NAME);
+}
+
+/** What was looked up for the imported plays: genres by artist, and pictures. */
+export async function clearLookups(): Promise<void> {
+	const db = await getV2Db();
+	if (db.objectStoreNames.contains(ARTISTS)) {
+		const tx = db.transaction(ARTISTS, "readwrite");
+		tx.objectStore(ARTISTS).clear();
+		await txDone(tx);
+	}
+	await clearPictures();
+}
+
+/** Web app: removes the imported history and everything made from it. Connected accounts and settings stay. */
+export async function clearImported(): Promise<void> {
+	await clearPlayEvents();
+	await clearDataTrail();
+	await clearLookups();
+	// A copy of the plays from the very first start, for the desktop app only.
+	await deleteDb(BACKUP_DB_NAME);
+}
+
 /** The web app's own keys (motion, sound, a friend's compare name, dismissed notices, sample data). */
 const WEB_PREFIX = "soundtrail:";
 
 export async function wipeEverything(): Promise<void> {
+	resetArtMemory();
 	await Promise.all([...LS_DATABASES, ART_DB_NAME].map(deleteDb));
 	for (const k of Object.keys(localStorage))
 		if (k.startsWith(KEY_PREFIX) || k.startsWith(WEB_PREFIX)) localStorage.removeItem(k);

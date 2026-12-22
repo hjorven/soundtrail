@@ -1,69 +1,206 @@
 /** One card per online source: ListenBrainz, stats.fm, Last.fm. */
-import { useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
-import { t } from "../../../shared/i18n/i18n";
+import { statsFmGenresAllowed } from "../../../shared/enrichment/artists";
+import { t, tn } from "../../../shared/i18n/i18n";
 import { HttpError } from "../../../shared/net/http";
-import { connectLastFm, connectListenBrainz, connectStatsFm, disconnect } from "../../../shared/providers/connections";
+import {
+	connectErrorText,
+	connectLastFm,
+	connectListenBrainz,
+	connectStatsFm,
+	playsFound,
+} from "../../../shared/providers/connections";
 import { readLastFmConfig } from "../../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/client";
 import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { ProviderId } from "../../../shared/settings/registry";
+import { focusHeading } from "../a11y";
 import { Busy, SrOnly } from "../components/basics";
-import { errorText } from "../data";
+import { num } from "../components/format";
+import { Roll } from "../fx/motion";
 import { Card, ConfirmButton, Field } from "./parts";
+import { checkPlus, leaveAccount } from "./upkeep";
 
-/** Same height whether it's the button or the badge, so the card head never jumps. */
+/** Same height whether it's the button or the mark, so the card head never jumps. */
 export function UseButton({ id }: { id: ProviderId }) {
 	const { providerId, setProvider } = useApp();
-	if (providerId === id) return <span className="badge">{t("Active")}</span>;
+	if (providerId === id) return <span className="source-active">{t("Active")}</span>;
 	return (
-		<button type="button" className="btn-outline is-small" onClick={() => setProvider(id)}>
+		<button
+			type="button"
+			className="btn-outline is-small"
+			onClick={(e) => {
+				const card = e.currentTarget.closest("section");
+				setProvider(id);
+				// The button makes way for the mark.
+				requestAnimationFrame(() => focusHeading(card));
+			}}
+		>
 			{t("Use this source")}
 		</button>
 	);
 }
 
-/** A new connection becomes active unless the user already chose another account. Sample data always gives way. */
-function useAdopt() {
-	const { providerId, setProvider } = useApp();
-	return (id: ProviderId) => {
-		if (providerId === "local" || providerId === "demo") setProvider(id);
-	};
-}
+/** What a card says after connecting or disconnecting. */
+type News = { left: true } | { name: string; plays: number | null };
 
-export function ListenBrainzCard({ focus }: { focus?: boolean }) {
-	const cfg = readListenBrainzConfig();
-	const [name, setName] = useState("");
+/** Longer than this nobody waits for the number of plays. */
+const COUNT_MS = 4000;
+
+/**
+ * Connecting and disconnecting for one card. A new connection becomes active unless the user
+ * already chose another account; sample data always gives way.
+ */
+function useAccount(id: "listenbrainz" | "statsfm" | "lastfm", label: string) {
+	const { providerId, setProvider } = useApp();
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string>();
-	const field = useRef<HTMLInputElement>(null);
-	const adopt = useAdopt();
-	const fail = (text: string) => {
-		setError(text);
-		field.current?.focus();
-	};
-	const connect = async (e: React.FormEvent) => {
-		e.preventDefault();
-		if (!name.trim()) return fail(t("Enter your {source} username.", { source: "ListenBrainz" }));
+	const [news, setNews] = useState<News | null>(null);
+	/** Counts up with every connect and disconnect, so a late answer speaks for its own only. */
+	const turn = useRef(0);
+	/** Resolves to the error, or null when the account is connected. */
+	const connect = async (form: HTMLElement, run: () => Promise<string>): Promise<unknown> => {
+		const card = form.closest("section");
+		const mine = ++turn.current;
 		setBusy(true);
-		setError(undefined);
+		setNews(null);
 		try {
-			await connectListenBrainz(name);
-			adopt("listenbrainz");
-			setName("");
+			const name = await run();
+			if (providerId === "local" || providerId === "demo") setProvider(id);
+			// The form is gone, and the focus with it.
+			requestAnimationFrame(() => focusHeading(card));
+			const late = new Promise<null>((done) => setTimeout(done, COUNT_MS, null));
+			const plays = await Promise.race([playsFound(id), late]);
+			if (turn.current === mine) setNews({ name, plays });
+			return null;
 		} catch (err) {
-			fail(errorText(err));
+			return err;
 		} finally {
 			setBusy(false);
 		}
 	};
+	const leave = async () => {
+		turn.current++;
+		setNews(null);
+		await leaveAccount(id);
+		setNews({ left: true });
+	};
+	const found = news && "name" in news ? news : null;
+	const text = found
+		? `${t("Connected as {name}.", { name: found.name })}${
+				found.plays === null ? "" : ` ${tn(found.plays, "{n} play found.", "{n} plays found.", num(found.plays))}`
+			}`
+		: news
+			? t("{source} is disconnected. What was saved from it in this browser is deleted.", { source: label })
+			: "";
+	const status = (
+		<>
+			{found?.plays ? (
+				<p className="source-found" aria-hidden="true">
+					<Roll text={num(found.plays)} /> <span>{tn(found.plays, "play found", "plays found")}</span>
+				</p>
+			) : null}
+			<p className={news ? "note" : "sr-only"} role="status">
+				{text}
+			</p>
+		</>
+	);
+	const row = (name: string, extra?: ReactNode) => (
+		<div className="source-row">
+			<span className="source-name">
+				{t("Connected as")} <strong>@{name}</strong>
+				{extra}
+			</span>
+			<ConfirmButton label={t("Disconnect")} confirm={t("Disconnect {source}?", { source: label })} onConfirm={leave} />
+		</div>
+	);
+	return { busy, connect, status, row };
+}
+
+const ConnectButton = ({ busy }: { busy: boolean }) => (
+	<button type="submit" className="btn-outline" disabled={busy}>
+		{busy ? <Busy text={t("Checking")} /> : t("Connect")}
+	</button>
+);
+
+/** Where covers and photos come from for a source that has none: other services, by name. */
+function PicturesNote() {
+	const [covers] = useSetting("coverLookup");
+	if (!covers) return null;
+	return (
+		<>
+			{" "}
+			{statsFmGenresAllowed()
+				? t(
+						"For covers and photos, song, album and artist names go to MusicBrainz, Wikimedia and stats.fm and song ids to Spotify, never your account. You can switch that off in Settings.",
+					)
+				: t(
+						"For covers and photos, song, album and artist names go to MusicBrainz and Wikimedia and song ids to Spotify, never your account. You can switch that off in Settings.",
+					)}
+		</>
+	);
+}
+
+/** The two sources that only need a name. */
+function NameForm({
+	source,
+	hint,
+	field: fieldName,
+	account,
+	run,
+}: {
+	source: string;
+	hint: string;
+	field: string;
+	account: ReturnType<typeof useAccount>;
+	run: (name: string) => Promise<string>;
+}) {
+	const [name, setName] = useState("");
+	const [error, setError] = useState<string>();
+	const field = useRef<HTMLInputElement>(null);
+	const fail = (text: string) => {
+		setError(text);
+		field.current?.focus();
+	};
+	return (
+		<form
+			className="source-form"
+			noValidate
+			onSubmit={async (e) => {
+				e.preventDefault();
+				if (account.busy) return;
+				if (!name.trim()) return fail(t("Enter your {source} username.", { source }));
+				setError(undefined);
+				const err = await account.connect(e.currentTarget, () => run(name));
+				if (err) fail(connectErrorText(err, source));
+			}}
+		>
+			<Field
+				label={t("{source} username", { source })}
+				name={fieldName}
+				hint={hint}
+				error={error}
+				inputRef={field}
+				autoComplete="username"
+				value={name}
+				onChange={(e) => setName(e.target.value)}
+			/>
+			<ConnectButton busy={account.busy} />
+		</form>
+	);
+}
+
+export function ListenBrainzCard({ focus }: { focus?: boolean }) {
+	const cfg = readListenBrainzConfig();
+	const account = useAccount("listenbrainz", "ListenBrainz");
 	return (
 		<Card
 			title="ListenBrainz"
 			focus={focus}
 			description={
 				<>
-					{t("Free and open. Reads your public ListenBrainz profile; only your username is sent.")}{" "}
+					{t("Free and open. Reads your public ListenBrainz profile.")}{" "}
 					<a href="https://listenbrainz.org/settings/music-services/details/" target="_blank" rel="noreferrer noopener">
 						{t("Connect Spotify to ListenBrainz")}
 						<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
@@ -71,149 +208,91 @@ export function ListenBrainzCard({ focus }: { focus?: boolean }) {
 					{t("and it records every play from then on.")}
 				</>
 			}
+			sent={
+				<>
+					{t("ListenBrainz only gets your username.")}
+					<PicturesNote />
+				</>
+			}
 			head={cfg && <UseButton id="listenbrainz" />}
 		>
 			{cfg ? (
-				<div className="source-row">
-					<span>
-						{t("Connected as")} <strong>@{cfg.username}</strong>
-					</span>
-					<ConfirmButton
-						label={t("Disconnect")}
-						confirm={t("Disconnect {source}?", { source: "ListenBrainz" })}
-						onConfirm={() => disconnect("listenbrainz")}
-					/>
-				</div>
+				account.row(cfg.username)
 			) : (
-				<form className="source-form" onSubmit={connect} noValidate>
-					<Field
-						label={t("{source} username", { source: "ListenBrainz" })}
-						name="listenbrainz-username"
-						hint={t("As in listenbrainz.org/user/your-name")}
-						error={error}
-						inputRef={field}
-						autoComplete="username"
-						value={name}
-						onChange={(e) => setName(e.target.value)}
-					/>
-					<button type="submit" className="btn" disabled={busy}>
-						{busy ? <Busy text={t("Checking")} /> : t("Connect")}
-					</button>
-				</form>
+				<NameForm
+					source="ListenBrainz"
+					field="listenbrainz-username"
+					hint={t("As in listenbrainz.org/user/your-name")}
+					account={account}
+					run={connectListenBrainz}
+				/>
 			)}
+			{account.status}
 		</Card>
 	);
 }
 
 export function StatsFmCard({ focus }: { focus?: boolean }) {
 	const cfg = readStatsFmConfig();
-	const [name, setName] = useState("");
-	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string>();
-	const field = useRef<HTMLInputElement>(null);
-	const adopt = useAdopt();
-	const fail = (text: string) => {
-		setError(text);
-		field.current?.focus();
-	};
-	const connect = async (e: React.FormEvent) => {
-		e.preventDefault();
-		if (!name.trim()) return fail(t("Enter your {source} username.", { source: "stats.fm" }));
-		setBusy(true);
-		setError(undefined);
-		try {
-			await connectStatsFm(name);
-			adopt("statsfm");
-			setName("");
-		} catch (err) {
-			// Say what went wrong in this form's words, not the server's.
-			fail(
-				err instanceof HttpError && err.kind === "not-found"
-					? t("There's no public {source} profile with that name. Check the spelling.", { source: "stats.fm" })
-					: errorText(err),
-			);
-		} finally {
-			setBusy(false);
-		}
-	};
+	const account = useAccount("statsfm", "stats.fm");
+	// Whoever just got Plus comes here to look.
+	useEffect(() => void checkPlus(60_000), []);
 	return (
 		<Card
 			title="stats.fm"
 			focus={focus}
 			description={t(
-				"Reads your public stats.fm profile. Only your username is sent. Plus accounts also get play counts per track and ranking by time.",
+				"Reads your public stats.fm profile. Plus accounts also get play counts per track and ranking by time.",
+			)}
+			sent={t(
+				"stats.fm gets your username. While it is connected, it also gets artist names from your other sources, to look up genres and photos.",
 			)}
 			head={cfg && <UseButton id="statsfm" />}
 		>
 			{cfg ? (
-				<div className="source-row">
-					<span>
-						{t("Connected as")} <strong>@{cfg.username}</strong>
-						<span className="muted"> · {cfg.isPlus ? "Plus" : t("Free")}</span>
-					</span>
-					<ConfirmButton
-						label={t("Disconnect")}
-						confirm={t("Disconnect {source}?", { source: "stats.fm" })}
-						onConfirm={() => disconnect("statsfm")}
-					/>
-				</div>
+				account.row(cfg.username, <span className="muted"> · {cfg.isPlus ? "Plus" : t("Free")}</span>)
 			) : (
-				<form className="source-form" onSubmit={connect} noValidate>
-					<Field
-						label={t("{source} username", { source: "stats.fm" })}
-						name="statsfm-username"
-						hint={t("For example your-name, or a link like stats.fm/your-name")}
-						error={error}
-						inputRef={field}
-						autoComplete="username"
-						value={name}
-						onChange={(e) => setName(e.target.value)}
-					/>
-					<button type="submit" className="btn" disabled={busy}>
-						{busy ? <Busy text={t("Checking")} /> : t("Connect")}
-					</button>
-				</form>
+				<NameForm
+					source="stats.fm"
+					field="statsfm-username"
+					hint={t("For example your-name, or a link like stats.fm/your-name")}
+					account={account}
+					run={connectStatsFm}
+				/>
 			)}
+			{account.status}
 		</Card>
 	);
 }
 
 export function LastFmCard({ focus }: { focus?: boolean }) {
 	const cfg = readLastFmConfig();
+	const account = useAccount("lastfm", "Last.fm");
 	const [name, setName] = useState("");
 	const [key, setKey] = useState("");
-	const [busy, setBusy] = useState(false);
 	const [errors, setErrors] = useState<{ name?: string; key?: string }>({});
 	const nameRef = useRef<HTMLInputElement>(null);
 	const keyRef = useRef<HTMLInputElement>(null);
-	const adopt = useAdopt();
-	const connect = async (e: React.FormEvent) => {
+	const connect = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
+		if (account.busy) return;
 		const next: { name?: string; key?: string } = {};
 		if (!name.trim()) next.name = t("Enter your {source} username.", { source: "Last.fm" });
 		if (!key.trim()) next.key = t("Enter your Last.fm API key.");
 		setErrors(next);
 		if (next.name) return nameRef.current?.focus();
 		if (next.key) return keyRef.current?.focus();
-		setBusy(true);
-		try {
-			await connectLastFm(name, key);
-			adopt("lastfm");
+		const err = await account.connect(e.currentTarget, () => connectLastFm(name, key));
+		if (!err) {
 			setName("");
 			setKey("");
-		} catch (err) {
-			const text = errorText(err);
-			// Put the message on the field it's about.
-			if (/key/i.test(text)) {
-				setErrors({ key: text });
-				keyRef.current?.focus();
-			} else {
-				setErrors({ name: text });
-				nameRef.current?.focus();
-			}
-		} finally {
-			setBusy(false);
+			return;
 		}
+		// Put the message on the field it's about.
+		const text = connectErrorText(err, "Last.fm");
+		const aboutKey = err instanceof HttpError ? err.kind === "auth" : /key/i.test(text);
+		setErrors(aboutKey ? { key: text } : { name: text });
+		(aboutKey ? keyRef : nameRef).current?.focus();
 	};
 	return (
 		<Card
@@ -230,19 +309,16 @@ export function LastFmCard({ focus }: { focus?: boolean }) {
 					{t("Last.fm now only issues API keys to Last.fm Pro accounts.")}
 				</>
 			}
+			sent={
+				<>
+					{t("Last.fm gets your username and your API key.")}
+					<PicturesNote />
+				</>
+			}
 			head={cfg && <UseButton id="lastfm" />}
 		>
 			{cfg ? (
-				<div className="source-row">
-					<span>
-						{t("Connected as")} <strong>@{cfg.username}</strong>
-					</span>
-					<ConfirmButton
-						label={t("Disconnect")}
-						confirm={t("Disconnect {source}?", { source: "Last.fm" })}
-						onConfirm={() => disconnect("lastfm")}
-					/>
-				</div>
+				account.row(cfg.username)
 			) : (
 				<form className="source-form" onSubmit={connect} noValidate>
 					<Field
@@ -265,11 +341,10 @@ export function LastFmCard({ focus }: { focus?: boolean }) {
 						value={key}
 						onChange={(e) => setKey(e.target.value)}
 					/>
-					<button type="submit" className="btn" disabled={busy}>
-						{busy ? <Busy text={t("Checking")} /> : t("Connect")}
-					</button>
+					<ConnectButton busy={account.busy} />
 				</form>
 			)}
+			{account.status}
 		</Card>
 	);
 }
