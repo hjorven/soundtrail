@@ -23,6 +23,7 @@ import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import { ANY_WINDOW_SOURCES, type PeriodWindow, periodWindow, yearWindow } from "../../shared/providers/periods";
 import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
+import { focusHeading } from "./a11y";
 import { Choice, SrOnly } from "./components/basics";
 import { Art } from "./components/cards";
 import { duration, formatHour, num } from "./components/format";
@@ -249,7 +250,6 @@ export function YearView() {
 	const stage = useRef<HTMLElement>(null);
 	const story = useRef<HTMLElement>(null);
 	const nav = useRef<HTMLDivElement>(null);
-	const heading = useRef<HTMLHeadingElement>(null);
 
 	// Wait for every query, so slides don't appear (and shift the index) one by one, and never
 	// show another year's data under this year's number. Covers that come in ask the lists again,
@@ -279,7 +279,7 @@ export function YearView() {
 	const retry = () => {
 		for (const q of failed) q.retry();
 		// The button goes away with the message, so the focus moves on to the heading.
-		heading.current?.focus({ preventScroll: true });
+		requestAnimationFrame(() => focusHeading());
 	};
 
 	const slides = useMemo<Slide[]>(() => {
@@ -817,9 +817,7 @@ export function YearView() {
 	return (
 		<div className="year">
 			<div className="page-head year-head">
-				<h1 ref={heading} tabIndex={-1}>
-					{t("Your year")}
-				</h1>
+				<h1>{t("Your year")}</h1>
 				<p className="muted">
 					{/* "from your Spotify export": the import is yours, and needs its article. */}
 					{providerId === "local"
