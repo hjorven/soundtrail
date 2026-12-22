@@ -45,6 +45,7 @@ export const DE: Record<string, string> = {
 	Album: "Album",
 	"Album: ": "Album: ",
 	Albums: "Alben",
+	"All artists": "Alle Künstler",
 	"All genres": "Alle Genres",
 	"All time": "Gesamte Zeit",
 	"Always somewhere new.": "Immer irgendwo neu.",
