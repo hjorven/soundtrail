@@ -1,5 +1,5 @@
 /** Listening times: hours, weekdays, the 26-week calendar and the weekly trail. */
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
 import { WEEKDAYS_LONG, WEEKDAYS_SHORT } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
@@ -9,6 +9,8 @@ import type { Buckets, DayCount } from "../../../shared/providers/types";
 import { Loaded } from "../components/basics";
 import { Bars, ChartFigure, HBars, TrailLine } from "../components/charts";
 import { duration, formatHour, num } from "../components/format";
+import { ChartTitle, cutsOf, useReadout } from "../components/readout";
+import { slotAt } from "../components/readout-core";
 import { calendarDays, rhythmWindow, useDaily, useStat, useSupports } from "../data";
 import { Enter } from "../fx/motion";
 import { CoverageNote, LoadTrail } from "../load-trail";
@@ -133,6 +135,8 @@ function CalScroll({ children }: { children: ReactNode }) {
 		if (!el) return;
 		const toEnd = () => {
 			if (!moved.current) el.scrollLeft = el.scrollWidth;
+			// Only then a finger drawn sideways scrolls instead of reading.
+			el.toggleAttribute("data-scrolls", el.scrollWidth > el.clientWidth + 1);
 		};
 		toEnd();
 		const ro = new ResizeObserver(toEnd);
@@ -144,7 +148,7 @@ function CalScroll({ children }: { children: ReactNode }) {
 		moved.current = true;
 	};
 	return (
-		<div className="cal-block" ref={ref} aria-hidden="true" onPointerDown={touch} onWheel={touch}>
+		<div className="cal-block" ref={ref} onPointerDown={touch} onWheel={touch} onKeyDown={touch}>
 			{children}
 		</div>
 	);
@@ -164,6 +168,102 @@ function longestRun(days: DayCount[]): number {
 const dayLabel = (date: string, opts: Intl.DateTimeFormatOptions) =>
 	new Date(`${date}T00:00`).toLocaleDateString(LOCALE, opts);
 
+const playsOn = (d: DayCount) => {
+	const label = dayLabel(d.date, { weekday: "short", day: "numeric", month: "short" });
+	return d.unknown ? t("{label}: not loaded", { label }) : `${label}: ${playsText(d.count)}`;
+};
+
+/** The cells, read day by day: with the arrow keys up and down through a week, left and right from week to week. */
+function CalendarGrid({
+	days,
+	months,
+	max,
+	best,
+}: {
+	days: DayCount[];
+	months: { col: number; label: string }[];
+	max: number;
+	/** Index of the biggest day. */
+	best: number;
+}) {
+	const cells = (el: HTMLElement) => Array.from(el.querySelectorAll(".cal-grid > .cal-cell"));
+	const read = useReadout({
+		count: days.length,
+		rest: best,
+		top: best,
+		tip: (i) => (days[i] ? playsOn(days[i]) : ""),
+		height: (i) => (days[i].unknown ? 0 : days[i].count / max),
+		column: 7,
+		at: (el, x, y, now) => {
+			const all = cells(el);
+			const col = slotAt(
+				x,
+				cutsOf(
+					all.filter((_, i) => i % 7 === 0),
+					"x",
+				),
+				now === null ? null : Math.floor(now / 7),
+			);
+			const row = slotAt(y, cutsOf(all.slice(0, 7), "y"), now === null ? null : now % 7);
+			return Math.min(all.length - 1, col * 7 + row);
+		},
+		anchor: (el, i) => {
+			const r = cells(el)[i]?.getBoundingClientRect();
+			return r ? { x: r.left + r.width / 2, y: r.top - 6 } : null;
+		},
+		scrolls: (el) => el.parentElement?.hasAttribute("data-scrolls") ?? false,
+		reveal: (el, i) => cells(el)[i]?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+	});
+	return (
+		<>
+			<CalScroll>
+				<div className="cal readout" ref={read.ref} {...read.bind}>
+					<div className="cal-months" aria-hidden="true">
+						{months.map((m) => (
+							<span key={`${m.col}${m.label}`} style={{ gridColumn: m.col + 1 }}>
+								{m.label}
+							</span>
+						))}
+					</div>
+					<div className="cal-days" aria-hidden="true">
+						<span>{WEEKDAYS_SHORT[0]}</span>
+						<span />
+						<span>{WEEKDAYS_SHORT[2]}</span>
+						<span />
+						<span>{WEEKDAYS_SHORT[4]}</span>
+						<span />
+						<span />
+					</div>
+					{/* The grid soaks in from your biggest day outward, once. */}
+					<Enter className="cal-grid" aria-hidden="true" hold={1800} heavy>
+						{days.map((d, i) => {
+							const dist = Math.hypot(Math.floor(i / 7) - Math.floor(best / 7), (i % 7) - (best % 7));
+							return (
+								<span
+									key={d.date}
+									className={`cal-cell${d.unknown ? " is-unknown" : ""}${i === read.index ? " is-read" : ""}`}
+									data-level={d.unknown ? undefined : level(d.count, max)}
+									style={{ "--d": `${Math.round(dist * 32)}ms` } as React.CSSProperties}
+									data-tip={playsOn(d)}
+								/>
+							);
+						})}
+					</Enter>
+				</div>
+				<span className="cal-legend" aria-hidden="true">
+					{t("Less")}
+					{[0, 1, 2, 3, 4].map((l) => (
+						<span key={l} className="cal-cell" data-level={l} />
+					))}
+					{t("More")}
+				</span>
+			</CalScroll>
+			{/* Outside the part that scrolls, or it would be cut off there. */}
+			{read.value}
+		</>
+	);
+}
+
 /**
  * 26 whole weeks, Monday on top, newest week on the right. Cells use the
  * shared 14 px mark, so the grid keeps its size and the facts beside it
@@ -172,109 +272,71 @@ const dayLabel = (date: string, opts: Intl.DateTimeFormatOptions) =>
 function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 	const q = useDaily<DayCount[]>(calendarDays(26));
 	const H = heading === 2 ? "h2" : "h3";
+	const id = useId();
 	return (
 		<div className="panel">
 			<div className="panel-head">
-				<H>{t("Last 26 weeks")}</H>
+				<H id={id}>{t("Last 26 weeks")}</H>
 			</div>
-			<Loaded q={q} empty={isEmpty} skeleton={<div className="skeleton chart" />}>
-				{(days) => {
-					const max = Math.max(1, ...days.map((d) => d.count));
-					const unknown = days.filter((d) => d.unknown).length;
-					const active = days.filter((d) => !d.unknown && d.count > 0).length;
-					const best = days.reduce((a, d) => (d.count > a.count ? d : a), days[0]);
-					const bestDays = days.filter((d) => d.count === best.count).length;
-					const run = longestRun(days);
-					// Month label over the first week column that starts in that month.
-					const months: { col: number; label: string }[] = [];
-					for (let i = 0; i < days.length; i += 7) {
-						const date = new Date(`${days[i].date}T00:00`);
-						if (i === 0 || date.getDate() <= 7)
-							months.push({ col: i / 7, label: dayLabel(days[i].date, { month: "short" }) });
-					}
-					// The first month is usually cut short; drop its label when the next one follows closely.
-					if (months.length > 1 && months[1].col < 3) months.shift();
-					return (
-						<div className="cal-layout is-weeks">
-							<CalScroll>
-								<div className="cal">
-									<div className="cal-months" aria-hidden="true">
-										{months.map((m) => (
-											<span key={`${m.col}${m.label}`} style={{ gridColumn: m.col + 1 }}>
-												{m.label}
-											</span>
-										))}
-									</div>
-									<div className="cal-days" aria-hidden="true">
-										<span>{WEEKDAYS_SHORT[0]}</span>
-										<span />
-										<span>{WEEKDAYS_SHORT[2]}</span>
-										<span />
-										<span>{WEEKDAYS_SHORT[4]}</span>
-										<span />
-										<span />
-									</div>
-									{/* The grid soaks in from your biggest day outward, once. */}
-									<Enter className="cal-grid" hold={1800} heavy>
-										{days.map((d, i) => {
-											const label = dayLabel(d.date, { weekday: "short", day: "numeric", month: "short" });
-											const bi = days.indexOf(best);
-											const dist = Math.hypot(Math.floor(i / 7) - Math.floor(bi / 7), (i % 7) - (bi % 7));
-											return (
-												<span
-													key={d.date}
-													className={`cal-cell${d.unknown ? " is-unknown" : ""}`}
-													data-level={d.unknown ? undefined : level(d.count, max)}
-													style={{ "--d": `${Math.round(dist * 32)}ms` } as React.CSSProperties}
-													title={d.unknown ? t("{label}: not loaded", { label }) : `${label}: ${playsText(d.count)}`}
-												/>
-											);
-										})}
-									</Enter>
-								</div>
-								<span className="cal-legend" aria-hidden="true">
-									{t("Less")}
-									{[0, 1, 2, 3, 4].map((l) => (
-										<span key={l} className="cal-cell" data-level={l} />
-									))}
-									{t("More")}
-								</span>
-							</CalScroll>
-							<div className="cal-side">
-								<p className="cal-side-head">{t("In these 26 weeks")}</p>
-								<dl className="cal-facts">
-									<div>
-										<dt>{t("Days with music")}</dt>
-										<dd>
-											{num(active)} <small>{t("of {total}", { total: num(days.length - unknown) })}</small>
-										</dd>
-									</div>
-									<div>
-										<dt>{t("Longest run")}</dt>
-										<dd>
-											{num(run)} <small>{tn(run, "day", "days")}</small>
-										</dd>
-									</div>
-									{best && best.count > 0 && (
+			<ChartTitle.Provider value={id}>
+				<Loaded q={q} empty={isEmpty} skeleton={<div className="skeleton chart" />}>
+					{(days) => {
+						const max = Math.max(1, ...days.map((d) => d.count));
+						const unknown = days.filter((d) => d.unknown).length;
+						const active = days.filter((d) => !d.unknown && d.count > 0).length;
+						const best = days.reduce((a, d) => (d.count > a.count ? d : a), days[0]);
+						const bestDays = days.filter((d) => d.count === best.count).length;
+						const run = longestRun(days);
+						// Month label over the first week column that starts in that month.
+						const months: { col: number; label: string }[] = [];
+						for (let i = 0; i < days.length; i += 7) {
+							const date = new Date(`${days[i].date}T00:00`);
+							if (i === 0 || date.getDate() <= 7)
+								months.push({ col: i / 7, label: dayLabel(days[i].date, { month: "short" }) });
+						}
+						// The first month is usually cut short; drop its label when the next one follows closely.
+						if (months.length > 1 && months[1].col < 3) months.shift();
+						return (
+							<div className="cal-layout is-weeks">
+								<CalendarGrid days={days} months={months} max={max} best={days.indexOf(best)} />
+								<div className="cal-side">
+									<p className="cal-side-head">{t("In these 26 weeks")}</p>
+									<dl className="cal-facts">
 										<div>
-											<dt>{t("Biggest day")}</dt>
+											<dt>{t("Days with music")}</dt>
 											<dd>
-												{num(best.count)} <small>{tn(best.count, "play", "plays")}</small>
-											</dd>
-											<dd className="cal-fact-sub">
-												{bestDays > 1
-													? t("on {n} days", { n: num(bestDays) })
-													: dayLabel(best.date, { weekday: "long", day: "numeric", month: "long" })}
+												{num(active)} <small>{t("of {total}", { total: num(days.length - unknown) })}</small>
 											</dd>
 										</div>
+										<div>
+											<dt>{t("Longest run")}</dt>
+											<dd>
+												{num(run)} <small>{tn(run, "day", "days")}</small>
+											</dd>
+										</div>
+										{best && best.count > 0 && (
+											<div>
+												<dt>{t("Biggest day")}</dt>
+												<dd>
+													{num(best.count)} <small>{tn(best.count, "play", "plays")}</small>
+												</dd>
+												<dd className="cal-fact-sub">
+													{bestDays > 1
+														? t("on {n} days", { n: num(bestDays) })
+														: dayLabel(best.date, { weekday: "long", day: "numeric", month: "long" })}
+												</dd>
+											</div>
+										)}
+									</dl>
+									{unknown > 0 && (
+										<p className="note">{t("The oldest {n} days aren't loaded.", { n: num(unknown) })}</p>
 									)}
-								</dl>
-								{unknown > 0 && <p className="note">{t("The oldest {n} days aren't loaded.", { n: num(unknown) })}</p>}
+								</div>
 							</div>
-						</div>
-					);
-				}}
-			</Loaded>
+						);
+					}}
+				</Loaded>
+			</ChartTitle.Provider>
 		</div>
 	);
 }

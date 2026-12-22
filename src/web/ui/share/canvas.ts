@@ -1,5 +1,6 @@
 /** Drawing helpers and colours every share card uses. */
 import type { Tone } from "../../brand";
+import { initial } from "../components/initial";
 import type { Theme } from "./card";
 
 export const NIGHT = "#0b0d0c";
@@ -218,6 +219,6 @@ export function drawPicture(
 	ctx.font = font(900, Math.min(w, h) * 0.46);
 	ctx.textAlign = "center";
 	ctx.textBaseline = "middle";
-	ctx.fillText((characters(name.trim())[0] ?? "").toUpperCase(), x + w / 2, y + h / 2 + Math.min(w, h) * 0.03);
+	ctx.fillText(initial(name), x + w / 2, y + h / 2 + Math.min(w, h) * 0.03);
 	ctx.restore();
 }
