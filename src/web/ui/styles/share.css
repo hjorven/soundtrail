@@ -99,6 +99,30 @@
 	max-height: max(320px, min(70vh, calc(100vh - 320px)));
 	border-radius: 12px;
 }
+/* The last card stays while the next one loads; quick changes don't flicker. */
+.share-canvas.is-waiting {
+	opacity: 0.4;
+	transition: opacity 0.15s 0.2s;
+}
+/* Clear of the tab bar on phones when it is scrolled into view. */
+.share-status {
+	scroll-margin-block: 80px;
+}
+/* How far the recording is. */
+.share-progress {
+	height: 4px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--hover);
+}
+.share-progress::before {
+	content: "";
+	display: block;
+	width: calc(var(--done, 0) * 100%);
+	height: 100%;
+	border-radius: inherit;
+	background: var(--accent);
+}
 .share-empty {
 	display: grid;
 	justify-items: start;
