@@ -27,3 +27,25 @@ test("the helpers wait for the new page while its code is still loading", async 
 	await openPage(page, (await page.evaluate(() => location.hash)).slice(2));
 	expect(await heading()).toContain("Genres");
 });
+
+test("the helpers wait for the numbers of a new period", async ({ open }) => {
+	const { page, context } = await open({
+		with: "nothing",
+		localStorage: {
+			"listening-stats:listenbrainz": JSON.stringify({ username: "someone" }),
+			"listening-stats:active-provider": "listenbrainz",
+		},
+	});
+	// 11 artists in the last four weeks (services.ts), 20 of all time, and those take a while.
+	await context.route(/\/stats\/user\/someone\/artists\?.*range=all_time/, async (route) => {
+		await new Promise((done) => setTimeout(done, 1500));
+		const artists = Array.from({ length: 20 }, (_, i) => ({ artist_name: `Artist ${i}`, listen_count: 100 - i }));
+		const payload = { artists, total_artist_count: 20, count: 20, from_ts: 0, last_updated: 1, range: "all_time" };
+		await route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { payload } });
+	});
+	const cards = page.locator("#main .card-link");
+	await openPage(page, "artists?period=last-4-weeks");
+	expect(await cards.count()).toBe(11);
+	await openPage(page, "artists?period=all-time");
+	expect(await cards.count()).toBe(20);
+});

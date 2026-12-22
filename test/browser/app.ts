@@ -68,13 +68,16 @@ export interface App {
 /** The id the app gives each page change (route.ts). Empty while a new address still waits for the code of its page. */
 const visit = (page: Page) => page.evaluate(() => (window.history.state as { visit?: string } | null)?.visit ?? "");
 
-/** The page of the address is there and complete: no placeholders, nothing loading, its own fonts. */
+/**
+ * The page of the address is there and complete: no placeholders, nothing loading, its own fonts.
+ * While another period loads, the numbers of the one before stay on screen, marked with aria-busy.
+ */
 export async function settled(page: Page): Promise<void> {
 	await page.waitForFunction(() => {
 		// Until then the page before is still on screen, complete as well.
 		if (!(window.history.state as { visit?: string } | null)?.visit) return false;
 		const main = document.getElementById("main");
-		const waits = main?.querySelector(".skeleton, .load-bar:not([hidden])");
+		const waits = main?.querySelector('.skeleton, .load-bar:not([hidden]), [aria-busy="true"]');
 		return !!main?.querySelector("h1") && !waits && document.fonts.status === "loaded";
 	});
 }
