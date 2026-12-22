@@ -14,7 +14,7 @@ import { SrOnly } from "./basics";
 import { duration, num, plays, shortDuration } from "./format";
 import { useHasArtists } from "./genre-artists";
 import { initial } from "./initial";
-import { softName } from "./soft-name";
+import { softName, softTitle } from "./soft-name";
 
 /**
  * Stands in for a picture: the logo's trail in one solid colour, its ring around the initial. An
@@ -219,8 +219,9 @@ export function AlbumCard({
 	whole?: boolean;
 }) {
 	const measure = useMeasure(rank)(a);
-	const title = whole ? a.name : midTrim(a.name);
-	const cut = title.includes(" … ") && title !== a.name;
+	const shown = whole ? a.name : midTrim(a.name);
+	const cut = shown.includes(" … ") && shown !== a.name;
+	const title = softTitle(shown);
 	return (
 		<li className="card" data-key={itemKey(a)}>
 			<span className="card-art">
@@ -231,7 +232,14 @@ export function AlbumCard({
 				<span className="card-rank" aria-hidden="true">
 					{a.rank}
 				</span>
-				<a className="card-link" href={albumHref(a.name, a.artistName)} data-fly="" title={a.name}>
+				<a
+					className="card-link"
+					href={albumHref(a.name, a.artistName)}
+					data-fly=""
+					title={a.name}
+					// Spoken without the places where it may break.
+					aria-label={!cut && title.includes("\u00ad") ? a.name : undefined}
+				>
 					{cut ? (
 						<>
 							<span aria-hidden="true">{title}</span>
@@ -242,10 +250,15 @@ export function AlbumCard({
 					)}
 				</a>
 			</span>
-			{/* The artist gives way first, so the count is never the part that is cut. */}
+			{/* The artist gives way first, so the count is never the part that is cut. In large print the count goes below. */}
 			<span className="card-sub is-split">
-				<ArtistName of={a.artistName} className="card-sub-name" />
-				{measure && <span className="card-sub-count">{` · ${measure}`}</span>}
+				{a.artistName.trim() && <ArtistName of={a.artistName} className="card-sub-name" />}
+				{measure && (
+					<span className="card-sub-count">
+						<span className="card-sub-dot">{" · "}</span>
+						{measure}
+					</span>
+				)}
 			</span>
 		</li>
 	);
@@ -262,7 +275,18 @@ export interface Columns {
 const cellClass = (c: Columns, col: "plays" | "time") =>
 	`row-cell${col === "time" ? " is-time" : ""}${c.by === col ? " is-measure" : ""}`;
 
-function gridFor(c: Columns): string {
+/** As variables: the stylesheet picks by the room the page has (styles/rows.css). */
+function gridFor(c: Columns): React.CSSProperties {
+	const small = { ...c, album: false };
+	const one = { ...small, plays: c.plays && c.by !== "time", time: c.time && c.by === "time" };
+	return {
+		"--cols": columns(c),
+		"--cols-small": columns(small),
+		"--cols-one": columns(one),
+	} as React.CSSProperties;
+}
+
+function columns(c: Columns): string {
 	return [
 		"2rem",
 		"40px",
@@ -343,7 +367,7 @@ function MoveMark({ move, most }: { move: Move; most?: boolean }) {
 	return (
 		<span className={`move ${move > 0 ? "is-up" : "is-down"}${most ? " is-most" : ""}`}>
 			{move > 0 ? "↑" : "↓"}
-			{Math.abs(move)}
+			{num(Math.abs(move))}
 			<SrOnly>
 				{" "}
 				{move > 0 ? tn(Math.abs(move), "place up", "places up") : tn(Math.abs(move), "place down", "places down")}
@@ -368,7 +392,7 @@ export function TrackRow({
 	const albums = useSupports("topAlbums");
 	const artist = useCredited(track.artistName) ?? track.artistName;
 	return (
-		<li className="row" style={{ gridTemplateColumns: gridFor(cols) }} data-key={itemKey(track)}>
+		<li className="row" style={gridFor(cols)} data-key={itemKey(track)}>
 			<span className="row-rank">
 				<span aria-hidden="true">{track.rank}</span>
 				<MoveMark move={move} />
@@ -419,7 +443,7 @@ export function TrackRow({
 
 export function RowHeader({ cols }: { cols: Columns }) {
 	return (
-		<div className="row is-head" style={{ gridTemplateColumns: gridFor(cols) }} aria-hidden="true">
+		<div className="row is-head" style={gridFor(cols)} aria-hidden="true">
 			<span className="row-rank">#</span>
 			<span />
 			<span>{t("Title")}</span>

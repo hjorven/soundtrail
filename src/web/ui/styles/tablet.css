@@ -31,7 +31,7 @@ h1:focus {
 		font-size: 1.5rem;
 	}
 	.grid {
-		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(max(150px, 7.5rem), 1fr));
 		margin-inline: -8px;
 	}
 	.card {
@@ -115,6 +115,8 @@ h1:focus {
 		bottom: calc(12px + env(safe-area-inset-bottom));
 	}
 }
+/* The connect screen: it would lie on the field to fill in. */
+.main:has(.connect) .scroll-hint,
 .scroll-hint[hidden] {
 	display: none;
 }

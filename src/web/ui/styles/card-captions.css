@@ -1,16 +1,31 @@
 /* ---------- card captions ---------- */
+/* The artist gives way to the count until a few letters are left. In large print the count takes a
+   line of its own; its dot then lies in the strip on the left that is clipped. */
 .card-sub.is-split {
+	--dot: 0.8em;
 	display: flex;
+	flex-wrap: wrap;
 	min-width: 0;
+	margin-left: calc(-1 * var(--dot));
+	clip-path: inset(0 0 0 var(--dot));
 }
 .card-sub-name {
+	/* 58 px in normal print, about nine letters at twice the size. */
+	flex: 1 1 max(4.5em, 9rem - 90px);
 	min-width: 0;
+	max-width: max-content;
+	margin-left: var(--dot);
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 .card-sub-count {
 	flex: none;
-	white-space: pre;
+	white-space: nowrap;
+}
+.card-sub-dot {
+	display: inline-block;
+	width: var(--dot);
+	text-align: center;
 }
 /* Phones: three columns leave about ten letters per name, so album titles
    (which run longer than artist names) get two columns, and every card title
@@ -34,6 +49,10 @@
 /* The Albums page shows every title in full; only the shelf on the start page cuts. */
 .grid.is-albums.is-whole .card-title {
 	-webkit-line-clamp: none;
+}
+/* Only very long words carry places to break (components/soft-name.ts). */
+.grid.is-albums .card-title {
+	hyphens: manual;
 }
 
 /* ---------- artists ---------- */
