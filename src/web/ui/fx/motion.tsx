@@ -164,9 +164,12 @@ if (typeof window !== "undefined") window.addEventListener(DATA_CHANGED, () => p
 
 const pageNow = () => location.hash.split("?")[0];
 
-/** Everything a chart or list says: its text plus the values that only stand in tooltips. */
+/** Everything a chart or list says: its text plus the values that only show when a mark is pointed at. */
 function contentOf(el: HTMLElement): string {
-	const tips = Array.from(el.querySelectorAll("[title]"), (n) => n.getAttribute("title"));
+	const tips = Array.from(
+		el.querySelectorAll("[title], [data-tip]"),
+		(n) => n.getAttribute("title") ?? n.getAttribute("data-tip"),
+	);
 	return `${el.className.replace(/ ?fx-\w+/, "")}|${el.textContent}|${tips.join("|")}`;
 }
 
