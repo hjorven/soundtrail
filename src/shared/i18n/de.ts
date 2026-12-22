@@ -311,6 +311,10 @@ export const DE: Record<string, string> = {
 	"My top albums": "Meine Top-Alben",
 	"My top artists": "Meine Top-Künstler",
 	"My top tracks": "Meine Top-Songs",
+	"At a glance": "Auf einen Blick",
+	"{what}, mostly around {hour}": "{what}, am meisten um {hour}",
+	"Since {month}": "Seit {month}",
+	"{from} to {to}": "{from} bis {to}",
 	"My username": "Mein Name",
 	"Needs your own API key, and Last.fm now only issues keys to Last.fm Pro accounts.":
 		"Braucht einen eigenen API-Key, und Last.fm gibt Keys nur noch an Last.fm-Pro-Konten.",
@@ -606,6 +610,7 @@ export const DE: Record<string, string> = {
 	"Too many requests right now. Try again in a minute.":
 		"Gerade zu viele Anfragen. Versuch es in einer Minute nochmal.",
 	"Top artist": "Top-Künstler",
+	"Top tracks": "Top-Songs",
 	"Top five": "Top fünf",
 	"Top genre": "Top-Genre",
 	"Top track": "Top-Song",
@@ -909,7 +914,7 @@ export const DE: Record<string, string> = {
 	"You heard {a} of your {b} artists for the first time.": "{a} deiner {b} Künstler hast du zum ersten Mal gehört.",
 	"You heard at least 40% of your artists for the first time.":
 		"Mindestens 40 % deiner Künstler hast du zum ersten Mal gehört.",
-	"via your Spotify export": "über deinen Spotify-Export",
+	"via Spotify export": "über Spotify-Export",
 	"This browser can't copy text here. Select the caption and copy it by hand.":
 		"Dieser Browser kann hier keinen Text kopieren. Markier die Bildunterschrift und kopier sie von Hand.",
 	"Last.fm now only issues API keys to Last.fm Pro accounts.":
