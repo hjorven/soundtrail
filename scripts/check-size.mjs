@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
 // js: 250 until 12/2026. The new pages and showpieces need room; back down once pages load on demand (package 40).
-const LIMITS_KB = { js: 300, css: 20 };
+// css: 20 until 12/2026. The same new pages filled it up; back down with package 40 too.
+const LIMITS_KB = { js: 300, css: 25 };
 
 const html = readFileSync("dist-web/index.html", "utf8");
 let ok = true;
