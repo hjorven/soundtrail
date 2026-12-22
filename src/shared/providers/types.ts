@@ -7,6 +7,7 @@
  * shows a different widget in that slot.
  */
 import type { ProviderId, RankMode } from "../settings/registry";
+import type { Habits } from "./local/habits";
 import type { PeriodId, PeriodWindow } from "./periods";
 
 export interface QueryArgs {
@@ -231,6 +232,8 @@ export interface Provider {
 	memories?(a: { signal?: AbortSignal }): Promise<Memories>;
 	/** What began in a calendar year. */
 	yearNews?(a: { window: PeriodWindow; signal?: AbortSignal }): Promise<YearNews>;
+	/** How someone listens (style, sentences on Home), from sources that keep the plays themselves. */
+	habits?(a: QueryArgs): Promise<Habits>;
 	/** How often one track was played, all time or inside `window`. null = unknown. */
 	playCount?(a: {
 		track: { uri: string; name: string; artistName: string };

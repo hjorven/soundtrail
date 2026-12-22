@@ -34,6 +34,7 @@ import {
 import { artistDetailOf, readArtist } from "./artist-detail";
 import { canTellNew, comparable } from "./coverage";
 import { genreStats } from "./genre-stats";
+import { emptyLog, habitsOf, logPlay, type PlayLog } from "./habits";
 import { daysLikeToday, MemoryLog } from "./memories";
 
 /**
@@ -67,6 +68,7 @@ interface AllTimeIndex {
 	artistFirstSeen: Map<string, number>;
 	daily: Map<string, { count: number; ms: number }>;
 	memories: MemoryLog;
+	log: PlayLog;
 }
 
 export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: string): Provider {
@@ -128,6 +130,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 					artistFirstSeen: new Map(),
 					daily: new Map(),
 					memories: new MemoryLog(),
+					log: emptyLog(),
 				};
 				await store.forEachPlayEventChunk(0, Number.MAX_SAFE_INTEGER, (rows) => {
 					for (const e of rows) {
@@ -137,6 +140,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 						idx.memories.add(e);
 						const ak = artistKey(e);
 						if (!idx.artistFirstSeen.has(ak)) idx.artistFirstSeen.set(ak, e.startedAt);
+						logPlay(idx.log, e);
 						const k = dateKey(e.startedAt);
 						const d = idx.daily.get(k);
 						if (d) {
@@ -326,6 +330,11 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				image: known.find((r) => r.imageUrl)?.imageUrl ?? undefined,
 				genres: known.find((r) => r.genres.length)?.genres,
 			};
+		},
+
+		async habits(a) {
+			const [idx, records] = await Promise.all([allTimeIndex(), store.allArtistRecords()]);
+			return habitsOf(a.window, idx, { aggregate: (from, to) => aggregateRange(from, stableEnd(to)), records });
 		},
 
 		async playCount({ track, window }) {

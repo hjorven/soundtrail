@@ -1,5 +1,5 @@
 /** Home. */
-import { type ReactNode, useRef } from "react";
+import type { ReactNode } from "react";
 import { genreTitle } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
@@ -7,18 +7,18 @@ import { t, tn } from "../../../shared/i18n/i18n";
 import { playThreshold } from "../../../shared/io/import";
 import { PERIOD_LABELS, type PeriodId } from "../../../shared/providers/periods";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
-import { Loaded, NEW_TAB, NoteSlot, Shelf, SrOnly, useNoteSlot, useUpdateNote } from "../components/basics";
+import { Loaded, NEW_TAB, NoteSlot, Shelf, SrOnly, useNoteSlot } from "../components/basics";
 import { Art } from "../components/cards";
-import { duration, formatDelta, formatHour, MIN_PLAYS, num, percentFits, upTo } from "../components/format";
+import { duration, formatDelta, formatHour, MIN_PLAYS, num, upTo } from "../components/format";
 import { spotifyHref, useStat, useSupports } from "../data";
 import { shareText } from "../fx/ink-genres";
-import { homeInsights, listenerPersona } from "../insights";
 import { OnThisDay } from "../onthisday";
 import { soleWinner } from "../winner";
 import { AlbumGrid } from "./albums";
 import { ArtistGrid } from "./artists";
 import { GenreGrid } from "./genres";
 import { RecentList } from "./history";
+import { Insights } from "./home-insights";
 import { MonthNotice, YearNotice } from "./home-notices";
 import { EmptyPeriod, moreIf, RankSwitch, SHELF, Tile, useShownKey, useShownSummary } from "./shared";
 import { HourChart, RhythmNote, WeekdayChart } from "./times";
@@ -30,66 +30,6 @@ function playsDelta(now: number, before: number | undefined, periodId: string): 
 	if (!d) return {};
 	if (d.flat) return { sub: d.text };
 	return { sub: `${d.up ? "↑" : "↓"} ${d.text}`, tone: d.up ? "up" : "down" };
-}
-
-/** One or two plain sentences about the period, under the hero. */
-function Insights() {
-	const { window: win } = useApp();
-	const { q: summary, comparedId } = useShownSummary();
-	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
-	// The same hours as the "Busiest hour" tile below, so the sentence can't contradict it.
-	const hours = useStat<Buckets>("hourly", { window: win });
-	// Hours from only a part of the period say nothing about all of it.
-	const hourly = hours.data?.partial ? { ...hours, data: undefined, status: "error" } : hours;
-	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
-	// Only once every input is in, so the type doesn't flip while the page loads.
-	const ready = [artists, hourly, genres].every((q) => !q.supported || q.data !== undefined || q.status === "error");
-	const persona = ready ? listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length) : null;
-	// One type per screen: when the listener type below is not about the hours,
-	// the hours sentence ("You're an evening listener") would read as a second one.
-	const s = summary.data;
-	const than = percentFits(s?.durationMs ?? 0, s?.previousDurationMs ?? 0) ? comparedId : "";
-	const fresh = { lines: homeInsights(s, persona && !persona.fromHours ? undefined : hourly.data, than), persona };
-	// The answers for a new period come in one by one. A sentence made of both periods would be
-	// wrong for either, so the old ones stay, dimmed, until all are in.
-	const inputs = [summary, artists, hours, genres].filter((q) => q.supported);
-	const late = inputs.find((q) => q.old);
-	const whole = useRef(fresh);
-	if (!late) whole.current = fresh;
-	const { note, dim } = useUpdateNote({ refreshing: !!late, error: undefined, old: late?.old });
-	return (
-		<>
-			{note}
-			<Sentences {...whole.current} dim={dim} />
-		</>
-	);
-}
-
-function Sentences({
-	lines,
-	persona,
-	dim,
-}: {
-	lines: string[];
-	persona: ReturnType<typeof listenerPersona>;
-	dim: boolean;
-}) {
-	if (!lines.length && !persona) return null;
-	return (
-		<div className={dim ? "insights is-old" : "insights"}>
-			{lines.map((l) => (
-				<p key={l}>{l}</p>
-			))}
-			{persona && !persona.fromHours && (
-				<p className="insights-type">
-					{t("Your type:")} <strong>{persona.name}</strong>.{" "}
-					<a className="text-link" href="#/share?what=persona">
-						{t("Make it a card")}
-					</a>
-				</p>
-			)}
-		</div>
-	);
 }
 
 /** Two queries on screen for the same period; while a new one loads they can differ for a moment. */
@@ -133,7 +73,7 @@ function Hero({ slot }: { slot: ReactNode }) {
 					<p className="hero-meta">
 						{top.count !== undefined ? tn(top.count, "{n} play", "{n} plays", num(top.count)) : t("#1 of your artists")}
 						{share !== undefined && share > 0 && ` · ${t("{n}% of everything you played", { n: share })}`}
-						{top.genres?.length ? ` · ${top.genres.slice(0, 2).join(", ")}` : ""}
+						{top.genres?.length ? ` · ${top.genres.slice(0, 2).map(genreTitle).join(", ")}` : ""}
 					</p>
 				)}
 			</div>

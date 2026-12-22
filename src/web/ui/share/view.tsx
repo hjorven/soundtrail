@@ -16,6 +16,7 @@ import { useApp } from "../../../app/state";
 import { LANG, LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { readLastFmConfig } from "../../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/client";
+import type { Habits } from "../../../shared/providers/local/habits";
 import { ANY_WINDOW_SOURCES, PERIOD_LABELS, type PeriodWindow, yearWindow } from "../../../shared/providers/periods";
 import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
@@ -162,6 +163,7 @@ export function ShareView() {
 	const genres = useStat<TopGenre[]>("topGenres", { limit: 10, window: yearWin });
 	const summary = useStat<Summary>("summary", { window: yearWin });
 	const hourly = useStat<Buckets>("hourly", { window: yearWin });
+	const habits = useStat<Habits>("habits", { window: yearWin });
 	// Twelve questions, so they are only asked for the card that needs them.
 	const canTour = ANY_WINDOW_SOURCES.includes(providerId) && artists.supported;
 	const tourYear = `${year ?? "latest"}:${new Date().toDateString()}`;
@@ -200,8 +202,8 @@ export function ShareView() {
 		artists: { needs: artists, uses: [] },
 		lineup: { needs: artists, uses: [] },
 		receipt: { needs: tracks, uses: [summary] },
+		persona: { needs: summary, uses: [artists, hourly, genres, habits] },
 		tour: { needs: tour, uses: [] },
-		persona: { needs: summary, uses: [artists, hourly, genres] },
 		tracks: { needs: tracks, uses: [] },
 		albums: { needs: albums, uses: [] },
 		genres: { needs: genres, uses: [] },
@@ -244,8 +246,15 @@ export function ShareView() {
 					.map((a) => ({ rank: a.rank, name: a.name, value: plays(a.count), image: a.image, round: true })),
 			};
 		if (chosen === "persona" && summary.data) {
-			const per = listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length, (h) =>
-				formatHour(h, h24),
+			const per = listenerPersona(
+				{
+					summary: summary.data,
+					top: artists.data?.[0],
+					hourly: hourly.data,
+					genreCount: genres.data?.length,
+					habits: habits.data,
+				},
+				h24,
 			);
 			// Too few plays for a type: an empty card says "pick a longer period".
 			return per
@@ -355,6 +364,7 @@ export function ShareView() {
 		genres.data,
 		summary.data,
 		hourly.data,
+		habits.data,
 		tour.data,
 		h24,
 		settled,
