@@ -44,6 +44,7 @@
 	--l3: #29be87;
 	--gutter: 24px;
 	--side: max(280px, min(17.5rem, 30vw)); /* sidebar, wider with a large browser font */
+	--stage: clamp(1400px, 72vw, 1840px); /* the content's width where the window has more; grows from 1945 px on */
 	--bar-room: 4.5rem; /* the sticky top bar and a little air */
 	--mark: 14px; /* chart mark: bar thickness and calendar cell */
 	--mark-gap: 4px;
@@ -129,6 +130,18 @@ fieldset {
 	margin: 0 0 12px;
 	color: var(--sub);
 	font-size: 0.875rem;
+}
+/* Reading text: at most about 75 letters a line, however wide the page is. */
+.note,
+.muted.small,
+.main li > p,
+.steps > li,
+.footer > span {
+	max-width: 58ch;
+}
+/* A box keeps the page's width, only its text ends earlier. */
+.main .beta-note {
+	padding-right: max(16px, calc(100% - 2 * var(--gutter) - 58ch));
 }
 .note.is-error {
 	color: var(--danger);

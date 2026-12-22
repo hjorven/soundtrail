@@ -1,4 +1,7 @@
-/** Navigation: the sidebar with its source list, and the phone tab bar with the "More" sheet. */
+/**
+ * Navigation. From 1200 px the sidebar with its source list; from 601 px the same pages as a rail
+ * of signs; on phones a tab bar with the "More" sheet, at the left edge when held sideways.
+ */
 import { useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
@@ -9,6 +12,7 @@ import { Icon } from "../components/icons";
 import { type Route, shareLink } from "../route";
 import { Sheet } from "../sheet";
 import { available, SOURCE_IDS, sourceDetail, sourceName } from "./active-source";
+import { useKeepPlace } from "./keep-place";
 import { navPage, PAGES, type Page } from "./routes";
 
 /**
@@ -106,6 +110,8 @@ function PageGroups({ route, className, without = [] }: { route: Route; classNam
 }
 
 export function Sidebar({ route, count, dataEnd }: { route: Route; count: number | null; dataEnd: number | null }) {
+	// Turning the device swaps the navigation, and with it what scrolls: the window or the page panel.
+	useKeepPlace();
 	return (
 		<aside className="sidebar">
 			<nav className="panel nav" aria-label={t("Pages")}>

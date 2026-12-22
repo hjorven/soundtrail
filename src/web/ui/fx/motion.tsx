@@ -13,6 +13,7 @@
  */
 import { type CSSProperties, Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DATA_CHANGED } from "../data";
+import { tabBarHeight } from "../shell/scroll";
 
 const KEY = "soundtrail:motion";
 const EVENT = "soundtrail:motion";
@@ -183,7 +184,7 @@ function whenSeen(el: Element, inset: number, seen: () => void): () => void {
 		seen();
 		return () => {};
 	}
-	const bar = document.querySelector<HTMLElement>(".bottom-nav")?.offsetHeight ?? 0;
+	const bar = tabBarHeight();
 	const io = new IntersectionObserver(
 		(entries) => {
 			if (!entries.some((e) => e.isIntersecting)) return;
