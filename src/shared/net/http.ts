@@ -17,6 +17,9 @@ export type HttpErrorKind =
 	| "circuit-open";
 
 export class HttpError extends Error {
+	/** How much longer our own circuit breaker keeps the host closed; `retryAfterMs` is what the host asked for. */
+	pausedForMs?: number;
+
 	constructor(
 		public kind: HttpErrorKind,
 		message: string,
@@ -37,6 +40,31 @@ const breakers = new Map<string, Breaker>();
 const FAILURES_TO_OPEN = 3;
 const OPEN_MS = 60_000;
 
+/** What people call the service behind a host, for every text that names it. */
+const SERVICES: Record<string, string> = {
+	"api.stats.fm": "stats.fm",
+	"ws.audioscrobbler.com": "Last.fm",
+	"musicbrainz.org": "MusicBrainz",
+	"www.wikidata.org": "Wikidata",
+	"open.spotify.com": "Spotify",
+};
+
+/**
+ * Lets the next request through although a host is paused: someone pressed "Try again", or the
+ * connection is back. The failures stay counted, so one more failure pauses the host again.
+ */
+export function liftPauses(): void {
+	for (const b of breakers.values()) {
+		b.openUntil = 0;
+		b.failures = Math.min(b.failures, FAILURES_TO_OPEN - 1);
+	}
+}
+
+/** The device itself says it has no network, so no host is to blame. */
+const deviceOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
+const notAnswering = (source: string) => t("{source} isn't answering properly right now. Try again later.", { source });
+
 function breakerFor(host: string): Breaker {
 	let b = breakers.get(host);
 	if (!b) {
@@ -56,10 +84,15 @@ export async function getJson<T>(
 		bodyError?: (body: unknown) => HttpError | null;
 	} = {},
 ): Promise<T> {
-	const host = new URL(url).host;
-	const b = breakerFor(host);
-	if (Date.now() < b.openUntil)
-		throw new HttpError("circuit-open", t("{host} is paused after repeated failures", { host }));
+	const address = new URL(url).host;
+	const host = SERVICES[address] ?? address;
+	const b = breakerFor(address);
+	const left = b.openUntil - Date.now();
+	if (left > 0) {
+		const shut = new HttpError("circuit-open", t("{host} is paused after repeated failures", { host }));
+		shut.pausedForMs = left;
+		throw shut;
+	}
 
 	const ctrl = new AbortController();
 	const timer = setTimeout(
@@ -71,9 +104,14 @@ export async function getJson<T>(
 
 	const fail = (e: HttpError): never => {
 		// Our own mistakes (404, bad key) and private profiles don't mean the host is down.
-		if (e.kind !== "not-found" && e.kind !== "auth" && e.kind !== "private") {
+		// Neither does a device without network.
+		const ours = e.kind === "not-found" || e.kind === "auth" || e.kind === "private";
+		if (!ours && !(e.kind === "offline" && deviceOffline())) {
 			b.failures++;
-			if (b.failures >= FAILURES_TO_OPEN) b.openUntil = Date.now() + (e.retryAfterMs ?? OPEN_MS);
+			if (b.failures >= FAILURES_TO_OPEN) {
+				e.pausedForMs = e.retryAfterMs ?? OPEN_MS;
+				b.openUntil = Date.now() + e.pausedForMs;
+			}
 		}
 		throw e;
 	};
@@ -106,14 +144,13 @@ export async function getJson<T>(
 		if (res.status === 404) return fail(new HttpError("not-found", t("Not found on {host}", { host }), 404));
 		if (res.status === 401 || res.status === 403)
 			return fail(new HttpError("auth", t("{host} refused access", { host }), res.status));
-		if (!res.ok)
-			return fail(new HttpError("server", t("{host} returned {status}", { host, status: res.status }), res.status));
+		if (!res.ok) return fail(new HttpError("server", notAnswering(host), res.status));
 		let body: T;
 		try {
 			body = (await res.json()) as T;
 		} catch (err) {
 			if (opts.signal?.aborted) throw err; // caller cancelled mid-body: not a host failure
-			return fail(new HttpError("bad-response", t("{host} sent something unreadable", { host })));
+			return fail(new HttpError("bad-response", notAnswering(host)));
 		}
 		const bad = opts.bodyError?.(body);
 		if (bad) return fail(bad);

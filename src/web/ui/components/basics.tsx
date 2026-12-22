@@ -3,10 +3,22 @@
  * rules follow established patterns (WAI-ARIA APG, GOV.UK, Material 3, Apple HIG).
  * Comments say which, where it isn't obvious.
  */
-import { Component, type CSSProperties, type ReactNode, useId } from "react";
+import {
+	Component,
+	type CSSProperties,
+	createContext,
+	type ReactNode,
+	useContext,
+	useEffect,
+	useId,
+	useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { useApp } from "../../../app/state";
 import { LANG, t } from "../../../shared/i18n/i18n";
-import { errorText, type Query, useReportBusy } from "../data";
+import { PERIOD_LABELS, type PeriodId } from "../../../shared/providers/periods";
+import { type Query, useReportBusy } from "../data";
+import { useMotion } from "../fx/motion";
 import { Icon } from "./icons";
 
 /**
@@ -94,6 +106,67 @@ export function Lockup({ size = 32, tone = "onDark" }: { size?: number; tone?: M
 }
 
 /**
+ * Where a block's "Updating" goes: beside the nearest heading, so it never lies on top of
+ * something else. Several blocks under one heading show it once (CSS).
+ * undefined = no heading offers a place; the block is then only dimmed.
+ */
+export const NoteSlot = createContext<HTMLElement | null | undefined>(undefined);
+
+/** [the place itself, the value for the NoteSlot.Provider around the blocks that use it]. */
+export function useNoteSlot(): [ReactNode, HTMLElement | null] {
+	const [el, setEl] = useState<HTMLElement | null>(null);
+	return [<span key="slot" className="note-slot" ref={setEl} aria-hidden="true" />, el];
+}
+
+/** Shorter waits show nothing: a flash of text says less than the new numbers do. */
+const NOTE_AFTER_MS = 400;
+const NOTE_END_MS = 450;
+
+/**
+ * "Updating" for one query, or whose numbers are still up after a period switch. The three dots
+ * step along while it loads and close into a line with a ring when the answer is there.
+ * `dim` says that what is on screen belongs to another period or order.
+ */
+export function useUpdateNote(q: Pick<Query<unknown>, "refreshing" | "error" | "old">): {
+	note: ReactNode;
+	dim: boolean;
+} {
+	const slot = useContext(NoteSlot);
+	const motion = useMotion();
+	const { periodId } = useApp();
+	const [phase, setPhase] = useState<"off" | "on" | "end">("off");
+	const failed = q.error !== undefined;
+	useEffect(() => {
+		if (q.refreshing) {
+			const timer = setTimeout(() => setPhase("on"), NOTE_AFTER_MS);
+			return () => clearTimeout(timer);
+		}
+		setPhase((p) => (p === "on" && motion && !failed ? "end" : "off"));
+		const timer = setTimeout(() => setPhase("off"), NOTE_END_MS);
+		return () => clearTimeout(timer);
+	}, [q.refreshing, motion, failed]);
+	const dim = phase === "on" && !!q.old;
+	const of = q.old?.of;
+	const label =
+		of && of !== periodId ? t("Still showing: {period}", { period: PERIOD_LABELS[of as PeriodId] }) : t("Updating");
+	const note =
+		phase !== "off" && slot
+			? createPortal(
+					<span className={`update-note${phase === "end" ? " is-end" : ""}`}>
+						<span className="busy-dots">
+							<i />
+							<i />
+							<i />
+						</span>
+						<span className="update-text">{label}</span>
+					</span>,
+					slot,
+				)
+			: null;
+	return { note, dim };
+}
+
+/**
  * Section with a title. "Show all" only appears when there is more to see
  * (the list filled its limit); its accessible name says what "all" is.
  */
@@ -108,10 +181,14 @@ export function Shelf({
 	aside?: ReactNode;
 	children: ReactNode;
 }) {
+	const [slot, slotEl] = useNoteSlot();
 	return (
 		<section className="shelf" aria-label={title}>
 			<div className="shelf-head">
-				<h2>{title}</h2>
+				<div className="shelf-title">
+					<h2>{title}</h2>
+					{slot}
+				</div>
 				<div className="shelf-aside">
 					{aside}
 					{more && (
@@ -124,7 +201,7 @@ export function Shelf({
 					)}
 				</div>
 			</div>
-			{children}
+			<NoteSlot.Provider value={slotEl}>{children}</NoteSlot.Provider>
 		</section>
 	);
 }
@@ -146,9 +223,10 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 /**
  * Loading, error and empty states shared by every block.
  * - First load: a static placeholder the size of the content (no shimmer).
- * - Refreshing: the old data stays; "Updating" is real text beside it.
- * - Errors go into a status region that exists before the message does
- *   (WCAG ARIA22), so screen readers announce them.
+ * - Refreshing: the old data stays; "Updating" stands beside the heading. Numbers of another
+ *   period are dimmed as well, so nobody reads them as the new ones.
+ * - Failed: a block with an older copy shows it, one without stays quiet (a dotted trail). What
+ *   went wrong, how old the data is and when it goes on is said once for the page (status-line.tsx).
  */
 export function Loaded<T>({
 	q,
@@ -168,32 +246,32 @@ export function Loaded<T>({
 	// remote sources refresh every few minutes and keep their note meanwhile.
 	const { providerId } = useApp();
 	const dataLocal = providerId === "local" || providerId === "demo";
+	const { note, dim } = useUpdateNote(q);
 	if (!q.supported) return null;
-	const err =
-		q.status === "error" || q.error !== undefined ? (
-			<>
-				{q.data !== undefined && t("Showing older data. ")}
-				{errorText(q.error)}{" "}
-				<button type="button" className="link" onClick={q.retry}>
-					{t("Retry")}
-				</button>
-			</>
-		) : null;
 	let body: ReactNode;
-	if (q.data === undefined) body = q.status === "error" ? null : (skeleton ?? <div className="skeleton" />);
+	if (q.data === undefined)
+		body =
+			q.status === "error" ? (
+				<p className="block-gap">
+					<SrOnly>{t("not loaded")}</SrOnly>
+				</p>
+			) : (
+				(skeleton ?? <div className="skeleton" />)
+			);
 	// An old "nothing here" while fresh data loads (right after an import) would contradict
-	// the blocks that already have it: wait for the answer instead.
+	// the blocks that already have it, and one from another period says nothing about this one:
+	// wait for the answer instead.
 	else if (empty?.(q.data))
-		body = q.refreshing && dataLocal ? (skeleton ?? <div className="skeleton" />) : <p className="note">{emptyText}</p>;
+		body =
+			q.old || (q.refreshing && dataLocal) ? (
+				(skeleton ?? <div className="skeleton" />)
+			) : (
+				<p className="note">{emptyText}</p>
+			);
 	else
 		body = (
 			<Boundary>
-				<div className="loaded" aria-busy={q.refreshing}>
-					{q.refreshing && (
-						<span className="updating" aria-hidden="true">
-							{t("Updating")}
-						</span>
-					)}
+				<div className={dim ? "loaded is-old" : "loaded"} aria-busy={q.refreshing}>
 					{children(q.data)}
 				</div>
 			</Boundary>
@@ -201,9 +279,7 @@ export function Loaded<T>({
 	return (
 		<>
 			{body}
-			<div className={err ? "note is-error" : "sr-only"} role="status">
-				{err}
-			</div>
+			{note}
 		</>
 	);
 }
