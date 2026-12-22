@@ -55,7 +55,7 @@ export function returnTo(top: number, settled: () => void): () => void {
 		const now = Math.max(main?.scrollHeight ?? 0, document.documentElement.scrollHeight);
 		const there = Math.abs(pageTop() - top) <= 1;
 		if (!there) scrollPage(top);
-		still = there && now === height && !main?.querySelector(".skeleton") ? still + 1 : 0;
+		still = there && now === height && !main?.querySelector(".skeleton, .shapes") ? still + 1 : 0;
 		height = now;
 		if (still >= STILL_FRAMES) {
 			stop();

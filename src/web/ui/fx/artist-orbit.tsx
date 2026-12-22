@@ -534,10 +534,8 @@ export function ArtistOrbit({ artists, tones }: { artists: TopArtist[]; tones: T
 								{t("Open artist page")}
 							</a>
 						</>
-					) : byTime ? (
-						t("Closer means more listening time. Drag to spin, pick an artist.")
 					) : (
-						t("Closer means more plays. Drag to spin, pick an artist.")
+						orbitHint(byTime)
 					)}
 				</span>
 			</div>
@@ -554,5 +552,10 @@ export function ArtistOrbit({ artists, tones }: { artists: TopArtist[]; tones: T
 		</figure>
 	);
 }
+
+export const orbitHint = (byTime: boolean) =>
+	byTime
+		? t("Closer means more listening time. Drag to spin, pick an artist.")
+		: t("Closer means more plays. Drag to spin, pick an artist.");
 
 const hrefOf = (a: TopArtist) => `#/artist?name=${encodeURIComponent(a.name)}`;

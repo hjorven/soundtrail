@@ -9,7 +9,14 @@
 }
 /* Holds the room of the two lines while they are worked out. */
 .insights.is-waiting {
+	align-content: start;
 	min-height: 72px;
+}
+/* There they often take three lines. */
+@media (max-width: 560px) {
+	.insights.is-waiting {
+		min-height: 108px;
+	}
 }
 /* The line length cap sits on the sentences, not the box: the box carries
    the page gutter, which grows on wide screens. */

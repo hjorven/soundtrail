@@ -37,10 +37,13 @@ export function watchForUpdates(): void {
 			() => {},
 		);
 	};
-	window.addEventListener("load", () => {
+	const install = () => {
 		askedAt = Date.now();
 		sw.register("sw.js").catch(() => {});
-	});
+	};
+	// This file comes with import(), so the page has often finished loading before it runs.
+	if (document.readyState === "complete") install();
+	else window.addEventListener("load", install);
 	window.addEventListener("hashchange", ask);
 	document.addEventListener("visibilitychange", () => {
 		if (document.visibilityState === "visible") ask();

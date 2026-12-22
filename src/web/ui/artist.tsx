@@ -22,6 +22,7 @@ import { YourTrail } from "./artist-trail";
 import { Loaded, SrOnly } from "./components/basics";
 import { Art, albumHref, trackHref, useMeasure } from "./components/cards";
 import { ago, duration, num, plays } from "./components/format";
+import { DetailShapes } from "./components/shapes";
 import { itemKey, useArtistDetail, useStat } from "./data";
 import {
 	DetailHead,
@@ -127,7 +128,7 @@ function ArtistPage({ name }: { name: string }) {
 					q={detail}
 					empty={(x) => x === null}
 					emptyText={t("No plays of this artist in your history yet.")}
-					skeleton={<div className="skeleton chart" />}
+					skeleton={<DetailShapes />}
 				>
 					{(x) => x && <WholeStory d={x} artist={display} />}
 				</Loaded>

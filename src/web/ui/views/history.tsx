@@ -7,6 +7,7 @@ import type { RecentPlay } from "../../../shared/providers/types";
 import { Loaded, SrOnly } from "../components/basics";
 import { Art, ArtistName, trackHref } from "../components/cards";
 import { ago, duration } from "../components/format";
+import { PlayShapes } from "../components/shapes";
 import { useRecent } from "../data";
 import { Enter } from "../fx/motion";
 import { type TrailPlay, trailDays } from "../history-core";
@@ -36,7 +37,7 @@ const playKey = (p: RecentPlay) => `${p.uri}${p.name}${p.playedAt}`;
 export function RecentList({ limit }: { limit: number }) {
 	const q = useRecent<RecentPlay[]>(limit);
 	return (
-		<Loaded q={q} empty={isEmpty} emptyText={t("Nothing played yet.")} skeleton={<div className="skeleton tall" />}>
+		<Loaded q={q} empty={isEmpty} emptyText={t("Nothing played yet.")} skeleton={<PlayShapes n={limit} />}>
 			{(d) => (
 				<ol className="rows">
 					{d.map((p) => (
@@ -142,7 +143,7 @@ function HistoryTrail() {
 	};
 	return (
 		<div ref={box}>
-			<Loaded q={q} empty={isEmpty} emptyText={t("Nothing played yet.")} skeleton={<div className="skeleton tall" />}>
+			<Loaded q={q} empty={isEmpty} emptyText={t("Nothing played yet.")} skeleton={<PlayShapes n={limit} trail />}>
 				{(d) => <Trail plays={d} />}
 			</Loaded>
 			{n >= limit && step < STEPS.length - 1 && (

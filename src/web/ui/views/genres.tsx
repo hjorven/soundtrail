@@ -7,8 +7,9 @@ import type { TopGenre } from "../../../shared/providers/types";
 import { Loaded } from "../components/basics";
 import { GenreTile } from "../components/cards";
 import { GenreLookup, useGenresDuringLookup, useLookup } from "../components/genre-lookup";
+import { GenreShapes, StageShapes } from "../components/shapes";
 import { genreTones, useStat, useSupports } from "../data";
-import { InkGenres } from "../fx/ink-genres";
+import { INK_HINT, InkGenres } from "../fx/ink-genres";
 import { isEmpty, Page, RankSwitch, Unavailable, useGridColumns, useShownKey } from "./shared";
 
 export function GenreGrid({ limit, shelf }: { limit: number; shelf?: boolean }) {
@@ -20,7 +21,7 @@ export function GenreGrid({ limit, shelf }: { limit: number; shelf?: boolean }) 
 			q={q}
 			empty={isEmpty}
 			emptyText={t("No genres for this period.")}
-			skeleton={<div className="genres skeleton-row" />}
+			skeleton={<GenreShapes n={shelf ? 8 : 24} />}
 		>
 			{(d) => {
 				const tones = genreTones(d.map((g) => g.name));
@@ -45,6 +46,16 @@ export function GenreGrid({ limit, shelf }: { limit: number; shelf?: boolean }) 
 	);
 }
 
+/** Where the drops of the placeholder lie. */
+const DROPS: [number, number, number][] = [
+	[24, 26, 26],
+	[72, 25, 25],
+	[15, 60, 22],
+	[50, 55, 22],
+	[36, 86, 21],
+	[80, 82, 21],
+];
+
 /** The Genres page's one showpiece: the top six as ink you can pour together. */
 function InkPanel() {
 	const q = useStat<TopGenre[]>("topGenres", { limit: 50 });
@@ -55,6 +66,8 @@ function InkPanel() {
 	const settled = useRef<{ period: string; genres: TopGenre[] }>(undefined);
 	if (!running && q.data) settled.current = { period: window.id, genres: q.data };
 	const list = (settled.current?.period === window.id ? settled.current.genres : []).slice(0, 6);
+	if (q.data === undefined && q.status === "loading" && !running)
+		return <StageShapes title={t("Mix your genres")} aside={INK_HINT} stage="ink-stage" discs={DROPS} />;
 	if (list.length < 2) return null;
 	// Six drops, eight colours: each drop gets its own, and the same one as its tile below.
 	const tones = genreTones(list.map((g) => g.name));
@@ -69,8 +82,14 @@ function InkPanel() {
 /** Only points at the tiles when there are tiles to pick. */
 function GenreHint() {
 	const q = useStat<TopGenre[]>("topGenres", { limit: 50 });
-	if (!q.data?.length) return null;
-	return <p className="note genre-hint">{t("Pick a genre to see its artists.")}</p>;
+	const waiting = q.data === undefined && q.status === "loading";
+	// Without genres the page is short. It keeps its height, so the footer doesn't jump up into view.
+	if (!q.data?.length && !waiting) return <i className="page-rest" />;
+	return (
+		<p className={`note genre-hint${waiting ? " is-waiting" : ""}`} aria-hidden={waiting}>
+			{t("Pick a genre to see its artists.")}
+		</p>
+	);
 }
 
 export function GenresView() {
@@ -81,8 +100,9 @@ export function GenresView() {
 		<Page title={t("Genres")} aside={ok && <RankSwitch />}>
 			{ok ? (
 				<>
-					<GenreLookup />
 					<InkPanel />
+					{/* Under the drops: how many artists are looked up is known last and would push them down. */}
+					<GenreLookup />
 					<GenreHint />
 					<GenreGrid limit={50} />
 				</>

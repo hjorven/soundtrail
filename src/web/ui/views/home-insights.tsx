@@ -8,6 +8,7 @@ import type { Buckets, Summary, TopArtist, TopGenre } from "../../../shared/prov
 import { useUpdateNote } from "../components/basics";
 import { MIN_PLAYS } from "../components/format";
 import { Icon } from "../components/icons";
+import { ShapeText } from "../components/shapes";
 import { itemKey, type Query, useStat } from "../data";
 import {
 	type Axis,
@@ -91,7 +92,10 @@ export function Insights() {
 			{whole.current ? (
 				<Sentences {...whole.current} dim={dim} />
 			) : (
-				<div className="insights is-waiting" aria-hidden="true" />
+				<div className="insights is-waiting" aria-hidden="true">
+					<ShapeText width="min(100%, 24rem)" />
+					<ShapeText width="min(90%, 34rem)" />
+				</div>
 			)}
 		</>
 	);

@@ -12,8 +12,9 @@ import { num } from "../components/format";
 import { hasGenre, useGenreArtists } from "../components/genre-artists";
 import { Icon } from "../components/icons";
 import { GONE_FROM, gone, type Movement, movement } from "../components/moves";
+import { CardShapes, StageShapes } from "../components/shapes";
 import { itemKey, tonesFor, useStat } from "../data";
-import { ArtistOrbit } from "../fx/artist-orbit";
+import { ArtistOrbit, orbitHint } from "../fx/artist-orbit";
 import { Enter, useFlip, useMotion } from "../fx/motion";
 import {
 	EmptyPeriod,
@@ -135,7 +136,7 @@ function ArtistShelf({ limit }: { limit: number }) {
 	const prev = usePreviousRanks("topArtists", limit);
 	const flip = useFlip<HTMLDivElement>(q.data);
 	return (
-		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<div className="grid skeleton-row" />}>
+		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<CardShapes n={shelfCount(cols)} round />}>
 			{(d) => {
 				const list = d.slice(0, shelfCount(cols));
 				const tones = tonesFor(list.map((a) => a.name));
@@ -159,6 +160,16 @@ function ArtistShelf({ limit }: { limit: number }) {
 	);
 }
 
+/** The list to come, with the line above it where there will be one. */
+function ListShapes({ n, moves }: { n: number; moves: boolean }) {
+	return (
+		<>
+			{moves && <p className="moves-line is-waiting">{"\u00a0"}</p>}
+			<CardShapes n={n} round bar />
+		</>
+	);
+}
+
 function ArtistList({ limit }: { limit: number }) {
 	const q = useStat<TopArtist[]>("topArtists", { limit });
 	const rank = useShownKey(q, useApp().rank) as RankMode;
@@ -174,7 +185,7 @@ function ArtistList({ limit }: { limit: number }) {
 		card?.scrollIntoView({ block: "center", behavior: motion ? "smooth" : "instant" });
 	};
 	return (
-		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<div className="grid skeleton-row" />}>
+		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<ListShapes n={limit} moves={prev !== null} />}>
 			{(d) => {
 				const moves = d.map((a) => moveOf(prev, itemKey(a), a.rank));
 				const moved = movement(moves);
@@ -182,7 +193,11 @@ function ArtistList({ limit }: { limit: number }) {
 				const missing = gone((prev?.before ?? []) as TopArtist[], d, (x) => d.some((a) => itemKey(a) === itemKey(x)));
 				return (
 					<>
-						{said.current && <MovesLine {...said.current} onShow={show} waiting={prev === undefined} />}
+						{said.current ? (
+							<MovesLine {...said.current} onShow={show} waiting={prev === undefined} />
+						) : (
+							prev === undefined && <p className="moves-line is-waiting">{"\u00a0"}</p>
+						)}
 						<div ref={flip}>
 							<RankedCards list={d} rank={rank} moves={moves} most={moved?.most?.at} />
 						</div>
@@ -194,10 +209,32 @@ function ArtistList({ limit }: { limit: number }) {
 	);
 }
 
+/** Where the discs of the placeholder lie: one in the middle, the others around it. */
+const ORBIT: [number, number, number][] = [
+	[50, 50, 24],
+	[66, 34, 15],
+	[34, 62, 14],
+	[60, 80, 12],
+	[38, 22, 11],
+	[80, 60, 10],
+	[20, 38, 10],
+];
+
 /** The Artists page's one showpiece: the top ten in orbit. Uses the list the grid already loaded. */
 function OrbitPanel() {
 	const q = useStat<TopArtist[]>("topArtists", { limit: LIMIT });
+	const byTime = useApp().rank === "minutes";
 	const list = q.data?.slice(0, 10) ?? [];
+	if (q.data === undefined && q.status === "loading")
+		return (
+			<StageShapes
+				title={t("Your orbit")}
+				aside={orbitHint(byTime)}
+				className="orbit-panel"
+				stage="orbit-stage"
+				discs={ORBIT}
+			/>
+		);
 	if (list.length < 3) return null;
 	return <ArtistOrbit artists={list} tones={tonesFor(list.map((a) => a.name))} />;
 }
@@ -249,7 +286,7 @@ function GenreArtists({ genre }: { genre: string }) {
 						t("None of your top artists in this period are tagged {genre}.", { genre: title })
 					)
 				}
-				skeleton={<div className="grid skeleton-row" />}
+				skeleton={<CardShapes n={LIMIT} round bar />}
 			>
 				{(d) => {
 					const all = d.filter(tagged);

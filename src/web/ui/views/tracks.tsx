@@ -8,6 +8,7 @@ import { Loaded } from "../components/basics";
 import { type Columns, RowHeader, TrackRow } from "../components/cards";
 import { num } from "../components/format";
 import { type HalfLine, halfLine } from "../components/half-line";
+import { SongShapes } from "../components/shapes";
 import { itemKey, tonesFor, useStat, useSupports } from "../data";
 import { Enter, useFlip } from "../fx/motion";
 import { EmptyPeriod, isEmpty, moveOf, Page, RankSwitch, usePreviousRanks, useShownKey } from "./shared";
@@ -27,7 +28,7 @@ export function TrackList({ limit, compact }: { limit: number; compact?: boolean
 	const summary = useStat<Summary>("summary", { off: compact || !counted });
 	const fits = useShownKey(summary, period) === shown.slice(0, shown.lastIndexOf("|"));
 	return (
-		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<div className="skeleton tall" />}>
+		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<SongShapes n={limit} />}>
 			{(d) => {
 				// A column only exists when the source fills it.
 				const hasTime = d.some((t) => t.durationMs);

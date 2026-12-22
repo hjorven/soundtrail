@@ -6,6 +6,7 @@ import type { TopAlbum } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
 import { Loaded } from "../components/basics";
 import { AlbumCard } from "../components/cards";
+import { CardShapes } from "../components/shapes";
 import { itemKey, tonesFor, useStat, useSupports } from "../data";
 import { useFlip } from "../fx/motion";
 import {
@@ -31,7 +32,12 @@ export function AlbumGrid({ limit, shelf }: { limit: number; shelf?: boolean }) 
 	const prev = usePreviousRanks("topAlbums", limit);
 	const flip = useFlip<HTMLDivElement>(q.data);
 	return (
-		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<div className="grid skeleton-row" />}>
+		<Loaded
+			q={q}
+			empty={isEmpty}
+			emptyText={<EmptyPeriod />}
+			skeleton={<CardShapes n={shelf ? shelfCount(cols) : limit} />}
+		>
 			{(d) => {
 				const list = shelf ? d.slice(0, shelfCount(cols)) : d;
 				const tones = tonesFor(list.map((a) => a.name));

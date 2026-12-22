@@ -7,33 +7,17 @@ import { periodLabel } from "../../../shared/providers/periods";
 import { setSetting } from "../../../shared/settings/registry";
 import { BRAND } from "../../brand";
 import { announce, focusHeading } from "../a11y";
-import { AlbumView } from "../album";
-import { ArtistView } from "../artist";
-import { CompareView } from "../compare";
 import { SrOnly } from "../components/basics";
 import { Icon } from "../components/icons";
-import { Connect } from "../connect";
 import { useAnyBusy } from "../data";
-import { DataTrailView } from "../datatrail";
-import { type LinkNote, navigate, openedLink, type Route } from "../route";
-import { ShareView } from "../share/view";
+import { type LinkNote, navigate, openedLink, type Route, useWaiting } from "../route";
 import { ImportNotice } from "../sources/import-report";
-import { SourcesView } from "../sources/page";
-import { SettingsView } from "../sources/settings";
 import { StatusLine } from "../status-line";
 import { TimeRuler } from "../timeline";
-import { TrackView } from "../track";
-import { AlbumsView } from "../views/albums";
-import { ArtistsView } from "../views/artists";
-import { GenresView } from "../views/genres";
-import { HistoryView } from "../views/history";
-import { HomeView } from "../views/home";
-import { TimesView } from "../views/times";
-import { TracksView } from "../views/tracks";
-import { YearView } from "../year";
 import { hasAnySource } from "./active-source";
 import { enterPage } from "./page-change";
-import { NO_PERIOD } from "./routes";
+import { PageView } from "./pages";
+import { NO_PERIOD, needsConnect } from "./routes";
 import { returnTo, scrollPage } from "./scroll";
 import { TopBar } from "./topbar";
 
@@ -82,43 +66,6 @@ function LinkNotice({ note }: { note: LinkNote }) {
 	return <p className="notice demo-banner">{text}</p>;
 }
 
-function PageView({ route, connected }: { route: Route; connected: boolean }) {
-	switch (route.page) {
-		case "artist":
-			return <ArtistView name={route.params.get("name") ?? ""} />;
-		case "track":
-			return <TrackView name={route.params.get("name") ?? ""} artist={route.params.get("artist") ?? ""} />;
-		case "album":
-			return <AlbumView name={route.params.get("name") ?? ""} artist={route.params.get("artist") ?? ""} />;
-		case "compare":
-			return <CompareView key={route.params.get("t") ?? ""} connected={connected} code={route.params.get("t")} />;
-		case "tracks":
-			return <TracksView />;
-		case "artists":
-			return <ArtistsView genre={route.params.get("genre") ?? undefined} />;
-		case "albums":
-			return <AlbumsView />;
-		case "genres":
-			return <GenresView />;
-		case "times":
-			return <TimesView />;
-		case "history":
-			return <HistoryView />;
-		case "share":
-			return <ShareView />;
-		case "year":
-			return <YearView />;
-		case "datatrail":
-			return <DataTrailView />;
-		case "sources":
-			return <SourcesView focus={route.params.get("add") ?? undefined} />;
-		case "settings":
-			return <SettingsView />;
-		default:
-			return <HomeView />;
-	}
-}
-
 function NewTabLink({ href, children }: { href: string; children: React.ReactNode }) {
 	return (
 		<a href={href} target="_blank" rel="noreferrer noopener">
@@ -129,11 +76,12 @@ function NewTabLink({ href, children }: { href: string; children: React.ReactNod
 }
 
 /**
- * A thin bar along the top of the page while data is on its way. It waits
+ * A thin bar along the top of the page while data or the next page is on its way. It waits
  * 300 ms before showing, so quick loads don't flash it.
  */
 function LoadBar() {
-	const busy = useAnyBusy();
+	const data = useAnyBusy();
+	const busy = useWaiting() || data;
 	const [show, setShow] = useState(false);
 	useEffect(() => {
 		if (!busy) return setShow(false);
@@ -246,15 +194,8 @@ export function Main({ route, count, dataEnd }: { route: Route; count: number | 
 	// The connect screen stays up after a successful connect until its trail
 	// has run home, so the success is seen before the stats replace it.
 	const [holding, setHolding] = useState(false);
-	// Without any source every page shows the connect screen (Sources and Settings stay
-	// reachable), so nothing leads to an empty page.
-	// Compare explains itself: a friend's link must not vanish behind the welcome.
-	const welcome =
-		route.page !== "sources" &&
-		route.page !== "settings" &&
-		route.page !== "compare" &&
-		count !== null &&
-		(!hasAnySource(count) || holding);
+	const connected = count !== null && hasAnySource(count);
+	const welcome = needsConnect(route.page) && count !== null && (!connected || holding);
 	// To and from the connect screen (after an import far down on a phone, or into the sample
 	// data and back): start at the top, on the heading, because the pressed button is gone.
 	const wasWelcome = useRef(welcome);
@@ -278,11 +219,13 @@ export function Main({ route, count, dataEnd }: { route: Route; count: number | 
 			{!welcome && route.note && <LinkNotice note={route.note} />}
 			{!welcome && <StatusLine page={route.page} />}
 			{!welcome && !NO_PERIOD.has(route.page) && <TimeRuler />}
-			{welcome ? (
-				<Connect onBusy={setHolding} />
-			) : (
-				<PageView route={route} connected={count !== null && hasAnySource(count)} />
-			)}
+			<PageView
+				key={welcome ? "welcome" : "page"}
+				page={welcome ? "connect" : route.page}
+				route={route}
+				connected={connected}
+				onBusy={setHolding}
+			/>
 			<ScrollHint reset={route.visit} />
 			{/* Beta notice on every page: what it is, and where problems go. */}
 			<p className="beta-note">

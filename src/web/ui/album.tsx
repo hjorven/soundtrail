@@ -10,6 +10,7 @@ import { sameArtist } from "./artist-core";
 import { Loaded } from "./components/basics";
 import { ArtistName, trackHref, useMeasure } from "./components/cards";
 import { num } from "./components/format";
+import { DetailShapes } from "./components/shapes";
 import { itemKey, useDetail, useStat } from "./data";
 import {
 	DetailHead,
@@ -69,7 +70,7 @@ function AlbumPage({ name, artist }: { name: string; artist: string }) {
 					q={detail}
 					empty={(x) => x === null}
 					emptyText={t("No plays of this album in your history yet.")}
-					skeleton={<div className="skeleton chart" />}
+					skeleton={<DetailShapes />}
 				>
 					{(x) =>
 						x && (

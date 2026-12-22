@@ -12,6 +12,7 @@ import { Bars, ChartFigure, HBars, TrailLine } from "../components/charts";
 import { duration, formatHour, num } from "../components/format";
 import { cutsOf, useReadout } from "../components/readout";
 import { slotAt } from "../components/readout-core";
+import { CalendarShapes, HourShapes, WeekdayShapes } from "../components/shapes";
 import { DATA_CHANGED, rhythmWindow, useDaily, useStat, useSupports } from "../data";
 import { Enter } from "../fx/motion";
 import { HourRing } from "../hour-ring";
@@ -107,11 +108,12 @@ export function HourChart({ level = 3, ring }: { level?: 2 | 3; ring?: boolean }
 		<ChartFigure
 			level={level}
 			title={t("Time of day")}
+			waiting={q.data === undefined && q.status === "loading"}
 			summary={peakText(b?.counts, (h) => t("Busiest at {hour}", { hour: formatHour(h, h24) }))}
 			head={[t("Hour"), t("Plays")]}
 			rows={anyPlays(b) ? b?.counts.map((_, h) => [formatHour(h, h24), cell(h)]) : undefined}
 		>
-			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<div className="skeleton chart" />}>
+			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<HourShapes ring={ring} />}>
 				{(d) => (
 					<>
 						{ring ? (
@@ -172,6 +174,7 @@ export function WeekdayChart({ level = 3 }: { level?: 2 | 3 }) {
 		<ChartFigure
 			level={level}
 			title={t("Day of the week")}
+			waiting={q.data === undefined && q.status === "loading"}
 			summary={peakText(
 				b && shown,
 				(i) => t("Busiest on {day}", { day: WEEKDAYS_LONG[order[i]] }),
@@ -180,7 +183,7 @@ export function WeekdayChart({ level = 3 }: { level?: 2 | 3 }) {
 			head={[t("Day"), t("Plays")]}
 			rows={anyPlays(b) ? order.map((i) => [WEEKDAYS_LONG[i], cell(i)]) : undefined}
 		>
-			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<div className="skeleton chart" />}>
+			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<WeekdayShapes />}>
 				{(d) => (
 					<>
 						<HBars
@@ -375,10 +378,11 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 		<ChartFigure
 			level={heading}
 			title={old ? t("Last 26 weeks with data") : t("Last 26 weeks")}
+			waiting={q.data === undefined && q.status === "loading"}
 			head={[t("Day"), t("Plays")]}
 			rows={rows.some((d) => d.count > 0) ? rows.map((d) => [dayAndDate(d), playsText(d.count)]) : undefined}
 		>
-			<Loaded q={q} empty={isEmpty} skeleton={<div className="skeleton chart" />}>
+			<Loaded q={q} empty={isEmpty} skeleton={<CalendarShapes />}>
 				{(data) => {
 					const days = show(data);
 					const edge = edges(days);

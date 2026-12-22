@@ -11,6 +11,7 @@ import {
 	useContext,
 	useEffect,
 	useId,
+	useRef,
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
@@ -18,6 +19,7 @@ import { useApp } from "../../../app/state";
 import { LANG, t } from "../../../shared/i18n/i18n";
 import { type PeriodId, periodLabel } from "../../../shared/providers/periods";
 import { type Query, useReportBusy } from "../data";
+import { useFill } from "../fx/fill";
 import { useMotion } from "../fx/motion";
 import { Icon } from "./icons";
 
@@ -222,7 +224,8 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 
 /**
  * Loading, error and empty states shared by every block.
- * - First load: a static placeholder the size of the content (no shimmer).
+ * - First load: a still placeholder in the shape of the content (components/shapes.tsx), which
+ *   takes its colours when the data arrives (fx/fill.ts).
  * - Refreshing: the old data stays; "Updating" stands beside the heading. Numbers of another
  *   period are dimmed as well, so nobody reads them as the new ones.
  * - Failed: a block with an older copy shows it, one without stays quiet (a dotted trail). What
@@ -247,6 +250,8 @@ export function Loaded<T>({
 	const { providerId } = useApp();
 	const dataLocal = providerId === "local" || providerId === "demo";
 	const { note, dim } = useUpdateNote(q);
+	const box = useRef<HTMLDivElement>(null);
+	useFill(q.supported && q.data === undefined && q.status !== "error", box);
 	if (!q.supported) return null;
 	let body: ReactNode;
 	if (q.data === undefined)
@@ -271,7 +276,7 @@ export function Loaded<T>({
 	else
 		body = (
 			<Boundary>
-				<div className={dim ? "loaded is-old" : "loaded"} aria-busy={q.refreshing}>
+				<div ref={box} className={dim ? "loaded is-old" : "loaded"} aria-busy={q.refreshing}>
 					{children(q.data)}
 				</div>
 			</Boundary>

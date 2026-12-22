@@ -32,3 +32,10 @@ export const navPage = (page: Page, params: URLSearchParams): Page =>
 
 /** Pages that show the same thing whatever the period: no period chips, no period in the link or the tab title. */
 export const NO_PERIOD = new Set<Page>(["sources", "settings", "history", "year", "datatrail"]);
+
+/**
+ * Without any source these pages show the connect screen, so nothing leads to an empty page.
+ * Sources and Settings stay reachable, and Compare explains itself: a friend's link must not
+ * vanish behind the welcome.
+ */
+export const needsConnect = (page: Page): boolean => page !== "sources" && page !== "settings" && page !== "compare";

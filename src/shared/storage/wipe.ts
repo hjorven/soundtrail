@@ -13,6 +13,7 @@ import { V3_PREFIX } from "../constants/storage-keys";
 import { ART_DB_NAME, resetArtMemory } from "../enrichment/art";
 import { MIRROR_DB_NAME } from "./credential-mirror";
 import { clearDataTrail } from "./data-trail";
+import { forgetFastHistory } from "./fast-history";
 import { txDone } from "./idb";
 import { clearPlayEvents } from "./play-events";
 import { BACKUP_DB_NAME } from "./snapshot";
@@ -52,6 +53,7 @@ export async function clearLookups(): Promise<void> {
 /** Web app: removes the imported history and everything made from it. Connected accounts and settings stay. */
 export async function clearImported(): Promise<void> {
 	await clearPlayEvents();
+	await forgetFastHistory();
 	await clearDataTrail();
 	await clearLookups();
 	// A copy of the plays from the very first start, for the desktop app only.

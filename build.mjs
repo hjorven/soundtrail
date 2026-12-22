@@ -174,6 +174,10 @@ const webConfig = {
 	// app.js with an old app.css from a cache. index.html and sw.js get the names below.
 	outdir: "dist-web",
 	entryNames: "assets/app-[hash]",
+	// Every import() becomes a file of its own (src/web/ui/shell/pages.tsx). Only the start is app-*.js.
+	format: "esm",
+	splitting: true,
+	chunkNames: "assets/part-[name]-[hash]",
 	metafile: true,
 	define: { ...sharedOptions.define, __WEB__: "true" },
 	minify: isProduction,
@@ -183,44 +187,53 @@ const webConfig = {
 	assetNames: "assets/[name]-[hash]",
 };
 
-/**
- * The video encoder (src/web/ui/mp4.ts) is a module of its own, fetched for the first video only.
- * It is not in the service worker's list, so it costs nobody anything who never makes one.
- */
-async function buildEncoder() {
-	const { metafile } = await esbuild.build({
-		...webConfig,
-		entryPoints: ["src/web/ui/mp4.ts"],
-		format: "esm",
-		entryNames: "assets/mp4-[hash]",
-	});
-	const file = Object.keys(metafile.outputs).find((f) => f.endsWith(".js"));
-	return file.replace(/^dist-web\//, "");
-}
-
 if (process.argv.includes("--web")) {
 	rmSync("dist-web", { recursive: true, force: true });
 	mkdirSync("dist-web", { recursive: true });
-	webConfig.define.__MP4__ = JSON.stringify(await buildEncoder());
 	const { metafile } = await esbuild.build(webConfig);
 	const [js, out] = Object.entries(metafile.outputs).find(([, o]) => o.entryPoint === "src/web/main.tsx");
 	const css = out.cssBundle;
-	if (!css) throw new Error("Web build: no CSS bundle next to the app.");
+	/** The file of a module that is loaded with import(), followed by all it can't run without. */
+	const withNeeds = (module) => {
+		const files = [Object.keys(metafile.outputs).find((f) => metafile.outputs[f].entryPoint === module)];
+		for (const file of files)
+			for (const { path, kind } of metafile.outputs[file].imports)
+				if (kind === "import-statement" && !files.includes(path)) files.push(path);
+		return files;
+	};
+	// The start, and the page of a first visit: later ones have everything in the service worker.
+	const early = new Set(
+		["src/web/main.tsx", "src/web/start.tsx", "src/web/ui/connect.tsx"].flatMap(withNeeds).filter((f) => f !== js),
+	);
 	const name = (path) => path.replace(/^dist-web\//, "");
 	const html = readFileSync("src/web/index.html", "utf8");
-	if (!html.includes('href="app.css"') || !html.includes('src="app.js"'))
-		throw new Error('Web build: src/web/index.html must reference "app.css" and "app.js".');
+	const SCRIPT = '<script type="module" src="app.js"></script>';
+	const STYLE = '<link rel="stylesheet" href="app.css" />';
+	if (!html.includes(STYLE) || !html.includes(SCRIPT))
+		throw new Error(`Web build: src/web/index.html must contain ${STYLE} and ${SCRIPT}.`);
+	// Named here, the parts load side by side instead of one after the other.
+	// The font too: headings set in another one first would wrap differently and then jump.
+	const font = Object.keys(metafile.outputs).find((f) => /\/figtree-latin-(?!ext)[^/]+\.woff2$/.test(f));
+	const preload = [
+		`<link rel="preload" href="${name(font)}" as="font" type="font/woff2" crossorigin />`,
+		...[...early].map((f) => `<link rel="modulepreload" href="${name(f)}" />`),
+	];
 	writeFileSync(
 		"dist-web/index.html",
-		html.replace('href="app.css"', `href="${name(css)}"`).replace('src="app.js"', `src="${name(js)}"`),
+		html
+			.replace(STYLE, [STYLE.replace("app.css", name(css)), ...preload].join("\n\t\t"))
+			.replace(SCRIPT, SCRIPT.replace("app.js", name(js))),
 	);
 	// Icons, web app manifest, service worker and the social preview image.
 	cpSync("src/web/public", "dist-web", { recursive: true });
 	// The service worker precaches this release's files. Its CACHE name is a hash of their
 	// content, so any change installs a new worker and a new cache.
+	// All pages are in it. The video encoder isn't: it costs nobody anything who never makes a video.
+	const encoder = Object.keys(metafile.outputs).filter((f) => metafile.outputs[f].entryPoint === "src/web/ui/mp4.ts");
+	if (encoder.length !== 1) throw new Error("Web build: the video encoder is not a file of its own.");
 	const files = Object.keys(metafile.outputs)
+		.filter((f) => !f.endsWith(".map") && !encoder.includes(f))
 		.map(name)
-		.filter((f) => !f.endsWith(".map"))
 		.sort();
 	const release = createHash("sha256");
 	for (const f of ["index.html", ...files, "manifest.webmanifest", "icon-192.png"])
@@ -234,6 +247,7 @@ if (process.argv.includes("--web")) {
 		sw = sw.replace(from, to);
 	}
 	writeFileSync("dist-web/sw.js", sw);
+	if (process.env.METAFILE) writeFileSync(process.env.METAFILE, JSON.stringify(metafile));
 	// Security-Header fuer Cloudflare Workers Static Assets (wird auf GitHub Pages ignoriert).
 	copyFileSync("src/web/_headers", "dist-web/_headers");
 	// GitHub Pages runs Jekyll by default; skip it, the files are final.

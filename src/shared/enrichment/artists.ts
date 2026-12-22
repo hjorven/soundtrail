@@ -14,10 +14,11 @@ import { EVENTS, listen } from "../constants/events";
 import { getJson, HttpError } from "../net/http";
 import { isPlay } from "../providers/local/aggregate";
 import { counted, privateStamp } from "../providers/local/private-plays";
+import { storedHistory } from "../providers/local/stored-history";
 import { isConnected } from "../providers/registry";
 import { getSetting, onSettingChange } from "../settings/registry";
 import { allArtistRecords, putArtistRecords } from "../storage/artists";
-import { forEachPlayEventChunk, lastWriteAt } from "../storage/play-events";
+import { lastWriteAt } from "../storage/play-events";
 import type { ArtistRecord } from "../types/play-event";
 import { norm } from "./art";
 
@@ -81,7 +82,7 @@ type Range = { start: number; end: number };
 /** Artists that can be looked up, with their plays in the range. Skips never show up in a genre, so they don't count. */
 async function tallyArtists(start: number, end: number): Promise<Map<string, Tally>> {
 	const out = new Map<string, Tally>();
-	await forEachPlayEventChunk(start, end, (rows) => {
+	await storedHistory.forEachPlayEventChunk(start, end, (rows) => {
 		for (const e of counted(rows)) {
 			if (!isPlay(e)) continue;
 			const seen = out.get(e.artistUri);

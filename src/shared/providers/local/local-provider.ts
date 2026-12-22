@@ -9,7 +9,7 @@ import { IS_WEB } from "../../constants/env";
 import { t } from "../../i18n/i18n";
 import { getSetting, type ProviderId } from "../../settings/registry";
 import { allArtistRecords } from "../../storage/artists";
-import { countTrackPlays, forEachPlayEventChunk, lastWriteAt, recentPlayEvents } from "../../storage/play-events";
+import { countTrackPlays, lastWriteAt } from "../../storage/play-events";
 import type { ArtistRecord, PlayEvent } from "../../types/play-event";
 import { dateKey, PERIOD_IDS, windowDays } from "../periods";
 import {
@@ -40,6 +40,7 @@ import { emptyLog, habitsOf, logPlay, type PlayLog } from "./habits";
 import { daysLikeToday, MemoryLog } from "./memories";
 import { playDots } from "./plays";
 import { counted, leavesOutPrivate, privateStamp } from "./private-plays";
+import { storedHistory } from "./stored-history";
 import { readTrack } from "./track-detail";
 
 /**
@@ -56,12 +57,13 @@ export interface HistoryStore {
 	recentPlayEvents(limit: number): Promise<PlayEvent[]>;
 	countTrackPlays(trackUri: string, start?: number, end?: number): Promise<number>;
 	allArtistRecords(): Promise<Map<string, ArtistRecord>>;
+	/** When the newest entry started, where that is known without reading the rows. */
+	newestStart?(): Promise<number | undefined>;
 }
 
 const idbStore: HistoryStore = {
+	...storedHistory,
 	lastWriteAt,
-	forEachPlayEventChunk: (start, end, onChunk) => forEachPlayEventChunk(start, end, onChunk),
-	recentPlayEvents,
 	countTrackPlays,
 	allArtistRecords,
 };
@@ -99,7 +101,10 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 	const readCounted: HistoryStore["forEachPlayEventChunk"] = (start, end, onChunk) =>
 		store.forEachPlayEventChunk(start, end, (rows) => onChunk(counted(rows)));
 
-	function aggregateRange(start: number, end: number): Promise<Aggregate> {
+	async function aggregateRange(start: number, upTo: number): Promise<Aggregate> {
+		// Nothing comes after the newest entry, so a window up to now stays the same pass while time goes on.
+		const newest = await store.newestStart?.();
+		const end = newest === undefined ? upTo : Math.min(upTo, Math.max(start, newest + 1));
 		freshCache();
 		const key = `${start}:${end}`;
 		let p = windowCache.get(key);

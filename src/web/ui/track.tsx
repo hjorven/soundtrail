@@ -12,6 +12,7 @@ import { sameArtist } from "./artist-core";
 import { Loaded } from "./components/basics";
 import { ArtistName, albumHref, useCredited, useMeasure } from "./components/cards";
 import { formatHour } from "./components/format";
+import { DetailShapes } from "./components/shapes";
 import { useDetail, useStat, useSupports } from "./data";
 import {
 	DetailHead,
@@ -80,7 +81,7 @@ function TrackPage({ name, artist }: { name: string; artist: string }) {
 					q={detail}
 					empty={(x) => x === null}
 					emptyText={t("No plays of this song in your history yet.")}
-					skeleton={<div className="skeleton chart" />}
+					skeleton={<DetailShapes />}
 				>
 					{(x) => x && <WholeStory d={x} skips={providerId === "demo" ? 0 : x.skips} />}
 				</Loaded>

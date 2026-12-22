@@ -2,18 +2,20 @@
 // sends it. Fails above the limit. Run after pnpm build:web: pnpm check:size
 //
 // Over the limit? First look for what grew. If it is worth it, raise the number here in the same
-// pull request and say why; when pages load on demand, lower it again.
-import { readFileSync } from "node:fs";
+// pull request and say why.
+import { readdirSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-// js: 320 until package 40, 250 until 12/2026. The new pages and showpieces need room; back down once pages load on demand (package 40).
-// css: 25 bis Paket 40
-const LIMITS_KB = { js: 320, css: 25 };
+// js: the start, the connect page of a first visit and the German texts. The other pages load when
+// they are opened, so a new one hardly counts here.
+const LIMITS_KB = { js: 185, css: 24 };
 
 const html = readFileSync("dist-web/index.html", "utf8");
 let ok = true;
 for (const [type, limit] of Object.entries(LIMITS_KB)) {
 	const files = [...html.matchAll(new RegExp(`(?:src|href)="(assets/[^"]+\\.${type})"`, "g"))].map((m) => m[1]);
+	// Only German visitors load it, but they do so before the first text shows (src/web/main.tsx).
+	if (type === "js") files.push(...readdirSync("dist-web/assets", "utf8").filter((f) => /^part-de-/.test(f)).map((f) => `assets/${f}`));
 	if (files.length === 0) throw new Error(`Size check: dist-web/index.html names no .${type} file.`);
 	const kb = files.reduce((sum, f) => sum + gzipSync(readFileSync(`dist-web/${f}`), { level: 9 }).length, 0) / 1000;
 	const fits = kb <= limit;

@@ -30,9 +30,9 @@ export function YearNotice({ fallback = null }: { fallback?: ReactNode }) {
 		}
 	});
 	if (!season || dismissed === String(year) || !provider.periods.includes("this-year")) return fallback;
-	// Still asking: nothing yet, so the slot doesn't flip from one notice to the other.
-	if (summary.data === undefined && summary.status !== "error") return null;
-	if (!summary.data || summary.data.plays === 0) return fallback;
+	// Still asking: the notice keeps its place unread, so the page below doesn't jump when it comes.
+	const waiting = summary.data === undefined && summary.status !== "error";
+	if (!waiting && !summary.data?.plays) return fallback;
 	const close = () => {
 		try {
 			localStorage.setItem(YEAR_KEY, String(year));
@@ -42,7 +42,7 @@ export function YearNotice({ fallback = null }: { fallback?: ReactNode }) {
 		requestAnimationFrame(() => focusHeading());
 	};
 	return (
-		<section className="notice is-year" aria-labelledby="year-title">
+		<section className={`notice is-year${waiting ? " is-waiting" : ""}`} aria-labelledby="year-title">
 			<span>
 				<strong id="year-title">{t("Your {year} is ready.", { year })}</strong>{" "}
 				{t("Walk your year as a trail, one slide at a time.")}

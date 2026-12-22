@@ -162,6 +162,9 @@ let keepPeriod = false;
 let started = false;
 /** Closes the open sheet or menu, while there is one. */
 let held: (() => void) | null = null;
+/** The code of the next page is on its way; the page before stays until it is there. */
+let waiting = false;
+let codeOf: (page: Page) => Promise<unknown> | null = () => null;
 const subs = new Set<() => void>();
 
 function show(next: Route): void {
@@ -269,8 +272,38 @@ export function goBack(): boolean {
 
 const visitOf = (state: unknown) => (state as { visit?: string } | null)?.visit;
 
+/** `load` gives null for a page that can be shown at once, otherwise its code on the way. */
+export function waitForPages(load: (page: Page) => Promise<unknown> | null): void {
+	codeOf = load;
+}
+
+export const useWaiting = (): boolean => useSyncExternalStore(subscribe, () => waiting);
+
+function setWaiting(on: boolean): void {
+	waiting = on;
+	for (const fn of subs) fn();
+}
+
+/**
+ * Holds the page change until the code of the page is there. True while it waits. Whatever the
+ * address says by then is opened, and a page whose code can't be fetched says so itself.
+ */
+function wait(): boolean {
+	const code = started ? codeOf(parseAddress(location.hash).page) : null;
+	if (!code) return false;
+	const go = () => {
+		setWaiting(false);
+		arrive(true);
+	};
+	setWaiting(true);
+	code.then(go, go);
+	return true;
+}
+
+const onAddress = () => arrive();
+
 /** The address now names another entry: a link, Back or Forward, or the first page of this tab. */
-function arrive(): void {
+function arrive(waited = false): void {
 	// The browser reports a step twice (popstate, hashchange); an entry that was seen before has an id.
 	const known = visitOf(history.state);
 	if (held && !isHeld(history.state)) letGo();
@@ -279,6 +312,7 @@ function arrive(): void {
 		if (location.hash !== addressOf(route.page, route.params) || isHeld(history.state)) writeAddress();
 		return;
 	}
+	if (!waited && wait()) return;
 	if (started) rememberPlace();
 	const clicked = opened?.el;
 	opened = undefined;
@@ -371,8 +405,8 @@ export function startRoute(): void {
 	if (parseAddress(location.hash).params.get("demo") === "1") setDemo(true);
 	arrive();
 	started = true;
-	window.addEventListener("popstate", arrive);
-	window.addEventListener("hashchange", arrive);
+	window.addEventListener("popstate", onAddress);
+	window.addEventListener("hashchange", onAddress);
 	window.addEventListener("pagehide", rememberPlace);
 	document.addEventListener("pointerdown", markLink, true);
 	document.addEventListener("focusin", markLink);
@@ -383,6 +417,8 @@ function subscribe(fn: () => void): () => void {
 	subs.add(fn);
 	return () => subs.delete(fn);
 }
+
+export const currentRoute = (): Route => route;
 
 export function useRoute(): Route {
 	return useSyncExternalStore(subscribe, () => route);

@@ -14,7 +14,7 @@
 # The picture hosts are in both lists: share cards fetch the covers again as data.
 # A new service needs its host here, otherwise the browser blocks it (test/headers.test.ts).
 #
-# esbuild writes hashed files to /assets/ (the app itself and the font), which may be
+# esbuild writes hashed files to /assets/ (the start, one part per page and the font), which may be
 # cached for a year: a new release has new names.
 
 /*
