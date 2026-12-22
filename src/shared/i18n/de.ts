@@ -388,6 +388,14 @@ export const DE: Record<string, string> = {
 	"Last month": "Letzter Monat",
 	"Last play before": "Letzter Play davor",
 	"Last played": "Zuletzt gehört",
+	"Last played: {when}": "Zuletzt gehört: {when}",
+	"You play it most around {hour}.": "Meistens hörst du ihn um {hour}.",
+	"Skipped {n} time.": "{n}-mal übersprungen.",
+	"Skipped {n} times.": "{n}-mal übersprungen.",
+	"Plays per month": "Plays pro Monat",
+	"Plays per quarter": "Plays pro Quartal",
+	"Where you heard it, all time": "Wo du ihn gehört hast, gesamte Zeit",
+	"Your songs from it, all time": "Deine Songs daraus, gesamte Zeit",
 	"Last.fm asked us to slow down": "Last.fm bittet um eine Pause",
 	"Last.fm didn't accept the API key. Since 1 December, keys only work if the account that owns them has Last.fm Pro.":
 		"Last.fm hat den API-Key nicht angenommen. Seit dem 1. Dezember funktionieren Keys nur, wenn das Konto dazu Last.fm Pro hat.",
@@ -497,6 +505,8 @@ export const DE: Record<string, string> = {
 	"No account at all. Import the history file Spotify emails you; it stays in this browser.":
 		"Ganz ohne Konto. Importier die Verlaufsdatei, die Spotify dir mailt. Sie bleibt in diesem Browser.",
 	"No account here, nothing on a server": "Kein Konto hier, nichts auf einem Server",
+	"No song picked. Open one from Tracks.": "Kein Song gewählt. Öffne einen unter Songs.",
+	"No album picked. Open one from Albums.": "Kein Album gewählt. Öffne eins unter Alben.",
 	"No artist picked. Open one from Artists.": "Kein Künstler gewählt. Öffne einen unter Künstler.",
 	"No artists in this period yet. Pick a wider period above.":
 		"In diesem Zeitraum noch keine Künstler. Wähl oben einen längeren Zeitraum.",
@@ -523,6 +533,8 @@ export const DE: Record<string, string> = {
 	"No plays in this period.": "Keine Plays in diesem Zeitraum.",
 	"No plays in {year} yet.": "Noch keine Plays in {year}.",
 	"No plays in {year}.": "Keine Plays in {year}.",
+	"No plays of this song in your history yet.": "Noch keine Plays von diesem Song in deinem Verlauf.",
+	"No plays of this album in your history yet.": "Noch keine Plays von diesem Album in deinem Verlauf.",
 	"No plays of this artist in your history yet.": "Noch keine Plays von diesem Künstler in deinem Verlauf.",
 	"No source yet.": "Noch keine Quelle.",
 	"No time of day stands out.": "Keine Tageszeit sticht heraus.",
@@ -874,6 +886,7 @@ export const DE: Record<string, string> = {
 	"The zip file is incomplete. Download it again.": "Die Zip-Datei ist unvollständig. Lade sie noch einmal herunter.",
 	"The zip has {n} files; at most {max} are read.": "Die Zip hat {n} Dateien, gelesen werden höchstens {max}.",
 	"Their public stats, read straight from ListenBrainz.": "Öffentliche Stats, direkt von ListenBrainz gelesen.",
+	"Its songs in your top 100": "Songs daraus in deinen Top 100",
 	"Their tracks in your top 100": "Songs von diesem Künstler in deinen Top 100",
 	"Then:": "Danach:",
 	"There's no ListenBrainz user with that name. Check the spelling.":
@@ -1230,6 +1243,8 @@ export const DE: Record<string, string> = {
 	"Soundtrail doesn't recognise this file.": "Soundtrail erkennt diese Datei nicht.",
 	"A file in the zip unpacks to more data than this app will read.":
 		"Eine Datei in der Zip entpackt sich zu mehr Daten, als diese App liest.",
+	"#{rank} of your tracks ({period})": "Platz {rank} deiner Songs („{period}“)",
+	"#{rank} of your albums ({period})": "Platz {rank} deiner Alben („{period}“)",
 	"#{rank} of your artists ({period})": "Platz {rank} deiner Künstler („{period}“)",
 	"Very close": "Sehr ähnlich",
 	"Below is your last comparison, with {name}.": "Unten steht dein letzter Vergleich, mit {name}.",

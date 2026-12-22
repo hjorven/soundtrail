@@ -100,5 +100,30 @@ export function withArt(p: Provider): Provider {
 			return { ...d, image: artist.image, tracks, albums };
 		};
 	}
+	if (p.trackDetail) {
+		const f = p.trackDetail;
+		out.trackDetail = async (a) => {
+			const d = await f.call(p, a);
+			return d && (await fill([d], trackWant))[0];
+		};
+	}
+	if (p.albumDetail) {
+		const f = p.albumDetail;
+		out.albumDetail = async (a) => {
+			const d = await f.call(p, a);
+			return (
+				d &&
+				(
+					await fill([d], (x) => ({
+						kind: "album",
+						name: x.name,
+						artist: x.artistName,
+						trackUri: spotifyTrack(x.trackUri),
+						rank: 0,
+					}))
+				)[0]
+			);
+		};
+	}
 	return out;
 }

@@ -46,6 +46,9 @@ async function everyAnswer() {
 		habits: await p.habits?.(all),
 		artist: await p.artistDetail?.({ name: "Geheim" }),
 		mix: await p.artistDetail?.({ name: "Mix" }),
+		track: await p.trackDetail?.({ name: "Nacht0", artist: "Geheim" }),
+		album: await p.albumDetail?.({ name: "Geheimalbum", artist: "Geheim" }),
+		mixTrack: await p.trackDetail?.({ name: "Beides", artist: "Mix" }),
 		both: await p.playCount?.({ track: { uri: BOTH, name: "Beides", artistName: "Mix" } }),
 	};
 }
@@ -64,17 +67,22 @@ test("private sessions count like any other play until they are left out", async
 	assert.equal(a.tracks?.length, 9);
 	assert.equal(a.artist?.plays, 3);
 	assert.equal(a.mix?.plays, 2);
+	assert.equal(a.track?.plays, 1);
+	assert.equal(a.album?.plays, 3);
+	assert.equal(a.mixTrack?.plays, 2);
 	assert.equal(a.both, 2);
 	assert.equal(await countPrivatePlays(), 4);
 });
 
-test("left out: no list, number, hour, day or artist page has them, and they come back", async () => {
+test("left out: no list, number, hour, day, song, album or artist page has them, and they come back", async () => {
 	await importFile(file("Streaming_History_Audio_2024.json", history));
 	const before = await everyAnswer();
 	setSetting("countPrivate", false);
 	const a = await everyAnswer();
 	assert.doesNotMatch(JSON.stringify({ ...a, artist: null }), /Geheim|Nacht/);
 	assert.equal(a.artist, null);
+	assert.equal(a.track, null);
+	assert.equal(a.album, null);
 	assert.equal(a.summary?.plays, 6);
 	assert.equal(a.summary?.durationMs, 6 * 200_000);
 	assert.equal(a.summary?.uniqueArtists, 2);
@@ -88,6 +96,7 @@ test("left out: no list, number, hour, day or artist page has them, and they com
 		],
 	);
 	assert.equal(a.mix?.plays, 1);
+	assert.equal(a.mixTrack?.plays, 1);
 	assert.equal(a.both, 1);
 	assert.equal(a.recent?.length, 6);
 	assert.equal(a.recent?.[0].playedAt, at(2024, 3, 11, 8));

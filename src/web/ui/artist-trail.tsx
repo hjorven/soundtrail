@@ -16,18 +16,18 @@ import { cutsBetween, slotAt } from "./components/readout-core";
 import { Enter, useMotion } from "./fx/motion";
 import { soleWinner } from "./winner";
 
-const MONTH = new Intl.DateTimeFormat(LOCALE, { month: "short", year: "numeric" });
+export const MONTH = new Intl.DateTimeFormat(LOCALE, { month: "short", year: "numeric" });
 /** "Sept.": written as in "Sept. 2026", which some languages shorten differently on its own. */
-const monthOnly = (d: Date) => MONTH.formatToParts(d).find((p) => p.type === "month")?.value ?? "";
+export const monthOnly = (d: Date) => MONTH.formatToParts(d).find((p) => p.type === "month")?.value ?? "";
 
 /** "Sept 2026", or "Jul – Sept 2026" for a quarter. */
-function stepName(trail: Trail, i: number): string {
+export function stepName(trail: Trail, i: number): string {
 	const from = stepStart(trail, i);
 	if (trail.size === 1) return MONTH.format(from);
 	return MONTH.formatRange(from, new Date(from.getFullYear(), from.getMonth() + 2, 1));
 }
 
-function dayName(at: number): string {
+export function dayName(at: number): string {
 	return new Date(at).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
 }
 

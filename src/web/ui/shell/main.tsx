@@ -7,6 +7,7 @@ import { PERIOD_LABELS } from "../../../shared/providers/periods";
 import { setSetting } from "../../../shared/settings/registry";
 import { BRAND } from "../../brand";
 import { announce, focusHeading } from "../a11y";
+import { AlbumView } from "../album";
 import { ArtistView } from "../artist";
 import { CompareView } from "../compare";
 import { SrOnly } from "../components/basics";
@@ -14,12 +15,13 @@ import { Icon } from "../components/icons";
 import { Connect } from "../connect";
 import { useAnyBusy } from "../data";
 import { DataTrailView } from "../datatrail";
-import { type LinkNote, navigate, plainLink, type Route } from "../route";
+import { type LinkNote, navigate, openedLink, type Route } from "../route";
 import { ShareView } from "../share/view";
 import { ImportNotice } from "../sources/import-report";
 import { SourcesView } from "../sources/page";
 import { SettingsView } from "../sources/settings";
 import { StatusLine } from "../status-line";
+import { TrackView } from "../track";
 import { AlbumsView } from "../views/albums";
 import { ArtistsView } from "../views/artists";
 import { GenresView } from "../views/genres";
@@ -78,18 +80,14 @@ function LinkNotice({ note }: { note: LinkNote }) {
 	return <p className="notice demo-banner">{text}</p>;
 }
 
-/** The link on this page that was opened before you came back. */
-function openedLink(main: HTMLElement | null, link: string | undefined): HTMLElement | undefined {
-	if (!main || !link) return undefined;
-	return [...main.querySelectorAll<HTMLElement>('a[href^="#/"]')].find(
-		(a) => plainLink(a.getAttribute("href") ?? "") === link,
-	);
-}
-
 function PageView({ route, connected }: { route: Route; connected: boolean }) {
 	switch (route.page) {
 		case "artist":
 			return <ArtistView name={route.params.get("name") ?? ""} />;
+		case "track":
+			return <TrackView name={route.params.get("name") ?? ""} artist={route.params.get("artist") ?? ""} />;
+		case "album":
+			return <AlbumView name={route.params.get("name") ?? ""} artist={route.params.get("artist") ?? ""} />;
 		case "compare":
 			return <CompareView key={route.params.get("t") ?? ""} connected={connected} code={route.params.get("t")} />;
 		case "tracks":
@@ -225,7 +223,7 @@ export function Main({ route, count, dataEnd }: { route: Route; count: number | 
 		first.current = false;
 		// A reload keeps the place too, but opening the app never takes the focus.
 		const refocus = () => {
-			const link = openedLink(ref.current, place?.link);
+			const link = place && openedLink(place);
 			if (link) link.focus({ preventScroll: true });
 			else focusHeading();
 		};
@@ -238,7 +236,8 @@ export function Main({ route, count, dataEnd }: { route: Route; count: number | 
 			: undefined;
 		if (!reload) {
 			refocus();
-			if (ref.current) enterPage(ref.current);
+			// Once the page has its final layout (a shelf first has to count its columns), still before the paint.
+			queueMicrotask(() => ref.current && enterPage(ref.current, (place && openedLink(place)) || undefined));
 		}
 		return stop;
 	}, [route.visit]);
