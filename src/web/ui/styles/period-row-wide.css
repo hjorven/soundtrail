@@ -18,8 +18,40 @@
 	.chips .choice-opt {
 		scroll-snap-align: start;
 	}
-	/* A chip only partly in view is hidden (see TopBar); it keeps its place. */
+}
+/* A chip only partly in view is hidden (see TopBar); it keeps its place. Only its face: the
+   radio in it stays reachable for arrow keys and screen readers. */
+@media (min-width: 560px) and (max-width: 900px) {
 	.chips .choice-opt.is-clipped {
+		pointer-events: none;
+	}
+	.chips .choice-opt.is-clipped .choice-face {
 		visibility: hidden;
+	}
+}
+/* On phones there is room for one or two chips, so cut ones stay visible and can be tapped:
+   that says "more this way". The chosen one stops in the middle. */
+@media (max-width: 559px) {
+	.chips .choice-options {
+		scroll-padding-inline: 0;
+	}
+	.chips .choice-opt {
+		scroll-snap-align: center;
+	}
+}
+/* A finger swipes the row, the arrows would only cover it. A mouse needs them: they get their
+   own room beside the row, because over it they would hide the chips they lead to. */
+@media (max-width: 559px) and (pointer: coarse) {
+	.topbar.is-cut-left .chips-edge.is-left,
+	.topbar.is-cut-right .chips-edge.is-right {
+		display: none;
+	}
+}
+@media (max-width: 559px) and (pointer: fine) {
+	.chips-wrap {
+		padding-inline: 32px;
+	}
+	.chips-edge {
+		width: 28px;
 	}
 }
