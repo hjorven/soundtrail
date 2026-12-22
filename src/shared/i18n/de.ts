@@ -34,7 +34,6 @@ export const DE: Record<string, string> = {
 	"A few crossings": "Ein paar Überschneidungen",
 	"A file in the zip is too large to read.": "Eine Datei in der Zip ist zu groß zum Lesen.",
 	"A friend": "Jemand",
-	"A history file in the zip isn't valid JSON.": "Eine Verlaufsdatei in der Zip ist kein gültiges JSON.",
 	"A lot in common": "Viel gemeinsam",
 	"A year ago": "Vor einem Jahr",
 	"API key": "API-Key",
@@ -177,6 +176,8 @@ export const DE: Record<string, string> = {
 	"First heard": "Zuerst gehört",
 	"For example your-name, or a link like stats.fm/your-name":
 		"Zum Beispiel dein-name oder ein Link wie stats.fm/dein-name",
+	"{done} of {total} artist looked up.": "{done} von {total} Künstler nachgeschlagen.",
+	"{done} of {total} artists looked up.": "{done} von {total} Künstlern nachgeschlagen.",
 	"Found genres for {n} artist.": "Genres für {n} Künstler gefunden.",
 	"Found genres for {n} artists.": "Genres für {n} Künstler gefunden.",
 	"Four sources, one place": "Vier Quellen, ein Ort",
@@ -195,6 +196,7 @@ export const DE: Record<string, string> = {
 	"Genres come from looking up your artists through stats.fm's public search. Only artist names are sent. ":
 		"Genres kommen aus der öffentlichen Suche von stats.fm. Nur Künstlernamen werden gesendet. ",
 	"Genres come from looking up your artists. ": "Genres kommen aus dem Nachschlagen deiner Künstler. ",
+	"Get your API key at last.fm/api": "Hol dir deinen API-Key auf last.fm/api",
 	"Genres you share: ": "Gemeinsame Genres: ",
 	"German always uses the 24-hour clock.": "Auf Deutsch immer im 24-Stunden-Format.",
 	"Hide table": "Tabelle ausblenden",
@@ -260,6 +262,7 @@ export const DE: Record<string, string> = {
 	"Longest run": "Längste Serie",
 	"Look around with sample data": "Mit Beispieldaten umsehen",
 	"Look up genres for your Spotify export": "Genres für deinen Spotify-Export nachschlagen",
+	"Look up the rest": "Rest nachschlagen",
 	"Look up genres now": "Genres jetzt nachschlagen",
 	"Look them up on the Genres page": "Auf der Seite Genres nachschlagen",
 	"Look up with stats.fm": "Mit stats.fm nachschlagen",
@@ -284,6 +287,7 @@ export const DE: Record<string, string> = {
 	"My lineup": "Mein Lineup",
 	"My listening": "Meine Musik",
 	"My listening receipt": "Mein Kassenbon",
+	"Voided (skips)": "Storno (Skips)",
 	"My listening type": "Mein Hörstil",
 	"My top albums": "Meine Top-Alben",
 	"My top artists": "Meine Top-Künstler",
@@ -460,6 +464,7 @@ export const DE: Record<string, string> = {
 	"Spotify's privacy page": "Spotifys Datenschutzseite",
 	"Spreadsheet (CSV)": "Tabelle (CSV)",
 	Square: "Quadrat",
+	Stop: "Stoppen",
 	Start: "Start",
 	"Stopped at": "Beendet am",
 	"Story 9:16": "Story 9:16",
@@ -495,14 +500,17 @@ export const DE: Record<string, string> = {
 	"The device or system it played on": "Gerät oder System, auf dem er lief",
 	"The file is read in this browser and not uploaded. Soundtrail keeps totals only and cuts every IP address before saving.":
 		"Die Datei wird in diesem Browser gelesen und nicht hochgeladen. Soundtrail behält nur Summen und kürzt jede IP-Adresse vor dem Speichern.",
+	"The file is damaged.": "Die Datei ist beschädigt.",
+	"The file is empty.": "Die Datei ist leer.",
 	"The file isn't valid JSON or CSV.": "Die Datei ist weder gültiges JSON noch CSV.",
+	"The file isn't valid JSON. It may be cut off.":
+		"Die Datei ist kein gültiges JSON. Vielleicht ist sie abgeschnitten.",
 	"The last 26 weeks. Mint marks the weeks of your chosen period ({period}).":
 		"Die letzten 26 Wochen. Mint zeigt die Wochen deines gewählten Zeitraums ({period}).",
 	"The last 26 weeks. The Mint point is the week of your chosen period ({period}).":
 		"Die letzten 26 Wochen. Der Mint-Punkt ist die Woche deines gewählten Zeitraums ({period}).",
 	"The last 26 weeks. {period} reaches further back, so all of them are in Mint.":
 		"Die letzten 26 Wochen. {period} reicht weiter zurück, darum sind alle in Mint.",
-	"The lookup didn't finish. Try again later.": "Das Nachschlagen wurde nicht fertig. Versuch es später nochmal.",
 	"The networks you used most": "Deine meistgenutzten Netze",
 	"The newer kind (IPv6)": "Die neuere Art (IPv6)",
 	"The oldest {n} days aren't loaded from Last.fm.": "Die ältesten {n} Tage sind nicht von Last.fm geladen.",
@@ -514,12 +522,15 @@ export const DE: Record<string, string> = {
 	"The track before ended": "Der Song davor war zu Ende",
 	"The track before failed": "Der Song davor ließ sich nicht abspielen",
 	"The zip file is damaged.": "Die Zip-Datei ist beschädigt.",
+	"The zip file is incomplete. Download it again.": "Die Zip-Datei ist unvollständig. Lade sie noch einmal herunter.",
 	"The zip has {n} files; at most {max} are read.": "Die Zip hat {n} Dateien, gelesen werden höchstens {max}.",
 	"Their public stats, read straight from ListenBrainz.": "Öffentliche Stats, direkt von ListenBrainz gelesen.",
 	"Their tracks in your top 100": "Songs von diesem Künstler in deinen Top 100",
 	"Then:": "Danach:",
 	"There's no ListenBrainz user with that name. Check the spelling.":
 		"Bei ListenBrainz gibt es niemanden mit diesem Namen. Prüf die Schreibweise.",
+	"That link is from {source}, so {source} is selected now.":
+		"Der Link ist von {source}, deshalb ist jetzt {source} ausgewählt.",
 	"There's no public {source} profile with that name. Check the spelling.":
 		"Es gibt kein öffentliches {source}-Profil mit diesem Namen. Prüf die Schreibweise.",
 	"Things can be wrong or break. If something looks off,":
@@ -535,6 +546,10 @@ export const DE: Record<string, string> = {
 	"This is a stats summary export, not play history.": "Das ist eine Stats-Zusammenfassung, kein Hörverlauf.",
 	"This is the streaming history only. On its privacy page Spotify also offers your account data and technical log information; this page doesn't read those.":
 		"Das ist nur der Streaming-Verlauf. Auf seiner Datenschutzseite bietet Spotify außerdem deine Kontodaten und technische Protokolldaten an; die liest diese Seite nicht.",
+	"There is another zip inside this zip. Unpack it once and pick the zip inside.":
+		"In dieser Zip steckt noch eine Zip. Entpack sie einmal und wähl die Zip darin aus.",
+	"This file has over {n} million entries, more than this app will read.":
+		"Diese Datei hat über {n} Millionen Einträge, mehr als diese App liest.",
 	"This isn't a zip file.": "Das ist keine Zip-Datei.",
 	"This month": "Dieser Monat",
 	"This part couldn't be shown.": "Dieser Teil ließ sich nicht anzeigen.",
@@ -687,6 +702,16 @@ export const DE: Record<string, string> = {
 	"plays, reported once you were back online": "Plays, nachgemeldet, sobald du wieder online warst",
 	"report it on GitHub": "melde es auf GitHub",
 	slide: "Folie",
+	"stats.fm couldn't be reached. Check your connection and try again.":
+		"stats.fm ist nicht erreichbar. Prüf deine Verbindung und versuch es nochmal.",
+	"stats.fm gets too many requests right now. Try again in a few minutes.":
+		"stats.fm bekommt gerade zu viele Anfragen. Versuch es in ein paar Minuten nochmal.",
+	"stats.fm isn't answering properly right now. Try again later.":
+		"stats.fm antwortet gerade nicht richtig. Versuch es später nochmal.",
+	"stats.fm isn't answering right now. Try again in a minute.":
+		"stats.fm antwortet gerade nicht. Versuch es in einer Minute nochmal.",
+	"stats.fm needs a short break. The lookup goes on by itself.":
+		"stats.fm braucht eine kurze Pause. Das Nachschlagen geht von selbst weiter.",
 	"stats.fm isn't connected": "stats.fm ist nicht verbunden",
 	"stats.fm sent an unexpected profile": "stats.fm hat ein unerwartetes Profil geschickt",
 	"stats.fm sent an unexpected response": "stats.fm hat eine unerwartete Antwort geschickt",
@@ -695,6 +720,16 @@ export const DE: Record<string, string> = {
 	"the 4 weeks before": "in den 4 Wochen davor",
 	"the 6 months before": "in den 6 Monaten davor",
 	"the month before": "im Monat davor",
+	"the matching days before": "im gleichen Abschnitt davor",
+	"nothing by this time yesterday": "Gestern um diese Zeit noch keine Plays",
+	"nothing by this point last week": "Letzte Woche bis dahin keine Plays",
+	"nothing by this point last month": "Letzten Monat bis dahin keine Plays",
+	"nothing by this point last year": "Letztes Jahr bis dahin keine Plays",
+	"nothing the month before": "Keine Plays im Monat davor",
+	"nothing in the 4 weeks before": "Keine Plays in den 4 Wochen davor",
+	"nothing in the 6 months before": "Keine Plays in den 6 Monaten davor",
+	"nothing on the matching days before": "Keine Plays im gleichen Abschnitt davor",
+	"Up to {date}": "Stand: {date}",
 	"this point last month": "zum selben Zeitpunkt letzten Monat",
 	"this point last week": "zum selben Zeitpunkt letzte Woche",
 	"this point last year": "zum selben Zeitpunkt letztes Jahr",
@@ -702,7 +737,6 @@ export const DE: Record<string, string> = {
 	"times the app quit during a play or a pause": "Mal endete die App mitten im Play oder in der Pause",
 	"times this year.": "Mal in diesem Jahr.",
 	"under 1%": "unter 1 %",
-	"up from nothing at {than}": "{than} war es noch nichts",
 	"via {source}": "über {source}",
 	"with music every day": "mit Musik an jedem Tag",
 	you: "du",
@@ -777,11 +811,18 @@ export const DE: Record<string, string> = {
 	"{plays}. Here's where they took you.": "{plays}. So klang dein Jahr.",
 	"{p} less than {than}": "{p} weniger als {than}",
 	"{p} more than {than}": "{p} mehr als {than}",
+	"{n} times as much as {than}": "{n}-mal so viel wie {than}",
 	"{p}% of plays": "{p} % der Plays",
 	"{source} doesn't record time": "{source} speichert keine Zeit",
 	"{source} doesn't share {what}.": "{source} teilt keine {what}.",
 	"{source} has no stats for this year. Pick another source in Sources.":
 		"{source} hat keine Stats für dieses Jahr. Wähl unter Quellen eine andere Quelle.",
+	"{source} isn't answering properly right now. Try again later.":
+		"{source} antwortet gerade nicht richtig. Versuch es später nochmal.",
+	"{source} isn't answering right now. Wait a minute, then try again.":
+		"{source} antwortet gerade nicht. Warte eine Minute und versuch es dann nochmal.",
+	"{source} refused access. Check that the profile is public, then try again.":
+		"{source} hat den Zugriff verweigert. Prüf, ob das Profil öffentlich ist, und versuch es dann nochmal.",
 	"{source} username": "{source}-Name",
 	"{s} s": "{s} s",
 	"{year} from {source}. Tap or use the arrow keys.": "{year} aus {source}. Tippen oder Pfeiltasten nutzen.",

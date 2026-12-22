@@ -11,15 +11,25 @@ async function hash12(input: string): Promise<string> {
 		.slice(0, 12);
 }
 
-export async function syntheticUris(
-	track: string,
-	artist: string,
-	album: string,
-): Promise<{ trackUri: string; artistUri: string; albumUri: string }> {
-	const [t, a, b] = await Promise.all([hash12(track + artist + album), hash12(artist), hash12(artist + album)]);
+/**
+ * Makes stand-in uris and remembers them: a history names the same artists and albums thousands
+ * of times. One per import, so the memory goes with it.
+ */
+export function uriMaker() {
+	const known = new Map<string, string>();
+	const make = async (type: "track" | "artist" | "album", identity: string): Promise<string> => {
+		const key = `${type}:${identity}`;
+		let uri = known.get(key);
+		if (!uri) {
+			uri = `listening-stats:${type}:${await hash12(identity)}`;
+			known.set(key, uri);
+		}
+		return uri;
+	};
 	return {
-		trackUri: `listening-stats:track:${t}`,
-		artistUri: `listening-stats:artist:${a}`,
-		albumUri: `listening-stats:album:${b}`,
+		track: (track: string, artist: string, album: string) => make("track", track + artist + album),
+		artist: (artist: string) => make("artist", artist),
+		album: (artist: string, album: string) => make("album", artist + album),
 	};
 }
+export type UriMaker = ReturnType<typeof uriMaker>;

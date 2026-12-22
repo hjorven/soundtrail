@@ -5,6 +5,7 @@
  */
 import { EVENTS, emit } from "../constants/events";
 import { t } from "../i18n/i18n";
+import { HttpError } from "../net/http";
 import { getSetting, type ProviderId, setSetting } from "../settings/registry";
 import { mirrorCredentials } from "../storage/credential-mirror";
 import { isValidApiKey, isValidLfmUsername, lfmCall, readLastFmConfig, writeLastFmConfig } from "./lastfm/client";
@@ -20,12 +21,65 @@ function changed(): void {
 	void mirrorCredentials().catch(() => {});
 }
 
+type OnlineSource = "listenbrainz" | "statsfm" | "lastfm";
+
+/** Where each service keeps its profiles. The protocol is optional: people copy links without it, and our own hints show them that way. */
+const PROFILE_LINKS: [OnlineSource, RegExp][] = [
+	["listenbrainz", /^(?:https?:\/\/)?(?:[a-z]+\.)?listenbrainz\.org\/user\/([^/?#\s]+)/i],
+	["lastfm", /^(?:https?:\/\/)?(?:www\.)?last\.fm\/(?:[a-z]{2}\/)?user\/([^/?#\s]+)/i],
+	["statsfm", /^(?:https?:\/\/)?(?:www\.)?stats\.fm\/user\/([^/?#\s]+)/i],
+	// The short form stats.fm/name has nothing after the name; stats.fm/track/12 is a song, not a profile.
+	["statsfm", /^(?:https?:\/\/)?(?:www\.)?stats\.fm\/([^/?#\s]+)\/?(?:[?#].*)?$/i],
+];
+
+/** Reads a pasted profile link: which source it belongs to and the name in it. Null for anything else. */
+export function parseProfileLink(input: string): { source: OnlineSource; name: string } | null {
+	for (const [source, link] of PROFILE_LINKS) {
+		const name = link.exec(input.trim())?.[1];
+		if (!name) continue;
+		try {
+			return { source, name: decodeURIComponent(name) };
+		} catch {
+			return { source, name };
+		}
+	}
+	return null;
+}
+
+/** The name in whatever was typed: "name", "@name" or a profile link of that source. */
+function usernameFrom(source: OnlineSource, input: string): string {
+	const link = parseProfileLink(input);
+	return link?.source === source ? link.name : input.trim().replace(/^@/, "");
+}
+
+/**
+ * What went wrong while connecting, for a form that is still open. The general
+ * texts (errorText) speak about an account that is already connected: they
+ * promise a retry and point to Sources, and neither is true here.
+ */
+export function connectErrorText(err: unknown, source: string): string {
+	if (!(err instanceof HttpError)) return err instanceof Error ? err.message : t("Something went wrong.");
+	switch (err.kind) {
+		case "not-found":
+			return t("There's no public {source} profile with that name. Check the spelling.", { source });
+		case "offline":
+			return t("Couldn't connect. Check your internet connection.");
+		case "rate-limited":
+		case "circuit-open":
+			return t("{source} isn't answering right now. Wait a minute, then try again.", { source });
+		case "auth":
+			// Last.fm's own text already says what is wrong with the key.
+			return source === "Last.fm"
+				? err.message
+				: t("{source} refused access. Check that the profile is public, then try again.", { source });
+		default:
+			return t("{source} isn't answering properly right now. Try again later.", { source });
+	}
+}
+
 /** Returns the display name on success; throws an Error with a user-facing message. */
 export async function connectStatsFm(input: string): Promise<string> {
-	const username = input
-		.trim()
-		.replace(/^https?:\/\/(www\.)?stats\.fm\/(user\/)?/i, "")
-		.replace(/\/$/, "");
+	const username = usernameFrom("statsfm", input);
 	if (!isValidUsername(username))
 		throw new Error(t("Use the username from your stats.fm profile link, like stats.fm/your-name."));
 	const user = await fetchSfmUser(username);
@@ -48,10 +102,7 @@ export async function connectStatsFm(input: string): Promise<string> {
 
 export async function connectLastFm(usernameInput: string, keyInput: string): Promise<string> {
 	// People paste the profile link or a key with spaces around it.
-	const username = usernameInput
-		.trim()
-		.replace(/^(https?:\/\/)?(www\.)?last\.fm\/([a-z]{2}\/)?user\//i, "")
-		.replace(/[/?#].*$/, "");
+	const username = usernameFrom("lastfm", usernameInput);
 	const apiKey = keyInput.replace(/\s+/g, "");
 	if (!isValidLfmUsername(username)) throw new Error(t("That doesn't look like a Last.fm username."));
 	if (!isValidApiKey(apiKey))
