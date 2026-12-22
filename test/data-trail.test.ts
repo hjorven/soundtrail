@@ -1,0 +1,233 @@
+/** The data trail's counting. Expected numbers are written out by hand from how the entries are made. */
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import { type DataTrail, DataTrailCollector, parsePlatform } from "../src/shared/io/data-trail";
+import { readableModel } from "../src/shared/io/device-names";
+import { importFile, importFiles } from "../src/shared/io/import";
+import { clearDataTrail, loadDataTrail } from "../src/shared/storage/data-trail";
+import { clearPlayEvents } from "../src/shared/storage/play-events";
+import { getV3Db, v3Get, v3Put } from "../src/shared/storage/v3-db";
+import { at, entry, file, zip } from "./helpers";
+
+beforeEach(async () => {
+	await clearPlayEvents();
+	await clearDataTrail();
+});
+
+type Row = ReturnType<typeof entry>;
+const count = (rows: Row[]): DataTrail => {
+	const c = new DataTrailCollector();
+	c.add(rows);
+	const t = c.finish(1);
+	assert.ok(t);
+	return t;
+};
+const saved = async (): Promise<DataTrail> => {
+	const t = await loadDataTrail();
+	assert.ok(t);
+	return t;
+};
+/** One play a day at the given hours, from one date to another (both included). */
+function daily(from: [number, number, number], to: [number, number, number], hours: number[], country: string): Row[] {
+	const out: Row[] = [];
+	for (let i = 0; ; i++) {
+		if (at(from[0], from[1], from[2] + i) > at(...to)) return out;
+		for (const h of hours)
+			out.push(entry(at(from[0], from[1], from[2] + i, h), `S${h}`, "A", 60_000, { conn_country: country }));
+	}
+}
+const ymd = (ts: number) => {
+	const d = new Date(ts);
+	return [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+};
+
+/** Five years, 100 entries each: 20 addresses in all, 4 of them new every year, some shared by years. */
+const years = [2020, 2021, 2022, 2023, 2024].map((y, n) =>
+	Array.from({ length: 100 }, (_, i) =>
+		entry(at(y, 1, 1 + i, 12), `Song ${i % 7}`, "A", 60_000 + i, {
+			ip_addr: `192.0.${n}.${i % 4}`,
+			platform: i % 2 ? "iOS 17.4 (iPhone14,5)" : "Windows 11 (10.0.22631; x64)",
+			reason_end: i % 7 === 0 ? "fwdbtn" : "trackdone",
+			incognito_mode: i % 10 === 0,
+			conn_country: i >= 50 && i < 55 ? "FR" : "DE",
+		}),
+	),
+);
+const yearFile = (n: number, name = `Streaming_History_Audio_${2020 + n}.json`) => file(name, years[n]);
+
+test("data trail: a file picked twice counts once, and so does a zip with a file out of it", async () => {
+	await importFiles([yearFile(0), yearFile(0, "Streaming_History_Audio_2020 (1).json"), yearFile(1)]);
+	assert.deepEqual([(await saved()).entries, (await saved()).ips.distinct], [200, 8]);
+	const whole = zip(years.map((rows, n) => [`Streaming_History_Audio_${2020 + n}.json`, JSON.stringify(rows)]));
+	await importFiles([file("my.zip", whole), yearFile(2)]);
+	const t = await saved();
+	assert.deepEqual([t.entries, t.ips.distinct, t.incognito.yes, t.journeyCount], [500, 20, 50, 5]);
+	// 15 of 100 entries a year end with "next".
+	assert.deepEqual(t.ends, [
+		["trackdone", 425],
+		["fwdbtn", 75],
+	]);
+});
+
+test("data trail: files one after another, in any order, equal all at once", async () => {
+	await importFiles([0, 1, 2, 3, 4].map((n) => yearFile(n)));
+	const once = await saved();
+	await clearPlayEvents();
+	await clearDataTrail();
+	for (const n of [4, 0, 2, 1, 3]) assert.equal((await importFile(yearFile(n))).trail, true);
+	const parts = await saved();
+	assert.equal(parts.entries, 500);
+	assert.deepEqual({ ...parts, builtAt: 0 }, { ...once, builtAt: 0 });
+});
+
+test("data trail: titles from private sessions stay out of every open list", () => {
+	const start = at(2024, 5, 1, 10);
+	const secret = [0, 1, 2, 3, 4].map((i) =>
+		entry(start + i * 60_000, "Secret", "Hidden", 9_000, { reason_end: "fwdbtn", incognito_mode: true }),
+	);
+	// Four times in the open, three of them ended with "next"; twice in private.
+	const both = [0, 1, 2, 3, 4, 5].map((i) =>
+		entry(start + 3_600_000 + i * 60_000, "Both", "A", 9_000, {
+			reason_end: i === 3 ? "trackdone" : "fwdbtn",
+			incognito_mode: i > 3,
+		}),
+	);
+	const t = count([...secret, ...both]);
+	assert.deepEqual(t.nexted, [{ title: "Both", by: "A", plays: 4, nexted: 3 }]);
+	assert.ok(!t.samples.some((s) => s.title === "Secret"));
+	assert.deepEqual(
+		t.private.top.map((x) => [x.title, x.plays]),
+		[
+			["Secret", 5],
+			["Both", 2],
+		],
+	);
+});
+
+test("data trail: a move makes the new country home", () => {
+	const t = count([
+		...daily([2022, 1, 1], [2024, 5, 31], [9, 10, 11, 12], "DE"),
+		...daily([2024, 6, 1], [2026, 11, 30], [9, 10, 11], "AT"),
+	]);
+	assert.equal(t.journeyCount, 0);
+	assert.deepEqual(
+		t.homes?.map((h) => [h.code, ymd(h.from), ymd(h.to)]),
+		[
+			["DE", [2022, 1, 1], [2024, 5, 31]],
+			["AT", [2024, 6, 1], [2026, 11, 30]],
+		],
+	);
+});
+
+test("data trail: ten weeks abroad are a journey, not a move", () => {
+	const t = count([
+		...daily([2023, 1, 1], [2023, 5, 31], [9, 20], "DE"),
+		...daily([2023, 6, 1], [2023, 8, 9], [9, 13, 20], "PT"),
+		...daily([2023, 8, 10], [2023, 12, 31], [9, 20], "DE"),
+	]);
+	assert.deepEqual(
+		t.homes?.map((h) => h.code),
+		["DE"],
+	);
+	assert.deepEqual(
+		t.journeys.map((j) => [j.stops, ymd(j.from), ymd(j.to), j.plays]),
+		[[["PT"], [2023, 6, 1], [2023, 8, 9], 210]],
+	);
+});
+
+test("data trail: a play through the home country doesn't end a journey", () => {
+	const hours = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
+	const abroad = hours.filter((h) => h < 11 || h > 17);
+	const t = count([
+		...daily([2026, 5, 1], [2026, 6, 9], hours, "DE"),
+		// Hotel wifi in Austria morning and evening, mobile data that shows up as Germany by day.
+		...daily([2026, 6, 10], [2026, 6, 16], abroad, "AT"),
+		...daily([2026, 6, 10], [2026, 6, 16], [11, 12, 13, 14, 15, 16, 17], "DE"),
+		...daily([2026, 6, 17], [2026, 7, 31], hours, "DE"),
+	]);
+	assert.deepEqual(
+		t.journeys.map((j) => [ymd(j.from), ymd(j.to), j.plays]),
+		[[[2026, 6, 10], [2026, 6, 16], 56]],
+	);
+});
+
+test("data trail: a connection that jumps abroad once a day is no year-long journey", () => {
+	const t = count([
+		...daily([2025, 1, 1], [2025, 12, 31], [8, 9, 10, 11, 12, 18, 19], "DE"),
+		...daily([2025, 1, 1], [2025, 12, 31], [22], "US"),
+	]);
+	assert.equal(t.journeyCount, 0);
+});
+
+test("data trail: days are counted in local time", () => {
+	const night = [0, 40, 80, 120].map((m) =>
+		entry(at(2026, 8, 3, 21, 30 + m), "N", "A", 60_000 + m, { conn_country: "PL" }),
+	);
+	// 21:30, 22:10, 22:50 and 23:30 are one local day, also where UTC is already on the next.
+	assert.equal(count(night).countries[0].days, 1);
+	const late = [0, 60].map((m) => entry(at(2026, 8, 3, 23, 30 + m), "N", "A", 60_000, { conn_country: "PL" }));
+	assert.equal(count(late).countries[0].days, 2);
+});
+
+test("data trail: model names", () => {
+	const cases = [
+		["Android OS 8.0.0 API 26 (motorola, moto g(6) plus)", "android", "motorola moto g(6) plus"],
+		["Android OS 13 API 33 (Amazon, Echo Show)", "speaker", "Amazon Echo Show"],
+		["Partner amazon_salmon Amazon;Echo_Dot;;tpapi", "speaker", "Amazon Echo Dot"],
+		["Partner denon_avrs_2016 Denon;AVR-X2300W", "speaker", "Denon AVR-X2300W"],
+		["iOS 17.4 (iPhone14,5)", "ios", "iPhone14,5"],
+		["Android-tablet OS 9 API 28 (samsung, SM-T510)", "android", "samsung SM-T510"],
+	];
+	for (const [raw, family, model] of cases) {
+		const p = parsePlatform(raw);
+		assert.deepEqual([p.family, p.model], [family, model], raw);
+	}
+	assert.equal(readableModel("iPhone14,5"), "iPhone 13");
+	assert.equal(readableModel("iPhone10,4"), "iPhone 8");
+	assert.equal(readableModel("samsung SM-S918B"), "Samsung Galaxy S23 Ultra");
+	assert.equal(readableModel("iPhone99,1"), "iPhone99,1");
+	assert.equal(readableModel("samsung SM-T510"), "samsung SM-T510");
+});
+
+/** A trail as the version before saved it: no rules, no entries behind it. */
+async function saveOld(rows: Row[], entries = rows.length): Promise<void> {
+	const { rules, homes, ...old } = count(rows);
+	await v3Put("meta", { ...old, entries }, "data-trail");
+}
+
+test("data trail: one saved earlier stays until the new imports cover it", async () => {
+	await saveOld(years.flat());
+	assert.equal((await saved()).entries, 500);
+	// Two years and even the first and last don't cover it.
+	await importFile(yearFile(4));
+	await importFile(yearFile(0));
+	assert.deepEqual([(await saved()).entries, (await saved()).rules], [500, undefined]);
+	for (const n of [1, 2, 3]) await importFile(yearFile(n));
+	assert.deepEqual([(await saved()).entries, (await saved()).rules], [500, 2]);
+});
+
+test("data trail: a clean import repairs one that had counted a file twice", async () => {
+	await saveOld(years.flat(), 700);
+	await importFiles([0, 1, 2, 3, 4].map((n) => yearFile(n)));
+	assert.equal((await saved()).entries, 500);
+});
+
+test("data trail: the entries kept hold no whole address, and deleting removes them", async () => {
+	await importFile(yearFile(3));
+	const ledger = await v3Get<{ addresses: { id: string; prefix: string }[] }>("meta", "data-trail-entries");
+	assert.equal(ledger?.addresses.length, 4);
+	for (const a of ledger?.addresses ?? []) {
+		assert.equal(a.prefix, "192.0");
+		assert.match(a.id, /^[A-Za-z0-9+/]{16}$/);
+	}
+	await clearDataTrail();
+	const db = await getV3Db();
+	const keys = await new Promise<IDBValidKey[]>((resolve) => {
+		const r = db.transaction("meta").objectStore("meta").getAllKeys();
+		r.onsuccess = () => resolve(r.result);
+	});
+	assert.deepEqual(
+		keys.filter((k) => String(k).startsWith("data-trail")),
+		[],
+	);
+});
