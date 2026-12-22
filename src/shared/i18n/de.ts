@@ -379,6 +379,7 @@ export const DE: Record<string, string> = {
 	"Only them": "Nur bei der anderen Person",
 	"Only you": "Nur bei dir",
 	"Only {name}": "Nur bei {name}",
+	"Open artist page": "Künstlerseite öffnen",
 	"Open in Spotify": "In Spotify öffnen",
 	Options: "Optionen",
 	"Options and your data": "Optionen und deine Daten",
@@ -687,7 +688,8 @@ export const DE: Record<string, string> = {
 	"Your orbit": "Dein Orbit",
 	"Your plays are already here, but these details weren't kept until now. Import the zip from Spotify once more; plays you already have are skipped.":
 		"Deine Plays sind schon da, aber diese Angaben wurden bisher nicht behalten. Importier die Zip-Datei von Spotify noch einmal; vorhandene Plays werden übersprungen.",
-	"Your top artists in orbit. Arrow keys spin it.": "Deine Top-Künstler im Orbit. Mit den Pfeiltasten drehst du ihn.",
+	"Your top artists in orbit. Arrow keys go from artist to artist, Enter opens the artist's page.":
+		"Deine Top-Künstler im Orbit. Mit den Pfeiltasten gehst du von Künstler zu Künstler, Enter öffnet die Künstlerseite.",
 	"Your top genre has 15% of your plays or less.": "Dein Top-Genre hat höchstens 15 % deiner Plays.",
 	"Your trail": "Deine Spur",
 	"Your type": "Dein Hörstil",
