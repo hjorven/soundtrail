@@ -1,5 +1,12 @@
 /** Listening times, the part without a page: weeks, averages per weekday, calendar steps, the hour dial. */
-import { dateKey, type WeekStart } from "../../shared/providers/periods";
+import { comparable } from "../../shared/providers/local/coverage";
+import {
+	dateKey,
+	type PeriodWindow,
+	periodWindow,
+	type TimeSpan,
+	type WeekStart,
+} from "../../shared/providers/periods";
 import type { DayCount } from "../../shared/providers/types";
 
 /** From the first to the last entry of an imported history (ms). */
@@ -53,6 +60,25 @@ export function perWeekday(counts: readonly number[], days: readonly number[]): 
 	// A hair above, so rounding never turns five plays into 4.999.
 	const scale = sum > 0 ? (total / sum) * (1 + 1e-9) : 0;
 	return { avg, bars: avg.map((v) => v * scale) };
+}
+
+/** Another average on the scale `to` was brought to, so both can stand on one bar. */
+export function onScaleOf(avg: readonly number[], to: { avg: number[]; bars: number[] }): number[] {
+	const sum = (values: readonly number[]) => values.reduce((a, v) => a + v, 0);
+	const scale = sum(to.avg) > 0 ? sum(to.bars) / sum(to.avg) : 0;
+	return avg.map((v) => v * scale);
+}
+
+/**
+ * The time before a measured window, when the data reaches back over all of it: up to where the data
+ * ends, like everywhere else (coverage.ts). The four weeks a short period is widened to have four before them.
+ */
+export function beforeOf(
+	win: PeriodWindow,
+	data: { firstPlayAt: number | undefined; lastEntryAt: number | undefined },
+): TimeSpan | undefined {
+	const previous = win.previous ?? periodWindow(win.id, win.end - 1).previous;
+	return comparable({ ...win, previous }, data).previous;
 }
 
 /** Whole weeks ending today: the calendar's last column is the current week. */
@@ -154,6 +180,28 @@ export function mintWeeks(
 
 /** Degrees from one hour to the next on the dial. */
 export const HOUR_DEG = 15;
+/** Radius of the largest dot, in the dial's own units. */
+export const DOT = 13;
+/** Next to marks a dot may grow past them by this much, before all of them have to shrink. */
+const ROOM = 1.15;
+
+/**
+ * How large the dots on the dial are, 1 = DOT. By area, as the eye compares dots, and an hour with
+ * plays is always larger than one without. `marks` is a second time drawn around them: then both go
+ * by their share of all plays, on one scale, and the marks have the size they have as dots.
+ */
+export function dialSizes(counts: readonly number[], marks?: readonly number[]): { dots: number[]; marks: number[] } {
+	const shares = (values: readonly number[]) => {
+		const total = values.reduce((a, v) => a + v, 0) || 1;
+		return values.map((v) => v / total);
+	};
+	const dots = shares(counts);
+	const around = shares(marks ?? []);
+	const top = marks ? Math.max(...around, Math.max(...dots) / ROOM ** 2) : Math.max(...dots);
+	const size = (v: number) => (v > 0 ? Math.max(4 / DOT, Math.sqrt(v / top)) : 2 / DOT);
+	return { dots: dots.map(size), marks: around.map(size) };
+}
+
 /** How far past the border the finger has to go before the next hour counts. */
 const HOLD_DEG = 1.5;
 
