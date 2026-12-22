@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { V3_PREFIX } from "../../shared/constants/storage-keys";
 import { captureError } from "../../shared/errors/capture";
 import { readLastFmConfig } from "../../shared/providers/lastfm/client";
-import { PERIOD_LABELS } from "../../shared/providers/periods";
+import { periodLabel } from "../../shared/providers/periods";
 import { readStatsFmConfig } from "../../shared/providers/statsfm/client";
 import { supports } from "../../shared/providers/types";
 import { onBackdrop } from "../components/dialog";
@@ -197,7 +197,7 @@ export function ShareDialog({ open, onClose }: { open: boolean; onClose: () => v
 				: undefined;
 		const data: CardData = {
 			heading: opts.title.trim() || HEADINGS[c],
-			period: PERIOD_LABELS[periodId],
+			period: periodLabel(periodId),
 			hero:
 				opts.showTime || c === "stats"
 					? s?.durationMs

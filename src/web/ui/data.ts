@@ -19,7 +19,14 @@ import { midSentence, t } from "../../shared/i18n/i18n";
 import { HttpError } from "../../shared/net/http";
 import { type PeriodWindow, periodWindow } from "../../shared/providers/periods";
 import { loadProgress, onLoadProgress } from "../../shared/providers/play-log";
-import { isPlayableUri, type MonthCount, type Provider, type QueryArgs, supports } from "../../shared/providers/types";
+import {
+	isPlayableUri,
+	type MonthCount,
+	type PlayTimeline,
+	type Provider,
+	type QueryArgs,
+	supports,
+} from "../../shared/providers/types";
 import { getSetting } from "../../shared/settings/registry";
 import { TONES, type Tone } from "../brand";
 
@@ -121,6 +128,18 @@ export function useDaily<T>(days: number, opts: { end?: number; off?: boolean } 
 		`${source}:daily${end === undefined ? "" : `:${end}`}`,
 		// By weeks: the number of days up to today changes every day.
 		{ saveAs: `web:${source}:daily:${end === undefined ? `${Math.ceil(days / 7)}w:latest` : `${days}:${end}`}` },
+	);
+}
+
+/** Plays per day over the whole history. Unsupported where the source doesn't hand out every play. */
+export function useTimeline(): Query<PlayTimeline> {
+	const { provider, source } = useApp();
+	const fn = provider.timeline;
+	return useSourceQuery<PlayTimeline>(
+		"timeline",
+		`web:${source}:timeline`,
+		fn ? (signal) => fn.call(provider, { signal }) : null,
+		`${source}:timeline`,
 	);
 }
 

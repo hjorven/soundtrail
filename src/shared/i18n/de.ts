@@ -596,6 +596,12 @@ export const DE: Record<string, string> = {
 	"Not heard in this period ({period})": "In diesem Zeitraum nicht gehört („{period}“)",
 	"Not recorded": "Nicht erfasst",
 	"Now showing: {period}": "Zeigt jetzt: {period}",
+	"Time ruler": "Zeitlineal",
+	"First day": "Erster Tag",
+	"Last day": "Letzter Tag",
+	"Whole period": "Ganzer Zeitraum",
+	"Arrow keys move it by a day, Page Up and Page Down by a month or by its own length.":
+		"Pfeiltasten verschieben um einen Tag, Bild auf und Bild ab um einen Monat oder um die eigene Länge.",
 	"This link leads to a page that doesn't exist. You're on Home.":
 		"Dieser Link führt zu einer Seite, die es nicht gibt. Du bist auf der Startseite.",
 	"This link names a period that doesn't exist. You're seeing “{shown}”.":
@@ -1159,6 +1165,7 @@ export const DE: Record<string, string> = {
 	"the 6 months before": "in den 6 Monaten davor",
 	"the month before": "im Monat davor",
 	"the matching days before": "im gleichen Abschnitt davor",
+	"as many days before": "in ebenso vielen Tagen davor",
 	"nothing by this time yesterday": "Gestern um diese Zeit noch keine Plays",
 	"nothing by this point last week": "Letzte Woche bis dahin keine Plays",
 	"nothing by this point last month": "Letzten Monat bis dahin keine Plays",
@@ -1167,6 +1174,7 @@ export const DE: Record<string, string> = {
 	"nothing in the 4 weeks before": "Keine Plays in den 4 Wochen davor",
 	"nothing in the 6 months before": "Keine Plays in den 6 Monaten davor",
 	"nothing on the matching days before": "Keine Plays im gleichen Abschnitt davor",
+	"nothing in as many days before": "Keine Plays in ebenso vielen Tagen davor",
 	"Up to {date}": "Stand: {date}",
 	"this point last month": "zum selben Zeitpunkt letzten Monat",
 	"this point last week": "zum selben Zeitpunkt letzte Woche",

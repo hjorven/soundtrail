@@ -54,5 +54,5 @@ export function tn(n: number, one: string, other: string, nText: string = String
 
 /** A label inside a sentence: "this month" in English, but German nouns keep their capital ("Dieser Monat"). */
 export function midSentence(label: string): string {
-	return LANG === "de" ? label : label.toLowerCase();
+	return LANG === "de" || /\d{4}/.test(label) ? label : label.toLowerCase();
 }

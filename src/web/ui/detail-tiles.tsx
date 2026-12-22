@@ -1,7 +1,7 @@
 /** The numbers on an album's or a song's page. */
 import { useApp } from "../../app/state";
 import { t } from "../../shared/i18n/i18n";
-import { PERIOD_LABELS, type PeriodId } from "../../shared/providers/periods";
+import { type PeriodId, periodLabel } from "../../shared/providers/periods";
 import type { ArtistDetail } from "../../shared/providers/types";
 import { dayName } from "./artist-trail";
 import { ago, duration, num, plays } from "./components/format";
@@ -25,7 +25,7 @@ export function DetailTiles({ d, songs }: { d: Numbers; songs?: string }) {
 			<Tile label={t("Listening time, all time")} value={duration(d.durationMs)} />
 			{now && (
 				<Tile
-					label={PERIOD_LABELS[periodId]}
+					label={periodLabel(periodId)}
 					value={byTime && now.count ? duration(now.durationMs) : plays(now.count)}
 					sub={now.count ? (byTime ? plays(now.count) : duration(now.durationMs)) : undefined}
 				/>
@@ -45,7 +45,7 @@ export function DetailTiles({ d, songs }: { d: Numbers; songs?: string }) {
 /** From all other sources: what the top list of the period says. */
 export function ListTiles({ x, period }: { x: { count?: number; durationMs?: number }; period?: string }) {
 	const { periodId } = useApp();
-	const of = PERIOD_LABELS[(period as PeriodId | undefined) ?? periodId];
+	const of = periodLabel((period as PeriodId | undefined) ?? periodId);
 	if (x.count === undefined && !x.durationMs) return null;
 	return (
 		<div className="stats">

@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { PERIOD_LABELS } from "../../../shared/providers/periods";
+import { periodLabel } from "../../../shared/providers/periods";
 import { isConnected, PROVIDERS } from "../../../shared/providers/registry";
 import { PROVIDER_IDS } from "../../../shared/settings/registry";
 import { useApp } from "../../state";
@@ -53,7 +53,7 @@ function SourcePicker() {
 
 function PeriodPicker() {
 	const { provider, periodId, setPeriod } = useApp();
-	const options = provider.periods.map((p) => ({ value: p, label: PERIOD_LABELS[p] }));
+	const options = provider.periods.map((p) => ({ value: p, label: periodLabel(p) }));
 	return (
 		<>
 			<div className="ls-period-wide">

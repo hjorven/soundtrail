@@ -3,7 +3,7 @@
  * active data source. Lives in the extension so it works on every page.
  */
 import { EVENTS, listen } from "../../shared/constants/events";
-import { PERIOD_LABELS, type PeriodId, periodWindow } from "../../shared/providers/periods";
+import { type PeriodId, periodLabel, periodWindow } from "../../shared/providers/periods";
 import { activeProviderId, PROVIDERS } from "../../shared/providers/registry";
 import { getSetting, onSettingChange } from "../../shared/settings/registry";
 
@@ -38,7 +38,7 @@ async function load(track: { uri: string; name: string; artistName: string }): P
 			? p.playCount({ track, window: periodWindow(periodId, Date.now(), getSetting("weekStart")) }).catch(() => null)
 			: null,
 	]);
-	const value = { total, period, periodLabel: PERIOD_LABELS[periodId].toLowerCase() };
+	const value = { total, period, periodLabel: periodLabel(periodId).toLowerCase() };
 	cache.set(key, { at: Date.now(), value });
 	return value;
 }

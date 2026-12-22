@@ -5,7 +5,7 @@ import { useApp } from "../../app/state";
 import { listen } from "../../shared/constants/events";
 import { ART_FOUND, type ArtWant, artKey, knownArt } from "../../shared/enrichment/art";
 import { midSentence, t } from "../../shared/i18n/i18n";
-import { PERIOD_LABELS, type PeriodId } from "../../shared/providers/periods";
+import { type PeriodId, periodLabel } from "../../shared/providers/periods";
 import type { ArtistDetail, DayCount } from "../../shared/providers/types";
 import { playsIn, stepStart, trailOf } from "./artist-core";
 import { MONTH, monthOnly, stepName } from "./artist-trail";
@@ -138,7 +138,7 @@ export function NothingPicked({ title, children }: { title: string; children: st
 /** The name of the period on screen, for the middle of a sentence. While another one loads, the list is still the old one. */
 export function useShownPeriod(q: Query<unknown>): string {
 	const { periodId } = useApp();
-	return midSentence(PERIOD_LABELS[(q.old?.of as PeriodId | undefined) ?? periodId]);
+	return midSentence(periodLabel((q.old?.of as PeriodId | undefined) ?? periodId));
 }
 
 /**

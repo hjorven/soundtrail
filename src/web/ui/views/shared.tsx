@@ -2,7 +2,13 @@
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
-import { PERIOD_LABELS, type PeriodId, periodWindow } from "../../../shared/providers/periods";
+import {
+	ANY_WINDOW_SOURCES,
+	type PeriodId,
+	periodLabel,
+	periodWindow,
+	spanText,
+} from "../../../shared/providers/periods";
 import type { Summary } from "../../../shared/providers/types";
 import { getSetting } from "../../../shared/settings/registry";
 import { focusHeading } from "../a11y";
@@ -46,12 +52,13 @@ export function usePreviousRanks(
 	kind: "topTracks" | "topArtists" | "topAlbums",
 	limit: number,
 ): Ranks | null | undefined {
-	const { providerId, source, rank, window: win } = useApp();
+	const { providerId, source, rank, window: win, trying } = useApp();
 	const prevWin =
 		win.previous && win.id !== "all-time"
 			? { id: win.id, ...win.previous, comparedWith: { start: win.start, end: win.end } }
 			: undefined;
-	const ok = MOVE_SOURCES.has(providerId) && !!prevWin;
+	// While the ruler is dragged the rows themselves move; the marks are back on release.
+	const ok = MOVE_SOURCES.has(providerId) && !!prevWin && !trying;
 	// Deep enough that "New" really means new, not "was 51st".
 	const depth = Math.max(limit * 4, 200);
 	const q = useStat<(Parameters<typeof itemKey>[0] & { rank: number; count?: number })[]>(kind, {
@@ -269,7 +276,10 @@ export function Page({
 	aside?: React.ReactNode;
 	children: React.ReactNode;
 }) {
-	const { periodId } = useApp();
+	const { periodId, providerId, window: win } = useApp();
+	// Which days "Last 4 weeks" means stands on the time ruler, where there is one.
+	const ruler = ANY_WINDOW_SOURCES.includes(providerId) || periodId === "all-time";
+	const days = ruler ? "" : ` · ${spanText(win.start, win.end - 1)}`;
 	const [slot, slotEl] = useNoteSlot();
 	return (
 		<>
@@ -277,7 +287,7 @@ export function Page({
 				<div>
 					<h1 className="page-title">
 						<span className="kicker">
-							{kicker ?? PERIOD_LABELS[periodId]}
+							{kicker ?? `${periodLabel(periodId)}${days}`}
 							<SrOnly>: </SrOnly>
 							{slot}
 						</span>

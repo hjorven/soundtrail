@@ -1,6 +1,7 @@
 /** Display formatting. Plain functions, locale-aware through Intl. */
 import { IS_WEB } from "../shared/constants/env";
 import { LANG, LOCALE, t } from "../shared/i18n/i18n";
+import { freeDays } from "../shared/providers/periods";
 
 // The desktop app keeps the system locale; the web app follows its own language setting.
 const FORMAT_LOCALE = IS_WEB ? LOCALE : undefined;
@@ -81,6 +82,7 @@ export const PREVIOUS_LABEL: Record<string, string> = {
 	"last-6-months": t("the 6 months before"),
 	"this-year": t("this point last year"),
 	part: t("the matching days before"),
+	free: t("as many days before"),
 };
 
 /** Instead of a comparison, when nothing was played back then. */
@@ -93,6 +95,7 @@ const NOTHING_BEFORE: Record<string, string> = {
 	"last-6-months": t("nothing in the 6 months before"),
 	"this-year": t("nothing by this point last year"),
 	part: t("nothing on the matching days before"),
+	free: t("nothing in as many days before"),
 };
 
 /**
@@ -100,7 +103,9 @@ const NOTHING_BEFORE: Record<string, string> = {
  * fixed length, only that part is compared, so it can't be called "the 4 weeks before".
  */
 export function comparisonId(periodId: string, dataUntil?: number): string {
-	return dataUntil !== undefined && periodId.startsWith("last-") ? "part" : periodId;
+	const free = freeDays(periodId) !== null;
+	if (dataUntil !== undefined && (free || periodId.startsWith("last-"))) return "part";
+	return free ? "free" : periodId;
 }
 
 /** Less than this before is too little for a comparison: listening time in ms, and plays. */
