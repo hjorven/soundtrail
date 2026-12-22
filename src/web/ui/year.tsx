@@ -35,7 +35,15 @@ import { useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
 import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
 import { distinctDemoArt } from "../../shared/providers/demo/demo-art";
-import { ANY_WINDOW_SOURCES, type PeriodWindow, periodWindow, yearWindow } from "../../shared/providers/periods";
+import type { Habits } from "../../shared/providers/local/habits";
+import {
+	ANY_WINDOW_SOURCES,
+	dateKey,
+	monthWindow,
+	type PeriodWindow,
+	periodWindow,
+	yearWindow,
+} from "../../shared/providers/periods";
 import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack, YearNews } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { focusHeading } from "./a11y";
@@ -72,6 +80,8 @@ import {
 	yearMonths,
 	yearsWithPlays,
 } from "./year-core";
+import { StyleLanes } from "./year-lanes";
+import { MIN_STYLES, styleSentence, yearStyles } from "./year-style";
 import { biggestMonth, MONTHS_LONG, YearTrail } from "./year-trail";
 
 const playsText = (n: number) => tn(n, "1 play", "{n} plays", num(n));
@@ -145,6 +155,27 @@ function useYearNews(win: PeriodWindow, off: boolean): Query<YearNews> {
 		fn ? `web:${source}:yearNews:${win.start}` : null,
 		(signal) => (fn ? fn.call(provider, { window: win, signal }) : Promise.reject()),
 		{ persist: providerId !== "local" && providerId !== "demo" },
+	);
+	return { ...q, supported: !!fn };
+}
+
+/** What the listening style is read from, for every month of the year that has begun. Only where the plays are kept. */
+function useYearHabits(year: number, win: PeriodWindow, off: boolean): Query<(Habits | undefined)[]> {
+	const { provider, source, rank } = useApp();
+	const fn = off ? undefined : provider.habits;
+	const q = useQuery<(Habits | undefined)[]>(
+		fn ? `web:${source}:yearHabits:${win.start}:${dateKey(win.end - 1)}:${rank}` : null,
+		async (signal) => {
+			const months: (Habits | undefined)[] = [];
+			for (let m = 0; m < 12 && !signal.aborted; m++) {
+				const window = monthWindow(year, m);
+				months.push(
+					window.start < window.end ? await fn?.call(provider, { window, rank, limit: 1, signal }) : undefined,
+				);
+			}
+			return months;
+		},
+		{ persist: false },
 	);
 	return { ...q, supported: !!fn };
 }
@@ -271,6 +302,7 @@ export function YearView() {
 	const begun = justBegun(year, summary.data?.plays ?? 0);
 	// History kept here answers at once; an account is only asked when the answer is shown.
 	const news = useYearNews(win, off || (!ownHistory && !begun));
+	const habits = useYearHabits(year, win, off || begun);
 	const found = news.data?.discovery;
 	// The top list of the moment it was first heard is the artist, with the picture the other lists show.
 	const foundWin = useMemo<PeriodWindow>(
@@ -326,6 +358,7 @@ export function YearView() {
 		answered(daily) &&
 		answered(monthly) &&
 		answered(news) &&
+		answered(habits) &&
 		lists.every((q, n) => answered(q) || (q.data !== undefined && q.data !== shownBefore.current[n]));
 	const [readyFor, setReadyFor] = useState("");
 	const ready = readyFor === yearKey || allAnswered;
@@ -337,7 +370,7 @@ export function YearView() {
 		if (ready) shownBefore.current = [summary.data, artists.data, tracks.data, genres.data, hourly.data];
 	}, [ready, summary.data, artists.data, tracks.data, genres.data, hourly.data]);
 
-	const failed = [...lists, daily, monthly, news, ...(pastOk ? [allTime] : []), lastSummary].filter(
+	const failed = [...lists, daily, monthly, news, habits, ...(pastOk ? [allTime] : []), lastSummary].filter(
 		(q) => q.supported && q.status === "error" && q.data === undefined,
 	);
 	const broken = ready && failed.includes(summary);
@@ -923,6 +956,39 @@ export function YearView() {
 			});
 		}
 
+		const styles = yearStyles(habits.data ?? [], year, firstPlayAt, h24);
+		if (styles.months.filter(Boolean).length >= MIN_STYLES) {
+			const sentence = styleSentence(styles.months, MONTHS_LONG);
+			const note = styles.withoutNew
+				? t("New artists aren't counted here: your data doesn't reach back far enough for the first months.")
+				: "";
+			out.push({
+				id: "style",
+				label: t("Your style"),
+				tone: "night",
+				say: [sentence, note].filter(Boolean).join(" "),
+				body: (
+					<div className="st-center">
+						<p className="st-kicker st-in">{t("Your listening style, month by month")}</p>
+						<p className="st-lead is-wide st-in" style={{ "--i": 1 } as CSSProperties}>
+							{sentence}
+						</p>
+						<StyleLanes
+							months={styles.months}
+							year={year}
+							dataUntil={s.dataUntil}
+							begins={firstMonth(months, firstDay)}
+						/>
+						{note && (
+							<p className="st-small st-in" style={{ "--i": 7 } as CSSProperties}>
+								{note}
+							</p>
+						)}
+					</div>
+				),
+			});
+		}
+
 		out.push({
 			id: "outro",
 			label: t("End"),
@@ -976,9 +1042,11 @@ export function YearView() {
 		genres.data,
 		hourly.data,
 		begunAt,
+		firstPlayAt,
 		daily.data,
 		monthly.data,
 		news.data,
+		habits.data,
 		foundArt.data,
 		found,
 		begun,
