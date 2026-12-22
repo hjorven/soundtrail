@@ -538,6 +538,16 @@ export const DE: Record<string, string> = {
 		"Die Tour zeigt immer ein Kalenderjahr, hier {year}. Für ein anderes wähl oben Tage daraus.",
 	"Voided (skips)": "Storno (Skips)",
 	"My listening type": "Mein Hörstil",
+	"Each small dot is 1% of your plays.": "Jeder kleine Punkt ist 1\u00a0% deiner Plays.",
+	"One dot per genre, as large as its plays.": "Ein Punkt je Genre, so groß wie seine Plays.",
+	"Your {n} biggest genres, each as large as its plays.": "Deine {n} größten Genres, jedes so groß wie seine Plays.",
+	"One song, a dot for every play.": "Ein Song, ein Punkt für jeden Play.",
+	"One song, a dot for every {n} plays.": "Ein Song, ein Punkt für je {n}\u00a0Plays.",
+	"100 plays: large dots are different songs, small dots are repeats.":
+		"100\u00a0Plays: große Punkte sind verschiedene Songs, kleine sind Wiederholungen.",
+	"100 artists: the ones you knew inside the ring, the new ones outside.":
+		"100 Künstler: im Ring die bekannten, außerhalb die neuen.",
+	"24 hours, each dot as large as its plays.": "24 Stunden, jeder Punkt so groß wie ihre Plays.",
 	"My top albums": "Meine Top-Alben",
 	"My top artists": "Meine Top-Künstler",
 	"My top tracks": "Meine Top-Songs",
