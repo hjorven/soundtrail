@@ -67,7 +67,9 @@
 	color: var(--text);
 }
 
+/* Tiles ask how much room the page has, not how wide the window is. */
 .content {
+	container: page / inline-size;
 	padding: 8px var(--gutter) 24px;
 }
 
