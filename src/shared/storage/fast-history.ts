@@ -92,7 +92,8 @@ async function load(stamp: string, stampNow: Stamp): Promise<Copy> {
 	const [saved, rows] = await Promise.all([v3Get<Copy>("meta", KEY).catch(() => undefined), countPlayEvents()]);
 	if (saved?.version === VERSION && saved.stamp === stamp && saved.start.length === rows) return saved;
 	const copy = await make(stamp);
-	void save(copy, stampNow).catch(() => {});
+	// Without rows there is nothing to copy, and after deleting the import nothing should be left.
+	if (copy.start.length) void save(copy, stampNow).catch(() => {});
 	return copy;
 }
 

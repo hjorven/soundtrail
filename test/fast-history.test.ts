@@ -124,6 +124,10 @@ test("fast history: deleting the import deletes the copy, also one that is just 
 	await settled();
 	await clearImported();
 	assert.equal(await saved(), undefined);
+	// The page reads again right after: an empty history leaves no copy either.
+	await same();
+	await new Promise((r) => setTimeout(r, 50));
+	assert.equal(await saved(), undefined);
 	await bulkAddPlayEvents(Array.from({ length: 3000 }, (_, i) => row(i)));
 	const reading = read(storedHistory.forEachPlayEventChunk);
 	await clearImported();
