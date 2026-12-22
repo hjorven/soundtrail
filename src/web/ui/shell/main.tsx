@@ -15,6 +15,7 @@ import { ImportNotice } from "../sources/import-report";
 import { StatusLine } from "../status-line";
 import { TimeRuler } from "../timeline";
 import { hasAnySource } from "./active-source";
+import { languageHeld, useUpdateHeld } from "./hold-update";
 import { enterPage } from "./page-change";
 import { PageView } from "./pages";
 import { NO_PERIOD, needsConnect } from "./routes";
@@ -143,19 +144,24 @@ function ScrollHint({ reset }: { reset: string }) {
 /** The other language, for whoever lands here in the wrong one; with a source it is in Settings. */
 function LanguageLink() {
 	const other = LANG === "de" ? "en" : "de";
+	const held = useUpdateHeld();
 	return (
-		<button
-			type="button"
-			className="link"
-			lang={other}
-			onClick={() => {
-				setSetting("language", other);
-				// As in Settings: every text is picked once at start.
-				location.reload();
-			}}
-		>
-			{other === "de" ? "Deutsch" : "English"}
-		</button>
+		<>
+			<button
+				type="button"
+				className="link"
+				lang={other}
+				disabled={held}
+				onClick={() => {
+					setSetting("language", other);
+					// As in Settings: every text is picked once at start.
+					location.reload();
+				}}
+			>
+				{other === "de" ? "Deutsch" : "English"}
+			</button>
+			{held && <span>{languageHeld()}</span>}
+		</>
 	);
 }
 

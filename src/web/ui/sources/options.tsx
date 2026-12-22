@@ -12,6 +12,7 @@ import { Choice } from "../components/basics";
 import { num } from "../components/format";
 import { useStat } from "../data";
 import { Roll, setMotionPref, useLite, useMotionPref } from "../fx/motion";
+import { languageHeld, useUpdateHeld } from "../shell/hold-update";
 import { canPlaySound, pluck, setSoundPref, useSoundPref } from "../sound";
 import { Card } from "./parts";
 import { SwitchRow } from "./switch-row";
@@ -117,8 +118,10 @@ function LanguageChoice() {
 		return () => cancelAnimationFrame(frame);
 	}, []);
 	const spoken = (v: Language) => (v === "auto" ? browserLang() : v);
+	const held = useUpdateHeld();
 	const use = (v: Language) => {
-		if (v === language) return;
+		// The reload would cut an import off halfway.
+		if (v === language || held) return;
 		setLanguage(v);
 		if (spoken(v) === LANG) return;
 		try {
@@ -150,6 +153,11 @@ function LanguageChoice() {
 					setPicked(v);
 					if (pressed.current || spoken(v) === LANG) use(v);
 				}}
+				unavailable={
+					held
+						? { values: (["auto", "en", "de"] as const).filter((v) => v !== language), reason: languageHeld() }
+						: undefined
+				}
 				options={[
 					{ value: "auto", label: automatic },
 					{ value: "en", label: LANGUAGE_NAMES.en },
@@ -160,7 +168,7 @@ function LanguageChoice() {
 				{picked !== language && (
 					<>
 						<span className="muted small">{t("Press Enter to switch. The page loads again.")}</span>
-						<button type="button" className="btn-outline is-small" onClick={() => use(picked)}>
+						<button type="button" className="btn-outline is-small" disabled={held} onClick={() => use(picked)}>
 							{t("Switch to {language}", { language: LANGUAGE_NAMES[spoken(picked)] })}
 						</button>
 					</>

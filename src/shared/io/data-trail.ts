@@ -112,6 +112,8 @@ export interface TrailNetwork {
 	plays: number;
 	/** Different full addresses inside it. */
 	addresses: number;
+	/** The addresses may be fewer, see `ips.atMost`. */
+	atMost?: true;
 	first: number;
 	last: number;
 }
@@ -176,6 +178,11 @@ export interface DataTrail {
 	ips: {
 		entries: number;
 		distinct: number;
+		/**
+		 * Some addresses are known only by codes of another browser (from a backup), so one of them
+		 * can be the same as one counted here: there are `distinct` or fewer.
+		 */
+		atMost?: true;
 		v4: number;
 		v6: number;
 		/** How often the address differed from the play before. */
@@ -336,6 +343,25 @@ interface TrailItem {
 	uri: string;
 }
 
+/**
+ * An address: `id` is the whole one, or storage's code for it. `key` names the key a code was made
+ * with, because the same address has another code in every browser. A whole address has none, and
+ * neither have codes kept before keys were named; those count as this browser's own.
+ */
+export interface TrailAddress {
+	id: string;
+	prefix: string;
+	v6: boolean;
+	key?: string;
+}
+
+/** An entry that came twice, with a different code for its address each time: how often for these two. */
+interface SameAddress {
+	a: TrailAddress;
+	b: TrailAddress;
+	n: number;
+}
+
 type Column = Uint8Array | Uint16Array | Uint32Array;
 
 /**
@@ -358,7 +384,7 @@ export interface TrailLedger {
 	/** In these four columns 0 is "not there" and n is the list's entry n - 1. */
 	countries: string[];
 	country: Column;
-	addresses: { id: string; prefix: string; v6: boolean }[];
+	addresses: TrailAddress[];
 	address: Column;
 	reasons: string[];
 	start: Column;
@@ -510,11 +536,13 @@ function findHomes(days: CountryDay[]): HomeSpan[] {
  * file unpacked from it, adds nothing.
  */
 export class DataTrailCollector {
-	private seen = new Set<string>();
+	/** Every entry's place, by what makes it the same entry. */
+	private seen = new Map<string, number>();
 	private items = new Ids<TrailItem>();
 	private platforms = new Ids();
 	private countries = new Ids();
-	private addresses = new Ids<{ id: string; prefix: string; v6: boolean }>();
+	private addresses = new Ids<TrailAddress>();
+	private same = new Map<string, SameAddress>();
 	private reasons = new Ids();
 	private shapes = new Ids();
 	private fieldNames = new Set<string>();
@@ -529,6 +557,9 @@ export class DataTrailCollector {
 	private shape: number[] = [];
 	private flags: number[] = [];
 
+	/** `own` is the name of this browser's key for address codes, where the entries hold codes. */
+	constructor(private own?: string) {}
+
 	add(records: unknown[]): void {
 		for (const r of records) if (r && typeof r === "object") this.one(r as Record<string, unknown>);
 	}
@@ -539,8 +570,8 @@ export class DataTrailCollector {
 		for (let i = from; i < end; i++) {
 			const item = l.items[l.item[i]];
 			const id = this.itemId(item);
-			if (this.known(l.ts[i], id, l.ms[i])) continue;
 			const address = l.addresses[l.address[i] - 1];
+			if (this.known(l.ts[i], id, l.ms[i], address)) continue;
 			const country = l.countries[l.country[i] - 1];
 			const start = l.reasons[l.start[i] - 1];
 			const stop = l.reasons[l.end[i] - 1];
@@ -553,13 +584,84 @@ export class DataTrailCollector {
 		return this.items.of(`${item.kind}|${item.uri}|${item.title}|${item.by}`, () => item);
 	}
 
-	private known(ts: number, item: number, ms: number): boolean {
-		const { uri } = this.items.values[item];
+	private known(ts: number, item: number, ms: number, address: TrailAddress | undefined): boolean {
+		const { uri, title } = this.items.values[item];
 		// By uri where there is one: an album renamed between two exports is still the same entry.
 		const key = `${ts}|${ms}|${uri || item}`;
-		if (this.seen.has(key)) return true;
-		this.seen.add(key);
-		return false;
+		const at = this.seen.get(key);
+		if (at === undefined) {
+			this.seen.set(key, this.ts.length);
+			return false;
+		}
+		const before = this.addresses.values[this.address[at] - 1];
+		if (before && address && before.id !== address.id && (uri || title)) this.pair(before, address);
+		return true;
+	}
+
+	/** The same entry has the same address: two codes for it from different keys mean one address. */
+	private pair(a: TrailAddress, b: TrailAddress): void {
+		if (a.key === b.key || a.prefix !== b.prefix || a.v6 !== b.v6) return;
+		const key = `${a.id}|${b.id}`;
+		const pair = this.same.get(key);
+		if (pair) pair.n++;
+		else this.same.set(key, { a, b, n: 1 });
+	}
+
+	/** This browser's own codes first, then those without a key's name, then a backup's. */
+	private rank(a: TrailAddress): number {
+		return a.key === this.own ? 2 : a.key === undefined ? 1 : 0;
+	}
+
+	/**
+	 * Puts one code in place of two that mean the same address. The pairs seen most often go first,
+	 * and a code stands for one address per key, so a stray entry can't join two real addresses.
+	 */
+	private joinAddresses(): void {
+		if (this.same.size === 0) return;
+		const into = new Map<string, TrailAddress>();
+		const taken = new Set<string>();
+		const end = (a: TrailAddress): TrailAddress => {
+			let at = a;
+			for (let next = into.get(at.id); next; next = into.get(at.id)) at = next;
+			return at;
+		};
+		for (const { a, b } of [...this.same.values()].sort((x, y) => y.n - x.n)) {
+			// Towards the higher rank, then the smaller id, so the order of the files doesn't matter.
+			const swap = this.rank(a) - this.rank(b) || (a.id < b.id ? 1 : -1);
+			const [to, from] = swap > 0 ? [a, b] : [b, a];
+			const place = `${to.id}|${from.key ?? ""}`;
+			if (into.has(from.id) || taken.has(place) || end(to).id === from.id) continue;
+			into.set(from.id, to);
+			taken.add(place);
+		}
+		this.same.clear();
+		const joined = new Ids<TrailAddress>();
+		const places = this.addresses.values.map((a) => {
+			const to = end(a);
+			return joined.of(to.id, () => to) + 1;
+		});
+		this.addresses = joined;
+		for (let i = 0; i < this.address.length; i++) if (this.address[i]) this.address[i] = places[this.address[i] - 1];
+	}
+
+	private addressId(address: TrailAddress): number {
+		const id = this.addresses.of(address.id, () => address);
+		// The same code again, now with its key's name.
+		if (this.rank(address) > this.rank(this.addresses.values[id])) this.addresses.values[id] = address;
+		return id;
+	}
+
+	/** Networks with addresses from more than one key: the same address can be in there twice. */
+	private unsure(): Set<string> {
+		const keys = new Map<string, string>();
+		const out = new Set<string>();
+		for (const a of this.addresses.values) {
+			const key = this.rank(a) > 0 ? "" : (a.key ?? "");
+			const had = keys.get(a.prefix);
+			if (had === undefined) keys.set(a.prefix, key);
+			else if (had !== key) out.add(a.prefix);
+		}
+		return out;
 	}
 
 	private push(
@@ -568,7 +670,7 @@ export class DataTrailCollector {
 		item: number,
 		platform: string,
 		country: string | undefined,
-		address: { id: string; prefix: string; v6: boolean } | undefined,
+		address: TrailAddress | undefined,
 		start: string | undefined,
 		end: string | undefined,
 		shape: string,
@@ -578,7 +680,7 @@ export class DataTrailCollector {
 		this.item.push(item);
 		this.platform.push(textId(this.platforms, platform));
 		this.country.push(country ? textId(this.countries, country) + 1 : 0);
-		this.address.push(address ? this.addresses.of(address.id, () => address) + 1 : 0);
+		this.address.push(address ? this.addressId(address) + 1 : 0);
 		this.start.push(start ? textId(this.reasons, start) + 1 : 0);
 		this.end.push(end ? textId(this.reasons, end) + 1 : 0);
 		this.shape.push(textId(this.shapes, shape));
@@ -608,7 +710,9 @@ export class DataTrailCollector {
 			item.uri = text(r.audiobook_chapter_uri) || text(r.audiobook_uri);
 		}
 		const id = this.itemId(item);
-		if (this.known(ts, id, played)) return;
+		const ip = cutIp(r.ip_addr ?? r.ip_addr_decrypted);
+		const address = ip ? { id: ip.full, prefix: ip.prefix, v6: ip.v6 } : undefined;
+		if (this.known(ts, id, played, address)) return;
 
 		const filled: string[] = [];
 		for (const k of Object.keys(r)) {
@@ -621,7 +725,6 @@ export class DataTrailCollector {
 			filled.push(k);
 		}
 
-		const ip = cutIp(r.ip_addr ?? r.ip_addr_decrypted);
 		const start = text(r.reason_start, 40).toLowerCase();
 		const end = text(r.reason_end, 40).toLowerCase();
 		this.push(
@@ -630,7 +733,7 @@ export class DataTrailCollector {
 			id,
 			text(r.platform, 120),
 			country(r.conn_country),
-			ip ? { id: ip.full, prefix: ip.prefix, v6: ip.v6 } : undefined,
+			address,
 			REASON.test(start) ? start : "",
 			REASON.test(end) ? end : "",
 			filled.join(","),
@@ -646,6 +749,7 @@ export class DataTrailCollector {
 	/** Every entry taken in, for storage to add to what it has; null when none could be read. */
 	entries(): TrailLedger | null {
 		if (this.ts.length === 0) return null;
+		this.joinAddresses();
 		return {
 			v: 1,
 			ts: Float64Array.from(this.ts),
@@ -679,6 +783,7 @@ export class DataTrailCollector {
 	/** The same in short steps: the caller can let the page breathe after each. */
 	*steps(now = Date.now()): Generator<void, DataTrail | null> {
 		if (this.ts.length === 0) return null;
+		this.joinAddresses();
 		const { ts: at, ms: length } = this;
 		const itemOf = (i: number) => this.items.values[this.item[i]];
 		// In time order, and never by which file came first: the same entries always give the same page.
@@ -829,8 +934,15 @@ export class DataTrailCollector {
 		const journeys = this.journeys(order, countryDays, homes);
 		yield;
 
+		const unsure = this.unsure();
 		const networks = [...nets.values()]
-			.map(({ set, ...net }) => ({ ...net, addresses: set.size }))
+			.map(
+				({ set, ...net }): TrailNetwork => ({
+					...net,
+					addresses: set.size,
+					...(unsure.has(net.prefix) && { atMost: true }),
+				}),
+			)
 			.sort((a, b) => b.plays - a.plays);
 		const v6 = this.addresses.values.filter((x) => x.v6).length;
 
@@ -907,6 +1019,7 @@ export class DataTrailCollector {
 			ips: {
 				entries: ipEntries,
 				distinct: this.addresses.values.length,
+				...(unsure.size > 0 && { atMost: true as const }),
 				v4: this.addresses.values.length - v6,
 				v6,
 				changes,

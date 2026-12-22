@@ -5,9 +5,10 @@
  */
 import { APP_VERSION } from "../constants/app";
 import { V2_KEYS } from "../constants/storage-keys";
+import { t } from "../i18n/i18n";
 import { SETTINGS } from "../settings/registry";
 import { trailEntries } from "../storage/data-trail";
-import { allPlayEvents } from "../storage/play-events";
+import { allPlayEvents, countPlayEvents } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
 import { csvField } from "./csv";
 import { writeTrail } from "./trail-backup";
@@ -43,8 +44,32 @@ function exportableSettings(): Record<string, string> {
 	return out;
 }
 
-export async function buildJsonExport(): Promise<V3Export> {
-	const events = (await allPlayEvents()).map(({ id: _id, resolvedAt: _r, ...e }) => e);
+/** Plays were added or deleted while they were read: what was read is not the whole history. */
+export class HistoryChangedError extends Error {
+	constructor() {
+		super(t("Your plays changed while the file was being made, so it wasn't saved. Try again."));
+		this.name = "HistoryChangedError";
+	}
+}
+
+/**
+ * All rows, handed to `use`. They are read in chunks, so something else can write in between: a
+ * file that holds only part of the history must never pass for a whole one.
+ */
+async function withAllRows<T>(use: (rows: PlayEvent[]) => T | Promise<T>): Promise<T> {
+	const before = await countPlayEvents();
+	const rows = await allPlayEvents();
+	const out = await use(rows);
+	const after = await countPlayEvents();
+	if (rows.length !== before || rows.length !== after) throw new HistoryChangedError();
+	return out;
+}
+
+export const buildJsonExport = (): Promise<V3Export> => withAllRows(jsonOf);
+export const buildCsvExport = (): Promise<string> => withAllRows(csvOf);
+
+async function jsonOf(rows: PlayEvent[]): Promise<V3Export> {
+	const events = rows.map(({ id: _id, resolvedAt: _r, ...e }) => e);
 	const { entries } = await trailEntries();
 	return {
 		format: "listening-stats",
@@ -58,10 +83,10 @@ export async function buildJsonExport(): Promise<V3Export> {
 	};
 }
 
-export async function buildCsvExport(): Promise<string> {
+function csvOf(events: PlayEvent[]): string {
 	const head =
 		"Track,Artist,Album,Duration (ms),Played (ms),Started At,Ended At,Type,Track URI,Artist URI,Album URI,Album Art";
-	const rows = (await allPlayEvents()).map((e) =>
+	const rows = events.map((e) =>
 		[
 			csvField(e.trackName),
 			csvField(e.artistName),

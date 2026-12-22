@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { type DataTrail, DataTrailCollector, parsePlatform } from "../src/shared/io/data-trail";
 import { readableModel } from "../src/shared/io/device-names";
+import { buildJsonExport } from "../src/shared/io/export";
 import { importFile, importFiles } from "../src/shared/io/import";
 import { clearDataTrail, loadDataTrail } from "../src/shared/storage/data-trail";
 import { clearPlayEvents } from "../src/shared/storage/play-events";
@@ -230,4 +231,96 @@ test("data trail: the entries kept hold no whole address, and deleting removes t
 		keys.filter((k) => String(k).startsWith("data-trail")),
 		[],
 	);
+});
+
+/** Backs up what is there and empties the browser: the key for the address codes is gone with it. */
+async function backupAndDelete(change: (backup: { trail: { addresses: { key?: string }[] } }) => void = () => {}) {
+	const backup = JSON.parse(JSON.stringify(await buildJsonExport()));
+	change(backup);
+	await clearPlayEvents();
+	await clearDataTrail();
+	return file("backup.json", backup);
+}
+const addresses = async () => {
+	const { ips } = await saved();
+	return [ips.distinct, ips.atMost ?? false, ips.networks.reduce((n, net) => n + net.addresses, 0)];
+};
+
+test("data trail: a backup and then the newer whole export count each address once", async () => {
+	// 2020 and 2021 have 4 addresses each. The backup holds both, the export 2020 to 2022: 12 in all.
+	const newer = zip([0, 1, 2].map((n) => [`Streaming_History_Audio_${2020 + n}.json`, JSON.stringify(years[n])]));
+	const steps: [string, (backup: ReturnType<typeof file>, whole: ReturnType<typeof file>) => Promise<unknown>][] = [
+		["backup first", async (b, w) => [await importFile(b), await importFile(w)]],
+		["export first", async (b, w) => [await importFile(w), await importFile(b)]],
+		["together, backup first", (b, w) => importFiles([b, w])],
+		["together, export first", (b, w) => importFiles([w, b])],
+		["backup twice", async (b, w) => [await importFile(b), await importFile(w), await importFile(b)]],
+	];
+	for (const [name, run] of steps)
+		for (const named of [true, false]) {
+			await clearPlayEvents();
+			await clearDataTrail();
+			await importFiles([yearFile(0), yearFile(1)]);
+			const backup = await backupAndDelete((b) => {
+				// Backups from before keys had names.
+				if (!named) for (const a of b.trail.addresses) delete a.key;
+			});
+			await run(backup, file("my.zip", newer));
+			assert.equal((await saved()).entries, 300);
+			assert.deepEqual(await addresses(), [12, false, 12], `${name}, ${named ? "named" : "old"} backup`);
+		}
+});
+
+test("data trail: a trail that already counted addresses twice is repaired by the whole export", async () => {
+	const same = (n: number) => years[n].map((r, i) => ({ ...r, ip_addr: `192.0.2.${i % 4}` }));
+	await importFile(file("a.json", same(0)));
+	await importFile(await backupAndDelete());
+	await importFile(file("b.json", same(1)));
+	// As kept before codes had a key's name.
+	const ledger = await v3Get<{ addresses: { key?: string }[] }>("meta", "data-trail-entries");
+	for (const a of ledger?.addresses ?? []) delete a.key;
+	await v3Put("meta", ledger, "data-trail-entries");
+	assert.equal(ledger?.addresses.length, 8);
+	await importFiles([file("a.json", same(0)), file("b.json", same(1))]);
+	assert.deepEqual(await addresses(), [4, false, 4]);
+});
+
+test("data trail: without an entry in common the number of addresses is only an upper limit", async () => {
+	const same = (n: number) => years[n].map((r, i) => ({ ...r, ip_addr: `192.0.2.${i % 4}` }));
+	await importFile(file("a.json", same(0)));
+	await importFile(await backupAndDelete());
+	assert.deepEqual(await addresses(), [4, false, 4], "a backup alone is exact");
+	await importFile(file("b.json", same(1)));
+	assert.deepEqual(await addresses(), [8, true, 8]);
+	// The next backup says so too.
+	await importFile(await backupAndDelete());
+	assert.deepEqual(await addresses(), [8, true, 8]);
+	// The file the backup was made from settles it.
+	await importFiles([file("a.json", same(0)), file("b.json", same(1))]);
+	assert.deepEqual(await addresses(), [4, false, 4]);
+});
+
+test("data trail: one odd entry doesn't join two addresses, and none can make it loop", () => {
+	const row = (i: number, ip: string) => entry(at(2024, 1, 1 + i), `S${i}`, "A", 60_000, { ip_addr: ip });
+	const ledger = (rows: Row[], key: string, id: (id: string) => string = (s) => `${key}-${s}`) => {
+		const c = new DataTrailCollector();
+		c.add(rows);
+		const l = c.entries();
+		assert.ok(l);
+		return { ...l, addresses: l.addresses.map((a) => ({ ...a, id: id(a.id), key })) };
+	};
+	const [a, b] = ["192.0.2.1", "192.0.2.2"];
+	const kept = [a, a, a, b, b, b].map((ip, i) => row(i, ip));
+	const c = new DataTrailCollector("own");
+	c.addLedger(ledger(kept, "other"));
+	// The last entry carries the wrong address.
+	c.addLedger(ledger([...kept.slice(0, 5), row(5, a)], "own"));
+	assert.deepEqual([c.finish(1)?.ips.distinct, c.finish(1)?.ips.atMost], [2, undefined]);
+
+	const swap = new DataTrailCollector("own");
+	swap.addLedger(ledger([row(0, a)], "x", () => "1"));
+	swap.addLedger(ledger([row(1, a)], "own", () => "2"));
+	swap.addLedger(ledger([row(0, a)], "own", () => "2"));
+	swap.addLedger(ledger([row(1, a)], "x", () => "1"));
+	assert.equal(swap.finish(1)?.ips.distinct, 1);
 });

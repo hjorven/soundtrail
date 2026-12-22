@@ -737,6 +737,13 @@ export const DE: Record<string, string> = {
 	"Delete {n} skips ({span})?": "{n} Skips löschen ({span})?",
 	"Delete the data trail from this browser?": "Die Datenspur aus diesem Browser löschen?",
 	"Back up first": "Erst sichern",
+	"Making the backup": "Backup wird erstellt",
+	"Making the file": "Datei wird erstellt",
+	"You can delete once the backup is done.": "Löschen geht, sobald das Backup fertig ist.",
+	"Your plays changed while the file was being made, so it wasn't saved. Try again.":
+		"Deine Plays haben sich geändert, während die Datei entstand. Sie wurde deshalb nicht gespeichert. Versuch es nochmal.",
+	"You can change the language once the import or backup is done.":
+		"Die Sprache kannst du wieder ändern, sobald der Import oder das Backup fertig ist.",
 	"The backup is in your downloads.": "Das Backup liegt in deinen Downloads.",
 	"Back up or delete": "Sichern oder löschen",
 	"The backup holds your plays, your settings and the data trail with devices, countries and shortened IP addresses. Import it under Sources to bring them back.":
@@ -1265,6 +1272,11 @@ export const DE: Record<string, string> = {
 	"{n} days": "{n} Tage",
 	"on {n} days": "an {n} Tagen",
 	"{n} different addresses": "{n} verschiedene Adressen",
+	"up to {n}": "bis zu {n}",
+	"up to {n} address": "bis zu {n} Adresse",
+	"up to {n} addresses": "bis zu {n} Adressen",
+	"Some addresses come from a backup, where they can't be compared with newer ones. Import the whole zip from Spotify once more for the exact number.":
+		"Einige Adressen stammen aus einem Backup und lassen sich nicht mit neueren vergleichen. Importier die ganze Zip von Spotify nochmal, dann stimmt die Zahl genau.",
 	"{n} field": "{n} Feld",
 	"{n} fields": "{n} Felder",
 	"{n} more are in the table.": "{n} weitere stehen in der Tabelle.",
