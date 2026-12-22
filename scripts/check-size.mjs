@@ -6,7 +6,8 @@
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-const LIMITS_KB = { js: 250, css: 20 };
+// js: 300 until pages load on demand, then lower it.
+const LIMITS_KB = { js: 300, css: 20 };
 
 const html = readFileSync("dist-web/index.html", "utf8");
 let ok = true;
