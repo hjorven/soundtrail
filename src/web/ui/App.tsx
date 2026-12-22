@@ -4,25 +4,26 @@
  * button, modal dialog) and Material 3 / Apple HIG navigation; the reasons
  * are commented where the decision is made. The parts live in shell/.
  */
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useState } from "react";
 import { AppStateProvider, useApp } from "../../app/state";
 import { EVENTS, listen } from "../../shared/constants/events";
 import { t } from "../../shared/i18n/i18n";
-import { PERIOD_LABELS, type PeriodId } from "../../shared/providers/periods";
+import { PERIOD_LABELS } from "../../shared/providers/periods";
 import { BRAND } from "../brand";
 import { ANNOUNCER_ID } from "./a11y";
 import { DATA_CHANGED, useArtRefresh, useLiveRefresh } from "./data";
 import { probeFrames, useMotion } from "./fx/motion";
+import { setParams, shareYear, startRoute, useRoute } from "./route";
 import { hasAnySource } from "./shell/active-source";
 import { dropBootLogo, keepBootLogo } from "./shell/boot-logo";
 import { Main } from "./shell/main";
 import { BottomNav, Sidebar } from "./shell/navigation";
-import { NO_PERIOD, PAGES, type Route, useRoute, writePeriodToUrl } from "./shell/routes";
+import { NO_PERIOD, PAGES } from "./shell/routes";
 import { usePlayCount } from "./sources/import";
 
 function Shell() {
 	const route = useRoute();
-	const { periodId } = useApp();
+	const { periodId, providerId } = useApp();
 	const [count, recount] = usePlayCount();
 	useLiveRefresh();
 	useArtRefresh();
@@ -47,34 +48,28 @@ function Shell() {
 		window.addEventListener(DATA_CHANGED, recount);
 		return () => window.removeEventListener(DATA_CHANGED, recount);
 	}, [recount]);
-	// A period in the link wins over the remembered one, if this source has it.
-	// Once per navigation: afterwards the chips (and any other setPeriod) own the
-	// period, and the effect below writes it back into the link.
-	const { provider, setPeriod } = useApp();
-	const appliedFor = useRef<Route | null>(null);
-	// biome-ignore lint/correctness/useExhaustiveDependencies: periodId is read, not watched; see above
+	// The address follows the period (and drops a year this source can't show). Before there is
+	// a source the period is only a default: writing it down would turn it into a choice.
+	const connected = hasAnySource(count);
+	const year = shareYear(route, providerId);
 	useEffect(() => {
-		if (appliedFor.current === route) return;
-		appliedFor.current = route;
-		const linked = route.params.get("period");
-		if (linked && linked !== periodId && (provider.periods as string[]).includes(linked)) setPeriod(linked as PeriodId);
-	}, [route, provider.id]);
-	useEffect(() => {
-		if (NO_PERIOD.has(route.page)) return;
-		if (new URLSearchParams(location.hash.split("?")[1] ?? "").get("period") !== periodId) writePeriodToUrl(periodId);
-	}, [route, periodId]);
+		if (!connected || NO_PERIOD.has(route.page)) return;
+		setParams(year === null ? { period: periodId, ...(route.page === "share" && { year: null }) } : { period: null });
+	}, [route, periodId, connected, year]);
 	// Browser tab: the specific part first, the site last (WCAG G88).
 	useEffect(() => {
-		const page = PAGES[route.page].label;
-		const genre = route.params.get("genre");
-		const period = NO_PERIOD.has(route.page) ? "" : ` – ${PERIOD_LABELS[periodId]}`;
-		const artist = route.page === "artist" ? route.params.get("name") : null;
-		document.title = artist
-			? `${artist} · ${BRAND.name}`
-			: genre
-				? `${t("{genre} artists", { genre })}${period} · ${BRAND.name}`
-				: `${page}${period} · ${BRAND.name}`;
-	}, [route, periodId]);
+		const { page, params } = route;
+		// Without a source every other page shows the connect screen.
+		if (count !== null && !connected && page !== "sources" && page !== "settings" && page !== "compare") {
+			document.title = BRAND.name;
+			return;
+		}
+		const artist = page === "artist" ? params.get("name") : null;
+		const genre = page === "artists" ? params.get("genre") : null;
+		const name = artist ?? (genre ? t("{genre} artists", { genre }) : PAGES[page].label);
+		const span = NO_PERIOD.has(page) ? "" : ` – ${year ?? PERIOD_LABELS[periodId]}`;
+		document.title = `${name}${span} · ${BRAND.name}`;
+	}, [route, periodId, count, connected, year]);
 	// Until the stored plays are counted, nobody knows whether this is the connect screen or the
 	// stats: the start logo stays instead of empty stats. A connected account needs no count.
 	const [waited, stopWaiting] = useReducer(() => true, false);
@@ -105,6 +100,8 @@ function Shell() {
 export function WebApp() {
 	// Runs before the first commit, which empties the element the logo stands in.
 	useState(keepBootLogo);
+	// Before the app state reads its period and source: a link can name both.
+	useState(startRoute);
 	return (
 		<AppStateProvider>
 			<Shell />

@@ -15,7 +15,7 @@ import { useApp } from "../../../app/state";
 import { LANG, LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { readLastFmConfig } from "../../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/client";
-import { ANY_WINDOW_SOURCES, PERIOD_LABELS, type PeriodWindow, yearWindow } from "../../../shared/providers/periods";
+import { PERIOD_LABELS, type PeriodWindow, yearWindow } from "../../../shared/providers/periods";
 import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import { Choice, SrOnly } from "../components/basics";
@@ -23,6 +23,7 @@ import { duration, formatHour, num } from "../components/format";
 import { errorText, type Query, sourceInSentence, useReportBusy, useStat } from "../data";
 import { useLite, useMotion } from "../fx/motion";
 import { listenerPersona } from "../insights";
+import { leaveLink, setParams, shareYear, useRoute } from "../route";
 import { bandFrame, printFrame, recordCardVideo, VideoError, videoType } from "../video";
 import { loadPictures, within } from "./canvas";
 import { type Card, type CardBox, describe, draw, type Format, pictureUrls, SIZES, type Theme } from "./card";
@@ -108,16 +109,21 @@ const failedWithout = (q: Query<object>) => q.status === "error" && q.data === u
 export function ShareView() {
 	const { periodId, provider, providerId, source, window: appWindow, rank } = useApp();
 	const [h24] = useSetting("use24HourTime");
-	// #/share?what=persona opens on that card (the link from Home).
-	const [content, setContent] = useState<Content>(() => {
-		const what = new URLSearchParams(location.hash.split("?")[1] ?? "").get("what");
-		return CONTENTS.includes(what as Content) ? (what as Content) : "artists";
-	});
-	const [format, setFormat] = useState<Format>("story");
-	const [theme, setTheme] = useState<Theme>("night");
-	const [count, setCount] = useState<"3" | "5" | "10">("5");
-	const [pictures, setPictures] = useState(true);
-	const [showName, setShowName] = useState(true);
+	// Every choice is in the address (#/share?what=persona&format=square), so a reload, Back and
+	// a copied link show the same card. What is on its first option stays out of it.
+	const route = useRoute();
+	const choice = <T extends string>(name: string, options: readonly T[]) => {
+		const linked = options.find((o) => o === route.params.get(name)) ?? options[0];
+		return [linked, (v: T) => setParams({ [name]: v === options[0] ? null : v })] as const;
+	};
+	const [content, setContent] = choice("what", CONTENTS);
+	const [format, setFormat] = choice<Format>("format", ["story", "square", "wide"]);
+	const [theme, setTheme] = choice<Theme>("colour", ["night", "mint", "colour"]);
+	const [count, setCount] = choice("count", ["5", "3", "10"] as const);
+	const [picturesOn, setPictures] = choice("pictures", ["on", "off"] as const);
+	const [nameOn, setShowName] = choice("name", ["on", "off"] as const);
+	const pictures = picturesOn === "on";
+	const showName = nameOn === "on";
 	const [status, setStatusText] = useState("");
 	// A failure must not look like a success.
 	const [statusBad, setStatusBad] = useState(false);
@@ -132,26 +138,8 @@ export function ShareView() {
 
 	// #/share?year=2025 (from "Your year" on a finished year): the cards cover that whole year
 	// until a period is picked above.
-	const [year, setYear] = useState<number | null>(() => {
-		const y = Number(new URLSearchParams(location.hash.split("?")[1] ?? "").get("year"));
-		return Number.isInteger(y) && y > 1990 && y < new Date().getFullYear() ? y : null;
-	});
-	const firstPeriod = useRef(periodId);
-	useEffect(() => {
-		if (periodId !== firstPeriod.current) setYear(null);
-	}, [periodId]);
-	// Leaving the year also leaves the address, so a reload doesn't bring it back.
-	useEffect(() => {
-		if (year !== null || !/[?&]year=/.test(location.hash)) return;
-		const [path, query = ""] = location.hash.split("?");
-		const q = new URLSearchParams(query);
-		q.delete("year");
-		history.replaceState(history.state, "", `${location.pathname}${location.search}${path}${q.size ? `?${q}` : ""}`);
-	}, [year]);
-	const yearWin = useMemo<PeriodWindow | undefined>(
-		() => (year !== null && ANY_WINDOW_SOURCES.includes(providerId) ? yearWindow(year) : undefined),
-		[year, providerId],
-	);
+	const year = shareYear(route, providerId);
+	const yearWin = useMemo<PeriodWindow | undefined>(() => (year !== null ? yearWindow(year) : undefined), [year]);
 	const artists = useStat<TopArtist[]>("topArtists", { limit: 16, window: yearWin });
 	const tracks = useStat<TopTrack[]>("topTracks", { limit: 10, window: yearWin });
 	const albums = useStat<TopAlbum[]>("topAlbums", { limit: 10, window: yearWin });
@@ -651,7 +639,7 @@ export function ShareView() {
 				{yearWin && year !== null && (
 					<p className="muted">
 						{t("Cards for all of {year}.", { year: String(year) })}{" "}
-						<button type="button" className="link" onClick={() => setYear(null)}>
+						<button type="button" className="link" onClick={leaveLink}>
 							{t("Use the period above instead")}
 						</button>
 					</p>
@@ -712,13 +700,21 @@ export function ShareView() {
 							<legend className="choice-legend">{t("Show")}</legend>
 							{(chosen === "artists" || chosen === "tracks" || chosen === "albums") && (
 								<label className="check-row">
-									<input type="checkbox" checked={pictures} onChange={(e) => setPictures(e.target.checked)} />
+									<input
+										type="checkbox"
+										checked={pictures}
+										onChange={(e) => setPictures(e.target.checked ? "on" : "off")}
+									/>
 									{t("Pictures")}
 								</label>
 							)}
 							{accountName(providerId) && (
 								<label className="check-row">
-									<input type="checkbox" checked={showName} onChange={(e) => setShowName(e.target.checked)} />
+									<input
+										type="checkbox"
+										checked={showName}
+										onChange={(e) => setShowName(e.target.checked ? "on" : "off")}
+									/>
 									{t("My username")}
 								</label>
 							)}

@@ -3,8 +3,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
 import { setDemo } from "../../../shared/providers/demo/demo-provider";
+import { PERIOD_LABELS } from "../../../shared/providers/periods";
 import { BRAND } from "../../brand";
-import { focusHeading } from "../a11y";
+import { announce, focusHeading } from "../a11y";
 import { ArtistView } from "../artist";
 import { CompareView } from "../compare";
 import { SrOnly } from "../components/basics";
@@ -12,6 +13,7 @@ import { Icon } from "../components/icons";
 import { Connect } from "../connect";
 import { useAnyBusy } from "../data";
 import { DataTrailView } from "../datatrail";
+import { type LinkNote, navigate, plainLink, type Route } from "../route";
 import { ShareView } from "../share/view";
 import { SourcesView } from "../sources/page";
 import { SettingsView } from "../sources/settings";
@@ -25,7 +27,8 @@ import { TracksView } from "../views/tracks";
 import { YearView } from "../year";
 import { hasAnySource } from "./active-source";
 import { enterPage } from "./page-change";
-import { NO_PERIOD, type Route } from "./routes";
+import { NO_PERIOD } from "./routes";
+import { returnTo, scrollPage } from "./scroll";
 import { TopBar } from "./topbar";
 
 /** While the sample data is on, say so on every page and offer the way out. */
@@ -42,7 +45,7 @@ function DemoBanner() {
 				className="btn"
 				onClick={() => {
 					setDemo(false);
-					location.hash = "#/";
+					navigate("#/");
 					// On Home with another source connected neither page nor screen changes, only this button goes.
 					requestAnimationFrame(() => focusHeading());
 				}}
@@ -50,6 +53,34 @@ function DemoBanner() {
 				{t("Use my own listening")}
 			</button>
 		</section>
+	);
+}
+
+/** Says in one sentence that a link asked for something that isn't there. Laid out like the sample data line. */
+function LinkNotice({ note }: { note: LinkNote }) {
+	const { provider, periodId } = useApp();
+	const shown = PERIOD_LABELS[periodId];
+	const text =
+		note.why === "page"
+			? t("This link leads to a page that doesn't exist. You're on Home.")
+			: note.why === "year"
+				? t("There are no cards for {year} here. You're seeing “{shown}”.", { year: note.year, shown })
+				: note.period
+					? t("{source} doesn't have “{period}”. You're seeing “{shown}”.", {
+							source: provider.name,
+							period: PERIOD_LABELS[note.period],
+							shown,
+						})
+					: t("This link names a period that doesn't exist. You're seeing “{shown}”.", { shown });
+	useEffect(() => announce(text), [text]);
+	return <p className="notice demo-banner">{text}</p>;
+}
+
+/** The link on this page that was opened before you came back. */
+function openedLink(main: HTMLElement | null, link: string | undefined): HTMLElement | undefined {
+	if (!main || !link) return undefined;
+	return [...main.querySelectorAll<HTMLElement>('a[href^="#/"]')].find(
+		(a) => plainLink(a.getAttribute("href") ?? "") === link,
 	);
 }
 
@@ -162,21 +193,34 @@ function ScrollHint({ reset }: { reset: string }) {
 export function Main({ route, count }: { route: Route; count: number | null }) {
 	const ref = useRef<HTMLElement>(null);
 	const first = useRef(true);
-	const key = `${route.page}?${route.params}`;
 	// After navigating, start at the top and put focus on the new page's
 	// heading, so keyboard and screen-reader users land where the page starts.
+	// Back and Forward return to where the page was left, on the link that was opened there.
 	// Before the browser paints: the new page never shows at the old scroll position.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: run on navigation
 	useLayoutEffect(() => {
-		ref.current?.scrollTo({ top: 0 });
-		window.scrollTo({ top: 0 });
-		if (first.current) {
-			first.current = false;
-			return;
+		const { place } = route;
+		const reload = first.current;
+		first.current = false;
+		// A reload keeps the place too, but opening the app never takes the focus.
+		const refocus = () => {
+			const link = openedLink(ref.current, place?.link);
+			if (link) link.focus({ preventScroll: true });
+			else focusHeading();
+		};
+		if (!place) scrollPage(0);
+		const stop = place
+			? returnTo(place.top, () => {
+					// The list came in after the page: the focus is still on the heading.
+					if (!reload && document.activeElement?.tagName === "H1") refocus();
+				})
+			: undefined;
+		if (!reload) {
+			refocus();
+			if (ref.current) enterPage(ref.current);
 		}
-		focusHeading();
-		if (ref.current) enterPage(ref.current);
-	}, [key]);
+		return stop;
+	}, [route.visit]);
 	// The connect screen stays up after a successful connect until its trail
 	// has run home, so the success is seen before the stats replace it.
 	const [holding, setHolding] = useState(false);
@@ -194,8 +238,7 @@ export function Main({ route, count }: { route: Route; count: number | null }) {
 	const wasWelcome = useRef(welcome);
 	useLayoutEffect(() => {
 		if (wasWelcome.current !== welcome) {
-			ref.current?.scrollTo({ top: 0 });
-			window.scrollTo({ top: 0 });
+			scrollPage(0);
 			focusHeading();
 		}
 		wasWelcome.current = welcome;
@@ -207,12 +250,13 @@ export function Main({ route, count }: { route: Route; count: number | null }) {
 			<LoadBar />
 			{!welcome && <DemoBanner />}
 			{showBar && <TopBar count={count} />}
+			{!welcome && route.note && <LinkNotice note={route.note} />}
 			{welcome ? (
 				<Connect onBusy={setHolding} />
 			) : (
 				<PageView route={route} connected={count !== null && hasAnySource(count)} />
 			)}
-			<ScrollHint reset={key} />
+			<ScrollHint reset={route.visit} />
 			{/* Beta notice on every page: what it is, and where problems go. */}
 			<p className="beta-note">
 				<strong>{t("Soundtrail is in beta.")}</strong> {t("Things can be wrong or break. If something looks off,")}{" "}
