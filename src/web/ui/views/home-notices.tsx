@@ -4,6 +4,7 @@ import { useApp } from "../../../app/state";
 import { LOCALE, t } from "../../../shared/i18n/i18n";
 import { ANY_WINDOW_SOURCES, yearWindow } from "../../../shared/providers/periods";
 import type { Summary } from "../../../shared/providers/types";
+import { focusHeading } from "../a11y";
 import { Icon } from "../components/icons";
 import { useStat } from "../data";
 
@@ -37,6 +38,8 @@ export function YearNotice({ fallback = null }: { fallback?: ReactNode }) {
 			localStorage.setItem(YEAR_KEY, String(year));
 		} catch {}
 		setDismissed(String(year));
+		// The notice takes its button with it.
+		requestAnimationFrame(() => focusHeading());
 	};
 	return (
 		<section className="notice is-year" aria-labelledby="year-title">
@@ -76,6 +79,8 @@ export function MonthNotice() {
 			localStorage.setItem(RECAP_KEY, key);
 		} catch {}
 		setDismissed(key);
+		// The notice takes its button with it.
+		requestAnimationFrame(() => focusHeading());
 	};
 	return (
 		<section className="notice" aria-labelledby="recap-title">
