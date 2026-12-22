@@ -1,0 +1,96 @@
+/* ---------- high contrast (Windows contrast themes) ----------
+ * The theme replaces every background, so parts drawn only with a background vanish.
+ * Marks get system colours, which fit light and dark themes; "this one" is Highlight.
+ */
+@media (forced-colors: active) {
+	.bar,
+	.hbar,
+	.row-bar > span,
+	.st-hour,
+	.dt-span,
+	.dt-leg,
+	.dt-place-dot,
+	.dt-line::before,
+	.lt-dots i,
+	.busy-dots i,
+	.story-seg.is-past::before {
+		forced-color-adjust: none;
+		background: CanvasText;
+	}
+	.bar.is-peak,
+	.hbar.is-peak,
+	.row-bar.is-top > span,
+	.st-hour.is-peak,
+	.dt-span.is-peak,
+	.dt-place.is-top .dt-place-dot,
+	.lt-dots i:last-child,
+	.progress span,
+	.share-progress::before,
+	.load-bar span,
+	.story-seg.is-now::before,
+	.radio-row input::after {
+		forced-color-adjust: none;
+		background: Highlight;
+	}
+	.row-bar,
+	.progress,
+	.share-progress,
+	.story-seg::before {
+		outline: 1px solid CanvasText;
+	}
+
+	/* The calendar keeps its steps, on its own dark ground. */
+	.cal-grid,
+	.cal-legend .cal-cell {
+		forced-color-adjust: none;
+	}
+	.cal-grid {
+		outline: 4px solid var(--elev);
+		background: var(--elev);
+	}
+
+	/* Switch: a frame and a knob; on is filled. */
+	.switch {
+		forced-color-adjust: none;
+		border: 1px solid ButtonText;
+		background: ButtonFace;
+	}
+	.switch::after {
+		top: 2px;
+		left: 2px;
+		background: ButtonText;
+	}
+	.switch:checked {
+		border-color: Highlight;
+		background: Highlight;
+	}
+	.switch:checked::after {
+		background: HighlightText;
+	}
+	.switch:disabled {
+		border-color: GrayText;
+		background: ButtonFace;
+	}
+	.switch:disabled::after {
+		background: GrayText;
+	}
+	.check-row input:checked,
+	.radio-row input:checked {
+		border-color: Highlight;
+	}
+
+	/* The current page, the chosen option, and cards against the page. */
+	.nav-item[aria-current],
+	.sheet-item[aria-current],
+	.choice-opt input:checked + .choice-face {
+		outline: 2px solid Highlight;
+		outline-offset: -2px;
+	}
+	.btn,
+	.stat,
+	.notice,
+	.source-card,
+	.main .panel {
+		border: 1px solid CanvasText;
+	}
+}

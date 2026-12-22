@@ -46,7 +46,7 @@
 
 /* ---------- switch: a real checkbox with role="switch" ---------- */
 
-.option {
+label.option {
 	cursor: pointer;
 }
 .option.is-off {

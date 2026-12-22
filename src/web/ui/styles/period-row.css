@@ -77,5 +77,5 @@
 /* The bar sticks to the top and is always in view. Without this the browser scrolls the page
    up on every arrow key, to clear the scroll padding meant for the content below. */
 .chips .choice-opt input {
-	scroll-margin-block: -88px;
+	scroll-margin-block: calc(-16px - var(--bar-room));
 }

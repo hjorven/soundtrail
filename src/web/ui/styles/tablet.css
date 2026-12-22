@@ -10,7 +10,7 @@ h1:focus {
 /* Very wide screens: content stays about 1400 px wide and centred, so rows are full instead of half empty. */
 @media (min-width: 901px) {
 	.main {
-		--gutter: max(24px, calc((100vw - 304px - 1400px) / 2));
+		--gutter: max(24px, calc((100vw - var(--side) - 24px - 1400px) / 2));
 	}
 }
 
@@ -26,9 +26,6 @@ h1:focus {
 	.hero-art {
 		width: 160px;
 		height: 160px;
-	}
-	.stats {
-		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}
 	.stat-value {
 		font-size: 1.5rem;

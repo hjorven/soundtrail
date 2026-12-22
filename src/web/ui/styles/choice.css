@@ -72,9 +72,10 @@
 
 /* Segmented: the options share one track. */
 .choice.is-segmented .choice-options {
+	flex-wrap: wrap;
 	gap: 2px;
 	padding: 2px;
-	border-radius: 999px;
+	border-radius: 24px;
 	background: var(--elev);
 }
 .choice.is-segmented .choice-face {
