@@ -2,7 +2,9 @@
  * Import: parse, clean, drop what we already have, insert in one go.
  * A play counts as already stored when the same track has a row starting
  * within 90 seconds of it (Spotify's export and the tracker disagree on the
- * exact start by a few seconds).
+ * exact start by a few seconds). Two rows of Spotify's own export are only the
+ * same play when they ran at the same time: a short song on repeat starts again
+ * within 90 seconds, but never before the play before it has ended.
  */
 
 import { IS_WEB } from "../constants/env";
@@ -12,20 +14,32 @@ import { saveDataTrail } from "../storage/data-trail";
 import { keepStorage } from "../storage/persist";
 import { bulkAddPlayEvents, forEachPlayEventChunk } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
+import { unknownArtist } from "../util/unknown-artist";
 import { DataTrailCollector } from "./data-trail";
-import { ImportFormatError, ImportLimitError, type Parsed, parseImport } from "./formats";
+import { ImportFormatError, ImportLimitError, type LeftOut, type Parsed, parseImport } from "./formats";
 import { pacer } from "./pause";
 import { uriMaker } from "./synthetic-uris";
 import { readTrail } from "./trail-backup";
 import { cleanEvent } from "./validate";
+import {
+	asksListenBrainz,
+	CHOICE_NAMES,
+	CHOICES,
+	type ChoiceName,
+	isChoice,
+	readChoice,
+	writeChoice,
+} from "./web-choices";
 
 export const MAX_FILE_BYTES = 300 * 1024 * 1024;
 const SAME_PLAY_MS = 90_000;
+/** Spotify notes the end of a play to the second, so two in a row can seem to overlap this much. */
+const ROUNDING_MS = 1000;
 
 /** What became of one file: a picked file, or a history file inside the zip. */
 export interface FileResult {
 	name: string;
-	/** "skipped": not a kind of file that holds plays (Spotify's ReadMe PDF), so it wasn't opened. */
+	/** "skipped": not a kind of file that holds plays (Spotify's ReadMe PDF, a picture), so it wasn't opened. */
 	status: "read" | "failed" | "skipped";
 	/** Why it failed, as a sentence in the page's language. */
 	reason?: string;
@@ -33,16 +47,21 @@ export interface FileResult {
 	imported: number;
 	skips: number;
 	duplicates: number;
+	/** Left out on purpose, and why. */
 	ignored: number;
+	leftOut?: LeftOut;
 	/** Single entries that couldn't be read. */
 	errors: number;
 	/** Why, and how many of them: the codes of `cleanEvent`. */
 	errorKinds?: Record<string, number>;
 }
 
+/** A setting, or one of the choices the web app keeps beside them. */
+export type RestoredName = SettingName | ChoiceName;
+
 /** A setting in a backup that differs from the one in use and was left alone. */
 export interface SettingDifference {
-	name: SettingName;
+	name: RestoredName;
 	current: unknown;
 	saved: unknown;
 	/** It decides what leaves this device: ask in plain words before applying it. */
@@ -81,7 +100,7 @@ export interface ImportResult {
 	/** Settings of a v3 backup that were not applied; `applySettings` does it once the user agrees. */
 	settingsLeft: SettingDifference[];
 	/** The settings behind `settings`. */
-	settingsRestored: SettingName[];
+	settingsRestored: RestoredName[];
 	/** The file was a Spotify export and its data trail was saved (web app only). */
 	trail: boolean;
 	/** There was a data trail, but this browser couldn't save it. */
@@ -164,23 +183,36 @@ function addTo(total: ImportResult, one: ImportResult): void {
  * looks at three tiny buckets instead of every play of that track (a file
  * with a million plays of one song must not freeze Spotify).
  */
-type Index = Map<string, number[]>;
+type Stored = Pick<PlayEvent, "startedAt" | "endedAt"> & { exported: boolean };
+type Index = Map<string, Stored[]>;
 const bucketKey = (uri: string, t: number) => `${uri}|${Math.floor(t / SAME_PLAY_MS)}`;
 
+/** From Spotify's export, now or before: no artist id, no length of the song, and the end worked out from the play. */
+const isExported = (e: PlayEvent) =>
+	e.durationMs === 0 && e.artistUri.startsWith("listening-stats:") && e.endedAt - e.startedAt === e.playedMs;
+
+/** `a` and `b` start less than 90 s apart. */
+const isSamePlay = (a: Stored, b: Stored) =>
+	!(a.exported && b.exported) ||
+	a.startedAt === b.startedAt ||
+	Math.min(a.endedAt, b.endedAt) - Math.max(a.startedAt, b.startedAt) > ROUNDING_MS;
+
 function isDuplicate(index: Index, e: PlayEvent): boolean {
+	const row = { startedAt: e.startedAt, endedAt: e.endedAt, exported: isExported(e) };
 	const b = Math.floor(e.startedAt / SAME_PLAY_MS);
 	for (const k of [b - 1, b, b + 1]) {
-		const times = index.get(`${e.trackUri}|${k}`);
-		if (times?.some((t) => Math.abs(t - e.startedAt) < SAME_PLAY_MS)) return true;
+		const near = index.get(`${e.trackUri}|${k}`);
+		if (near?.some((s) => Math.abs(s.startedAt - e.startedAt) < SAME_PLAY_MS && isSamePlay(s, row))) return true;
 	}
 	return false;
 }
 
 function remember(index: Index, e: PlayEvent): void {
 	const key = bucketKey(e.trackUri, e.startedAt);
+	const row = { startedAt: e.startedAt, endedAt: e.endedAt, exported: isExported(e) };
 	const list = index.get(key);
-	if (list) list.push(e.startedAt);
-	else index.set(key, [e.startedAt]);
+	if (list) list.push(row);
+	else index.set(key, [row]);
 }
 
 /** Rows per transaction: small enough that handing them to the database doesn't hold up the page. */
@@ -229,6 +261,7 @@ async function storeRows(
 	for (const f of parsed.files) {
 		const file = fileResult(f.name, f.error ? "failed" : "read", f.error);
 		file.ignored = f.ignored;
+		file.leftOut = f.leftOut;
 		res.files.push(file);
 		if (f.error) {
 			res.errors++;
@@ -251,6 +284,8 @@ async function storeRows(
 				e.artistUri ||= await uris.artist(e.artistName);
 				e.albumUri ||= await uris.album(e.artistName, e.albumName);
 			}
+			// After the ids, which must be the same in every language.
+			if (!e.artistName.trim()) e.artistName = unknownArtist();
 			clean.push({ e, file });
 		}
 	}
@@ -308,6 +343,8 @@ const SENDS = new Set<SettingName>(["coverLookup", "genresViaStatsFm", "autoCras
 
 /** The page only changes its language when it loads again, so a file doesn't switch it unasked either. */
 const ASK_FIRST = new Set<SettingName>([...SENDS, "language"]);
+// The web app has no switch for what counts as a play, so nobody would find out why the numbers changed.
+if (IS_WEB) ASK_FIRST.add("thresholdMs");
 
 /**
  * The settings a v3 backup carries. Only keys the settings registry owns, and
@@ -317,14 +354,17 @@ const ASK_FIRST = new Set<SettingName>([...SENDS, "language"]);
  */
 function restoreSettings(saved: Record<string, unknown> | undefined, res: ImportResult): void {
 	if (!saved) return;
+	const percent = saved[SETTINGS.thresholdMode.key] === "percent";
 	for (const name of Object.keys(SETTINGS) as SettingName[]) {
 		// The source needs its account, which a backup never holds.
 		if (name === "activeProvider") continue;
+		// Here the two modes come down to a number of seconds (playThreshold), and that is asked about below.
+		if (IS_WEB && (name === "thresholdMode" || (name === "thresholdMs" && percent))) continue;
 		const raw = saved[SETTINGS[name].key];
 		if (typeof raw !== "string") continue;
 		const value = (SETTINGS[name].codec as { parse(raw: string): unknown }).parse(raw);
 		if (value === undefined) continue;
-		const current = getSetting(name);
+		const current = IS_WEB && name === "thresholdMs" ? playThreshold() : getSetting(name);
 		if (JSON.stringify(value) === JSON.stringify(current)) continue;
 		if (ASK_FIRST.has(name) || isChosen(name)) {
 			// The last period looked at is a memory, not a choice worth asking about.
@@ -332,6 +372,27 @@ function restoreSettings(saved: Record<string, unknown> | undefined, res: Import
 			continue;
 		}
 		setSetting(name, value as never);
+		res.settings++;
+		res.settingsRestored.push(name);
+	}
+	if (IS_WEB) restoreChoices(saved, res);
+}
+
+/** The same for what the web app keeps beside its settings. */
+function restoreChoices(backup: Record<string, unknown>, res: ImportResult): void {
+	for (const name of CHOICE_NAMES) {
+		const { key, standard, ok } = CHOICES[name];
+		const saved = backup[key];
+		if (typeof saved !== "string" || !ok.test(saved)) continue;
+		const chosen = readChoice(name);
+		const current = chosen ?? standard;
+		if (saved === current) continue;
+		const sends = name === "compareWith" && asksListenBrainz(saved);
+		if (sends || chosen !== null) {
+			res.settingsLeft.push({ name, current, saved, sends });
+			continue;
+		}
+		writeChoice(name, saved);
 		res.settings++;
 		res.settingsRestored.push(name);
 	}
@@ -348,13 +409,21 @@ function isChosen(name: SettingName): boolean {
 
 /** Takes over settings from a backup after the user agreed to them. */
 export function applySettings(list: SettingDifference[]): void {
-	for (const d of list) setSetting(d.name, d.saved as never);
+	for (const d of list) {
+		if (isChoice(d.name)) writeChoice(d.name, String(d.saved));
+		else setSetting(d.name, d.saved as never);
+		// In percent mode the seconds wouldn't be used.
+		if (IS_WEB && d.name === "thresholdMs") setSetting("thresholdMode", "seconds");
+	}
 }
 
 /** In percent mode there is no track length to apply it to, so 30 s stands in; a set 0 s stays 0. */
 export function playThreshold(): number {
 	return getSetting("thresholdMode") === "percent" ? 30_000 : getSetting("thresholdMs");
 }
+
+/** Hidden files, and kinds that can't hold plays. Everything else is opened: what is in a file decides, not its name. */
+const NOT_OPENED = /^\.|\.(pdf|png|jpe?g|gif|webp|heic|svg|mp3|m4a|flac|wav|ogg|mp4|mov|html?|docx?|xlsx?|pptx?)$/i;
 
 type FileLike = { name: string; size: number; arrayBuffer(): Promise<ArrayBuffer> };
 
@@ -402,7 +471,7 @@ export async function importFiles(files: FileLike[], options: ImportOptions = {}
 	});
 	stopped.catch(() => {});
 	// Safari unpacks more than the history (a ReadMe PDF): those are left out. A single file is always tried.
-	const wanted = files.filter((f) => files.length === 1 || /\.(json|zip|csv)$/i.test(f.name));
+	const wanted = files.filter((f) => files.length === 1 || !NOT_OPENED.test(f.name));
 	const progress = progressOf(wanted, options.onProgress);
 	let firstError: unknown = null;
 	let trailComplete = true;

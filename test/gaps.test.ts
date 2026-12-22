@@ -149,14 +149,25 @@ test("a file over 300 MB isn't even opened, one of exactly 300 MB is", async () 
 	assert.equal((await importFile(sized(MAX_FILE_BYTES))).imported, 1);
 });
 
-test("a zip with more than 200 files is refused, one with 200 is read", async () => {
+test("a zip with more than 200 history files is refused, one with 200 is read", async () => {
 	assert.equal(ZIP_LIMITS.maxEntries, 200);
+	const files = (n: number): [string, string][] => [
+		[`${HISTORY}0.json`, oneSong("First")],
+		...Array.from({ length: n - 1 }, (_, i): [string, string] => [`${HISTORY}${i + 1}.json`, "[]"]),
+	];
+	await assert.rejects(importFile(file("a.zip", zip(files(201)))), /201/);
+	assert.equal((await importFile(file("a.zip", zip(files(200))))).imported, 1);
+});
+
+test("a zip that lists more files than anyone would pack is refused", async () => {
+	assert.equal(ZIP_LIMITS.maxListed, 20_000);
+	ZIP_LIMITS.maxListed = 3;
 	const files = (n: number): [string, string][] => [
 		[`${HISTORY}0.json`, oneSong("First")],
 		...Array.from({ length: n - 1 }, (_, i): [string, string] => [`note ${i}.txt`, "x"]),
 	];
-	await assert.rejects(importFile(file("a.zip", zip(files(201)))), /201/);
-	assert.equal((await importFile(file("a.zip", zip(files(200))))).imported, 1);
+	await assert.rejects(importFile(file("a.zip", zip(files(4)))), /4/);
+	assert.equal((await importFile(file("a.zip", zip(files(3))))).imported, 1);
 });
 
 for (const [how, method] of [
