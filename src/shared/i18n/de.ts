@@ -288,6 +288,7 @@ export const DE: Record<string, string> = {
 	"My lineup": "Mein Lineup",
 	"My listening": "Meine Musik",
 	"My listening receipt": "Mein Kassenbon",
+	"Voided (skips)": "Storno (Skips)",
 	"My listening type": "Mein Hörstil",
 	"My top albums": "Meine Top-Alben",
 	"My top artists": "Meine Top-Künstler",
