@@ -1,0 +1,92 @@
+{
+	"streams": {
+		"share": {
+			"electronic": 0.286667,
+			"house": 0.143333,
+			"jazz": 0.142222,
+			"pop": 0.43,
+			"rock": 0.284444,
+			"synthwave": 0.143333
+		},
+		"either": {
+			"electronic|house": 0.286667,
+			"electronic|jazz": 0.428889,
+			"electronic|pop": 0.573333,
+			"electronic|rock": 0.571111,
+			"electronic|synthwave": 0.286667,
+			"house|jazz": 0.285556,
+			"house|pop": 0.573333,
+			"house|rock": 0.427778,
+			"house|synthwave": 0.286667,
+			"jazz|pop": 0.572222,
+			"jazz|rock": 0.426667,
+			"jazz|synthwave": 0.285556,
+			"pop|rock": 0.573333,
+			"pop|synthwave": 0.43,
+			"rock|synthwave": 0.427778
+		},
+		"both": {
+			"electronic|house": 0.143333,
+			"electronic|jazz": 0.0,
+			"electronic|pop": 0.143333,
+			"electronic|rock": 0.0,
+			"electronic|synthwave": 0.143333,
+			"house|jazz": 0.0,
+			"house|pop": 0.0,
+			"house|rock": 0.0,
+			"house|synthwave": 0.0,
+			"jazz|pop": 0.0,
+			"jazz|rock": 0.0,
+			"jazz|synthwave": 0.0,
+			"pop|rock": 0.141111,
+			"pop|synthwave": 0.143333,
+			"rock|synthwave": 0.0
+		},
+		"tagged": 0.858889
+	},
+	"minutes": {
+		"share": {
+			"electronic": 0.286256,
+			"house": 0.146186,
+			"jazz": 0.141665,
+			"pop": 0.428889,
+			"rock": 0.27635,
+			"synthwave": 0.14007
+		},
+		"either": {
+			"electronic|house": 0.286256,
+			"electronic|jazz": 0.427921,
+			"electronic|pop": 0.575075,
+			"electronic|rock": 0.562605,
+			"electronic|synthwave": 0.286256,
+			"house|jazz": 0.287851,
+			"house|pop": 0.575075,
+			"house|rock": 0.422536,
+			"house|synthwave": 0.286256,
+			"jazz|pop": 0.570554,
+			"jazz|rock": 0.418015,
+			"jazz|synthwave": 0.281735,
+			"pop|rock": 0.566618,
+			"pop|synthwave": 0.428889,
+			"rock|synthwave": 0.416419
+		},
+		"both": {
+			"electronic|house": 0.146186,
+			"electronic|jazz": 0.0,
+			"electronic|pop": 0.14007,
+			"electronic|rock": 0.0,
+			"electronic|synthwave": 0.14007,
+			"house|jazz": 0.0,
+			"house|pop": 0.0,
+			"house|rock": 0.0,
+			"house|synthwave": 0.0,
+			"jazz|pop": 0.0,
+			"jazz|rock": 0.0,
+			"jazz|synthwave": 0.0,
+			"pop|rock": 0.138621,
+			"pop|synthwave": 0.14007,
+			"rock|synthwave": 0.0
+		},
+		"tagged": 0.854469
+	}
+}

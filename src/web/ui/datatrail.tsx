@@ -33,16 +33,18 @@ import type {
 import { readableModel } from "../../shared/io/device-names";
 import { demoDataTrail } from "../../shared/providers/demo/demo-trail";
 import { loadDataTrail } from "../../shared/storage/data-trail";
+import { focusHeading } from "./a11y";
 import { Busy, Progress, SrOnly } from "./components/basics";
 import { ChartFigure } from "./components/charts";
 import { duration, num } from "./components/format";
 import { Icon } from "./components/icons";
 import { DATA_CHANGED } from "./data";
-import { Enter, haptic } from "./fx/motion";
+import { Enter, haptic, useMotion } from "./fx/motion";
+import { frameFor, needsTrip, onMap, viewsOf } from "./map-camera";
 import { pluck } from "./sound";
 import { useImport, usePlayCount } from "./sources/import";
 import { Tile } from "./views/shared";
-import { WorldMap } from "./worldmap";
+import { type MapTrip, WorldMap } from "./worldmap";
 
 /* ---------------- words ---------------- */
 
@@ -424,13 +426,82 @@ function share(part: number, whole: number): string {
 	return (p >= 0.1 ? shareBigFmt : shareFmt).format(p);
 }
 
+/** Countries beside the map before "Show all". */
+const SHORT_PLACES = 6;
+
+/** Where home was when a journey began. */
+function homeAt(trail: DataTrail, ts: number): string | null {
+	const homes = trail.homes ?? [];
+	let code = homes[0]?.code ?? trail.home;
+	for (const h of homes) if (h.from <= ts) code = h.code;
+	return code;
+}
+
+/** Brings the map back into the window when less than `part` of it shows; what was picked is on it. */
+function showMap(el: HTMLElement | null, part: number, motion: boolean): void {
+	const box = el?.getBoundingClientRect();
+	if (!el || !box) return;
+	// 72 px: the sticky bar, as in scroll-padding-top.
+	const seen = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 72);
+	if (seen < box.height * part) el.scrollIntoView({ block: "center", behavior: motion ? "smooth" : "auto" });
+}
+
 /**
- * The countries on a map of dots, the one with most plays in Mint, and the
- * first few beside it with their share. Hovering either lifts the country
- * in both.
+ * The map and the journeys, which show themselves on it. One thing at a time:
+ * picking a journey puts the picked country away, and the other way round.
  */
-function Countries({ trail }: { trail: DataTrail }) {
-	const [active, setActive] = useState<string | null>(null);
+function Places({ trail }: { trail: DataTrail }) {
+	const map = useRef<HTMLDivElement>(null);
+	const motion = useMotion();
+	const [picked, setPicked] = useState<number | null>(null);
+	const journey = trail.journeys.find((j) => j.from === picked) ?? null;
+	return (
+		<>
+			<Countries trail={trail} journey={journey} onLeave={() => setPicked(null)} mapRef={map} />
+			<Journeys
+				trail={trail}
+				picked={journey}
+				onPick={(j) => {
+					haptic();
+					if (j === journey) return setPicked(null);
+					setPicked(j.from);
+					showMap(map.current, 1, motion);
+				}}
+			/>
+		</>
+	);
+}
+
+/**
+ * The countries on a map, the one with most plays in Mint, and the first few
+ * beside it with their share. Pointing at either lifts the country in both;
+ * picking one (click, tap, Enter) keeps it lifted, and the map goes there
+ * where it can't be made out from here.
+ *
+ * The map starts on the countries that count, so a single play over a VPN
+ * doesn't shrink home to a speck. The line under it says what is left out,
+ * with the button to see it; that line is always there, so nothing jumps.
+ */
+function Countries({
+	trail,
+	journey,
+	onLeave,
+	mapRef,
+}: {
+	trail: DataTrail;
+	journey: TrailJourney | null;
+	/** The map stops showing the journey. */
+	onLeave: () => void;
+	mapRef: React.RefObject<HTMLDivElement>;
+}) {
+	const [hover, setHover] = useState<string | null>(null);
+	const [picked, setPicked] = useState<string | null>(null);
+	const [wide, setWide] = useState(false);
+	/** The country the map went to, because it was picked in the list. */
+	const [visited, setVisited] = useState<string | null>(null);
+	const [all, setAll] = useState(false);
+	const [chart, width] = useWidth<HTMLDivElement>();
+	const motion = useMotion();
 	const list = trail.countries;
 	const total = list.reduce((sum, c) => sum + c.plays, 0);
 	const items = useMemo(
@@ -443,8 +514,87 @@ function Countries({ trail }: { trail: DataTrail }) {
 			})),
 		[list, total],
 	);
+	const views = useMemo(() => viewsOf(list), [list]);
+	const trip = useMemo<MapTrip | null>(() => {
+		if (!journey) return null;
+		const home = homeAt(trail, journey.from);
+		const codes = [...new Set(home ? [home, ...journey.stops] : journey.stops)];
+		return { id: journey.from, codes: codes.filter(onMap) };
+	}, [trail, journey]);
+	const base = wide ? views.all : views.near;
+	const frame = useMemo(
+		() => (trip ? frameFor(trip.codes) : visited ? frameFor([visited]) : base),
+		[trip, visited, base],
+	);
+
+	useEffect(() => {
+		if (!journey) return;
+		setPicked(null);
+		setVisited(null);
+	}, [journey]);
+	// Escape puts everything back; a press elsewhere on the page only the card, the map stays where it is.
+	const open = picked !== null || journey !== null;
+	useEffect(() => {
+		if (!open) return;
+		const key = (e: KeyboardEvent) => {
+			if (e.key !== "Escape" || e.defaultPrevented) return;
+			setHover(null);
+			setPicked(null);
+			setVisited(null);
+			onLeave();
+		};
+		const press = (e: PointerEvent) => {
+			const own = mapRef.current?.closest("figure");
+			if (!own?.contains(e.target as Node)) setPicked(null);
+		};
+		document.addEventListener("keydown", key);
+		document.addEventListener("pointerdown", press);
+		return () => {
+			document.removeEventListener("keydown", key);
+			document.removeEventListener("pointerdown", press);
+		};
+	}, [open, onLeave, mapRef]);
+
 	if (list.length === 0) return null;
-	const top = items.slice(0, 6);
+	const shown = all ? items : items.slice(0, SHORT_PLACES);
+	const away = trip !== null || visited !== null || wide;
+	const pick = (code: string) => {
+		onLeave();
+		if (code === picked) {
+			setPicked(null);
+			setVisited(null);
+			return;
+		}
+		setPicked(code);
+		setVisited(needsTrip(base, code) ? code : null);
+		// Half of it will do: the list stays under the finger while the map is in sight.
+		if (onMap(code)) showMap(mapRef.current, 0.5, motion);
+	};
+	const back = () => {
+		// Without anything outside the first view the button goes with this press.
+		if (views.outside.length === 0) focusHeading(mapRef.current?.closest("figure"));
+		setPicked(null);
+		setVisited(null);
+		setWide(false);
+		onLeave();
+	};
+	const one = items.find((c) => c.code === (picked ?? visited));
+	const status = journey
+		? `${days(journey.from, journey.to)} · ${journey.stops.map(countryName).join(", ")}`
+		: one && !onMap(one.code)
+			? t("{country} is not on the map.", { country: one.label })
+			: one
+				? `${one.label} · ${one.detail}`
+				: wide
+					? t("All countries you played from.")
+					: views.outside.length > 0
+						? tn(
+								views.outside.length,
+								"{n} more country lies outside.",
+								"{n} more countries lie outside.",
+								num(views.outside.length),
+							)
+						: t("Pick a country to find it on the map.");
 	return (
 		<ChartFigure
 			level={2}
@@ -457,20 +607,34 @@ function Countries({ trail }: { trail: DataTrail }) {
 			])}
 		>
 			<div className="cal-layout">
-				<div className="dt-chart">
-					<Enter className="dt-map" hold={1400}>
-						<WorldMap
-							countries={items}
-							name={countryName}
-							none={t("No plays from here")}
-							active={active}
-							onActive={(code) => {
-								setActive(code);
-								const c = code ? list.find((x) => x.code === code) : undefined;
-								if (c) pluck(c.plays / Math.max(1, list[0].plays));
-							}}
-						/>
-					</Enter>
+				<div ref={chart} className="dt-chart">
+					<div ref={mapRef}>
+						<Enter className="dt-map" hold={1400}>
+							<WorldMap
+								countries={items}
+								name={countryName}
+								none={t("No plays from here")}
+								frame={frame}
+								width={width}
+								trip={trip}
+								lifted={hover ?? picked}
+								onHover={(code) => {
+									setHover(code);
+									const c = code ? list.find((x) => x.code === code) : undefined;
+									if (c) pluck(c.plays / Math.max(1, list[0].plays));
+								}}
+								onPick={(code) => setPicked(code === picked ? null : code)}
+							/>
+						</Enter>
+					</div>
+					<div className="dt-map-foot">
+						<p role="status">{status}</p>
+						{(away || views.outside.length > 0) && (
+							<button type="button" className="btn-outline is-small" onClick={away ? back : () => setWide(true)}>
+								{away ? t("Main view") : t("All countries")}
+							</button>
+						)}
+					</div>
 					<p className="note">
 						{t(
 							"Spotify takes the country from your connection. A VPN or roaming shows up as the country it runs through.",
@@ -479,20 +643,31 @@ function Countries({ trail }: { trail: DataTrail }) {
 				</div>
 				<div className="dt-places-wrap">
 					<ol className="dt-places">
-						{top.map((c, i) => (
-							<li
-								key={c.code}
-								className={`dt-place${i === 0 ? " is-top" : ""}${active === c.code ? " is-on" : ""}`}
-								onPointerEnter={(e) => e.pointerType === "mouse" && setActive(c.code)}
-								onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
-							>
-								<span className="dt-place-dot" aria-hidden="true" />
-								<span className="dt-place-name">{c.label}</span>
-								<span className="dt-place-share">{share(c.plays, total)}</span>
+						{shown.map((c, i) => (
+							<li key={c.code}>
+								<button
+									type="button"
+									className={`dt-place${i === 0 ? " is-top" : ""}${(hover ?? picked) === c.code ? " is-on" : ""}`}
+									aria-pressed={picked === c.code}
+									onClick={() => pick(c.code)}
+									onPointerEnter={(e) => e.pointerType === "mouse" && setHover(c.code)}
+									onPointerLeave={(e) => e.pointerType === "mouse" && setHover(null)}
+									onFocus={(e) => e.target.matches(":focus-visible") && setHover(c.code)}
+									onBlur={() => setHover(null)}
+								>
+									<span className="dt-place-dot" aria-hidden="true" />
+									<span className="dt-place-name">{c.label}</span>
+									<span className="dt-place-share">{share(c.plays, total)}</span>
+								</button>
 							</li>
 						))}
 					</ol>
-					<MoreInTable n={list.length - top.length} />
+					{items.length > SHORT_PLACES && (
+						<button type="button" className="text-link chart-toggle" aria-expanded={all} onClick={() => setAll(!all)}>
+							<Icon name="chevronDown" size={16} />
+							{all ? t("Show fewer") : t("Show all {n}", { n: num(items.length) })}
+						</button>
+					)}
 				</div>
 			</div>
 		</ChartFigure>
@@ -502,9 +677,17 @@ function Countries({ trail }: { trail: DataTrail }) {
 /**
  * Stretches away from home, each one a short trail: a dot per country in
  * the order it first showed up. The text carries everything; the dots are
- * the picture.
+ * the picture. Pick one and the map above shows it.
  */
-function Journeys({ trail }: { trail: DataTrail }) {
+function Journeys({
+	trail,
+	picked,
+	onPick,
+}: {
+	trail: DataTrail;
+	picked: TrailJourney | null;
+	onPick: (j: TrailJourney) => void;
+}) {
 	const [all, setAll] = useState(false);
 	const list = trail.journeys;
 	const homes = trail.homes ?? [];
@@ -516,8 +699,8 @@ function Journeys({ trail }: { trail: DataTrail }) {
 	let dot = 0;
 	const line = (j: TrailJourney) => {
 		const names = j.stops.map(countryName);
-		return (
-			<li key={j.from} className="dt-journey">
+		const about = (
+			<>
 				<span className="dt-stops">
 					{names.map((name, n) => (
 						<span key={name} className="dt-stop" style={{ "--i": Math.min(dot++, 16) } as CSSProperties}>
@@ -534,6 +717,17 @@ function Journeys({ trail }: { trail: DataTrail }) {
 				<span className="dt-journey-meta">
 					{days(j.from, j.to)} · {plays(j.plays)}
 				</span>
+			</>
+		);
+		return (
+			<li key={j.from}>
+				{j.stops.some(onMap) ? (
+					<button type="button" className="dt-journey" aria-pressed={j === picked} onClick={() => onPick(j)}>
+						{about}
+					</button>
+				) : (
+					<div className="dt-journey">{about}</div>
+				)}
 			</li>
 		);
 	};
@@ -577,6 +771,7 @@ function Journeys({ trail }: { trail: DataTrail }) {
 			<p className="note">
 				{list.length > 0 &&
 					t("Each line is a run of plays from abroad, with the countries in the order they first appeared.")}{" "}
+				{list.length > 0 && t("Pick a line to see it on the map.")}{" "}
 				{moved
 					? t("A country counts as home when most plays came from it for three months or longer.")
 					: t("Counted as home: {country}.", { country: countryName(homes[0]?.code ?? trail.home) })}
@@ -1134,8 +1329,7 @@ export function DataTrailView() {
 							)}
 						</Tiles>
 						<OnePlay trail={trail} />
-						<Countries trail={trail} />
-						<Journeys trail={trail} />
+						<Places trail={trail} />
 						<Addresses trail={trail} />
 						<Devices trail={trail} />
 						<div className="two-col dt-two">
