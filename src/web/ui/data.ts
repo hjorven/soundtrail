@@ -16,7 +16,8 @@ import { statsFmArtistImage } from "../../shared/enrichment/artists";
 import { midSentence, t } from "../../shared/i18n/i18n";
 import { HttpError } from "../../shared/net/http";
 import { type PeriodWindow, periodWindow } from "../../shared/providers/periods";
-import { isPlayableUri, type Provider, type QueryArgs, supports } from "../../shared/providers/types";
+import { loadProgress, onLoadProgress } from "../../shared/providers/play-log";
+import { isPlayableUri, type MonthCount, type Provider, type QueryArgs, supports } from "../../shared/providers/types";
 import { getSetting } from "../../shared/settings/registry";
 import { TONES, type Tone } from "../brand";
 
@@ -26,6 +27,12 @@ export interface Query<T> extends QueryResult<T> {
 	/** False when the current source can't answer this query at all. */
 	supported: boolean;
 }
+
+/**
+ * Copies saved before ListenBrainz said when it isn't done counting can hold
+ * partial numbers. They are shown when a request fails, so they get no second chance.
+ */
+const savedAs = (source: string) => (source === "listenbrainz" ? ":whole" : "");
 
 const never = () => new Promise<never>(() => {});
 
@@ -62,7 +69,7 @@ export function useStat<T>(
 	const fn = opts.off ? undefined : (provider[name] as ((a: QueryArgs) => Promise<T>) | undefined);
 	return useSourceQuery<T>(
 		name,
-		`web:${source}:${name}:${win.id}:${win.start}:${rank}:${limit}`,
+		`web:${source}:${name}:${win.id}:${win.start}:${rank}:${limit}${savedAs(source)}`,
 		fn ? (signal) => fn.call(provider, { window: win, rank, limit, signal }) : null,
 		`${source}:${name}:${limit}:${opts.window ? "fixed" : "period"}`,
 	);
@@ -88,16 +95,32 @@ export function calendarDays(weeks = 26): number {
 	return (weeks - 1) * 7 + todayIdx + 1;
 }
 
-export function useDaily<T>(days: number): Query<T> {
+export function useDaily<T>(days: number, opts: { end?: number; off?: boolean } = {}): Query<T> {
 	const { provider, source } = useApp();
-	const fn = provider.daily;
+	const { end } = opts;
+	const fn = opts.off ? undefined : provider.daily;
 	return useSourceQuery<T>(
 		"daily",
-		`web:${source}:daily:${days}:${new Date().toDateString()}`,
-		fn ? (signal) => fn.call(provider, { days, signal }) as Promise<T> : null,
-		`${source}:daily`,
+		`web:${source}:daily:${days}:${end ?? new Date().toDateString()}`,
+		fn ? (signal) => fn.call(provider, { days, end, signal }) as Promise<T> : null,
+		`${source}:daily${end === undefined ? "" : `:${end}`}`,
 	);
 }
+
+/** Plays per month of a window. Unsupported where the days are always complete: add those up instead. */
+export function useMonthly(win: PeriodWindow, opts: { off?: boolean } = {}): Query<MonthCount[]> {
+	const { provider, source } = useApp();
+	const fn = opts.off || win.id === "all-time" ? undefined : provider.monthly;
+	return useSourceQuery<MonthCount[]>(
+		"monthly",
+		`web:${source}:monthly:${win.id}:${win.start}`,
+		fn ? (signal) => fn.call(provider, { window: win, signal }) : null,
+		`${source}:monthly:${win.start}`,
+	);
+}
+
+/** How far the current walk through a source's plays has come; null when nothing is being paged. */
+export const useLoadProgress = () => useSyncExternalStore(onLoadProgress, loadProgress);
 
 /** One artist, all time (sources that keep the plays themselves). */
 export function useArtistDetail<T>(name: string): Query<T> {
