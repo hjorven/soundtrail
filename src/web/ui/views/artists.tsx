@@ -64,8 +64,14 @@ export function ArtistsView({ genre }: { genre?: string }) {
 				<ArtistGrid limit={50} genre={genre} />
 			</Page>
 		);
+	return <AllArtists />;
+}
+
+function AllArtists() {
+	// The same request as the grid's: with nothing in it there is nothing to rank.
+	const none = useStat<TopArtist[]>("topArtists", { limit: 50 }).data?.length === 0;
 	return (
-		<Page title={t("Artists")} aside={<RankSwitch />}>
+		<Page title={t("Artists")} aside={!none && <RankSwitch />}>
 			<OrbitPanel />
 			<ArtistGrid limit={50} />
 		</Page>
