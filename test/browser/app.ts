@@ -65,9 +65,14 @@ export interface App {
 	go: (page: string) => Promise<void>;
 }
 
-/** The page is complete: no placeholders, nothing loading, its own fonts. */
+/** The id the app gives each page change (route.ts). Empty while a new address still waits for the code of its page. */
+const visit = (page: Page) => page.evaluate(() => (window.history.state as { visit?: string } | null)?.visit ?? "");
+
+/** The page of the address is there and complete: no placeholders, nothing loading, its own fonts. */
 export async function settled(page: Page): Promise<void> {
 	await page.waitForFunction(() => {
+		// Until then the page before is still on screen, complete as well.
+		if (!(window.history.state as { visit?: string } | null)?.visit) return false;
 		const main = document.getElementById("main");
 		const waits = main?.querySelector(".skeleton, .load-bar:not([hidden])");
 		return !!main?.querySelector("h1") && !waits && document.fonts.status === "loaded";
@@ -75,10 +80,18 @@ export async function settled(page: Page): Promise<void> {
 }
 
 export async function openPage(page: Page, name: string): Promise<void> {
-	await page.evaluate((hash) => {
+	const before = await visit(page);
+	const moves = await page.evaluate((hash) => {
+		const from = location.hash;
 		location.hash = hash;
+		return location.hash !== from;
 	}, `#/${name}`);
-	// The heading of the page before is still there for a moment.
+	if (moves)
+		await page.waitForFunction((old) => {
+			const now = (window.history.state as { visit?: string } | null)?.visit;
+			return !!now && now !== old;
+		}, before);
+	// What the new page starts to load shows its placeholders within a frame.
 	await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 	await settled(page);
 }
