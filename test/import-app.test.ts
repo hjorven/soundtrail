@@ -47,7 +47,10 @@ test("storage runs full halfway: the error carries what was saved, and importing
 		assert.ok(err instanceof ImportStoppedError);
 		result = err.result;
 		const text = importErrorText(err);
-		assert.match(text, DE ? /Speicher dieses Browsers ist voll.*2\.000 Plays/ : /no storage space left.*2,000 plays/);
+		assert.match(
+			text,
+			DE ? /Speicher dieses Browsers ist voll.*2\.000\u00a0Plays/ : /no storage space left.*2,000 plays/,
+		);
 		return true;
 	});
 	restore();

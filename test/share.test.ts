@@ -98,7 +98,7 @@ test("share card at a glance: only what the source knows", () => {
 	assert.equal(g?.tracks.length, 3);
 	assert.equal(g?.big, LANG === "de" ? "1.234" : "1,234");
 	assert.equal(g?.bigLabel, LANG === "de" ? "Plays, am meisten um 21:00" : "plays, mostly around 21:00");
-	assert.equal(g?.artist.value, LANG === "de" ? "1 Play" : "1 play");
+	assert.equal(g?.artist.value, LANG === "de" ? "1\u00a0Play" : "1 play");
 	assert.equal(glanceOf({ ...s, plays: 0 }, artists, tracks as TopTrack[], hours, true), null);
 	assert.equal(glanceOf(s, [], tracks as TopTrack[], hours, true), null);
 });

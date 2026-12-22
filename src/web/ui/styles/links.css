@@ -2,8 +2,7 @@
 
 ol.grid,
 ol.rows,
-ol.genres,
-ul.welcome-cards {
+ol.genres {
 	margin-block: 0;
 	padding: 0;
 	list-style: none;
@@ -12,16 +11,14 @@ ul.welcome-cards {
 	position: relative;
 }
 .card-link::after,
-.row-link::after,
-.welcome-go::after {
+.row-link::after {
 	content: "";
 	position: absolute;
 	inset: 0;
 	border-radius: inherit;
 }
 .card-link:focus-visible,
-.row-link:focus-visible,
-.welcome-go:focus-visible {
+.row-link:focus-visible {
 	outline: none;
 }
 .card:hover,
@@ -30,8 +27,7 @@ ul.welcome-cards {
 	background: var(--elev);
 }
 .card:has(.card-link:focus-visible),
-.row:has(.row-link:focus-visible),
-.welcome-card:has(.welcome-go:focus-visible) {
+.row:has(.row-link:focus-visible) {
 	outline: 2px solid var(--accent);
 	outline-offset: 2px;
 }
@@ -60,19 +56,9 @@ ul.welcome-cards {
 	text-underline-offset: 3px;
 }
 
-/* ---------- welcome cards ---------- */
+/* ---------- names and links in small print ---------- */
 
-.welcome-card {
-	position: relative;
-}
-.welcome-card:hover {
-	border-color: var(--text);
-}
-.welcome-card .welcome-go {
-	display: inline-flex;
-	align-items: center;
-	gap: 2px;
-	margin-top: auto;
-	color: var(--accent);
-	font-weight: 700;
+.credit {
+	color: var(--text);
+	text-decoration: underline;
 }

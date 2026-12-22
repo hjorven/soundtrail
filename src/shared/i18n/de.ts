@@ -17,14 +17,14 @@ export const DE: Record<string, string> = {
 		"(MIT). Danke für die Vorarbeit. Kein offizielles Spotify-Produkt.",
 	"+{n} more": "+{n} weitere",
 	", {page} is open": ", {page} ist offen",
-	", {p}% of everything you played": ", {p} % von allem, was du gehört hast",
+	", {p}% of everything you played": ", {p}\u00a0% von allem, was du gehört hast",
 	". It starts recording right away.": ". Das Aufzeichnen beginnt sofort.",
 	". It takes a minute and helps a lot.": ". Dauert eine Minute und hilft sehr.",
 	". Last.fm doesn't record listening time, so lists rank by plays.":
 		". Last.fm speichert keine Hörzeit, darum sortieren die Listen nach Plays.",
 	". New stats can take a day to appear.": ". Neue Stats können einen Tag brauchen.",
 	"1 day": "1 Tag",
-	"1 play": "1 Play",
+	"1 play": "1\u00a0Play",
 	"24-hour clock": "24-Stunden-Uhr",
 	"Your busiest hour:": "Deine stärkste Stunde:",
 	"An hour in the evening:": "Eine Stunde am Abend:",
@@ -54,8 +54,8 @@ export const DE: Record<string, string> = {
 	"API key": "API-Key",
 	Active: "Aktiv",
 	"Active days": "Aktive Tage",
-	"Added {n} play": "{n} Play hinzugefügt",
-	"Added {n} plays": "{n} Plays hinzugefügt",
+	"Added {n} play": "{n}\u00a0Play hinzugefügt",
+	"Added {n} plays": "{n}\u00a0Plays hinzugefügt",
 	"Address changed": "Adresse gewechselt",
 	Album: "Album",
 	"Album: ": "Album: ",
@@ -105,7 +105,7 @@ export const DE: Record<string, string> = {
 	"Average plays per day.": "Plays am Tag im Durchschnitt.",
 	"{share} of all plays": "{share} aller Plays",
 	Cancel: "Abbrechen",
-	Caption: "Text zum Posten",
+	Caption: "Text",
 	"Caption copied.": "Text kopiert.",
 	Car: "Auto",
 	"Charts and numbers move in once. Off shows everything right away.":
@@ -229,7 +229,7 @@ export const DE: Record<string, string> = {
 		"Zu jedem Play steht in Spotifys Datei mehr als der Song: wo du warst, auf welchem Gerät, mit welcher IP-Adresse und warum er begann und endete. Das ist deine Datei, gelesen in diesem Browser.",
 	"Every play left a mark. Keep the trail going.": "Jeder Play hat eine Spur hinterlassen. Mach weiter.",
 	"Everything is stored in this browser only.": "Alles bleibt nur in diesem Browser.",
-	"Extended streaming history": "„Erweiterter Streaming-Verlauf“",
+	"Extended streaming history": "„Erweiterter Streamingverlauf“",
 	familiar: "bekannt",
 	Field: "Feld",
 	"Fields per entry": "Felder pro Eintrag",
@@ -295,9 +295,9 @@ export const DE: Record<string, string> = {
 		"Importier die Zip-Datei von Spotify, dann zeigt diese Seite, was drinsteht.",
 	"Import your Spotify export": "Spotify-Export importieren",
 	"The Spotify export is deleted from this browser.": "Der Spotify-Export ist aus diesem Browser gelöscht.",
-	"This file couldn't be opened. Pick it again.": "Diese Datei ließ sich nicht öffnen. Wähl sie noch einmal aus.",
+	"This file couldn't be opened. Pick it again.": "Diese Datei ließ sich nicht öffnen. Wähl sie nochmal aus.",
 	"This browser has no storage space left. Free up some space, then import the file again.":
-		"Der Speicher dieses Browsers ist voll. Mach Platz frei und importier die Datei dann noch einmal.",
+		"Der Speicher dieses Browsers ist voll. Mach Platz frei und importier die Datei dann nochmal.",
 	"This browser doesn't let Soundtrail save anything. Allow cookies and site data for this page, then reload it.":
 		"Dieser Browser lässt Soundtrail nichts speichern. Erlaub Cookies und Websitedaten für diese Seite und lade sie dann neu.",
 	"The browser can't open its storage right now. Close other Soundtrail tabs and reload the page. If that doesn't help, restart the browser.":
@@ -306,11 +306,11 @@ export const DE: Record<string, string> = {
 		"Der Import wurde gestoppt, weil die importierten Plays gelöscht wurden.",
 	"Import stopped.": "Import gestoppt.",
 	"The import didn't finish. Reload the page and import the file again.":
-		"Der Import wurde nicht fertig. Lade die Seite neu und importier die Datei noch einmal.",
+		"Der Import wurde nicht fertig. Lade die Seite neu und importier die Datei nochmal.",
 	"{n} play was saved before that. The next import skips it and adds the rest.":
-		"{n} Play wurde vorher gespeichert. Der nächste Import überspringt ihn und ergänzt den Rest.",
+		"{n}\u00a0Play wurde vorher gespeichert. Der nächste Import überspringt ihn und ergänzt den Rest.",
 	"{n} plays were saved before that. The next import skips them and adds the rest.":
-		"{n} Plays wurden vorher gespeichert. Der nächste Import überspringt sie und ergänzt den Rest.",
+		"{n}\u00a0Plays wurden vorher gespeichert. Der nächste Import überspringt sie und ergänzt den Rest.",
 	"date missing or impossible": "Datum fehlt oder ist unmöglich",
 	"song or artist missing": "Song oder Künstler fehlt",
 	"listening time missing or impossible": "Hörzeit fehlt oder ist unmöglich",
@@ -323,7 +323,7 @@ export const DE: Record<string, string> = {
 	"{n} entries couldn't be read": "{n} Einträge waren nicht lesbar",
 	"The data trail couldn't be saved": "Die Datenspur ließ sich nicht speichern",
 	"Another Soundtrail tab is importing right now. Wait until it's done, then pick the file again.":
-		"In einem anderen Tab mit Soundtrail läuft gerade ein Import. Warte, bis er fertig ist, und wähl die Datei dann noch einmal aus.",
+		"In einem anderen Tab mit Soundtrail läuft gerade ein Import. Warte, bis er fertig ist, und wähl die Datei dann nochmal aus.",
 	"Saving plays": "Plays werden gespeichert",
 	"Reading your file": "Deine Datei wird gelesen",
 	"You can keep looking around. The import goes on as long as this tab is open.":
@@ -338,7 +338,7 @@ export const DE: Record<string, string> = {
 	"{n} podcast or video left out": "{n} Podcast oder Video ausgelassen",
 	"{n} podcasts or videos left out": "{n} Podcasts oder Videos ausgelassen",
 	"{n} not readable": "{n} nicht lesbar",
-	"{n} of 100 plays": "{n} von 100 Plays",
+	"{n} of 100 plays": "{n} von 100\u00a0Plays",
 	"Not read": "Nicht gelesen",
 	"Left out, it holds no plays": "Ausgelassen, enthält keine Plays",
 	"The files cover {from} to {to}.": "Die Dateien reichen vom {from} bis zum {to}.",
@@ -375,11 +375,11 @@ export const DE: Record<string, string> = {
 	"In 4 weeks, at least 30% of your artists are new to you.":
 		"In 4 Wochen sind mindestens 30\u00a0% deiner Künstler neu für dich.",
 	"In 4 weeks, at least 70 of 100 plays are different songs.":
-		"In 4 Wochen sind von 100 Plays mindestens 70 verschiedene Songs.",
+		"In 4 Wochen sind von 100\u00a0Plays mindestens 70 verschiedene Songs.",
 	"In 4 weeks, each song played {n} times on average.": "In 4 Wochen lief jeder Song im Schnitt {n}\u00a0Mal.",
 	"In 4 weeks, each song plays at least 4 times on average.":
 		"In 4 Wochen läuft jeder Song im Schnitt mindestens 4\u00a0Mal.",
-	"In 4 weeks, {n} of 100 plays are different songs.": "In 4 Wochen sind von 100 Plays {n} verschiedene Songs.",
+	"In 4 weeks, {n} of 100 plays are different songs.": "In 4 Wochen sind von 100\u00a0Plays {n} verschiedene Songs.",
 	"In 4 weeks, {p}% of your artists were new to you.": "In 4 Wochen waren {p}\u00a0% deiner Künstler neu für dich.",
 	"In these 26 weeks": "In diesen 26 Wochen",
 	"It played to the end": "Er lief bis zum Ende",
@@ -441,9 +441,9 @@ export const DE: Record<string, string> = {
 	"Of all your listening time": "Anteil an deiner Hörzeit",
 	"Listening times": "Hörzeiten",
 	"Loading your plays, back to {date} so far": "Deine Plays laden, bisher zurück bis {date}",
-	"Only your newest {n} plays, back to {date}.": "Nur deine neuesten {n} Plays, zurück bis {date}.",
+	"Only your newest {n} plays, back to {date}.": "Nur deine neuesten {n}\u00a0Plays, zurück bis {date}.",
 	"Only your newest {n} of {total} plays, back to {date}.":
-		"Nur deine neuesten {n} von {total} Plays, zurück bis {date}.",
+		"Nur deine neuesten {n} von {total}\u00a0Plays, zurück bis {date}.",
 	Loading: "Wird geladen",
 	"Loading your stats": "Deine Stats werden geladen",
 	"Loading your year…": "Dein Jahr wird geladen…",
@@ -558,15 +558,15 @@ export const DE: Record<string, string> = {
 		"Öffne stats.fm und prüf, ob dein Spotify-Konto verbunden ist.",
 	"Check under Sources where your plays come from.": "Sieh unter Quellen nach, woher deine Plays kommen.",
 	"Want your older plays too? Import your Spotify export here.":
-		"Willst du auch deine älteren Plays? Importiere hier deinen Spotify-Export.",
+		"Willst du auch deine älteren Plays? Importier hier deinen Spotify-Export.",
 	"Import export": "Export importieren",
 	"Play a song, then check again.": "Hör einen Song und prüf dann nochmal.",
 	"Check again": "Nochmal prüfen",
 	"Still no plays. New ones can take a few minutes to arrive.":
 		"Noch immer keine Plays. Neue brauchen manchmal ein paar Minuten.",
-	"{n} play, one dot": "{n} Play, ein Punkt",
-	"{n} plays, one dot each": "{n} Plays, jeder ein Punkt",
-	"{n} plays, one dot for every {each}": "{n} Plays, ein Punkt für je {each}",
+	"{n} play, one dot": "{n}\u00a0Play, ein Punkt",
+	"{n} plays, one dot each": "{n}\u00a0Plays, jeder ein Punkt",
+	"{n} plays, one dot for every {each}": "{n}\u00a0Plays, ein Punkt für je {each}",
 	"Order by": "Ordnen nach",
 	Date: "Datum",
 	"Follow an artist": "Künstler verfolgen",
@@ -580,7 +580,7 @@ export const DE: Record<string, string> = {
 	"No source yet.": "Noch keine Quelle.",
 	"No time of day stands out.": "Keine Tageszeit sticht heraus.",
 	'No streaming history found in the zip. Request "Extended streaming history" from Spotify.':
-		"Kein Streaming-Verlauf in der Zip gefunden. Beantrage bei Spotify den „Erweiterten Streaming-Verlauf“.",
+		"Kein Streamingverlauf in der Zip gefunden. Beantrage bei Spotify den „Erweiterten Streamingverlauf“.",
 	"None of your artists in this period are tagged {genre}.":
 		"Keiner deiner Künstler in diesem Zeitraum hat das Genre {genre}.",
 	"From your top {n} artists.": "Aus deinen Top-{n}-Künstlern.",
@@ -612,7 +612,7 @@ export const DE: Record<string, string> = {
 		"Für {year} gibt es hier keine Karten. Du siehst „{shown}“.",
 	"There is no year “{year}” here. You're seeing {shown}.": "Das Jahr „{year}“ gibt es hier nicht. Du siehst {shown}.",
 	"There isn't enough data yet for your listening style. It takes at least 7 days and 20 plays.":
-		"Für deinen Hörstil fehlen noch Daten. Er braucht mindestens 7 Tage und 20 Plays.",
+		"Für deinen Hörstil fehlen noch Daten. Er braucht mindestens 7 Tage und 20\u00a0Plays.",
 	"Nothing here for this period yet.": "Für diesen Zeitraum gibt es hier noch nichts.",
 	"Nothing imported yet.": "Noch nichts importiert.",
 	"Nothing played yet.": "Noch nichts gehört.",
@@ -647,8 +647,8 @@ export const DE: Record<string, string> = {
 		"Am Wochenende fängt deine Musik etwa {n} Stunden früher an.",
 	"On weekends your music starts about {n} hours later.": "Am Wochenende fängt deine Musik etwa {n} Stunden später an.",
 	"On, because stats.fm is connected.": "An, weil stats.fm verbunden ist.",
-	"On, in a lighter version because this device is busy: no physics, no page crossfade.":
-		"An, in einer leichteren Version, weil dieses Gerät ausgelastet ist: keine Physik, kein Überblenden zwischen Seiten.",
+	"On, in a lighter version because this device is busy: no physics, no movement when you change page.":
+		"An, in einer leichteren Version, weil dieses Gerät ausgelastet ist: keine Physik, keine Bewegung beim Seitenwechsel.",
 	"One artist has at least 20% of your plays.": "Ein Künstler hat mindestens 20\u00a0% deiner Plays.",
 	"One of four parts of the day has at least 35% of your plays.":
 		"Eine von vier Tageszeiten hat mindestens 35\u00a0% deiner Plays.",
@@ -699,17 +699,17 @@ export const DE: Record<string, string> = {
 	"Leave them out": "Weglassen",
 	"No imported play is marked as a private session.": "Kein importierter Play ist als Private Session markiert.",
 	"Older imports and CSV files don't say which plays were private. Import Spotify's zip once more to add that. No play is counted twice.":
-		"Ältere Importe und CSV-Dateien sagen nicht, welche Plays privat waren. Importiere das Zip von Spotify nochmal, um das nachzutragen. Kein Play zählt doppelt.",
-	"{n} play from a private session counts here.": "{n} Play aus einer Private Session zählt hier mit.",
-	"{n} plays from private sessions count here.": "{n} Plays aus Private Sessions zählen hier mit.",
+		"Ältere Importe und CSV-Dateien sagen nicht, welche Plays privat waren. Importier die Zip von Spotify nochmal, um das nachzutragen. Kein Play zählt doppelt.",
+	"{n} play from a private session counts here.": "{n}\u00a0Play aus einer Private Session zählt hier mit.",
+	"{n} plays from private sessions count here.": "{n}\u00a0Plays aus Private Sessions zählen hier mit.",
 	"{n} play from a private session counts in lists, numbers, share cards and compare links.":
-		"{n} Play aus einer Private Session zählt in Listen, Zahlen, Share-Karten und Vergleichslinks mit.",
+		"{n}\u00a0Play aus einer Private Session zählt in Listen, Zahlen, Share-Karten und Vergleichslinks mit.",
 	"{n} plays from private sessions count in lists, numbers, share cards and compare links.":
-		"{n} Plays aus Private Sessions zählen in Listen, Zahlen, Share-Karten und Vergleichslinks mit.",
+		"{n}\u00a0Plays aus Private Sessions zählen in Listen, Zahlen, Share-Karten und Vergleichslinks mit.",
 	"{n} play from a private session is left out, for lookups too. The data trail and your backup keep it.":
-		"{n} Play aus einer Private Session bleibt weg, auch beim Nachschlagen. Datenspur und Backup behalten ihn.",
+		"{n}\u00a0Play aus einer Private Session bleibt weg, auch beim Nachschlagen. Datenspur und Backup behalten ihn.",
 	"{n} plays from private sessions are left out, for lookups too. The data trail and your backup keep them.":
-		"{n} Plays aus Private Sessions bleiben weg, auch beim Nachschlagen. Datenspur und Backup behalten sie.",
+		"{n}\u00a0Plays aus Private Sessions bleiben weg, auch beim Nachschlagen. Datenspur und Backup behalten sie.",
 	"Rank by": "Sortieren nach",
 	"Next in the ranking": "Weiter in der Rangliste",
 	"Photo:": "Foto:",
@@ -731,8 +731,8 @@ export const DE: Record<string, string> = {
 	Reload: "Neu laden",
 	"Removes the imported plays, the data trail, and the genres and covers looked up. Connected accounts stay.":
 		"Entfernt die importierten Plays, die Datenspur und die nachgeschlagenen Genres und Cover. Verbundene Konten bleiben.",
-	"Delete {n} play ({span})?": "{n} Play löschen ({span})?",
-	"Delete {n} plays ({span})?": "{n} Plays löschen ({span})?",
+	"Delete {n} play ({span})?": "{n}\u00a0Play löschen ({span})?",
+	"Delete {n} plays ({span})?": "{n}\u00a0Plays löschen ({span})?",
 	"Delete {n} skip ({span})?": "{n} Skip löschen ({span})?",
 	"Delete {n} skips ({span})?": "{n} Skips löschen ({span})?",
 	"Delete the data trail from this browser?": "Die Datenspur aus diesem Browser löschen?",
@@ -744,7 +744,7 @@ export const DE: Record<string, string> = {
 	"The backup holds your plays and settings. Import it under Sources to bring them back.":
 		"Das Backup enthält deine Plays und Einstellungen. Importier es unter Quellen, um sie zurückzuholen.",
 	"The backup holds your plays and settings. The data trail is only complete in it after you import Spotify's zip once more.":
-		"Das Backup enthält deine Plays und Einstellungen. Die Datenspur ist darin erst vollständig, wenn du die Zip von Spotify noch einmal importierst.",
+		"Das Backup enthält deine Plays und Einstellungen. Die Datenspur ist darin erst vollständig, wenn du die Zip von Spotify nochmal importierst.",
 	Stored: "Gespeichert",
 	"Last import": "Letzter Import",
 	"Storage used": "Speicherplatz",
@@ -756,8 +756,8 @@ export const DE: Record<string, string> = {
 	"Ask the browser to protect it": "Browser um Schutz bitten",
 	"The browser said no for now. It often agrees once you visit more.":
 		"Der Browser hat vorerst abgelehnt. Oft stimmt er zu, wenn du öfter hier bist.",
-	"{n} play found.": "{n} Play gefunden.",
-	"{n} plays found.": "{n} Plays gefunden.",
+	"{n} play found.": "{n}\u00a0Play gefunden.",
+	"{n} plays found.": "{n}\u00a0Plays gefunden.",
 	"play found": "Play gefunden",
 	"plays found": "Plays gefunden",
 	"{source} is disconnected. What was saved from it in this browser is deleted.":
@@ -854,7 +854,7 @@ export const DE: Record<string, string> = {
 	"Soundtrail keeps all of this in this browser and nowhere else. Deleting the Spotify export in Settings deletes it too.":
 		"Soundtrail speichert das alles nur in diesem Browser. Löschst du den Spotify-Export in den Einstellungen, verschwindet es mit.",
 	"These numbers were counted by an earlier version. Import the zip from Spotify once more to count moves, trips and days correctly.":
-		"Diese Zahlen hat eine frühere Version gezählt. Importiere die Zip von Spotify noch einmal, damit Umzüge, Reisen und Tage richtig zählen.",
+		"Diese Zahlen hat eine frühere Version gezählt. Importier die Zip von Spotify nochmal, damit Umzüge, Reisen und Tage richtig zählen.",
 	"Import again": "Neu importieren",
 	Source: "Quelle",
 	Sources: "Quellen",
@@ -928,7 +928,7 @@ export const DE: Record<string, string> = {
 		"Der Browser hat das Kopieren nicht erlaubt. Erlaub dieser Seite den Zugriff auf die Zwischenablage oder nimm „Herunterladen“.",
 	"The video was stopped because the card changed.": "Video abgebrochen, weil sich die Karte geändert hat.",
 	"The video was stopped because you left the tab. Try again.":
-		"Video abgebrochen, weil du den Tab verlassen hast. Versuch es noch einmal.",
+		"Video abgebrochen, weil du den Tab verlassen hast. Versuch es nochmal.",
 	"The networks you used most": "Deine meistgenutzten Netze",
 	"The newer kind (IPv6)": "Die neuere Art (IPv6)",
 	"The oldest {n} days aren't loaded.": "Die ältesten {n} Tage sind nicht geladen.",
@@ -942,7 +942,7 @@ export const DE: Record<string, string> = {
 	"The track before ended": "Der Song davor war zu Ende",
 	"The track before failed": "Der Song davor ließ sich nicht abspielen",
 	"The zip file is damaged.": "Die Zip-Datei ist beschädigt.",
-	"The zip file is incomplete. Download it again.": "Die Zip-Datei ist unvollständig. Lade sie noch einmal herunter.",
+	"The zip file is incomplete. Download it again.": "Die Zip-Datei ist unvollständig. Lade sie nochmal herunter.",
 	"The zip has {n} files; at most {max} are read.": "Die Zip hat {n} Dateien, gelesen werden höchstens {max}.",
 	"Their public stats, read straight from ListenBrainz.": "Öffentliche Stats, direkt von ListenBrainz gelesen.",
 	"Its songs in your top 100": "Songs daraus in deinen Top 100",
@@ -966,7 +966,7 @@ export const DE: Record<string, string> = {
 		"Dieser Vergleichslink ist kaputt oder abgeschnitten. Frag nochmal danach und füg ihn ganz ein.",
 	"This is a stats summary export, not play history.": "Das ist eine Stats-Zusammenfassung, kein Hörverlauf.",
 	"This is the streaming history only. On its privacy page Spotify also offers your account data and technical log information; this page doesn't read those.":
-		"Das ist nur der Streaming-Verlauf. Auf seiner Datenschutzseite bietet Spotify außerdem deine Kontodaten und technische Protokolldaten an; die liest diese Seite nicht.",
+		"Das ist nur der Streamingverlauf. Auf seiner Datenschutzseite bietet Spotify außerdem deine Kontodaten und technische Protokolldaten an; die liest diese Seite nicht.",
 	"There is another zip inside this zip. Unpack it once and pick the zip inside.":
 		"In dieser Zip steckt noch eine Zip. Entpack sie einmal und wähl die Zip darin aus.",
 	"This file has over {n} million entries, more than this app will read.":
@@ -988,7 +988,7 @@ export const DE: Record<string, string> = {
 	Title: "Titel",
 	Today: "Heute",
 	"Together {a} of {b} plays. You played {n} artists in all.":
-		"Zusammen {a} von {b} Plays. Insgesamt hast du {n} Künstler gehört.",
+		"Zusammen {a} von {b}\u00a0Plays. Insgesamt hast du {n} Künstler gehört.",
 	"Too many plays to load the whole year, so there is no trail here.":
 		"Zu viele Plays, um das ganze Jahr zu laden. Deshalb gibt es hier keine Spur.",
 	"Too many plays to load the whole year. The trail starts in {month}.":
@@ -1006,7 +1006,7 @@ export const DE: Record<string, string> = {
 	Tracks: "Songs",
 	"Try it with sample data": "Mit Beispieldaten ausprobieren",
 	"Two different trails": "Zwei verschiedene Spuren",
-	"under 0.1%": "unter 0,1 %",
+	"under 0.1%": "unter 0,1\u00a0%",
 	"Unexpected exits": "Unerwartet beendet",
 	"Unsupported compression in {file}.": "Nicht unterstützte Komprimierung in {file}.",
 	Updating: "Wird aktualisiert",
@@ -1088,10 +1088,10 @@ export const DE: Record<string, string> = {
 	"Your name (optional)": "Dein Name (optional)",
 	"Your orbit": "Dein Orbit",
 	"Your plays are already here, but these details weren't kept until now. Import the zip from Spotify once more; plays you already have are skipped.":
-		"Deine Plays sind schon da, aber diese Angaben wurden bisher nicht behalten. Importier die Zip-Datei von Spotify noch einmal; vorhandene Plays werden übersprungen.",
+		"Deine Plays sind schon da, aber diese Angaben wurden bisher nicht behalten. Importier die Zip-Datei von Spotify nochmal; vorhandene Plays werden übersprungen.",
 	"Your top artists in orbit. Arrow keys go from artist to artist, Enter opens the artist's page.":
 		"Deine Top-Künstler im Orbit. Mit den Pfeiltasten gehst du von Künstler zu Künstler, Enter öffnet die Künstlerseite.",
-	"Your top genre has 15% of your plays or less.": "Dein Top-Genre hat höchstens 15 % deiner Plays.",
+	"Your top genre has 15% of your plays or less.": "Dein Top-Genre hat höchstens 15\u00a0% deiner Plays.",
 	"Your trail": "Deine Spur",
 	"Your type": "Dein Hörstil",
 	"Your type:": "Dein Hörstil:",
@@ -1218,17 +1218,17 @@ export const DE: Record<string, string> = {
 	"this time yesterday": "gestern um diese Zeit",
 	"times the app quit during a play or a pause": "Mal endete die App mitten im Play oder in der Pause",
 	"times this year.": "Mal in diesem Jahr.",
-	"under 1%": "unter 1 %",
-	"over 99%": "über 99 %",
+	"under 1%": "unter 1\u00a0%",
+	"over 99%": "über 99\u00a0%",
 	"via {source}": "über {source}",
 	"with music every day": "mit Musik an jedem Tag",
 	you: "du",
 	"your #{mine} · {name}'s #{theirs}": "bei dir Platz {mine} · bei {name} Platz {theirs}",
 	"your biggest month": "dein stärkster Monat",
-	"{a} + {b}: {n}% of your plays": "{a} + {b}: {n} % deiner Plays",
-	"{a} + {b}: {n}% of your listening time": "{a} + {b}: {n} % deiner Hörzeit",
-	"{a} + {b}: {from} to {to}% of your plays": "{a} + {b}: {from} bis {to} % deiner Plays",
-	"{a} + {b}: {from} to {to}% of your listening time": "{a} + {b}: {from} bis {to} % deiner Hörzeit",
+	"{a} + {b}: {n}% of your plays": "{a} + {b}: {n}\u00a0% deiner Plays",
+	"{a} + {b}: {n}% of your listening time": "{a} + {b}: {n}\u00a0% deiner Hörzeit",
+	"{a} + {b}: {from} to {to}% of your plays": "{a} + {b}: {from} bis {to}\u00a0% deiner Plays",
+	"{a} + {b}: {from} to {to}% of your listening time": "{a} + {b}: {from} bis {to}\u00a0% deiner Hörzeit",
 	"{from} to {to}%": "{from} bis {to}\u00a0%",
 	"{p} is both": "{p} sind beides",
 	"nothing is both": "nichts ist beides",
@@ -1271,17 +1271,17 @@ export const DE: Record<string, string> = {
 	"{n} more is in the table.": "{n} weiteres steht in der Tabelle.",
 	"{n} named by model": "{n} mit Modellname",
 	"{n} of {total}": "{n} von {total}",
-	"{n} play": "{n} Play",
-	"{n} play imported": "{n} Play importiert",
+	"{n} play": "{n}\u00a0Play",
+	"{n} play imported": "{n}\u00a0Play importiert",
 	"{n} play in a private session is in the file like any other, with its title.":
-		"{n} Play aus einer Private Session steht in der Datei wie jeder andere, mit Titel.",
-	"{n} play in this browser.": "{n} Play in diesem Browser.",
-	"{n} plays": "{n} Plays",
-	"{n} plays imported": "{n} Plays importiert",
+		"{n}\u00a0Play aus einer Private Session steht in der Datei wie jeder andere, mit Titel.",
+	"{n} play in this browser.": "{n}\u00a0Play in diesem Browser.",
+	"{n} plays": "{n}\u00a0Plays",
+	"{n} plays imported": "{n}\u00a0Plays importiert",
 	"{n} plays in private sessions are in the file like any other, with their titles.":
-		"{n} Plays aus Private Sessions stehen in der Datei wie alle anderen, mit Titel.",
-	"{n} plays in this browser.": "{n} Plays in diesem Browser.",
-	"{n} plays per song in 4 weeks": "{n} Plays pro Song in 4 Wochen",
+		"{n}\u00a0Plays aus Private Sessions stehen in der Datei wie alle anderen, mit Titel.",
+	"{n} plays in this browser.": "{n}\u00a0Plays in diesem Browser.",
+	"{n} plays per song in 4 weeks": "{n}\u00a0Plays pro Song in 4 Wochen",
 	"{n} reason": "{n} Grund",
 	"{n} reasons": "{n} Gründe",
 	"{n} since {date}": "{n} seit {date}",
@@ -1291,7 +1291,7 @@ export const DE: Record<string, string> = {
 	"{n} times away from home": "{n} Mal nicht zu Hause",
 	"{n} years ago": "Vor {n} Jahren",
 	"{n}%": "{n}\u00a0%",
-	"{n}% of everything you played": "{n} % von allem, was du gehört hast",
+	"{n}% of everything you played": "{n}\u00a0% von allem, was du gehört hast",
 	"{period} is too short for a pattern. Showing the last 4 weeks instead.":
 		"„{period}“ ist zu kurz für ein Muster. Stattdessen die letzten 4 Wochen.",
 	"{period}, counted in plays.": "{period}, gezählt in Plays.",
@@ -1304,7 +1304,7 @@ export const DE: Record<string, string> = {
 	"{p} less than {than}": "{p} weniger als {than}",
 	"{p} more than {than}": "{p} mehr als {than}",
 	"{n} times as much as {than}": "{n}-mal so viel wie {than}",
-	"{p}% of plays": "{p} % der Plays",
+	"{p}% of plays": "{p}\u00a0% der Plays",
 	"{p} of plays": "{p} der Plays",
 	"{p}% new artists in 4 weeks": "{p}\u00a0% neue Künstler in 4 Wochen",
 	"{p} of listening time": "{p} der Hörzeit",
@@ -1323,9 +1323,9 @@ export const DE: Record<string, string> = {
 	"{year} from {source}. Tap or use the arrow keys.": "{year} aus {source}. Tippen oder Pfeiltasten nutzen.",
 	"{year} from {source}. Tap or swipe to go through it.":
 		"{year} aus {source}. Tippe oder wische, um weiterzublättern.",
-	"This CSV isn't a play history export from Soundtrail.": "Diese CSV ist kein Play-Verlauf aus Soundtrail.",
+	"This CSV isn't a play history export from Soundtrail.": "Diese CSV ist kein Hörverlauf aus Soundtrail.",
 	'This is the short history from "Account data" (one year, no song ids). Request "Extended streaming history" from Spotify and import that zip.':
-		"Das ist der kurze Verlauf aus den „Kontodaten“ (ein Jahr, ohne Song-IDs). Beantrage bei Spotify den „Erweiterten Streaming-Verlauf“ und importiere diese Zip.",
+		"Das ist der kurze Verlauf aus den „Kontodaten“ (ein Jahr, ohne Song-IDs). Beantrage bei Spotify den „Erweiterten Streamingverlauf“ und importier diese Zip.",
 	"Soundtrail doesn't recognise this file.": "Soundtrail erkennt diese Datei nicht.",
 	"A file in the zip unpacks to more data than this app will read.":
 		"Eine Datei in der Zip entpackt sich zu mehr Daten, als diese App liest.",
@@ -1358,16 +1358,16 @@ export const DE: Record<string, string> = {
 	"Not in this list in the period before": "Im Zeitraum davor nicht in dieser Liste",
 	" in this list, not in the period before": " in dieser Liste, im Zeitraum davor nicht",
 	"Pick the zip as it is. No need to unpack it.": "Wähl die Zip-Datei einfach so aus. Entpacken ist nicht nötig.",
-	"{n} of {total} plays": "{n} von {total} Plays",
+	"{n} of {total} plays": "{n} von {total}\u00a0Plays",
 	"{n} is about the song": "{n} davon betrifft den Song",
 	"{n} are about the song": "{n} davon betreffen den Song",
 	"Closer means more listening time. Drag to spin, pick an artist.":
 		"Näher heißt mehr Hörzeit. Zum Drehen ziehen, einen Künstler wählen.",
 	"via Spotify export": "über Spotify-Export",
 	"This browser can't copy text here. Select the caption and copy it by hand.":
-		"Dieser Browser kann hier keinen Text kopieren. Markier die Bildunterschrift und kopier sie von Hand.",
+		"Dieser Browser kann hier keinen Text kopieren. Markier den Text und kopier ihn von Hand.",
 	"Last.fm now only issues API keys to Last.fm Pro accounts.":
-		"Last.fm gibt API-Schlüssel inzwischen nur noch an Last.fm-Pro-Konten aus.",
+		"Last.fm gibt API-Keys inzwischen nur noch an Last.fm-Pro-Konten aus.",
 	"{file} has no music plays, only podcasts or videos. Pick the Streaming_History_Audio files or the whole zip.":
 		"{file} enthält keine Musik-Plays, nur Podcasts oder Videos. Wähl die Dateien Streaming_History_Audio oder die ganze Zip.",
 	"{n} skip under {s} s not counted": "{n} Skip unter {s} s nicht gezählt",
@@ -1403,6 +1403,6 @@ export const DE: Record<string, string> = {
 		"{file} enthält nur Einträge unter {s} s. Die zählen als Skips, daher gibt es keine Plays zu zeigen.",
 	"{n} entry was already there": "{n} Eintrag war schon da",
 	"{n} entries were already there": "{n} Einträge waren schon da",
-	"{n}% of your plays fell in that hour.": "{n} % deiner Plays fielen in diese Stunde.",
+	"{n}% of your plays fell in that hour.": "{n}\u00a0% deiner Plays fielen in diese Stunde.",
 	"Show the latest {n}": "Die letzten {n} zeigen",
 };

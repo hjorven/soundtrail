@@ -44,7 +44,6 @@
 
 /* Focus on Mint surfaces: a Paper ring, because a Mint ring would vanish. */
 .btn:focus-visible,
-.badge:focus-visible,
 .choice-opt input:checked:focus-visible + .choice-face {
 	outline-color: var(--text);
 }

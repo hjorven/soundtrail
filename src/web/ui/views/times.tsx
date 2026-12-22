@@ -416,14 +416,18 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 									<div>
 										<dt>{t("Longest run")}</dt>
 										<dd>
-											{num(run)} <small>{tn(run, "day", "days")}</small>
+											{num(run)}
+											{"\u00a0"}
+											<small>{tn(run, "day", "days")}</small>
 										</dd>
 									</div>
 									{best && best.count > 0 && (
 										<div>
 											<dt>{t("Biggest day")}</dt>
 											<dd>
-												{num(best.count)} <small>{tn(best.count, "play", "plays")}</small>
+												{num(best.count)}
+												{"\u00a0"}
+												<small>{tn(best.count, "play", "plays")}</small>
 											</dd>
 											<dd className="cal-fact-sub">
 												{bestDays > 1
