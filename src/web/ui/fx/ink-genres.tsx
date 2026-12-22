@@ -6,6 +6,8 @@ import type { Tone } from "../../brand";
 import { MAX_DROPS, mix, placeDrops, stepClock } from "./ink-layout";
 import { clamp, isLite, useMotion } from "./motion";
 
+export const INK_HINT = t("Drag one genre into another to add them up.");
+
 export interface InkItem {
 	name: string;
 	/** 0..1 of all plays (or of the listening time) */
@@ -33,7 +35,7 @@ export function InkGenres({ items, byTime }: { items: InkItem[]; byTime: boolean
 	motionRef.current = motion;
 	const stageRef = useRef<HTMLDivElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
-	const [info, setInfo] = useState(t("Drag one genre into another to add them up."));
+	const [info, setInfo] = useState(INK_HINT);
 	const list = items.slice(0, MAX_DROPS);
 	const sig = JSON.stringify([byTime, list.map((g) => [g.name, g.share, g.both])]);
 
@@ -259,13 +261,7 @@ export function InkGenres({ items, byTime }: { items: InkItem[]; byTime: boolean
 			raf = 0;
 			const steps = clock.steps(now);
 			findPartner();
-			say(
-				drag && partner
-					? mixText(drag, partner)
-					: drag
-						? t("Bring it close to another genre.")
-						: t("Drag one genre into another to add them up."),
-			);
+			say(drag && partner ? mixText(drag, partner) : drag ? t("Bring it close to another genre.") : INK_HINT);
 			let moving = false;
 			for (const b of blobs) {
 				if (b === drag) continue;

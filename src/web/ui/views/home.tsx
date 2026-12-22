@@ -13,6 +13,7 @@ import { focusHeading } from "../a11y";
 import { Loaded, NoteSlot, Shelf, SrOnly, useNoteSlot } from "../components/basics";
 import { Art, artistHref } from "../components/cards";
 import { duration, formatDelta, formatHour, MIN_PLAYS, num, upTo } from "../components/format";
+import { ShapeText, TileShapes } from "../components/shapes";
 import { softName } from "../components/soft-name";
 import { refreshAll, useStat, useSupports } from "../data";
 import { EveryPlay } from "../dots";
@@ -94,6 +95,8 @@ function Hero({ slot, none }: { slot: ReactNode; none: boolean }) {
 	const share =
 		top?.count !== undefined && plays && together(artists, summary) ? Math.round((top.count / plays) * 100) : undefined;
 	const loading = !top && artists.status === "loading";
+	// In one go: the share comes from the summary, and would push the genres aside when it is later.
+	const metaLoading = loading || (top?.count !== undefined && !summary.data && summary.status === "loading");
 	const period = PERIOD_LABELS[(artists.old?.of as PeriodId) ?? periodId];
 	return (
 		<header className={`hero is-home${gone ? " is-changing" : ""}`}>
@@ -110,7 +113,7 @@ function Hero({ slot, none }: { slot: ReactNode; none: boolean }) {
 							{softName(top.name)}
 						</a>
 					) : loading ? (
-						"\u00a0"
+						<ShapeText width="80%" />
 					) : artists.data ? (
 						none ? (
 							t("No plays yet")
@@ -121,7 +124,13 @@ function Hero({ slot, none }: { slot: ReactNode; none: boolean }) {
 						t("Home")
 					)}
 				</h1>
-				{top && (
+				{metaLoading && (
+					<p className="hero-meta is-waiting" aria-hidden="true">
+						<ShapeText width="90%" />
+						<ShapeText width="50%" />
+					</p>
+				)}
+				{top && !metaLoading && (
 					<p className="hero-meta">
 						{top.count !== undefined ? (
 							<Roll text={tn(top.count, "{n} play", "{n} plays", num(top.count))} />
@@ -223,18 +232,7 @@ function StatTiles() {
 	// Busiest hour uses the real period, unlike the rhythm charts.
 	const hourly = useStat<Buckets>("hourly", { window: win });
 	return (
-		<Loaded
-			q={summary}
-			empty={(s) => s.plays === 0}
-			emptyText={<EmptyPeriod />}
-			skeleton={
-				<div className="stats">
-					{[0, 1, 2, 3].map((i) => (
-						<div key={i} className="stat skeleton" />
-					))}
-				</div>
-			}
-		>
+		<Loaded q={summary} empty={(s) => s.plays === 0} emptyText={<EmptyPeriod />} skeleton={<TileShapes n={9} />}>
 			{(s) => {
 				const delta = s.durationMs !== undefined ? formatDelta(s.durationMs, s.previousDurationMs, comparedId) : null;
 				const until = s.dataUntil ? upTo(s.dataUntil) : undefined;

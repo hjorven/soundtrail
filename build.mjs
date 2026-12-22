@@ -212,7 +212,12 @@ if (process.argv.includes("--web")) {
 	if (!html.includes(STYLE) || !html.includes(SCRIPT))
 		throw new Error(`Web build: src/web/index.html must contain ${STYLE} and ${SCRIPT}.`);
 	// Named here, the parts load side by side instead of one after the other.
-	const preload = [...early].map((f) => `<link rel="modulepreload" href="${name(f)}" />`);
+	// The font too: headings set in another one first would wrap differently and then jump.
+	const font = Object.keys(metafile.outputs).find((f) => /\/figtree-latin-(?!ext)[^/]+\.woff2$/.test(f));
+	const preload = [
+		`<link rel="preload" href="${name(font)}" as="font" type="font/woff2" crossorigin />`,
+		...[...early].map((f) => `<link rel="modulepreload" href="${name(f)}" />`),
+	];
 	writeFileSync(
 		"dist-web/index.html",
 		html

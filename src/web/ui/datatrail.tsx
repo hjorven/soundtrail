@@ -39,6 +39,7 @@ import { ChartFigure } from "./components/charts";
 import { duration, num } from "./components/format";
 import { Icon } from "./components/icons";
 import { mouseMoved, useRowReadout } from "./components/readout";
+import { TileShapes } from "./components/shapes";
 import { DATA_CHANGED } from "./data";
 import { Enter, haptic, useMotion } from "./fx/motion";
 import { frameFor, needsTrip, onMap, viewsOf } from "./map-camera";
@@ -105,6 +106,10 @@ function clock(ms: number): string {
 	const s = Math.round(ms / 1000);
 	return s < 60 ? t("{s} s", { s }) : t("{m} min {s} s", { m: num(Math.floor(s / 60)), s: s % 60 });
 }
+
+const LEAD = t(
+	"Every play in Spotify's file comes with more than the song: where you were, on which device, from which IP address, and why it started and stopped. This is your file, read in this browser.",
+);
 
 /** The address as it is kept: the start stays, the rest is covered. */
 const maskIp = (prefix: string, v6: boolean) => (v6 ? `${prefix}:••••:…` : `${prefix}.•••.•••`);
@@ -1294,7 +1299,13 @@ export function DataTrailView() {
 				</div>
 			</header>
 			<div className="content data-trail">
-				{state.status === "loading" && <div className="skeleton" />}
+				{state.status === "loading" && (
+					<>
+						<p className="dt-lead is-waiting">{LEAD}</p>
+						<TileShapes n={7} />
+						<div className="skeleton is-rest" aria-hidden="true" />
+					</>
+				)}
 				{state.status === "none" && <NoTrail importer={importer} />}
 				{trail && (
 					<>
@@ -1311,11 +1322,7 @@ export function DataTrailView() {
 								<a href="#/sources?add=import">{t("Import again")}</a>
 							</p>
 						)}
-						<p className="dt-lead">
-							{t(
-								"Every play in Spotify's file comes with more than the song: where you were, on which device, from which IP address, and why it started and stopped. This is your file, read in this browser.",
-							)}
-						</p>
+						<p className="dt-lead">{LEAD}</p>
 						<Tiles>
 							<Tile
 								main

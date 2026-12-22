@@ -310,12 +310,15 @@ export function ChartFigure({
 	rows,
 	head,
 	level = 3,
+	waiting,
 	children,
 }: {
 	title: string;
 	/** Heading level, so the chart fits the page's outline. */
 	level?: 2 | 3;
 	summary?: ReactNode;
+	/** The numbers are on their way: keeps the room for the line above and the button below. */
+	waiting?: boolean;
 	/** [label, value] pairs for the table. */
 	rows?: [string, string][];
 	head?: [string, string];
@@ -327,9 +330,15 @@ export function ChartFigure({
 		<figure className="panel chart" aria-labelledby={`${id}-t`}>
 			<div className="panel-head">
 				{level === 2 ? <h2 id={`${id}-t`}>{title}</h2> : <h3 id={`${id}-t`}>{title}</h3>}
-				{summary && <span className="panel-aside">{summary}</span>}
+				{(summary || waiting) && <span className="panel-aside">{summary ?? "\u00a0"}</span>}
 			</div>
 			<ChartTitle.Provider value={`${id}-t`}>{children}</ChartTitle.Provider>
+			{waiting && (
+				<span className="text-link chart-toggle is-waiting" aria-hidden="true">
+					<Icon name="table" size={16} />
+					{t("Show as table")}
+				</span>
+			)}
 			{rows && rows.length > 0 && (
 				<>
 					<button

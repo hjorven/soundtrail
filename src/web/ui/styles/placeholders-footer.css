@@ -1,13 +1,10 @@
 /* ---------- placeholders ---------- */
 
-.skeleton,
-.skeleton-row {
+/* A block without a shape of its own (components/shapes.tsx has the others). */
+.skeleton {
 	min-height: 120px;
 	border-radius: var(--radius-tile);
 	background: var(--elev);
-}
-.stat.skeleton {
-	min-height: 104px;
 }
 .skeleton.tall {
 	min-height: 260px;
@@ -15,11 +12,84 @@
 .skeleton.chart {
 	min-height: 168px;
 }
+.panel:not(.main) .skeleton {
+	background: var(--hover);
+}
+/* More to come than fits the screen, so the end of the page doesn't show and then jump away. */
+.skeleton.is-rest {
+	min-height: 80vh;
+	margin-top: 8px;
+}
+.content:has(> .page-rest) {
+	min-height: 80vh;
+}
 .hero-art.skeleton {
 	min-height: 0;
 	border-radius: 50%;
 }
-/* Data being refreshed stays readable; a quiet label says it's updating. */
+
+/* A line of text to come: the room of a line, the mark as tall as its letters. */
+.shape-text {
+	position: relative;
+	display: inline-block;
+	max-width: 100%;
+	vertical-align: bottom;
+}
+.shape-text::before {
+	content: "";
+	position: absolute;
+	inset: 22% 0;
+	border-radius: 4px;
+	background: var(--elev);
+}
+/* On a card the shapes take the next step up, or nobody would see them. */
+.stat .shape-text::before,
+.panel:not(.main) .shape-text::before,
+.shapes .cal-cell {
+	background: var(--hover);
+}
+.shapes .hbar,
+.shapes .bar {
+	background: var(--hover);
+}
+.shapes .genre-tile {
+	background: var(--elev);
+}
+.shape-dot {
+	fill: var(--hover);
+}
+.shape-disc {
+	position: absolute;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background: var(--hover);
+	transform: translate(-50%, -50%);
+}
+.shape-title {
+	font-size: 1.0625rem;
+	font-weight: 800;
+}
+.shapes .card-title,
+.shapes .card-sub,
+.shapes .row-title,
+.shapes .row-sub {
+	display: block;
+}
+.hero-meta.is-waiting .shape-text {
+	display: block;
+}
+/* Wide screens have the room for one line. */
+@media (min-width: 561px) {
+	.hero-meta.is-waiting .shape-text + .shape-text {
+		display: none;
+	}
+}
+.chart-toggle.is-waiting,
+.dt-lead.is-waiting,
+.genre-hint.is-waiting,
+.notice.is-waiting > * {
+	visibility: hidden;
+}
 
 /* ---------- footer ---------- */
 
