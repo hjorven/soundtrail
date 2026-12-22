@@ -25,6 +25,7 @@ import { duration, formatHour, num } from "../components/format";
 import { errorText, type Query, sourceInSentence, useReportBusy, useStat } from "../data";
 import { useLite, useMotion } from "../fx/motion";
 import { listenerPersona } from "../insights";
+import { PrivateNote } from "../private-note";
 import { leaveLink, setParams, shareYear, useRoute } from "../route";
 import { bandFrame, canMakeVideo, makeCardVideo, printFrame, VideoError } from "../video";
 import { soleWinner } from "../winner";
@@ -172,6 +173,9 @@ export function ShareView() {
 		(signal) => loadTour(provider, year, rank, signal),
 		{ persist: false },
 	);
+	// The tour has a year of its own.
+	const tourWin = useMemo(() => (tourQuery.data ? yearWindow(tourQuery.data.year) : undefined), [tourQuery.data]);
+	const tourSummary = useStat<Summary>("summary", { window: tourWin, off: !tourWin || content !== "tour" });
 	const tour: Query<TourData> = { ...tourQuery, supported: canTour };
 
 	// Only offer what this source can fill.
@@ -799,6 +803,7 @@ export function ShareView() {
 							)}
 						</fieldset>
 					)}
+					{!empty && <PrivateNote summary={(chosen === "tour" ? tourSummary : summary).data} />}
 					{/* Nothing to share: no buttons that can't do anything. */}
 					{!empty && !failed && (
 						<div className="share-actions">

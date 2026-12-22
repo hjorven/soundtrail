@@ -44,6 +44,8 @@ export interface AlbumRow extends Counter {
 export interface Aggregate {
 	plays: number;
 	skips: number;
+	/** Plays from private sessions in this window, counted or left out. */
+	privatePlays: number;
 	durationMs: number;
 	/** By `songKey`. */
 	tracks: Map<string, TrackRow>;
@@ -65,6 +67,7 @@ export function emptyAggregate(): Aggregate {
 	return {
 		plays: 0,
 		skips: 0,
+		privatePlays: 0,
 		durationMs: 0,
 		tracks: new Map(),
 		versions: new Map(),
@@ -133,8 +136,11 @@ function slot<T extends Counter & { uri: string }>(
 	return uri;
 }
 
-export function addRows(agg: Aggregate, rows: PlayEvent[]): void {
+/** `leaveOutPrivate`: plays from private sessions are only counted as such, nowhere else. */
+export function addRows(agg: Aggregate, rows: PlayEvent[], leaveOutPrivate = false): void {
 	for (const e of rows) {
+		if (e.incognito && isPlay(e)) agg.privatePlays++;
+		if (e.incognito && leaveOutPrivate) continue;
 		const ms = Math.max(0, e.playedMs || 0);
 		// Listening time is the time of plays, as in every list and on artist pages;
 		// the seconds of a skip count toward the skip rate only.

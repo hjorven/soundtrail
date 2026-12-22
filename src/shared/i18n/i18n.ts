@@ -19,13 +19,28 @@ function detect(): Lang {
 	if (!IS_WEB) return "en";
 	const s = getSetting("language");
 	if (s === "en" || s === "de") return s;
+	return browserLang();
+}
+
+/** What "Automatic" means in this browser. */
+export function browserLang(): Lang {
 	const nav = typeof navigator === "undefined" ? "" : navigator.language || "";
 	return nav.toLowerCase().startsWith("de") ? "de" : "en";
 }
 
+/** English by region: "22 Dec 2025" for en-GB, "Dec 22, 2025" for en-US. "en" when the browser names none. */
+export function englishLocale(languages: readonly string[]): string {
+	for (const tag of languages) {
+		const m = /^en-(?:[a-z]{4}-)?([a-z]{2})\b/i.exec(tag);
+		if (m) return `en-${m[1].toUpperCase()}`;
+	}
+	return "en";
+}
+
 export const LANG: Lang = detect();
-/** For Intl: German numbers (1.660) and dates go with German text, English with English. */
-export const LOCALE = LANG === "de" ? "de-DE" : "en";
+/** For Intl: German numbers (1.660) and dates go with German text, English with English (the user's own kind of it). */
+export const LOCALE =
+	LANG === "de" ? "de-DE" : englishLocale((IS_WEB && typeof navigator !== "undefined" && navigator.languages) || []);
 
 export function t(text: string, vars?: Record<string, string | number>): string {
 	const s = LANG === "de" ? (DE[text] ?? text) : text;

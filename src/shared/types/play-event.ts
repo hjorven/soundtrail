@@ -15,7 +15,10 @@ export interface PlayEvent {
 	type?: "play" | "skip";
 	/** Imports only: null = not resolved yet, 0 = no match, timestamp = resolved */
 	resolvedAt?: number | null;
-	/** Spotify's export only: played in a private session. Absent otherwise, and on rows imported before 12/2026. */
+	/**
+	 * Spotify's export only: played in a private session. Absent otherwise; rows imported before
+	 * 12/2026 get it later from the data trail (providers/local/private-plays.ts).
+	 */
 	incognito?: true;
 }
 
