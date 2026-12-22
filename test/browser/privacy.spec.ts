@@ -65,6 +65,7 @@ test("a Spotify export: only names and ids go to the picture services, and no ad
 		"ia801609.us.archive.org",
 		"musicbrainz.org",
 		"open.spotify.com",
+		"thumb.wikimedia.org",
 		"upload.wikimedia.org",
 		"www.wikidata.org",
 	];
