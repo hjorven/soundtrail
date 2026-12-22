@@ -1,5 +1,5 @@
 /** Numbers, durations and dates as text, in the UI language. */
-import { formatDelta, formatHour } from "../../../app/format";
+import { comparisonId, formatDelta, formatHour, MIN_PLAYS, percentFits } from "../../../app/format";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 
 // Numbers follow the UI language, not the browser locale, so "1,660" never mixes with German text or "1.660" with English.
@@ -41,6 +41,13 @@ export function ago(time: number): string {
 	return new Date(time).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
 }
 
-export { formatDelta, formatHour };
+export { comparisonId, formatDelta, formatHour, MIN_PLAYS, percentFits };
+
+/** "Up to December 4": the day the data ends, with the year when it isn't this one. */
+export function upTo(time: number): string {
+	const d = new Date(time);
+	const year = d.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
+	return t("Up to {date}", { date: d.toLocaleDateString(LOCALE, { day: "numeric", month: "long", year }) });
+}
 
 export const plays = (n: number) => (n === 1 ? t("1 play") : t("{n} plays", { n: num(n) }));

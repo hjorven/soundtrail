@@ -3,7 +3,7 @@
  * rows in chunk by chunk and these functions fold them into counters.
  *
  * Plays (type "play", or no type on old imported rows) feed the top lists.
- * Listening time counts everything that was heard, skips included.
+ * Listening time is the time of those plays; skips only feed the skip rate.
  */
 import type { RankMode } from "../../settings/registry";
 import type { PlayEvent } from "../../types/play-event";
@@ -165,7 +165,8 @@ export function addRows(agg: Aggregate, rows: PlayEvent[]): void {
 			a.ms += ms;
 		} else agg.artists.set(ak, { key: ak, uri: e.artistUri, name: e.artistName, count: 1, ms });
 
-		if (e.albumName || e.albumUri) {
+		// Imports give every row a stand-in album uri, so only the name tells if the album is known.
+		if (e.albumName) {
 			const bk = slot(agg.albums, agg.albumNames, e.albumUri, albumNameKey(e));
 			const b = agg.albums.get(bk);
 			if (b) {
