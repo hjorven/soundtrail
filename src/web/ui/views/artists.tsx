@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { genreTitle } from "../../../app/format";
 import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
+import { distinctDemoArt } from "../../../shared/providers/demo/demo-art";
 import { periodLabel } from "../../../shared/providers/periods";
 import type { TopArtist } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
@@ -31,6 +32,12 @@ import {
 
 const LIMIT = 50;
 
+/** Sample portraits next to each other differ in colour, as `tonesFor` does it for missing pictures. */
+function apart(list: TopArtist[]): TopArtist[] {
+	const images = distinctDemoArt(list.map((a) => a.image));
+	return list.map((a, i) => (images[i] === a.image ? a : { ...a, image: images[i] }));
+}
+
 /** The whole list with a bar under each artist: how close they come to the first. */
 function RankedCards({
 	list,
@@ -52,7 +59,7 @@ function RankedCards({
 	const top = Math.max(...list.map(measure));
 	return (
 		<Enter as="ol" className="grid is-artists" hold={1100}>
-			{list.map((a, i) => (
+			{apart(list).map((a, i) => (
 				<ArtistCard
 					key={keys[i]}
 					a={a}
@@ -90,9 +97,9 @@ function MovesLine({
 					{t("Biggest climb:")}{" "}
 					<button type="button" className="link" onClick={() => onShow(itemKey(climber))}>
 						{climber.name}
-					</button>
-					{", "}
-					<span className="moves-part">{tn(most.by, "{n} place up.", "{n} places up.", num(most.by))}</span>{" "}
+					</button>{" "}
+					{/* In brackets: a comma after the button could start the next line. */}
+					<span className="moves-part">{tn(most.by, "({n} place up).", "({n} places up).", num(most.by))}</span>{" "}
 					{most.others > 0 && `${tn(most.others, "{n} other climbed as far.", "{n} others climbed as far.")} `}
 				</>
 			)}
@@ -111,7 +118,7 @@ function Gone({ list }: { list: TopArtist[] }) {
 				{t("In the top {n} the period before, not in the top {m} now.", { n: GONE_FROM, m: LIMIT })}
 			</p>
 			<ul className="gone">
-				{list.map((a, i) => (
+				{apart(list).map((a, i) => (
 					<li key={keys[i]}>
 						<a className="gone-link" href={artistHref(a.name)}>
 							<Art src={a.image} name={a.name} round tone={tones[i]} />
@@ -147,7 +154,7 @@ function ArtistShelf({ limit }: { limit: number }) {
 				return (
 					<div ref={flip}>
 						<ol className="grid is-artists" ref={gridRef}>
-							{list.map((a, i) => (
+							{apart(list).map((a, i) => (
 								<ArtistCard key={keys[i]} a={a} tone={tones[i]} rank={rank} move={moveOf(prev, itemKey(a), a.rank)} />
 							))}
 						</ol>
@@ -234,7 +241,7 @@ function OrbitPanel() {
 			/>
 		);
 	if (list.length < 3) return null;
-	return <ArtistOrbit artists={list} tones={tonesFor(list.map((a) => a.name))} />;
+	return <ArtistOrbit artists={apart(list)} tones={tonesFor(list.map((a) => a.name))} />;
 }
 
 export function ArtistsView({ genre }: { genre?: string }) {
