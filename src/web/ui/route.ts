@@ -221,6 +221,7 @@ export function forgetPlaces(): void {
 	places.clear();
 	opened = undefined;
 	route.place = null;
+	route.from = undefined;
 	try {
 		sessionStorage.removeItem(PLACES_KEY);
 	} catch {
