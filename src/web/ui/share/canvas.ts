@@ -23,36 +23,57 @@ export function palette(theme: Theme, tone: Tone): Palette {
 const FONT = "Figtree, Helvetica, Arial, sans-serif";
 export const font = (weight: number, px: number) => `${weight} ${Math.round(px)}px ${FONT}`;
 
-const images = new Map<string, Promise<ImageBitmap | null>>();
+const images = new Map<string, Promise<void>>();
+/** Pictures that have arrived: `draw` takes them from here and never waits. */
+const arrived = new Map<string, ImageBitmap>();
+
+/** The picture if it is already here. */
+export const pictureOf = (url: string | undefined): ImageBitmap | null => (url && arrived.get(url)) || null;
 
 /** Covers are fetched as data (the image hosts allow it), so the canvas can still be exported. */
-export function loadImage(url: string | undefined): Promise<ImageBitmap | null> {
-	if (!url) return Promise.resolve(null);
+function loadImage(url: string): Promise<void> {
 	let p = images.get(url);
-	if (!p && url.startsWith("data:")) {
+	if (p) return p;
+	const keep = (b: ImageBitmap) => void arrived.set(url, b);
+	if (url.startsWith("data:")) {
 		// Generated artwork (sample data): decode through an <img>; fetch() of data: is outside connect-src.
-		p = new Promise<ImageBitmap | null>((resolve) => {
+		p = new Promise<ImageBitmap>((resolve, reject) => {
 			const img = new Image();
-			img.onload = () => createImageBitmap(img).then(resolve, () => resolve(null));
-			img.onerror = () => resolve(null);
+			img.onload = () => {
+				// Through a canvas of the picture's own size: WebKit otherwise hands out an SVG at the size
+				// it last had on a page, which left a quarter of the picture on the card.
+				const c = document.createElement("canvas");
+				c.width = img.naturalWidth || 300;
+				c.height = img.naturalHeight || 300;
+				c.getContext("2d")?.drawImage(img, 0, 0, c.width, c.height);
+				createImageBitmap(c).then(resolve, reject);
+			};
+			img.onerror = reject;
 			img.src = url;
-		});
-		images.set(url, p);
-	}
-	if (!p) {
-		// A host that hangs must not hold the card (and Download) forever; a failed cover is
+		}).then(keep, () => {});
+	} else {
+		// A host that hangs must not be waited for forever; a failed cover is
 		// tried again next time instead of staying blank for the visit.
 		p = fetch(url, { referrerPolicy: "no-referrer", signal: AbortSignal.timeout(8000) })
 			.then((r) => (r.ok ? r.blob() : Promise.reject()))
 			.then((b) => createImageBitmap(b))
-			.catch(() => {
-				images.delete(url);
-				return null;
-			});
-		images.set(url, p);
+			.then(keep)
+			.catch(() => void images.delete(url));
 	}
+	images.set(url, p);
 	return p;
 }
+
+/** Loads these pictures; `each` runs whenever one more is here. Null when there is nothing to wait for. */
+export function loadPictures(urls: (string | undefined)[], each?: () => void): Promise<unknown> | null {
+	const missing = [...new Set(urls)].filter((u): u is string => !!u && !arrived.has(u));
+	if (!missing.length) return null;
+	return Promise.all(missing.map((u) => loadImage(u).then(() => (arrived.has(u) ? each?.() : undefined))));
+}
+
+/** Waits for `p`, but never longer than `ms`. */
+export const within = (p: Promise<unknown> | null, ms: number): Promise<unknown> =>
+	p ? Promise.race([p, new Promise((r) => setTimeout(r, ms))]) : Promise.resolve();
 
 export function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
 	if (ctx.measureText(text).width <= max) return text;

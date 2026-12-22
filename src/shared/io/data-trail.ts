@@ -5,10 +5,14 @@
  * private session). This module turns those fields into totals.
  *
  * Privacy decisions:
- * - Only totals leave this module, plus a handful of sample entries for the
- *   page's "one play" card. No per-play log is kept.
- * - IP addresses are cut before anything is kept: IPv4 keeps its first two
- *   numbers, IPv6 its first two groups. Full addresses are only counted.
+ * - The page reads totals, plus a handful of sample entries for its "one
+ *   play" card. Beside them the browser keeps every entry once, in short form
+ *   (the ledger), so that a file imported later adds to the picture and an
+ *   entry in two files counts once. It never goes into a backup file.
+ * - IP addresses are cut before anything is saved: IPv4 keeps its first two
+ *   numbers, IPv6 its first two groups. To tell whether two entries had the
+ *   same address, storage/data-trail.ts keeps a keyed code in place of it.
+ * - Titles from private sessions are listed apart, never among the others.
  * - Usernames and user agents are never copied; the result only says how
  *   many entries carry them.
  * - Nothing is looked up anywhere. An address is never sent to a geo or
@@ -16,17 +20,27 @@
  * - Files come from anywhere, so every text is cleaned and capped.
  */
 
+/** Raising this hides every saved trail until the next import. New fields are optional instead. */
 export const DATA_TRAIL_VERSION = 1;
+/**
+ * How the totals were counted. 2 (December 2026): each entry once, days in
+ * local time, home by period, private plays apart. Trails without it are older.
+ */
+export const TRAIL_RULES = 2;
 
+const DAY_MS = 86_400_000;
+/** Entries counted between two pauses. */
+const STEP = 2_000;
 /** Foreign plays less than this apart belong to one journey. */
 const JOURNEY_GAP_MS = 48 * 3_600_000;
+/** Home is the country that leads over this many days; staying shorter is a journey. */
+const HOME_WINDOW_DAYS = 90;
 const MAX_TEXT = 160;
 const MAX_DEVICES = 40;
 const MAX_JOURNEYS = 60;
 const MAX_STOPS = 12;
 const MAX_NETWORKS = 12;
 const MAX_SAMPLES = 12;
-const MAX_SAMPLE_KEYS = 400;
 const MAX_FIELDS = 40;
 
 export type DeviceFamily =
@@ -64,14 +78,14 @@ export interface TrailDevice {
 export interface TrailCountry {
 	code: string;
 	plays: number;
-	/** Different days with at least one play from there. */
+	/** Different days, in local time, with at least one play from there. */
 	days: number;
 	first: number;
 	last: number;
 }
 
 /**
- * A stretch away from the home country, with its countries in the order they
+ * A stretch away from home, with its countries in the order they
  * first appeared. Each country once: a connection that flips between two
  * countries (roaming, a VPN) would otherwise read as twenty border crossings.
  */
@@ -82,6 +96,13 @@ export interface TrailJourney {
 	stops: string[];
 	/** All countries, when the list above was cut. */
 	stopCount: number;
+}
+
+/** A country that was home for a while, from its first to its last day with plays. */
+export interface TrailHome {
+	code: string;
+	from: number;
+	to: number;
 }
 
 export interface TrailNetwork {
@@ -131,6 +152,8 @@ export interface TrailTrack {
 
 export interface DataTrail {
 	version: typeof DATA_TRAIL_VERSION;
+	/** See TRAIL_RULES; absent on trails saved before it. */
+	rules?: number;
 	builtAt: number;
 	entries: number;
 	first: number;
@@ -144,6 +167,8 @@ export interface DataTrail {
 	deviceCount: number;
 	/** Country with the most plays; null when no entry has one. */
 	home: string | null;
+	/** Home over time, oldest first; more than one after a move. */
+	homes?: TrailHome[];
 	countries: TrailCountry[];
 	/** Newest first. */
 	journeys: TrailJourney[];
@@ -248,12 +273,22 @@ const CAR = /carplay|tesla|polestar|(?:^|[^a-z])(?:car|auto|bmw|volvo)(?![a-z])/
  */
 export function parsePlatform(raw: string): ParsedPlatform {
 	const s = raw.toLowerCase();
-	const paren = raw.match(/\(([^)]*)\)/)?.[1] ?? "";
+	// To the last bracket: "(motorola, moto g(6) plus)" has one inside.
+	const paren = raw.match(/\((.*)\)/)?.[1] ?? "";
+	// "(Google, Pixel 7)" reads better without the comma.
+	const parenModel = paren
+		.split(",")
+		.map((p) => p.trim())
+		.filter(Boolean)
+		.join(" ");
 	if (!s || s === "not_applicable" || s === "unknown") return { family: "unknown" };
 	if (/web[_ ]?player|^chrome$|^firefox$|^safari$|^edge$|^web$/.test(s)) {
 		const browser = s.match(/(firefox|chrome|safari|edge|opera)[ /]?(\d+)?/);
 		return { family: "web", system: browser ? title(browser[1]) + (browser[2] ? ` ${browser[2]}` : "") : undefined };
 	}
+	// An Echo with a screen describes itself like a phone: "Android OS 13 API 33 (Amazon, Echo Show)".
+	if (/^android\b.*\bos\b/.test(s) && /echo|alexa/.test(s))
+		return { family: "speaker", model: parenModel || undefined };
 	if (/partner|cast|sonos|echo|alexa|speaker|receiver|avr|homepod/.test(s)) {
 		if (/cast/.test(s)) return { family: "cast" };
 		if (CONSOLE.test(s)) return { family: /xbox/.test(s) ? "xbox" : "playstation" };
@@ -263,7 +298,7 @@ export function parsePlatform(raw: string): ParsedPlatform {
 		const rest = raw
 			.replace(/^partner\s+\S+\s*/i, "")
 			.split(";")
-			.map((p) => p.trim())
+			.map((p) => p.replace(/_/g, " ").trim())
 			.filter(Boolean);
 		return { family: "speaker", model: rest.slice(0, 2).join(" ").slice(0, 60) || undefined };
 	}
@@ -273,13 +308,7 @@ export function parsePlatform(raw: string): ParsedPlatform {
 	if (/watch|wear_?os|garmin|fitbit/.test(s)) return { family: "watch" };
 	if (/android/.test(s)) {
 		const os = raw.match(/OS\s+([\d.]+)/i)?.[1];
-		// "(Google, Pixel 7)" reads better without the comma.
-		const model = paren
-			.split(",")
-			.map((p) => p.trim())
-			.filter(Boolean)
-			.join(" ");
-		return { family: "android", model: model || undefined, system: os ? `Android ${os}` : undefined };
+		return { family: "android", model: parenModel || undefined, system: os ? `Android ${os}` : undefined };
 	}
 	if (/^ios|iphone|ipad|ipod/.test(s)) {
 		const os = raw.match(/iOS\s+([\d.]+)/i)?.[1];
@@ -299,16 +328,46 @@ export function parsePlatform(raw: string): ParsedPlatform {
 
 /* ---------------- collecting ---------------- */
 
-interface DeviceAcc extends TrailDevice {
-	systemSet: Map<string, number>;
-}
-
-interface TrackAcc {
+/** What was played, once per song, episode or chapter. */
+interface TrailItem {
+	kind: EntryKind;
 	title: string;
 	by: string;
-	plays: number;
-	nexted: number;
-	private: number;
+	uri: string;
+}
+
+type Column = Uint8Array | Uint16Array | Uint32Array;
+
+/**
+ * Every entry once, as columns: text values stand in a list and the column
+ * holds their place in it. It is what a later import is added to, so five
+ * files picked one after another count like all five at once.
+ *
+ * Straight from the collector, `addresses` holds whole addresses. Storage
+ * replaces each with a code before anything is written (storage/data-trail.ts).
+ */
+export interface TrailLedger {
+	v: 1;
+	ts: Float64Array;
+	ms: Float64Array;
+	items: TrailItem[];
+	item: Column;
+	/** The platform values as logged, so a better reading of them reaches entries kept earlier. */
+	platforms: string[];
+	platform: Column;
+	/** In these four columns 0 is "not there" and n is the list's entry n - 1. */
+	countries: string[];
+	country: Column;
+	addresses: { id: string; prefix: string; v6: boolean }[];
+	address: Column;
+	reasons: string[];
+	start: Column;
+	end: Column;
+	/** Which fields an entry fills: the names, separated by commas. */
+	shapes: string[];
+	shape: Column;
+	/** Two bits each for shuffle, skipped, offline and private session: 0 unknown, 1 no, 2 yes. */
+	flags: Column;
 }
 
 const tri = (): Tri => ({ yes: 0, no: 0, unknown: 0 });
@@ -317,315 +376,491 @@ const count = (t: Tri, v: boolean | null) => {
 	else if (v === false) t.no++;
 	else t.unknown++;
 };
+const bump = <K>(m: Map<K, number>, k: K, by = 1) => m.set(k, (m.get(k) ?? 0) + by);
 
-/** Numbers each new value, so the per-entry columns hold small integers instead of strings. */
-class Ids {
+const toBits = (v: boolean | null) => (v === null ? 0 : v ? 2 : 1);
+const fromBits = (flags: number, shift: number): boolean | null => {
+	const b = (flags >> shift) & 3;
+	return b === 0 ? null : b === 2;
+};
+
+/** Numbers each new value, so the columns hold small integers instead of texts. */
+class Ids<T = string> {
 	private map = new Map<string, number>();
-	readonly values: string[] = [];
-	of(v: string): number {
-		let id = this.map.get(v);
+	readonly values: T[] = [];
+	of(key: string, value: () => T): number {
+		let id = this.map.get(key);
 		if (id === undefined) {
 			id = this.values.length;
-			this.map.set(v, id);
-			this.values.push(v);
+			this.map.set(key, id);
+			this.values.push(value());
 		}
 		return id;
 	}
 }
+const textId = (ids: Ids, v: string) => ids.of(v, () => v);
+
+/** The smallest column that holds the values: a long history is a few megabytes, not dozens. */
+function pack(values: number[]): Column {
+	let max = 0;
+	for (const v of values) if (v > max) max = v;
+	return max < 256 ? Uint8Array.from(values) : max < 65_536 ? Uint16Array.from(values) : Uint32Array.from(values);
+}
+
+/** Hands out the local calendar day of rising times; a day ends at local midnight, also when the clocks change. */
+function dayCounter(): (ts: number) => number {
+	let from = 1;
+	let to = 0;
+	let key = 0;
+	return (ts) => {
+		if (ts < from || ts >= to) {
+			const d = new Date(ts);
+			const [y, m, date] = [d.getFullYear(), d.getMonth(), d.getDate()];
+			from = new Date(y, m, date).getTime();
+			to = new Date(y, m, date + 1).getTime();
+			// Days since 1970 on the calendar, whatever the hours: neighbours are always 1 apart.
+			key = Date.UTC(y, m, date) / DAY_MS;
+		}
+		return key;
+	};
+}
+
+/** One day's plays by country, each day adding up to 1, so one long evening doesn't outweigh a week. */
+interface CountryDay {
+	day: number;
+	first: number;
+	last: number;
+	weight: Map<number, number>;
+}
+
+interface HomeSpan {
+	country: number;
+	/** Indices into the days, both included. */
+	from: number;
+	to: number;
+}
 
 /**
- * Takes the entries file by file, then `finish()` returns the totals. The
- * columns kept while collecting (time, address, country, device per entry)
- * exist only until then: journeys and address changes need the entries in
- * time order, and the files don't come in that order.
+ * Where home was, over time. For each day it is the country that leads in the
+ * 90 days around it. A stretch has to last 90 days itself to count as a move;
+ * anything shorter is a journey and stays with the home beside it.
+ */
+function findHomes(days: CountryDay[]): HomeSpan[] {
+	const spans: HomeSpan[] = [];
+	const sum = new Map<number, number>();
+	const half = HOME_WINDOW_DAYS / 2;
+	let lo = 0;
+	let hi = 0;
+	for (let i = 0; i < days.length; i++) {
+		for (; hi < days.length && days[hi].day <= days[i].day + half; hi++)
+			for (const [c, w] of days[hi].weight) bump(sum, c, w);
+		for (; days[lo].day < days[i].day - half; lo++) for (const [c, w] of days[lo].weight) bump(sum, c, -w);
+		const before = spans[spans.length - 1];
+		let best = before?.country ?? -1;
+		// The small margin keeps rounding from flipping a tie back and forth.
+		for (const [c, w] of sum) if (best < 0 || w > (sum.get(best) ?? 0) + 1e-6) best = c;
+		if (before?.country === best) before.to = i;
+		else spans.push({ country: best, from: i, to: i });
+	}
+
+	const length = (s: HomeSpan) => days[s.to].day - days[s.from].day + 1;
+	while (spans.length > 1) {
+		let short = 0;
+		for (let i = 1; i < spans.length; i++) if (length(spans[i]) < length(spans[short])) short = i;
+		if (length(spans[short]) >= HOME_WINDOW_DAYS) break;
+		const [before, after] = [spans[short - 1], spans[short + 1]];
+		if (before && after && before.country === after.country) {
+			before.to = after.to;
+			spans.splice(short, 2);
+		} else if (before && (!after || length(before) >= length(after))) {
+			before.to = spans[short].to;
+			spans.splice(short, 1);
+		} else {
+			after.from = spans[short].from;
+			spans.splice(short, 1);
+		}
+	}
+
+	// The window blurs the day of a move; put it where it splits the two countries best.
+	for (let i = 1; i < spans.length; i++) {
+		const [a, b] = [spans[i - 1], spans[i]];
+		const near = days[b.from].day;
+		let score = 0;
+		let top = Number.NEGATIVE_INFINITY;
+		let cut = b.from;
+		for (let d = a.from; d < b.to; d++) {
+			if (days[d].day < near - HOME_WINDOW_DAYS) continue;
+			if (days[d].day > near + HOME_WINDOW_DAYS) break;
+			score += (days[d].weight.get(a.country) ?? 0) - (days[d].weight.get(b.country) ?? 0);
+			if (score > top) {
+				top = score;
+				cut = d + 1;
+			}
+		}
+		a.to = cut - 1;
+		b.from = cut;
+	}
+	return spans;
+}
+
+/**
+ * Takes entries in any order and any number of files, each entry once, then
+ * `finish()` returns the totals. The same entry is the same moment, the same
+ * song and the same length: a file picked twice, or a zip together with a
+ * file unpacked from it, adds nothing.
  */
 export class DataTrailCollector {
-	private n = 0;
-	private ms = 0;
-	private fields = new Map<string, number>();
-	private kinds: Record<EntryKind, number> = { track: 0, episode: 0, audiobook: 0, other: 0 };
-	private devices = new Map<string, DeviceAcc>();
-	private countryIds = new Ids();
-	private ipIds = new Ids();
-	private prefixOfIp: string[] = [];
-	private v6OfIp: boolean[] = [];
-	private starts = new Map<string, number>();
-	private ends = new Map<string, number>();
-	private shuffle = tri();
-	private skipped = tri();
-	private offline = tri();
-	private incognito = tri();
-	private crashes = 0;
-	private privateMs = 0;
-	private privateFirst = 0;
-	private privateLast = 0;
-	private tracks = new Map<string, TrackAcc>();
-	private samples = new Map<string, TrailEntry & { deviceKey: string }>();
-	// One value per entry, until finish().
-	private colTs: number[] = [];
-	private colIp: number[] = [];
-	private colCountry: number[] = [];
+	private seen = new Set<string>();
+	private items = new Ids<TrailItem>();
+	private platforms = new Ids();
+	private countries = new Ids();
+	private addresses = new Ids<{ id: string; prefix: string; v6: boolean }>();
+	private reasons = new Ids();
+	private shapes = new Ids();
+	private fieldNames = new Set<string>();
+	private ts: number[] = [];
+	private ms: number[] = [];
+	private item: number[] = [];
+	private platform: number[] = [];
+	private country: number[] = [];
+	private address: number[] = [];
+	private start: number[] = [];
+	private end: number[] = [];
+	private shape: number[] = [];
+	private flags: number[] = [];
 
 	add(records: unknown[]): void {
 		for (const r of records) if (r && typeof r === "object") this.one(r as Record<string, unknown>);
+	}
+
+	/** Adds entries kept from an earlier import, or a part of them so the caller can pause in between. */
+	addLedger(l: TrailLedger, from = 0, to = l.ts.length): void {
+		const end = Math.min(to, l.ts.length);
+		for (let i = from; i < end; i++) {
+			const item = l.items[l.item[i]];
+			const id = this.itemId(item);
+			if (this.known(l.ts[i], id, l.ms[i])) continue;
+			const address = l.addresses[l.address[i] - 1];
+			const country = l.countries[l.country[i] - 1];
+			const start = l.reasons[l.start[i] - 1];
+			const stop = l.reasons[l.end[i] - 1];
+			this.push(l.ts[i], l.ms[i], id, l.platforms[l.platform[i]], country, address, start, stop, l.shapes[l.shape[i]]);
+			this.flags.push(l.flags[i]);
+		}
+	}
+
+	private itemId(item: TrailItem): number {
+		return this.items.of(`${item.kind}|${item.uri}|${item.title}|${item.by}`, () => item);
+	}
+
+	private known(ts: number, item: number, ms: number): boolean {
+		const { uri } = this.items.values[item];
+		// By uri where there is one: an album renamed between two exports is still the same entry.
+		const key = `${ts}|${ms}|${uri || item}`;
+		if (this.seen.has(key)) return true;
+		this.seen.add(key);
+		return false;
+	}
+
+	private push(
+		ts: number,
+		ms: number,
+		item: number,
+		platform: string,
+		country: string | undefined,
+		address: { id: string; prefix: string; v6: boolean } | undefined,
+		start: string | undefined,
+		end: string | undefined,
+		shape: string,
+	): void {
+		this.ts.push(ts);
+		this.ms.push(ms);
+		this.item.push(item);
+		this.platform.push(textId(this.platforms, platform));
+		this.country.push(country ? textId(this.countries, country) + 1 : 0);
+		this.address.push(address ? this.addresses.of(address.id, () => address) + 1 : 0);
+		this.start.push(start ? textId(this.reasons, start) + 1 : 0);
+		this.end.push(end ? textId(this.reasons, end) + 1 : 0);
+		this.shape.push(textId(this.shapes, shape));
 	}
 
 	private one(r: Record<string, unknown>): void {
 		const ts = typeof r.ts === "string" ? Date.parse(r.ts) : Number.NaN;
 		if (!Number.isFinite(ts) || ts <= 0) return;
 		const played = typeof r.ms_played === "number" && r.ms_played > 0 ? r.ms_played : 0;
-		this.n++;
-		this.ms += played;
 
+		// What was played.
+		const item: TrailItem = { kind: "other", title: "", by: "", uri: "" };
+		if (text(r.master_metadata_track_name)) {
+			item.kind = "track";
+			item.title = text(r.master_metadata_track_name);
+			item.by = text(r.master_metadata_album_artist_name);
+			item.uri = text(r.spotify_track_uri);
+		} else if (text(r.episode_name)) {
+			item.kind = "episode";
+			item.title = text(r.episode_name);
+			item.by = text(r.episode_show_name);
+			item.uri = text(r.spotify_episode_uri);
+		} else if (text(r.audiobook_title)) {
+			item.kind = "audiobook";
+			item.title = text(r.audiobook_chapter_title) || text(r.audiobook_title);
+			item.by = text(r.audiobook_title);
+			item.uri = text(r.audiobook_chapter_uri) || text(r.audiobook_uri);
+		}
+		const id = this.itemId(item);
+		if (this.known(ts, id, played)) return;
+
+		const filled: string[] = [];
 		for (const k of Object.keys(r)) {
 			const v = r[k];
 			if (v === null || v === undefined || v === "" || !FIELD_NAME.test(k)) continue;
-			if (this.fields.has(k) || this.fields.size < MAX_FIELDS) this.fields.set(k, (this.fields.get(k) ?? 0) + 1);
+			if (!this.fieldNames.has(k)) {
+				if (this.fieldNames.size >= MAX_FIELDS) continue;
+				this.fieldNames.add(k);
+			}
+			filled.push(k);
 		}
 
-		// What was played.
-		let kind: EntryKind = "other";
-		let name = "";
-		let by = "";
-		let uri = "";
-		if (text(r.master_metadata_track_name)) {
-			kind = "track";
-			name = text(r.master_metadata_track_name);
-			by = text(r.master_metadata_album_artist_name);
-			uri = text(r.spotify_track_uri);
-		} else if (text(r.episode_name)) {
-			kind = "episode";
-			name = text(r.episode_name);
-			by = text(r.episode_show_name);
-			uri = text(r.spotify_episode_uri);
-		} else if (text(r.audiobook_title)) {
-			kind = "audiobook";
-			name = text(r.audiobook_chapter_title) || text(r.audiobook_title);
-			by = text(r.audiobook_title);
-			uri = text(r.audiobook_chapter_uri) || text(r.audiobook_uri);
-		}
-		this.kinds[kind]++;
-
-		// Device.
-		const rawPlatform = text(r.platform, 120);
-		const parsed = parsePlatform(rawPlatform);
-		// One device per family and model: a phone stays one device across system updates.
-		const deviceKey = `${parsed.family}|${(parsed.model ?? "").toLowerCase()}`;
-		let dev = this.devices.get(deviceKey);
-		if (!dev) {
-			dev = {
-				family: parsed.family,
-				model: parsed.model,
-				systems: [],
-				systemCount: 0,
-				raw: rawPlatform,
-				plays: 0,
-				ms: 0,
-				first: ts,
-				last: ts,
-				systemSet: new Map(),
-			};
-			this.devices.set(deviceKey, dev);
-		}
-		dev.plays++;
-		dev.ms += played;
-		dev.first = Math.min(dev.first, ts);
-		dev.last = Math.max(dev.last, ts);
-		if (parsed.system) {
-			const seen = dev.systemSet.get(parsed.system);
-			if (seen === undefined || ts < seen) dev.systemSet.set(parsed.system, ts);
-		}
-
-		// Country and address.
-		const cc = country(r.conn_country);
 		const ip = cutIp(r.ip_addr ?? r.ip_addr_decrypted);
-		let ipId = -1;
-		if (ip) {
-			ipId = this.ipIds.of(ip.full);
-			this.prefixOfIp[ipId] = ip.prefix;
-			this.v6OfIp[ipId] = ip.v6;
-		}
-		const countryId = cc ? this.countryIds.of(cc) : -1;
-		this.colTs.push(ts);
-		this.colIp.push(ipId);
-		this.colCountry.push(countryId);
-
-		// Why it started and ended.
 		const start = text(r.reason_start, 40).toLowerCase();
 		const end = text(r.reason_end, 40).toLowerCase();
-		if (REASON.test(start)) this.starts.set(start, (this.starts.get(start) ?? 0) + 1);
-		if (REASON.test(end)) this.ends.set(end, (this.ends.get(end) ?? 0) + 1);
-		if (end.startsWith("unexpected-exit")) this.crashes++;
+		this.push(
+			ts,
+			played,
+			id,
+			text(r.platform, 120),
+			country(r.conn_country),
+			ip ? { id: ip.full, prefix: ip.prefix, v6: ip.v6 } : undefined,
+			REASON.test(start) ? start : "",
+			REASON.test(end) ? end : "",
+			filled.join(","),
+		);
+		this.flags.push(
+			toBits(bool(r.shuffle)) |
+				(toBits(bool(r.skipped)) << 2) |
+				(toBits(bool(r.offline)) << 4) |
+				(toBits(bool(r.incognito_mode)) << 6),
+		);
+	}
 
-		const shuffle = bool(r.shuffle);
-		const skipped = bool(r.skipped);
-		const offline = bool(r.offline);
-		const incognito = bool(r.incognito_mode);
-		count(this.shuffle, shuffle);
-		count(this.skipped, skipped);
-		count(this.offline, offline);
-		count(this.incognito, incognito);
-
-		if (kind === "track") {
-			const key = uri || `${name}|${by}`;
-			let tr = this.tracks.get(key);
-			if (!tr) {
-				tr = { title: name, by, plays: 0, nexted: 0, private: 0 };
-				this.tracks.set(key, tr);
-			}
-			tr.plays++;
-			if (end === "fwdbtn") tr.nexted++;
-			if (incognito) tr.private++;
-		}
-		if (incognito) {
-			this.privateMs += played;
-			this.privateFirst = this.privateFirst ? Math.min(this.privateFirst, ts) : ts;
-			this.privateLast = Math.max(this.privateLast, ts);
-		}
-
-		// Sample entries: the latest one per device, country and offline state.
-		// Private-session plays are left out; the card is for looking at, also over a shoulder.
-		if (name && incognito !== true && ip) {
-			const key = `${deviceKey}|${cc}|${offline === true}`;
-			const had = this.samples.get(key);
-			if (had ? ts > had.ts : this.samples.size < MAX_SAMPLE_KEYS) {
-				this.samples.set(key, {
-					ts,
-					kind,
-					title: name,
-					by,
-					ms: played,
-					device: 0,
-					deviceKey,
-					country: cc,
-					ip: ip.prefix,
-					ipV6: ip.v6,
-					reasonStart: REASON.test(start) ? start : "",
-					reasonEnd: REASON.test(end) ? end : "",
-					shuffle,
-					skipped,
-					offline,
-				});
-			}
-		}
+	/** Every entry taken in, for storage to add to what it has; null when none could be read. */
+	entries(): TrailLedger | null {
+		if (this.ts.length === 0) return null;
+		return {
+			v: 1,
+			ts: Float64Array.from(this.ts),
+			ms: Float64Array.from(this.ms),
+			items: this.items.values,
+			item: pack(this.item),
+			platforms: this.platforms.values,
+			platform: pack(this.platform),
+			countries: this.countries.values,
+			country: pack(this.country),
+			addresses: this.addresses.values,
+			address: pack(this.address),
+			reasons: this.reasons.values,
+			start: pack(this.start),
+			end: pack(this.end),
+			shapes: this.shapes.values,
+			shape: pack(this.shape),
+			flags: pack(this.flags),
+		};
 	}
 
 	/** The totals, or null when no entry could be read. */
 	finish(now = Date.now()): DataTrail | null {
-		if (this.n === 0) return null;
-		const order = this.colTs.map((_, i) => i).sort((a, b) => this.colTs[a] - this.colTs[b]);
-		const first = this.colTs[order[0]];
-		const last = this.colTs[order[order.length - 1]];
-
-		// Countries: plays, days and span.
-		const codes = this.countryIds.values;
-		const perCountry = codes.map((code) => ({ code, plays: 0, daySet: new Set<number>(), first: 0, last: 0 }));
-		for (const i of order) {
-			const c = this.colCountry[i];
-			if (c < 0) continue;
-			const acc = perCountry[c];
-			const ts = this.colTs[i];
-			acc.plays++;
-			acc.daySet.add(Math.floor(ts / 86_400_000));
-			acc.first ||= ts;
-			acc.last = ts;
+		const steps = this.steps(now);
+		for (;;) {
+			const step = steps.next();
+			if (step.done) return step.value;
 		}
-		const countries: TrailCountry[] = perCountry
-			.map(({ daySet, ...c }) => ({ ...c, days: daySet.size }))
-			.sort((a, b) => b.plays - a.plays);
-		const home = countries[0]?.code ?? null;
-		const homeId = home ? codes.indexOf(home) : -1;
+	}
 
-		// Journeys: runs of plays outside the home country.
-		const journeys: TrailJourney[] = [];
-		let cur: (TrailJourney & { all: string[] }) | null = null;
-		const close = () => {
-			if (cur && cur.plays >= 3) {
-				const { all, ...j } = cur;
-				journeys.push({ ...j, stops: all.slice(0, MAX_STOPS), stopCount: all.length });
-			}
-			cur = null;
-		};
-		for (const i of order) {
-			const c = this.colCountry[i];
-			if (c < 0) continue;
-			// A play back home ends the journey, as does a long pause abroad.
-			if (c === homeId) {
-				close();
-				continue;
-			}
-			const ts = this.colTs[i];
-			if (cur && ts - cur.to > JOURNEY_GAP_MS) close();
-			if (!cur) cur = { from: ts, to: ts, plays: 0, stops: [], stopCount: 0, all: [] };
-			cur.to = ts;
-			cur.plays++;
-			if (!cur.all.includes(codes[c])) cur.all.push(codes[c]);
-		}
-		close();
-		journeys.reverse();
+	/** The same in short steps: the caller can let the page breathe after each. */
+	*steps(now = Date.now()): Generator<void, DataTrail | null> {
+		if (this.ts.length === 0) return null;
+		const { ts: at, ms: length } = this;
+		const itemOf = (i: number) => this.items.values[this.item[i]];
+		// In time order, and never by which file came first: the same entries always give the same page.
+		const order = at
+			.map((_, i) => i)
+			.sort((a, b) => {
+				const d = at[a] - at[b] || length[a] - length[b];
+				if (d) return d;
+				const [x, y] = [itemOf(a), itemOf(b)];
+				return x.uri < y.uri ? -1 : x.uri > y.uri ? 1 : x.title < y.title ? -1 : x.title > y.title ? 1 : 0;
+			});
+		const first = at[order[0]];
+		const last = at[order[order.length - 1]];
 
-		// Addresses.
+		const parsed = this.platforms.values.map((raw) => {
+			const p = parsePlatform(raw);
+			// One device per family and model: a phone stays one device across system updates.
+			return { ...p, key: `${p.family}|${(p.model ?? "").toLowerCase()}` };
+		});
+		type DeviceAcc = TrailDevice & { key: string };
+		const devices = new Map<string, DeviceAcc>();
+		const perCountry = new Map<number, TrailCountry & { lastDay: number }>();
+		const countryDays: CountryDay[] = [];
 		const nets = new Map<string, TrailNetwork & { set: Set<number> }>();
+		const tracks = new Map<string, TrailTrack & { nexted: number; private: number }>();
+		const samples = new Map<string, number>();
+		const shapeCounts = new Map<number, number>();
+		const startCounts = new Map<number, number>();
+		const endCounts = new Map<number, number>();
+		const kinds: Record<EntryKind, number> = { track: 0, episode: 0, audiobook: 0, other: 0 };
+		const [shuffle, skipped, offline, incognito] = [tri(), tri(), tri(), tri()];
+		const secret = { ms: 0, first: 0, last: 0 };
+		let ms = 0;
 		let ipEntries = 0;
 		let changes = 0;
-		let prev = -1;
-		for (const i of order) {
-			const id = this.colIp[i];
-			if (id < 0) continue;
-			ipEntries++;
-			if (prev >= 0 && id !== prev) changes++;
-			prev = id;
-			const ts = this.colTs[i];
-			const key = this.prefixOfIp[id];
-			let net = nets.get(key);
-			if (!net) {
-				net = { prefix: key, v6: this.v6OfIp[id], plays: 0, addresses: 0, first: ts, last: ts, set: new Set() };
-				nets.set(key, net);
+		let prevAddress = 0;
+		const dayOf = dayCounter();
+
+		for (let n = 0; n < order.length; n++) {
+			if (n % STEP === 0) yield;
+			const i = order[n];
+			const ts = at[i];
+			const played = length[i];
+			const item = itemOf(i);
+			ms += played;
+			kinds[item.kind]++;
+			bump(shapeCounts, this.shape[i]);
+			if (this.start[i]) bump(startCounts, this.start[i]);
+			if (this.end[i]) bump(endCounts, this.end[i]);
+			const flags = this.flags[i];
+			const hidden = fromBits(flags, 6);
+			count(shuffle, fromBits(flags, 0));
+			count(skipped, fromBits(flags, 2));
+			count(offline, fromBits(flags, 4));
+			count(incognito, hidden);
+			if (hidden) {
+				secret.ms += played;
+				secret.first ||= ts;
+				secret.last = ts;
 			}
-			net.plays++;
-			net.last = ts;
-			net.set.add(id);
+
+			// Device.
+			const platform = parsed[this.platform[i]];
+			let dev = devices.get(platform.key);
+			if (!dev) {
+				const { key, family, model } = platform;
+				const raw = this.platforms.values[this.platform[i]];
+				dev = { key, family, model, systems: [], systemCount: 0, raw, plays: 0, ms: 0, first: ts, last: ts };
+				devices.set(key, dev);
+			}
+			dev.plays++;
+			dev.ms += played;
+			dev.last = ts;
+			if (platform.system && !dev.systems.includes(platform.system)) dev.systems.push(platform.system);
+
+			// Country.
+			const c = this.country[i];
+			if (c) {
+				const day = dayOf(ts);
+				let acc = perCountry.get(c);
+				if (!acc) {
+					acc = { code: this.countries.values[c - 1], plays: 0, days: 0, first: ts, last: ts, lastDay: -1 };
+					perCountry.set(c, acc);
+				}
+				acc.plays++;
+				acc.last = ts;
+				if (acc.lastDay !== day) {
+					acc.days++;
+					acc.lastDay = day;
+				}
+				let today = countryDays[countryDays.length - 1];
+				if (today?.day !== day) {
+					today = { day, first: ts, last: ts, weight: new Map() };
+					countryDays.push(today);
+				}
+				today.last = ts;
+				bump(today.weight, c);
+			}
+
+			// Address.
+			const a = this.address[i];
+			if (a) {
+				ipEntries++;
+				if (prevAddress && a !== prevAddress) changes++;
+				prevAddress = a;
+				const { prefix, v6 } = this.addresses.values[a - 1];
+				let net = nets.get(prefix);
+				if (!net) {
+					net = { prefix, v6, plays: 0, addresses: 0, first: ts, last: ts, set: new Set() };
+					nets.set(prefix, net);
+				}
+				net.plays++;
+				net.last = ts;
+				net.set.add(a);
+			}
+
+			if (item.kind === "track") {
+				const key = item.uri || `${item.title}|${item.by}`;
+				let tr = tracks.get(key);
+				if (!tr) {
+					tr = { title: item.title, by: item.by, plays: 0, nexted: 0, private: 0 };
+					tracks.set(key, tr);
+				}
+				// Private plays are only ever counted as private: a title from a private
+				// session must not turn up in the open list of songs you pressed next on.
+				if (hidden) tr.private++;
+				else {
+					tr.plays++;
+					if (this.reasons.values[this.end[i] - 1] === "fwdbtn") tr.nexted++;
+				}
+			}
+
+			// Sample entries: the latest one per device, country and offline state.
+			// Private-session plays are left out; the card is for looking at, also over a shoulder.
+			if (item.title && !hidden && a) samples.set(`${platform.key}|${c}|${fromBits(flags, 4) === true}`, i);
 		}
+
+		yield;
+		for (const d of countryDays) {
+			let sum = 0;
+			for (const n of d.weight.values()) sum += n;
+			for (const [c, n] of d.weight) d.weight.set(c, n / sum);
+		}
+		const countries: TrailCountry[] = [...perCountry.values()]
+			.map(({ lastDay, ...c }) => c)
+			.sort((a, b) => b.plays - a.plays);
+		const homes = findHomes(countryDays);
+		const journeys = this.journeys(order, countryDays, homes);
+		yield;
+
 		const networks = [...nets.values()]
 			.map(({ set, ...net }) => ({ ...net, addresses: set.size }))
 			.sort((a, b) => b.plays - a.plays);
-		const v6 = this.v6OfIp.filter(Boolean).length;
+		const v6 = this.addresses.values.filter((x) => x.v6).length;
 
-		// Devices.
-		const deviceList = [...this.devices.entries()]
-			.map(([key, { systemSet, ...d }]) => {
-				const systems = [...systemSet.entries()].sort((a, b) => a[1] - b[1]).map(([s]) => s);
-				return { key, device: { ...d, systems: systems.slice(-6), systemCount: systems.length } };
-			})
-			.sort((a, b) => b.device.plays - a.device.plays);
+		const deviceList = [...devices.values()].sort((a, b) => b.plays - a.plays);
 		const kept = deviceList.slice(0, MAX_DEVICES);
 		const indexOfKey = new Map(kept.map((d, i) => [d.key, i]));
 
 		// Samples: the latest entry first, then whatever adds a device, a country or an offline play.
-		const pool = [...this.samples.values()].filter((s) => indexOfKey.has(s.deviceKey)).sort((a, b) => b.ts - a.ts);
-		const picked: typeof pool = [];
+		const deviceKey = (i: number) => parsed[this.platform[i]].key;
+		const pool = [...samples.values()].filter((i) => indexOfKey.has(deviceKey(i))).sort((a, b) => at[b] - at[a]);
+		const picked: number[] = [];
 		const seenDevice = new Set<string>();
-		const seenCountry = new Set<string>();
+		const seenCountry = new Set<number>();
 		let hasOffline = false;
-		for (const s of pool) {
+		for (const i of pool) {
 			if (picked.length >= MAX_SAMPLES) break;
+			const off = fromBits(this.flags[i], 4) === true;
 			const adds =
 				picked.length === 0 ||
-				!seenDevice.has(s.deviceKey) ||
-				!seenCountry.has(s.country) ||
-				(s.offline === true && !hasOffline);
+				!seenDevice.has(deviceKey(i)) ||
+				!seenCountry.has(this.country[i]) ||
+				(off && !hasOffline);
 			if (!adds) continue;
-			picked.push(s);
-			seenDevice.add(s.deviceKey);
-			seenCountry.add(s.country);
-			if (s.offline === true) hasOffline = true;
+			picked.push(i);
+			seenDevice.add(deviceKey(i));
+			seenCountry.add(this.country[i]);
+			if (off) hasOffline = true;
 		}
-		const samples: TrailEntry[] = picked.map(({ deviceKey, ...s }) => ({
-			...s,
-			device: indexOfKey.get(deviceKey) ?? 0,
-		}));
 
-		const trackList = [...this.tracks.values()];
+		const trackList = [...tracks.values()];
 		const nexted = trackList
 			.filter((t) => t.nexted >= 3)
 			.sort((a, b) => b.nexted - a.nexted || a.plays - b.plays)
@@ -637,49 +872,141 @@ export class DataTrailCollector {
 			.slice(0, 5)
 			.map((t) => ({ title: t.title, by: t.by, plays: t.private }));
 
-		const byCount = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]);
+		const fields = new Map<string, number>();
+		for (const [shape, n] of shapeCounts)
+			for (const name of this.shapes.values[shape].split(",")) if (name) bump(fields, name, n);
+		const byCount = (m: Map<number, number>) =>
+			[...m].sort((a, b) => b[1] - a[1]).map(([id, n]): [string, number] => [this.reasons.values[id - 1], n]);
+		const ends = byCount(endCounts);
 		return {
 			version: DATA_TRAIL_VERSION,
+			rules: TRAIL_RULES,
 			builtAt: now,
-			entries: this.n,
+			entries: order.length,
 			first,
 			last,
-			ms: this.ms,
-			fields: [...this.fields.entries()].map(([name, filled]) => ({ name, filled })),
-			kinds: this.kinds,
-			devices: kept.map((d) => d.device),
+			ms,
+			fields: [...fields].map(([name, filled]) => ({ name, filled })),
+			kinds,
+			devices: kept.map(({ key, ...d }) => ({
+				...d,
+				systems: d.systems.slice(-6),
+				systemCount: d.systems.length,
+			})),
 			// Entries without a platform get a lane of their own, but that lane is no device.
-			deviceCount: deviceList.filter((d) => d.device.family !== "unknown").length,
-			home,
+			deviceCount: deviceList.filter((d) => d.family !== "unknown").length,
+			home: countries[0]?.code ?? null,
+			homes: homes.map((h) => ({
+				code: this.countries.values[h.country - 1],
+				from: countryDays[h.from].first,
+				to: countryDays[h.to].last,
+			})),
 			countries,
 			journeys: journeys.slice(0, MAX_JOURNEYS),
 			journeyCount: journeys.length,
 			ips: {
 				entries: ipEntries,
-				distinct: this.ipIds.values.length,
-				v4: this.ipIds.values.length - v6,
+				distinct: this.addresses.values.length,
+				v4: this.addresses.values.length - v6,
 				v6,
 				changes,
 				networks: networks.slice(0, MAX_NETWORKS),
 				networkCount: networks.length,
 			},
-			starts: byCount(this.starts),
-			ends: byCount(this.ends),
-			shuffle: this.shuffle,
-			skipped: this.skipped,
-			offline: this.offline,
-			incognito: this.incognito,
-			crashes: this.crashes,
-			private: {
-				plays: this.incognito.yes,
-				ms: this.privateMs,
-				first: this.privateFirst,
-				last: this.privateLast,
-				top: privateTop,
-			},
+			starts: byCount(startCounts),
+			ends,
+			shuffle,
+			skipped,
+			offline,
+			incognito,
+			crashes: ends.reduce((n, [code, c]) => (code.startsWith("unexpected-exit") ? n + c : n), 0),
+			private: { plays: incognito.yes, ...secret, top: privateTop },
 			nexted,
-			samples,
+			samples: picked.map((i) => {
+				const { kind, title, by } = itemOf(i);
+				const { prefix, v6 } = this.addresses.values[this.address[i] - 1];
+				return {
+					ts: at[i],
+					kind,
+					title,
+					by,
+					ms: length[i],
+					device: indexOfKey.get(deviceKey(i)) ?? 0,
+					country: this.countries.values[this.country[i] - 1] ?? "",
+					ip: prefix,
+					ipV6: v6,
+					reasonStart: this.reasons.values[this.start[i] - 1] ?? "",
+					reasonEnd: this.reasons.values[this.end[i] - 1] ?? "",
+					shuffle: fromBits(this.flags[i], 0),
+					skipped: fromBits(this.flags[i], 2),
+					offline: fromBits(this.flags[i], 4),
+				};
+			}),
 		};
+	}
+
+	/**
+	 * Runs of plays away from home, newest first. A run ends when no play came
+	 * from abroad for 48 hours, so a play that goes through the home country in
+	 * between (roaming, a VPN) doesn't cut a journey in two. Where the plays at
+	 * home outnumber those abroad it was no journey but a connection that jumps
+	 * now and then; there every play at home ends a run.
+	 */
+	private journeys(order: number[], days: CountryDay[], homes: HomeSpan[]): TrailJourney[] {
+		interface Run {
+			abroad: number[];
+			/** Plays at home between the first and the last one abroad; `breaks` says after which. */
+			home: number;
+			breaks: Set<number>;
+		}
+		const runs: Run[] = [];
+		let cur: Run | null = null;
+		let day = 0;
+		let span = 0;
+		let homeSince = 0;
+		for (const i of order) {
+			const c = this.country[i];
+			if (!c) continue;
+			while (this.ts[i] > days[day].last) day++;
+			while (day > homes[span].to) span++;
+			if (c === homes[span].country) {
+				homeSince++;
+				continue;
+			}
+			if (!cur || this.ts[i] - this.ts[cur.abroad[cur.abroad.length - 1]] > JOURNEY_GAP_MS) {
+				cur = { abroad: [], home: 0, breaks: new Set() };
+				runs.push(cur);
+			} else if (homeSince) {
+				cur.home += homeSince;
+				cur.breaks.add(cur.abroad.length);
+			}
+			homeSince = 0;
+			cur.abroad.push(i);
+		}
+		const out: TrailJourney[] = [];
+		const keep = (abroad: number[]) => {
+			if (abroad.length < 3) return;
+			const codes = [...new Set(abroad.map((i) => this.countries.values[this.country[i] - 1]))];
+			out.push({
+				from: this.ts[abroad[0]],
+				to: this.ts[abroad[abroad.length - 1]],
+				plays: abroad.length,
+				stops: codes.slice(0, MAX_STOPS),
+				stopCount: codes.length,
+			});
+		};
+		for (const run of runs) {
+			if (run.home <= run.abroad.length) {
+				keep(run.abroad);
+				continue;
+			}
+			let from = 0;
+			for (const at of [...run.breaks, run.abroad.length]) {
+				keep(run.abroad.slice(from, at));
+				from = at;
+			}
+		}
+		return out.reverse();
 	}
 }
 
@@ -698,4 +1025,14 @@ export function isDataTrail(v: unknown): v is DataTrail {
 		!!t.ips &&
 		Array.isArray(t.ips.networks)
 	);
+}
+
+/** The same for kept entries: every column must be as long as the first. */
+export function isTrailLedger(v: unknown): v is TrailLedger {
+	if (!v || typeof v !== "object") return false;
+	const l = v as TrailLedger;
+	if (l.v !== 1 || !(l.ts instanceof Float64Array)) return false;
+	const columns = [l.ms, l.item, l.platform, l.country, l.address, l.start, l.end, l.shape, l.flags];
+	const lists = [l.items, l.platforms, l.countries, l.addresses, l.reasons, l.shapes];
+	return columns.every((c) => ArrayBuffer.isView(c) && c.length === l.ts.length) && lists.every(Array.isArray);
 }

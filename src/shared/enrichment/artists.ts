@@ -10,6 +10,7 @@
  */
 import { LOG_PREFIX } from "../constants/app";
 import { IS_WEB } from "../constants/env";
+import { EVENTS, listen } from "../constants/events";
 import { getJson, HttpError } from "../net/http";
 import { isPlay } from "../providers/local/aggregate";
 import { isConnected } from "../providers/registry";
@@ -97,6 +98,10 @@ async function tallyArtists(start: number, end: number): Promise<Map<string, Tal
 }
 
 let allTime: { stamp: number; tally: Promise<Map<string, Tally>> } | null = null;
+// The stamp shows writes from other tabs, but only to the millisecond; writes from this page say so themselves.
+listen(EVENTS.PLAY_RECORDED, () => {
+	allTime = null;
+});
 
 /** Every artist in the history. Reading all plays takes a moment, so it's kept until the plays change. */
 function allArtists(): Promise<Map<string, Tally>> {
@@ -105,8 +110,9 @@ function allArtists(): Promise<Map<string, Tally>> {
 		const tally = tallyArtists(0, Number.MAX_SAFE_INTEGER);
 		allTime = { stamp, tally };
 		tally.catch(() => {
-			allTime = null;
+			if (allTime?.tally === tally) allTime = null;
 		});
+		return tally;
 	}
 	return allTime.tally;
 }

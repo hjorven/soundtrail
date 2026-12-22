@@ -7,7 +7,8 @@
  * Motion follows the brand book: one direction (up), eased out, nothing
  * loops, and the last frames are the still card exactly.
  */
-import { type Card, type CardBox, draw, type Format, SIZES, type Theme } from "./share/card";
+import { loadPictures, within } from "./share/canvas";
+import { type Card, type CardBox, draw, type Format, pictureUrls, SIZES, type Theme } from "./share/card";
 import type { Print } from "./share/card-receipt";
 
 export const VIDEO_MS = 5000;
@@ -90,19 +91,34 @@ export function bandFrame(ctx: CanvasRenderingContext2D, full: HTMLCanvasElement
 	});
 }
 
+/** Why there is no video: the tab was left, or the browser's recorder gave up. */
+export class VideoError extends Error {
+	constructor(readonly why: "hidden" | "failed") {
+		super(why);
+	}
+}
+
+/**
+ * Records the card. Aborting `signal` stops at once and throws its reason. `onFrame` gets every
+ * frame as it is recorded and how far the recording is (0..1), for the preview and the progress bar.
+ */
 export async function recordCardVideo(
 	card: Card,
 	format: Format,
 	theme: Theme,
 	pictures: boolean,
+	{ signal, onFrame }: { signal: AbortSignal; onFrame?: (frame: HTMLCanvasElement, progress: number) => void },
 ): Promise<{ blob: Blob; ext: "mp4" | "webm" }> {
 	const type = videoType();
 	if (!type) throw new Error("no video recording");
 	const [W, H] = SIZES[format];
 	const full = document.createElement("canvas");
 	const base = document.createElement("canvas");
+	// A cover host that hangs costs three seconds once; the card then has its letter tile, as in the preview.
+	if (pictures) await within(loadPictures(pictureUrls(card)), 3000);
 	const box = await draw(full, card, format, theme, pictures, true);
 	await draw(base, card, format, theme, pictures, false);
+	signal.throwIfAborted();
 	if (!box) throw new Error("no canvas");
 
 	const out = document.createElement("canvas");
@@ -136,30 +152,39 @@ export async function recordCardVideo(
 			if (e.data.size) chunks.push(e.data);
 		};
 		const r = rec;
+		let stopping = false;
 		const done = new Promise<void>((resolve, reject) => {
-			r.onstop = () => resolve();
-			r.onerror = () => reject(new Error("recording failed"));
+			// A recorder that stops by itself has only part of the video.
+			r.onstop = () => (stopping ? resolve() : reject(new VideoError("failed")));
+			r.onerror = () => reject(new VideoError("failed"));
+			signal.addEventListener("abort", () => reject(signal.reason), { once: true });
 		});
 		rec.start(250);
 		// Timers, not animation frames: a tab in the background gets no frames, and the clip must still end at 5 s.
 		// Leaving the tab stops the recording instead of stretching it.
 		const t0 = performance.now();
-		await new Promise<void>((resolve, reject) => {
+		let timer = 0;
+		const played = new Promise<void>((resolve, reject) => {
 			const tick = () => {
-				if (document.visibilityState === "hidden") return reject(new Error("tab hidden"));
+				if (document.visibilityState === "hidden") return reject(new VideoError("hidden"));
 				const ms = performance.now() - t0;
 				frame(ms);
+				onFrame?.(out, Math.min(1, ms / VIDEO_MS));
 				if (ms >= VIDEO_MS) return resolve();
-				setTimeout(tick, 1000 / FPS);
+				timer = window.setTimeout(tick, 1000 / FPS);
 			};
 			tick();
 		});
+		// Whichever comes first: the end of the clip, or `done` failing (aborted, recorder error).
+		await Promise.race([played, done]).finally(() => clearTimeout(timer));
 		// The finished card exactly, then stop.
 		ctx.globalAlpha = 1;
 		ctx.drawImage(full, 0, 0);
-		await new Promise((res) => setTimeout(res, 150));
+		await Promise.race([new Promise((res) => setTimeout(res, 150)), done]);
+		stopping = true;
 		rec.stop();
 		await done;
+		if (!chunks.length) throw new VideoError("failed");
 		const mime = type.split(";")[0];
 		return { blob: new Blob(chunks, { type: mime }), ext: mime === "video/mp4" ? "mp4" : "webm" };
 	} finally {

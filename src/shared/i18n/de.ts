@@ -70,7 +70,7 @@ export const DE: Record<string, string> = {
 	"Backup (JSON)": "Backup (JSON)",
 	"Bars play a soft plucked note when you point at them. Taller bars sound higher.":
 		"Balken spielen einen leisen gezupften Ton, wenn du auf sie zeigst. Höhere Balken klingen höher.",
-	"Based on your most recent scrobbles only.": "Nur aus deinen neuesten Scrobbles.",
+	"Based on your most recent plays only.": "Nur aus deinen neuesten Plays.",
 	"Biggest day": "Stärkster Tag",
 	"Biggest week: {date}": "Stärkste Woche: {date}",
 	"Bring in older Spotify or Last.fm history": "Älteren Spotify- oder Last.fm-Verlauf holen",
@@ -151,8 +151,14 @@ export const DE: Record<string, string> = {
 	"Download your imported plays.": "Lade deine importierten Plays herunter.",
 	"Drag one genre into another to add them up.": "Zieh ein Genre in ein anderes, um sie zusammenzurechnen.",
 	"Drop the zip here as it is. No need to unpack it.": "Zieh die Zip-Datei einfach hierher. Entpacken ist nicht nötig.",
-	"Each line is a run of plays from abroad, with the countries in the order they first appeared. Home here is {country}, the country with most of your plays.":
-		"Jede Zeile ist eine Reihe von Plays aus dem Ausland, mit den Ländern in der Reihenfolge, in der sie zuerst auftauchten. Zuhause ist hier {country}, das Land mit den meisten deiner Plays.",
+	"Each line is a run of plays from abroad, with the countries in the order they first appeared.":
+		"Jede Zeile ist eine Folge von Plays aus dem Ausland, mit den Ländern in der Reihenfolge, in der sie zuerst auftauchten.",
+	"A country counts as home when most plays came from it for three months or longer.":
+		"Als Zuhause zählt ein Land, aus dem drei Monate oder länger die meisten Plays kamen.",
+	"Counted as home: {country}.": "Als Zuhause zählt hier: {country}.",
+	"Home:": "Zuhause:",
+	"{country} until {month}": "{country} bis {month}",
+	"{country} since then": "{country} seitdem",
 	"Each track plays four times or more on average.": "Jeder Song läuft im Schnitt viermal oder öfter.",
 	End: "Ende",
 	"Enter a ListenBrainz username or profile link.": "Gib einen ListenBrainz-Namen oder Profil-Link ein.",
@@ -189,7 +195,7 @@ export const DE: Record<string, string> = {
 	"Free profile with your full history and covers. Play counts per track need stats.fm Plus.":
 		"Kostenloses Profil mit deinem ganzen Verlauf und Covern. Plays pro Song brauchen stats.fm Plus.",
 	"Free, and no Spotify login": "Kostenlos und ohne Spotify-Login",
-	"From the file you imported on {date}.": "Aus der Datei, die du am {date} importiert hast.",
+	"Last import: {date}.": "Letzter Import: {date}.",
 	"From the hours most of your plays happen.": "Aus den Stunden, in denen du am meisten hörst.",
 	"Gathering your plays…": "Deine Plays werden gesammelt…",
 	Genres: "Genres",
@@ -215,6 +221,9 @@ export const DE: Record<string, string> = {
 	"IP address": "IP-Adresse",
 	"IP addresses": "IP-Adressen",
 	"Image copied. Paste it where you want it.": "Bild kopiert. Füg es ein, wo du willst.",
+	"Copying didn't work. Try again or use Download.":
+		"Kopieren hat nicht geklappt. Versuch es nochmal oder nimm „Herunterladen“.",
+	"Loading the pictures…": "Bilder werden geladen…",
 	"Import the zip from Spotify and this page shows what is in it.":
 		"Importier die Zip-Datei von Spotify, dann zeigt diese Seite, was drinsteht.",
 	"Import your Spotify export": "Spotify-Export importieren",
@@ -235,7 +244,10 @@ export const DE: Record<string, string> = {
 	"Last.fm didn't accept the API key. Since 1 December, keys only work if the account that owns them has Last.fm Pro.":
 		"Last.fm hat den API-Key nicht angenommen. Seit dem 1. Dezember funktionieren Keys nur, wenn das Konto dazu Last.fm Pro hat.",
 	"Last.fm doesn't know that user": "Last.fm kennt diesen Namen nicht",
-	"Last.fm error {code}": "Last.fm-Fehler {code}",
+	"Last.fm isn't answering properly right now. Try again later.":
+		"Last.fm antwortet gerade nicht richtig. Versuch es später nochmal.",
+	"This Last.fm profile hides its recent listening. Turn that off in your Last.fm privacy settings.":
+		"Dieses Last.fm-Profil verbirgt, was zuletzt lief. Schalte das in deinen Last.fm-Einstellungen zur Privatsphäre aus.",
 	"Last.fm isn't connected": "Last.fm ist nicht verbunden",
 	"Latest first": "Neueste zuerst",
 	Less: "Weniger",
@@ -248,6 +260,8 @@ export const DE: Record<string, string> = {
 		"ListenBrainz ist gerade ausgelastet. Versuch es in einer Minute nochmal.",
 	"ListenBrainz isn't answering properly right now. Try again later.":
 		"ListenBrainz antwortet gerade nicht richtig. Versuch es später nochmal.",
+	"ListenBrainz is still counting your plays for this period. Shorter periods already work.":
+		"ListenBrainz zählt deine Plays für diesen Zeitraum noch. Kürzere Zeiträume klappen schon.",
 	"ListenBrainz isn't connected": "ListenBrainz ist nicht verbunden",
 	"ListenBrainz refused access": "ListenBrainz hat den Zugriff verweigert",
 	"ListenBrainz sent something unreadable": "ListenBrainz hat etwas Unlesbares geschickt",
@@ -255,6 +269,10 @@ export const DE: Record<string, string> = {
 	Listened: "Hörzeit",
 	"Listening time": "Hörzeit",
 	"Listening times": "Hörzeiten",
+	"Loading your plays, back to {date} so far": "Deine Plays laden, bisher zurück bis {date}",
+	"Only your newest {n} plays, back to {date}.": "Nur deine neuesten {n} Plays, zurück bis {date}.",
+	"Only your newest {n} of {total} plays, back to {date}.":
+		"Nur deine neuesten {n} von {total} Plays, zurück bis {date}.",
 	Loading: "Wird geladen",
 	"Loading…": "Wird geladen…",
 	"Loading your stats": "Deine Stats werden geladen",
@@ -394,6 +412,7 @@ export const DE: Record<string, string> = {
 	Receipt: "Kassenbon",
 	Recording: "Wird aufgenommen",
 	"Recording a 5-second video…": "Ein 5-Sekunden-Video wird aufgenommen…",
+	"Recording cancelled.": "Aufnahme abgebrochen.",
 	"Removes imported plays and the data trail. Connected accounts stay.":
 		"Entfernt importierte Plays und die Datenspur. Verbundene Konten bleiben.",
 	"Removes plays, connected accounts and settings from this browser.":
@@ -405,6 +424,7 @@ export const DE: Record<string, string> = {
 	Retry: "Nochmal versuchen",
 	"Sample data": "Beispieldaten",
 	"Saved as {file}.": "Gespeichert als {file}.",
+	"Save video": "Video speichern",
 	"Scroll for more": "Scroll für mehr",
 	"See every page before you connect anything.": "Sieh dir jede Seite an, bevor du etwas verbindest.",
 	"See how close your listening is to a friend's. Everything stays in your two browsers.":
@@ -444,8 +464,11 @@ export const DE: Record<string, string> = {
 	"Something went wrong.": "Etwas ist schiefgelaufen.",
 	Sound: "Ton",
 	"Soundtrail is in beta.": "Soundtrail ist in der Beta.",
-	"Soundtrail keeps these totals in this browser and nowhere else. Deleting the Spotify export in Settings deletes them too.":
-		"Soundtrail behält diese Summen in diesem Browser und nirgends sonst. Wenn du unter Einstellungen den Spotify-Export löschst, sind auch sie weg.",
+	"Soundtrail keeps all of this in this browser and nowhere else. Deleting the Spotify export in Settings deletes it too.":
+		"Soundtrail speichert das alles nur in diesem Browser. Löschst du den Spotify-Export in den Einstellungen, verschwindet es mit.",
+	"These numbers were counted by an earlier version. Import the zip from Spotify once more to count moves, trips and days correctly.":
+		"Diese Zahlen hat eine frühere Version gezählt. Importiere die Zip von Spotify noch einmal, damit Umzüge, Reisen und Tage richtig zählen.",
+	"Import again": "Neu importieren",
 	Source: "Quelle",
 	Sources: "Quellen",
 	Speaker: "Lautsprecher",
@@ -472,6 +495,7 @@ export const DE: Record<string, string> = {
 	TV: "Fernseher",
 	"Thanks for listening": "Danke fürs Zuhören",
 	"That didn't work. Try Download.": "Das hat nicht geklappt. Versuch es mit „Herunterladen“.",
+	"That didn't work. Try Save video.": "Das hat nicht geklappt. Versuch es mit „Video speichern“.",
 	"That doesn't look like a Last.fm username.": "Das sieht nicht nach einem Last.fm-Namen aus.",
 	"That doesn't look like a ListenBrainz username. Copy it from your profile page.":
 		"Das sieht nicht nach einem ListenBrainz-Namen aus. Kopier ihn von deiner Profilseite.",
@@ -498,8 +522,8 @@ export const DE: Record<string, string> = {
 	"The browser or app that played it": "Browser oder App, die ihn abgespielt hat",
 	"The country you were connected from": "Das Land, aus dem du verbunden warst",
 	"The device or system it played on": "Gerät oder System, auf dem er lief",
-	"The file is read in this browser and not uploaded. Soundtrail keeps totals only and cuts every IP address before saving.":
-		"Die Datei wird in diesem Browser gelesen und nicht hochgeladen. Soundtrail behält nur Summen und kürzt jede IP-Adresse vor dem Speichern.",
+	"The file is read in this browser and not uploaded. Soundtrail keeps its entries only here and cuts every IP address first; a scrambled code in its place shows whether the same one comes up again.":
+		"Die Datei wird in diesem Browser gelesen und nicht hochgeladen. Soundtrail speichert ihre Einträge nur hier und kürzt vorher jede IP-Adresse; ein verschlüsselter Code an ihrer Stelle zeigt, ob dieselbe wieder vorkommt.",
 	"The file is damaged.": "Die Datei ist beschädigt.",
 	"The file is empty.": "Die Datei ist leer.",
 	"The file isn't valid JSON or CSV.": "Die Datei ist weder gültiges JSON noch CSV.",
@@ -511,9 +535,14 @@ export const DE: Record<string, string> = {
 		"Die letzten 26 Wochen. Der Mint-Punkt ist die Woche deines gewählten Zeitraums ({period}).",
 	"The last 26 weeks. {period} reaches further back, so all of them are in Mint.":
 		"Die letzten 26 Wochen. {period} reicht weiter zurück, darum sind alle in Mint.",
+	"The browser didn't allow copying. Allow access to the clipboard for this page, or use Download.":
+		"Der Browser hat das Kopieren nicht erlaubt. Erlaub dieser Seite den Zugriff auf die Zwischenablage oder nimm „Herunterladen“.",
+	"The recording stopped because the card changed.": "Aufnahme abgebrochen, weil sich die Karte geändert hat.",
+	"The recording stopped because you left the tab. Try again.":
+		"Aufnahme abgebrochen, weil du den Tab verlassen hast. Versuch es noch einmal.",
 	"The networks you used most": "Deine meistgenutzten Netze",
 	"The newer kind (IPv6)": "Die neuere Art (IPv6)",
-	"The oldest {n} days aren't loaded from Last.fm.": "Die ältesten {n} Tage sind nicht von Last.fm geladen.",
+	"The oldest {n} days aren't loaded.": "Die ältesten {n} Tage sind nicht geladen.",
 	"The ones you kept coming back to": "Zu denen du immer wieder zurückkamst",
 	"The server took too long to answer.": "Der Server hat zu lange gebraucht.",
 	"The session ended": "Die Sitzung endete",
@@ -737,6 +766,7 @@ export const DE: Record<string, string> = {
 	"times the app quit during a play or a pause": "Mal endete die App mitten im Play oder in der Pause",
 	"times this year.": "Mal in diesem Jahr.",
 	"under 1%": "unter 1 %",
+	"over 99%": "über 99 %",
 	"via {source}": "über {source}",
 	"with music every day": "mit Musik an jedem Tag",
 	you: "du",
