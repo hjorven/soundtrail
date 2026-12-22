@@ -1173,6 +1173,10 @@ export const DE: Record<string, string> = {
 	"Windows computer": "Windows-Rechner",
 	Yes: "Ja",
 	"You both play": "Ihr hört beide",
+	"The {n} strongest of {all}.": "Die {n} stärksten von {all}.",
+	"The numbers are places. A level line means the same place on both sides.":
+		"Die Zahlen sind Plätze. Eine waagerechte Linie heißt: auf beiden Seiten derselbe Platz.",
+	"In Mint: {name}, who adds most to the match.": "In Mint: {name} trägt am meisten zur Übereinstimmung bei.",
 	"Not in {name}'s top {n}": "Nicht in den Top {n} von {name}",
 	"From your top {n}.": "Aus deinen Top {n}.",
 	"To try, from {name}": "Zum Ausprobieren, von {name}",

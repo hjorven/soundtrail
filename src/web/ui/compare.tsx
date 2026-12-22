@@ -13,7 +13,7 @@
  *
  * One showpiece: two rings, you in Mint ("this one"), them in Paper, drawn
  * as far apart as your tastes are. A new period moves them to their new
- * distance. Everything below is plain lists.
+ * distance. Below, a line per artist you share (compare-lines.tsx), then plain lists.
  */
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { genreTitle } from "../../app/format";
@@ -62,6 +62,7 @@ import {
 	type Taste,
 	windowOfDays,
 } from "./compare-core";
+import { CompareLines } from "./compare-lines";
 import { friendMet, friendWaits } from "./compare-return";
 import { Busy, NEW_TAB, SrOnly } from "./components/basics";
 import { num } from "./components/format";
@@ -650,19 +651,13 @@ function FriendResult({ partner, onForget }: { partner: Exclude<Partner, { kind:
 			)}
 
 			{result.shared.length > 0 && (
-				<div className="cmp-block">
-					<h2>{t("You both play")}</h2>
-					<ol className="cmp-shared">
-						{result.shared.slice(0, 10).map((s) => (
-							<li key={s.name}>
-								<MyArtist name={s.name} />
-								<span className="muted small">
-									{t("your #{mine} · {name}'s #{theirs}", { mine: s.mine, name: them, theirs: s.theirs })}
-								</span>
-							</li>
-						))}
-					</ol>
-				</div>
+				<CompareLines
+					title={t("You both play")}
+					shared={result.shared}
+					you={t("You")}
+					them={friend.name ?? t("The other person")}
+					places={(s) => t("your #{mine} · {name}'s #{theirs}", { mine: s.mine, name: them, theirs: s.theirs })}
+				/>
 			)}
 			{(result.onlyMine.length > 0 || result.onlyTheirs.length > 0) && (
 				<div className="cmp-only">
@@ -895,24 +890,15 @@ function OwnResult(props: { a: SideId; b: SideId; onSides: (a: SideId, b: SideId
 						<p className="note">{t("These two share some days, so part of the match is the same plays.")}</p>
 					)}
 					{result.shared.length > 0 && (
-						<div className="cmp-block">
-							<h2>{t("In your top {n} both times", { n: TOP })}</h2>
-							<ol className="cmp-shared">
-								{result.shared.slice(0, 10).map((s) => (
-									<li key={s.name}>
-										<MyArtist name={s.name} />
-										<span className="muted small">
-											{t("{a}: #{mine} · {b}: #{theirs}", {
-												a: labelA,
-												mine: s.mine,
-												b: labelB,
-												theirs: s.theirs,
-											})}
-										</span>
-									</li>
-								))}
-							</ol>
-						</div>
+						<CompareLines
+							title={t("In your top {n} both times", { n: TOP })}
+							shared={result.shared}
+							you={labelA}
+							them={labelB}
+							places={(s) =>
+								t("{a}: #{mine} · {b}: #{theirs}", { a: labelA, mine: s.mine, b: labelB, theirs: s.theirs })
+							}
+						/>
 					)}
 					{(result.onlyMine.length > 0 || result.onlyTheirs.length > 0) && (
 						<div className="cmp-only">
