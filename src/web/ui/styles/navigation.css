@@ -2,7 +2,7 @@
 
 .shell {
 	display: grid;
-	grid-template-columns: 280px minmax(0, 1fr);
+	grid-template-columns: var(--side) minmax(0, 1fr);
 	gap: 8px;
 	height: 100dvh;
 	padding: 8px;
@@ -30,6 +30,14 @@
 	flex-direction: column;
 	gap: 2px;
 	padding: 12px 8px;
+	/* A very low window or very large text: the pages scroll instead of running out of it. */
+	min-height: 0;
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: var(--bar) var(--panel);
+}
+.nav > * {
+	flex: none;
 }
 .brand {
 	display: flex;
@@ -39,8 +47,10 @@
 }
 .lockup {
 	display: inline-flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 10px;
+	gap: 4px 10px;
+	min-width: 0;
 }
 .wordmark {
 	font-weight: 800;
@@ -68,8 +78,18 @@
 .library {
 	padding: 12px 8px;
 }
+/* A low window has no room left under the pages. The same choice is in the top bar. */
+@media (max-height: 710px) {
+	.sidebar .grow {
+		display: none;
+	}
+	.sidebar .nav {
+		flex: 1;
+	}
+}
 .library-head {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	padding: 4px 4px 12px 12px;

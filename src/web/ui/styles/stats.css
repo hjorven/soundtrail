@@ -7,6 +7,23 @@
 	gap: 8px;
 	margin-top: 16px;
 }
+@container page (max-width: 748px) {
+	.stats {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+/* Four equal tiles: two and two, never three and one. */
+@container page (max-width: 748px) {
+	.artist-page .stats,
+	.stats:has(> .skeleton) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@container page (max-width: 528px) {
+	.stats {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
 .stat {
 	display: flex;
 	flex-direction: column;
