@@ -7,14 +7,19 @@
 	white-space: nowrap;
 }
 
-/* ---------- sheet (phones): a modal dialog from the bottom edge ---------- */
+/* ---------- sheet: the one menu (sheet.tsx) ---------- */
 
 dialog.sheet {
+	box-sizing: border-box;
 	inset: auto 0 0;
 	width: 100%;
 	max-width: none;
+	max-height: calc(100dvh - 24px);
 	margin: 0;
-	padding: 8px 8px calc(12px + env(safe-area-inset-bottom));
+	padding: 0 8px calc(12px + env(safe-area-inset-bottom));
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: none;
 	border: 0;
 	border-top: 1px solid var(--line);
 	border-radius: 12px 12px 0 0;
@@ -26,32 +31,136 @@ dialog.sheet {
 dialog.sheet::backdrop {
 	background: rgb(11 13 12 / 0.6);
 }
+/* The page behind it stays where it is. It scrolls in the window on phones, in .main on wide screens. */
+html:has(dialog.sheet[open]) {
+	overflow: hidden;
+}
+@media (min-width: 901px) {
+	html:has(dialog.sheet[open]) .main {
+		overflow: hidden;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-motion="on"] dialog.sheet:not(.is-at-button) {
+		animation: sheet-up 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+}
+@keyframes sheet-up {
+	from {
+		transform: translateY(100%);
+	}
+}
+
+/* Head with a grip: pulled down, the sheet follows. It stays while the rest scrolls. */
 .sheet-head {
+	position: sticky;
+	top: 0;
+	z-index: 1;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 4px 4px 8px 12px;
+	padding: 16px 4px 4px 12px;
+	background: var(--elev);
+	touch-action: none;
+	user-select: none;
+	cursor: grab;
+}
+.sheet-head::before {
+	content: "";
+	position: absolute;
+	top: 8px;
+	left: 50%;
+	width: 36px;
+	height: 4px;
+	margin-left: -18px;
+	border-radius: 2px;
+	background: var(--bar);
 }
 .sheet-head h2 {
 	font-size: 1rem;
 	font-weight: 800;
 }
-.sheet nav {
-	display: grid;
+.sheet-note {
+	padding: 0 12px 6px;
+	color: var(--sub);
+	font-size: 0.8125rem;
 }
+
+/* At its button: a small menu with nothing to pull, closed by a click beside it. */
+dialog.sheet.is-at-button {
+	width: max-content;
+	min-width: 240px;
+	max-width: calc(100vw - 12px);
+	padding: 6px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+}
+dialog.sheet.is-at-button::backdrop {
+	background: none;
+}
+.is-at-button .sheet-head {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.is-at-button .sheet-note {
+	padding-top: 6px;
+}
+
+/* "More": the groups of the sidebar in two columns. */
 .sheet-item {
 	display: flex;
 	align-items: center;
 	gap: 14px;
-	min-height: 52px;
+	min-width: 0;
+	min-height: 48px;
 	padding: 0 12px;
 	border-radius: 8px;
 	color: var(--sub);
 	font-weight: 700;
 }
+.sheet-item svg {
+	flex: none;
+}
+@media (max-width: 359px) {
+	.sheet-item {
+		gap: 10px;
+		padding: 0 8px;
+	}
+}
 .sheet-item[aria-current] {
 	background: var(--hover);
 	color: var(--text);
+}
+.sheet-pages .nav-group {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 2px 6px;
+}
+.sheet-pages .nav-title {
+	grid-column: 1 / -1;
+	padding: 8px 12px 2px;
+}
+.is-at-button .sheet-pages {
+	width: 400px;
+	max-width: 100%;
+}
+/* Held sideways there is no height for headings: four columns, same order. */
+@media (min-width: 561px) and (max-height: 500px) {
+	.sheet-pages {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 2px 6px;
+	}
+	.sheet-pages .nav-group {
+		display: contents;
+	}
+	.sheet-pages .nav-title {
+		display: none;
+	}
 }
 
 /* Active tab: filled icon on a Mint pill, label in Paper. */
