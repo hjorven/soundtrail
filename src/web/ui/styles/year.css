@@ -615,6 +615,114 @@
 	font-weight: 800;
 }
 
+/* The listening style month by month: a lane per style, a dot per month */
+.st-lanes {
+	position: relative;
+	display: grid;
+	grid-template-columns: fit-content(50%) minmax(0, 1fr);
+	column-gap: 12px;
+	width: min(100%, 600px);
+	/* Up to ten styles share the room that four or five have. */
+	--lane: max(1.25rem, min(2.5rem, 34cqh / var(--lanes)));
+}
+.ys-names {
+	display: grid;
+	grid-auto-rows: var(--lane);
+	align-content: start;
+	align-items: center;
+	min-width: 0;
+	color: var(--st-sub);
+	font-size: clamp(0.8125rem, 2.2vw, 1rem);
+	font-weight: 700;
+	text-align: left;
+}
+.ys-names span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ys-names .is-on,
+.ys-months .is-on {
+	color: var(--st-ink);
+}
+/* A finger here picks a month; beside it the slide keeps its swipe. */
+.ys-plot {
+	touch-action: pan-y pinch-zoom;
+}
+.ys-field {
+	position: relative;
+	height: calc(var(--lane) * var(--lanes));
+}
+.ys-field svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+.ys-field path {
+	fill: none;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+.ys-lane {
+	stroke: var(--hover);
+	stroke-width: 2;
+}
+.ys-line {
+	stroke: var(--bar);
+	stroke-width: 4;
+}
+.ys-dot {
+	position: absolute;
+	width: 10px;
+	height: 10px;
+	margin: -5px 0 0 -5px;
+	border-radius: 50%;
+	background: var(--sub);
+}
+.ys-dot.is-on {
+	width: 16px;
+	height: 16px;
+	margin: -8px 0 0 -8px;
+	background: var(--accent);
+}
+.ys-months {
+	display: grid;
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+	padding-top: 4px;
+	color: var(--st-sub);
+	font-size: 0.75rem;
+	font-weight: 700;
+}
+.st-lanes:has(input:focus-visible) .ys-months .is-on {
+	border-radius: 4px;
+	outline: 2px solid var(--text);
+}
+.ys-readout {
+	display: grid;
+	width: 100%;
+	max-width: 34em;
+	font-size: 1rem;
+	line-height: 1.35;
+}
+.ys-readout p {
+	grid-area: 1 / 1;
+	margin: 0;
+	visibility: hidden;
+	overflow-wrap: anywhere;
+	text-wrap: balance;
+}
+.ys-readout p.is-on {
+	visibility: visible;
+}
+.ys-readout span {
+	display: block;
+	color: var(--st-sub);
+	font-size: 0.9375rem;
+}
+
 /* Story motion: one movement per slide, only with motion on. */
 @media (prefers-reduced-motion: no-preference) {
 	:root[data-motion="on"] .st-in {
@@ -655,6 +763,14 @@
 		animation: st-pop 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) 1.3s backwards;
 		transform-box: fill-box;
 		transform-origin: center;
+	}
+	/* Dots and line run from January to December together, done after 1.4 s. */
+	:root[data-motion="on"] .ys-dot {
+		animation: st-pop 0.4s var(--ease-pop) backwards;
+		animation-delay: calc(var(--m) * 60ms + 300ms);
+	}
+	:root[data-motion="on"] .ys-line {
+		animation: ys-reveal 0.72s linear 0.32s backwards;
 	}
 	/* On and back: what comes next arrives from the side it was asked from. */
 	:root[data-motion="on"] .is-turned :is(.st-in, .st-slide) {
@@ -732,6 +848,14 @@
 		transform: scaleX(0);
 	}
 }
+@keyframes ys-reveal {
+	from {
+		clip-path: inset(-8px 100% -8px -8px);
+	}
+	to {
+		clip-path: inset(-8px);
+	}
+}
 @keyframes st-draw {
 	from {
 		stroke-dashoffset: 1;
@@ -762,8 +886,14 @@
 }
 /* The smallest phones: the bars of the two years take the room of the gaps. */
 @container (max-height: 22.5rem) {
-	.st-center:has(> .st-versus, > .year-trail) {
+	.st-center:has(> .st-versus, > .year-trail, > .st-lanes) {
 		gap: 8px;
+	}
+}
+/* Narrow phones and large fonts: twelve letters would touch, so every other one shows, and the chosen one. */
+@container (max-width: 18rem) {
+	.ys-months span:nth-child(even):not(.is-on) {
+		visibility: hidden;
 	}
 }
 /* The month names keep a readable size where the drawing shrinks: narrow phones, low laptops. */
@@ -845,6 +975,22 @@
 		}
 		.st-center:has(> .st-portrait, > .st-cover) > .st-kicker {
 			align-self: end;
+		}
+		/* The lanes on the left, words on the right. */
+		.st-center:has(> .st-lanes) {
+			grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+			column-gap: 24px;
+			justify-items: start;
+			align-items: center;
+			text-align: left;
+		}
+		.st-center > .st-lanes {
+			grid-column: 1;
+			grid-row: 1 / span 4;
+			--lane: max(1.125rem, min(2rem, 72cqh / var(--lanes)));
+		}
+		.st-center:has(> .st-lanes) > :not(.st-lanes) {
+			grid-column: 2;
 		}
 		.year-trail {
 			grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
