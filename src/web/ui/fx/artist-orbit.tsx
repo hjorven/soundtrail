@@ -4,283 +4,533 @@ import { useApp } from "../../../app/state";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import type { TopArtist } from "../../../shared/providers/types";
 import type { Tone } from "../../brand";
+import { announce } from "../a11y";
 import { duration } from "../components/format";
-import { clamp, isLite, useMotion } from "./motion";
+import { itemKey } from "../data";
+import { isLite, useMotion } from "./motion";
+import { coast, orbitPlaces, type Place, shortWay, swing } from "./orbit-math";
 
 const NS = "http://www.w3.org/2000/svg";
+const MINT = "#2ce5a0";
+const LINE = "#2b312d";
+/** Artists move to their new orbit, or the picked one to the top, in this time (ms). */
+const GLIDE_MS = 600;
+/** A press that moves less than this (px) is a pick, not a drag. */
+const SLOP = 5;
+/** Where a picked artist comes to rest when picked by key. */
+const TOP = -Math.PI / 2;
+
 function sv<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent?: Element) {
 	const e = document.createElementNS(NS, tag);
-	for (const k in attrs) e.setAttribute(k, String(attrs[k]));
+	set(e, attrs);
 	parent?.appendChild(e);
 	return e;
+}
+function set(e: Element, attrs: Record<string, string | number>): void {
+	for (const k in attrs) e.setAttribute(k, String(attrs[k]));
+}
+
+interface OrbitItem {
+	key: string;
+	name: string;
+	/** What a screen reader says: rank, name and plays. */
+	label: string;
+	href: string;
+	image?: string;
+	tone: Tone;
+	weight: number;
+}
+
+/** How far an artist still is from its place. All zero: it has arrived. */
+interface Offset {
+	angle: number;
+	radius: number;
+	size: number;
+	opacity: number;
+}
+const ARRIVED: Offset = { angle: 0, radius: 0, size: 0, opacity: 0 };
+
+interface Node {
+	item: OrbitItem;
+	place: Place;
+	opacity: number;
+	/** Where the current move started, as the distance to `place` and `opacity`. */
+	off: Offset;
+	orb: SVGCircleElement;
+	/** What is seen. A layer of its own, so the picked artist can be drawn on top. */
+	art: SVGGElement;
+	disc: SVGCircleElement;
+	ring: SVGCircleElement;
+	letter: SVGTextElement;
+	photo?: SVGImageElement;
+	photoUrl?: string;
+	/** What is focused and read out, always in rank order. */
+	link: SVGGElement;
+	target: SVGCircleElement;
+}
+
+/** Draws the orbit into `svg` and answers pointer and keys, until `stop`. */
+function createOrbit(stage: HTMLElement, svg: SVGSVGElement, calm: () => boolean, onPick: (key?: string) => void) {
+	const ac = new AbortController();
+	const on = { signal: ac.signal };
+	const orbits = sv("g", {}, svg);
+	const centre = sv("g", {}, svg);
+	sv("circle", { r: 15, fill: MINT }, centre);
+	sv("circle", { r: 5.4, fill: "#1f2421" }, centre);
+	sv(
+		"text",
+		{ y: 31, "text-anchor": "middle", fill: "#a7b0ab", "font-size": 12, "font-weight": 700 },
+		centre,
+	).textContent = t("you");
+	const arts = sv("g", { "aria-hidden": "true" }, svg);
+	const links = sv("g", {}, svg);
+
+	let W = 0;
+	let H = 0;
+	let nodes: Node[] = [];
+	let leaving: Node[] = [];
+	let picked: string | undefined;
+	// Two turns: `spin` is the play (inner artists go faster), `turn` moves all of them as one.
+	let spin = 0;
+	let v = 0;
+	let turn = 0;
+	let turning: { from: number; by: number; at: number } | null = null;
+	let movingSince: number | null = null;
+	let raf = 0;
+	let last = 0;
+	let drag: {
+		id: number;
+		x: number;
+		y: number;
+		angle: number;
+		started: boolean;
+		side: number;
+		moves: { at: number; by: number }[];
+	} | null = null;
+
+	/** What is left of a move that began at `at`: 1 at its start, 0 at its end. */
+	const left = (at: number, now: number) => (1 - Math.min(1, Math.max(0, (now - at) / GLIDE_MS))) ** 3;
+	const shown = (n: Node, now: number) => {
+		const k = movingSince === null ? 0 : left(movingSince, now);
+		return {
+			angle: n.place.angle + spin * n.place.speed + turn + n.off.angle * k,
+			radius: n.place.radius + n.off.radius * k,
+			size: n.place.size + n.off.size * k,
+			opacity: n.opacity + n.off.opacity * k,
+		};
+	};
+	const spot = (n: Node, now: number) => {
+		const s = shown(n, now);
+		return { ...s, x: W / 2 + Math.cos(s.angle) * s.radius, y: H / 2 + Math.sin(s.angle) * s.radius };
+	};
+	const paint = (now: number) => {
+		for (const n of [...nodes, ...leaving]) {
+			const s = spot(n, now);
+			const at = `translate(${s.x.toFixed(1)} ${s.y.toFixed(1)})`;
+			set(n.art, { transform: `${at} scale(${(s.size / n.place.size).toFixed(3)})`, opacity: s.opacity.toFixed(3) });
+			set(n.orb, { r: s.radius.toFixed(1), opacity: s.opacity.toFixed(3) });
+			n.link.setAttribute("transform", at);
+		}
+	};
+	const settle = () => {
+		movingSince = null;
+		for (const n of nodes) n.off = ARRIVED;
+		for (const n of leaving) {
+			n.art.remove();
+			n.orb.remove();
+		}
+		leaving = [];
+	};
+	const frame = (now: number) => {
+		raf = 0;
+		if (calm()) {
+			v = 0;
+			if (turning) turn = turning.from + turning.by;
+			turning = null;
+			settle();
+		}
+		if (v) {
+			const step = coast(v, Math.max(0, now - last));
+			spin += step.turned;
+			v = step.v;
+		}
+		last = now;
+		if (turning) {
+			const k = left(turning.at, now);
+			turn = turning.from + turning.by * (1 - k);
+			if (k === 0) turning = null;
+		}
+		if (movingSince !== null && left(movingSince, now) === 0) settle();
+		paint(now);
+		if (v || turning || movingSince !== null) raf = requestAnimationFrame(frame);
+	};
+	const run = () => {
+		if (raf) return;
+		last = performance.now();
+		raf = requestAnimationFrame(frame);
+	};
+	/** Everything stays where it is right now. */
+	const hold = () => {
+		v = 0;
+		turning = null;
+	};
+
+	const mark = () => {
+		for (const n of nodes) {
+			const is = n.item.key === picked;
+			n.orb.setAttribute("stroke", is ? MINT : LINE);
+			n.ring.setAttribute("stroke", is ? MINT : "none");
+			if (is) arts.append(n.art);
+		}
+		// One tab stop: the picked artist, or the first one.
+		const stop = nodes.find((n) => n.item.key === picked) ?? nodes[0];
+		for (const n of nodes) n.link.setAttribute("tabindex", n === stop ? "0" : "-1");
+	};
+	const pick = (key?: string) => {
+		if (key === picked) return;
+		picked = key;
+		mark();
+		onPick(key);
+	};
+	const toTop = (n: Node) => {
+		v = 0;
+		const by = shortWay(TOP - (n.place.angle + spin * n.place.speed + turn));
+		if (calm()) {
+			turning = null;
+			turn += by;
+			paint(performance.now());
+		} else {
+			turning = { from: turn, by, at: performance.now() };
+			run();
+		}
+	};
+	const onKey = (e: KeyboardEvent) => {
+		if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+		const i = nodes.findIndex((n) => n.link === e.currentTarget);
+		if (i < 0) return;
+		if (e.key === "Enter") {
+			e.preventDefault();
+			location.hash = nodes[i].item.href;
+			return;
+		}
+		const to: Record<string, number> = {
+			ArrowRight: (i + 1) % nodes.length,
+			ArrowDown: (i + 1) % nodes.length,
+			ArrowLeft: (i - 1 + nodes.length) % nodes.length,
+			ArrowUp: (i - 1 + nodes.length) % nodes.length,
+			Home: 0,
+			End: nodes.length - 1,
+		};
+		if (!(e.key in to)) return;
+		e.preventDefault();
+		const next = nodes[to[e.key]];
+		next.link.focus({ preventScroll: true });
+		toTop(next);
+	};
+
+	const setPhoto = (n: Node) => {
+		if (n.photoUrl === n.item.image) return;
+		n.photoUrl = n.item.image;
+		n.photo?.remove();
+		n.photo = undefined;
+		if (!n.item.image) return;
+		const photo = sv("image", { href: n.item.image, preserveAspectRatio: "xMidYMid slice" });
+		photo.style.clipPath = "circle(50%)";
+		// A broken picture leaves the initial.
+		photo.addEventListener("error", () => photo.remove(), on);
+		n.letter.after(photo);
+		n.photo = photo;
+	};
+	const dress = (n: Node) => {
+		const { item } = n;
+		const { size } = n.place;
+		setPhoto(n);
+		set(n.disc, { r: size, fill: item.tone.bg });
+		set(n.ring, { r: size + 4 });
+		set(n.letter, { fill: item.tone.ink, "font-size": Math.round(size * 0.8) });
+		n.letter.textContent = item.name.trim().charAt(0).toUpperCase();
+		if (n.photo) set(n.photo, { x: -size, y: -size, width: size * 2, height: size * 2 });
+		// At least 44 px to touch; the visible circle stays its true size.
+		n.target.setAttribute("r", String(Math.max(22, size + 4)));
+		n.link.setAttribute("aria-label", item.label);
+	};
+	const create = (item: OrbitItem, place: Place): Node => {
+		const orb = sv(
+			"circle",
+			{ fill: "none", stroke: LINE, "stroke-width": 3, "stroke-linecap": "round", "stroke-dasharray": "0.01 10" },
+			orbits,
+		);
+		const art = sv("g", {}, arts);
+		const ring = sv("circle", { fill: "none", stroke: "none", "stroke-width": 2 }, art);
+		const disc = sv("circle", {}, art);
+		const letter = sv("text", { "text-anchor": "middle", "dominant-baseline": "central", "font-weight": 900 }, art);
+		const link = sv("g", { class: "orbit-node", role: "link", tabindex: -1 });
+		const target = sv("circle", { fill: "none", "pointer-events": "all" }, link);
+		const n: Node = { item, place, opacity: 1, off: ARRIVED, orb, art, disc, ring, letter, link, target };
+		link.addEventListener("focus", () => pick(n.item.key), on);
+		link.addEventListener("keydown", onKey, on);
+		// Screen readers click without a pointer; a real press is a pick (below).
+		link.addEventListener(
+			"click",
+			(e) => {
+				if (e.detail === 0) location.hash = n.item.href;
+			},
+			on,
+		);
+		return n;
+	};
+	const layOut = () => {
+		set(svg, { viewBox: `0 0 ${W} ${H}` });
+		for (const g of [orbits, centre]) g.setAttribute("transform", `translate(${W / 2} ${H / 2})`);
+	};
+
+	/** Shows these artists. Whoever was here before glides to the new place, others come in from outside. */
+	const show = (items: OrbitItem[]) => {
+		if (!W || !H) {
+			W = stage.clientWidth;
+			H = stage.clientHeight;
+			layOut();
+		}
+		const now = performance.now();
+		const places = orbitPlaces(
+			items.map((i) => i.weight),
+			W,
+			H,
+		);
+		const outside = Math.min(W, H) / 2 + 10;
+		const before = new Map([...leaving, ...nodes].map((n) => [n.item.key, { n, was: shown(n, now) }]));
+		const first = nodes.length === 0;
+		const focused = nodes.some((n) => n.link === document.activeElement);
+		const old = [...nodes, ...leaving];
+		nodes = items.map((item, i) => {
+			const place = places[i];
+			const known = before.get(item.key);
+			before.delete(item.key);
+			const n = known?.n ?? create(item, place);
+			const was = known?.was ?? {
+				angle: place.angle + spin * place.speed + turn,
+				radius: outside,
+				size: place.size,
+				opacity: 0,
+			};
+			n.item = item;
+			n.place = place;
+			n.opacity = 1;
+			n.off = {
+				angle: shortWay(was.angle - (place.angle + spin * place.speed + turn)),
+				radius: was.radius - place.radius,
+				size: was.size - place.size,
+				opacity: was.opacity - 1,
+			};
+			dress(n);
+			return n;
+		});
+		leaving = old.filter((n) => !nodes.includes(n));
+		for (const n of leaving) {
+			const was = shown(n, now);
+			n.link.remove();
+			n.place = { ...n.place, radius: outside };
+			n.opacity = 0;
+			n.off = { angle: 0, radius: was.radius - outside, size: 0, opacity: was.opacity };
+		}
+		// Only what is out of order moves: taking a focused element out of the page would drop the focus.
+		nodes.forEach((n, i) => {
+			if (links.children[i] !== n.link) links.insertBefore(n.link, links.children[i] ?? null);
+		});
+		if (picked !== undefined && !nodes.some((n) => n.item.key === picked)) pick(undefined);
+		mark();
+		if (focused && !links.contains(document.activeElement)) nodes[0].link.focus({ preventScroll: true });
+		const moves = [...nodes, ...leaving].some(
+			(n) =>
+				Math.abs(n.off.angle) > 0.001 || Math.abs(n.off.radius) > 0.1 || Math.abs(n.off.size) > 0.1 || n.off.opacity,
+		);
+		if (first || calm() || !moves) settle();
+		else {
+			movingSince = now;
+			run();
+		}
+		paint(now);
+	};
+
+	const angleOf = (e: PointerEvent) => {
+		const r = svg.getBoundingClientRect();
+		return Math.atan2(e.clientY - r.top - H / 2, e.clientX - r.left - W / 2);
+	};
+	svg.addEventListener(
+		"pointerdown",
+		(e) => {
+			if (!e.isPrimary || e.button !== 0) return;
+			hold();
+			const upper = e.clientY < svg.getBoundingClientRect().top + H / 2;
+			drag = {
+				id: e.pointerId,
+				x: e.clientX,
+				y: e.clientY,
+				angle: angleOf(e),
+				started: false,
+				side: upper ? 1 : -1,
+				moves: [],
+			};
+			svg.setPointerCapture(e.pointerId);
+			svg.classList.add("is-grabbing");
+		},
+		on,
+	);
+	// A press alone doesn't move the focus: whether it is a pick shows when it ends.
+	svg.addEventListener("mousedown", (e) => e.preventDefault(), on);
+	svg.addEventListener(
+		"pointermove",
+		(e) => {
+			if (!drag || e.pointerId !== drag.id) return;
+			const angle = angleOf(e);
+			const dx = e.clientX - drag.x;
+			if (!drag.started) {
+				if (Math.hypot(dx, e.clientY - drag.y) < SLOP) return;
+				drag.started = true;
+				drag.angle = angle;
+				drag.x = e.clientX;
+				return;
+			}
+			// A finger moves the page up and down, so sideways alone has to turn the orbit, wherever it starts.
+			const by =
+				e.pointerType === "touch" ? (drag.side * dx) / (Math.min(W, H) / 2 - 34) : shortWay(angle - drag.angle);
+			drag.angle = angle;
+			drag.x = e.clientX;
+			drag.moves = [...drag.moves.slice(-30), { at: e.timeStamp, by }];
+			spin += by;
+			paint(performance.now());
+		},
+		on,
+	);
+	svg.addEventListener(
+		"pointerup",
+		(e) => {
+			if (!drag || e.pointerId !== drag.id) return;
+			const { started, moves } = drag;
+			drag = null;
+			svg.classList.remove("is-grabbing");
+			if (started) {
+				v = calm() ? 0 : swing(moves, e.timeStamp);
+				if (v) run();
+				return;
+			}
+			const r = svg.getBoundingClientRect();
+			const now = performance.now();
+			// The nearest one, because the touch targets of two artists can overlap.
+			let hit: Node | undefined;
+			let nearest = Number.POSITIVE_INFINITY;
+			for (const n of nodes) {
+				const s = spot(n, now);
+				const d = Math.hypot(e.clientX - r.left - s.x, e.clientY - r.top - s.y);
+				if (d < nearest && d <= Math.max(22, s.size + 4)) {
+					nearest = d;
+					hit = n;
+				}
+			}
+			if (hit) {
+				hit.link.focus({ preventScroll: true });
+				pick(hit.item.key);
+				announce(hit.item.label);
+			} else {
+				if (links.contains(document.activeElement)) (document.activeElement as SVGElement).blur();
+				pick(undefined);
+			}
+		},
+		on,
+	);
+	// The browser took the gesture over to scroll the page: neither a pick nor a throw.
+	svg.addEventListener(
+		"pointercancel",
+		(e) => {
+			if (e.pointerId !== drag?.id) return;
+			drag = null;
+			svg.classList.remove("is-grabbing");
+		},
+		on,
+	);
+	const ro = new ResizeObserver(() => {
+		const { clientWidth: w, clientHeight: h } = stage;
+		if (w < 10 || h < 10 || (w === W && h === H)) return;
+		W = w;
+		H = h;
+		layOut();
+		settle();
+		const places = orbitPlaces(
+			nodes.map((n) => n.item.weight),
+			W,
+			H,
+		);
+		nodes.forEach((n, i) => {
+			n.place = places[i];
+			dress(n);
+		});
+		paint(performance.now());
+	});
+	ro.observe(stage);
+
+	return {
+		show,
+		stop() {
+			ac.abort();
+			ro.disconnect();
+			cancelAnimationFrame(raf);
+			svg.replaceChildren();
+		},
+	};
 }
 
 /**
  * The top artists circling "you": the more plays, the closer and bigger.
- * Drag (or arrow keys) to spin; pick an artist to see who it is. The ring in
+ * Drag to spin, pick an artist to see who it is; with the keyboard the arrow
+ * keys go from artist to artist and Enter opens the artist's page. The ring in
  * the middle is the logo's "you are here".
  */
-export function ArtistOrbit({
-	artists,
-	tones,
-	href,
-}: {
-	artists: TopArtist[];
-	tones: Tone[];
-	href: (a: TopArtist) => string;
-}) {
+export function ArtistOrbit({ artists, tones }: { artists: TopArtist[]; tones: Tone[] }) {
 	const motion = useMotion();
 	const motionRef = useRef(motion);
 	motionRef.current = motion;
 	const stageRef = useRef<HTMLDivElement>(null);
 	const svgRef = useRef<SVGSVGElement>(null);
-	const [sel, setSel] = useState(-1);
+	const orbit = useRef<ReturnType<typeof createOrbit>>();
+	const [sel, setSel] = useState<string>();
 	const { rank } = useApp();
 	const byTime = rank === "minutes" && artists.some((a) => a.durationMs !== undefined);
-	const list = artists.slice(0, 10);
-	const sig = `${byTime}|${list.map((a) => `${a.uri || a.name}:${a.count ?? ""}:${a.durationMs ?? ""}`).join("|")}`;
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: sig stands for the list's content
 	useEffect(() => {
-		const stage = stageRef.current;
-		const svg = svgRef.current;
-		if (!stage || !svg || list.length < 3) return;
-		const ac = new AbortController();
-		const on = { signal: ac.signal };
-		const calm = () => !motionRef.current || isLite();
+		if (!stageRef.current || !svgRef.current) return;
+		orbit.current = createOrbit(stageRef.current, svgRef.current, () => !motionRef.current || isLite(), setSel);
+		return () => orbit.current?.stop();
+	}, []);
+
+	const playsOf = (a: TopArtist) =>
+		a.count !== undefined ? tn(a.count, "{n} play", "{n} plays", a.count.toLocaleString(LOCALE)) : undefined;
+	const timeOf = (a: TopArtist) => (byTime && a.durationMs !== undefined ? duration(a.durationMs) : undefined);
+	const items = artists.map((a, i) => ({
+		key: itemKey(a),
+		name: a.name,
+		label: [t("Number {n}: {name}", { n: i + 1, name: a.name }), timeOf(a), playsOf(a)].filter(Boolean).join(", "),
+		href: hrefOf(a),
+		image: a.image,
+		tone: tones[i],
 		// Without play counts (stats.fm Free) the rank is the weight.
-		const weight = list.map((a, i) => (byTime ? (a.durationMs ?? 0) : (a.count ?? list.length - i)));
-		const max = Math.max(...weight);
-		const min = Math.min(...weight);
-		const base = list.map((_, i) => i * 2.39996 + 0.6);
-		let W = 0;
-		let H = 0;
-		let cx = 0;
-		let cy = 0;
-		let theta = 0;
-		let av = 0;
-		let raf = 0;
-		let moved = 0;
-		let drag: { a: number } | null = null;
-		let current = -1;
-		let nodes: { g: SVGGElement; orb: SVGCircleElement; ring: SVGCircleElement; rr: number; speed: number }[] = [];
+		weight: byTime ? (a.durationMs ?? 0) : (a.count ?? artists.length - i),
+	}));
+	const content = JSON.stringify(items);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: content stands for the items
+	useEffect(() => orbit.current?.show(items), [content]);
 
-		const pos = (i: number) => {
-			const a = base[i] + theta * nodes[i].speed;
-			return [cx + Math.cos(a) * nodes[i].rr, cy + Math.sin(a) * nodes[i].rr];
-		};
-		const place = () => {
-			nodes.forEach((n, i) => {
-				const [x, y] = pos(i);
-				n.g.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-			});
-		};
-		const select = (i: number) => {
-			if (nodes[current]) {
-				nodes[current].orb.setAttribute("stroke", "#2b312d");
-				nodes[current].ring.setAttribute("stroke", "none");
-			}
-			current = i;
-			if (nodes[i]) {
-				nodes[i].orb.setAttribute("stroke", "#2ce5a0");
-				nodes[i].ring.setAttribute("stroke", "#2ce5a0");
-			}
-			setSel(i);
-		};
-		function build() {
-			if (!stage || !svg) return;
-			const r = stage.getBoundingClientRect();
-			W = r.width;
-			H = r.height;
-			if (W < 10 || H < 10) return;
-			cx = W / 2;
-			cy = H / 2;
-			svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-			svg.innerHTML = "";
-			nodes = [];
-			const R = Math.min(W, H) / 2 - 34;
-			const minR = Math.max(64, R * 0.38);
-			const k = clamp(Math.min(W, H) / 400, 0.7, 1);
-			const orbits = sv("g", {}, svg);
-			sv("circle", { cx, cy, r: 15, fill: "#2ce5a0" }, svg);
-			sv("circle", { cx, cy, r: 5.4, fill: "#1f2421" }, svg);
-			const centre = sv(
-				"text",
-				{ x: cx, y: cy + 31, "text-anchor": "middle", fill: "#a7b0ab", "font-size": 12, "font-weight": 700 },
-				svg,
-			);
-			centre.textContent = t("you");
-			const arts = sv("g", {}, svg);
-			list.forEach((a, i) => {
-				const far = max === min ? i / Math.max(1, list.length - 1) : (max - weight[i]) / (max - min);
-				const rr = minR + (R - minR) * far ** 0.9;
-				const size = (13 + 17 * Math.sqrt(weight[i] / max)) * k;
-				const orb = sv(
-					"circle",
-					{
-						cx,
-						cy,
-						r: rr,
-						fill: "none",
-						stroke: "#2b312d",
-						"stroke-width": 3,
-						"stroke-linecap": "round",
-						"stroke-dasharray": "0.01 10",
-					},
-					orbits,
-				);
-				const g = sv("g", { class: "orbit-node", tabindex: 0, role: "button" }, arts);
-				g.setAttribute(
-					"aria-label",
-					t("Number {n}: {name}", { n: i + 1, name: a.name }) +
-						(a.count !== undefined ? `, ${tn(a.count, "{n} play", "{n} plays", a.count.toLocaleString(LOCALE))}` : ""),
-				);
-				// Invisible 44 px touch target; the visible circle stays its true size.
-				sv("circle", { r: Math.max(22, size + 4), fill: "none", "pointer-events": "all" }, g);
-				const ring = sv("circle", { r: size + 4, fill: "none", stroke: "none", "stroke-width": 2 }, g);
-				sv("circle", { r: size, fill: tones[i].bg }, g);
-				const letter = sv(
-					"text",
-					{
-						"text-anchor": "middle",
-						"dominant-baseline": "central",
-						fill: tones[i].ink,
-						"font-size": Math.round(size * 0.8),
-						"font-weight": 900,
-					},
-					g,
-				);
-				letter.textContent = a.name.trim().charAt(0).toUpperCase();
-				if (a.image) {
-					const im = sv(
-						"image",
-						{
-							href: a.image,
-							x: -size,
-							y: -size,
-							width: size * 2,
-							height: size * 2,
-							preserveAspectRatio: "xMidYMid slice",
-						},
-						g,
-					);
-					im.style.clipPath = "circle(50%)";
-					im.addEventListener("error", () => im.remove(), on);
-				}
-				g.addEventListener("focus", () => select(i), on);
-				g.addEventListener(
-					"keydown",
-					(e) => {
-						const d =
-							e.key === "ArrowLeft" || e.key === "ArrowUp"
-								? -1
-								: e.key === "ArrowRight" || e.key === "ArrowDown"
-									? 1
-									: 0;
-						if (!d) return;
-						e.preventDefault();
-						if (calm()) {
-							theta += d * 0.12;
-							place();
-						} else {
-							av += d * 0.022;
-							loop();
-						}
-					},
-					on,
-				);
-				nodes.push({ g, orb, ring, rr, speed: 1.5 - 0.8 * far });
-			});
-			place();
-			if (current >= 0) select(current);
-		}
-		const frame = () => {
-			raf = 0;
-			if (drag) return;
-			theta += av;
-			av *= 0.94;
-			place();
-			if (Math.abs(av) > 0.0004) loop();
-			else av = 0;
-		};
-		const loop = () => {
-			if (!raf) raf = requestAnimationFrame(frame);
-		};
-		const angle = (e: PointerEvent) => {
-			const r = svg.getBoundingClientRect();
-			return Math.atan2(e.clientY - r.top - cy, e.clientX - r.left - cx);
-		};
-		svg.addEventListener(
-			"pointerdown",
-			(e) => {
-				drag = { a: angle(e) };
-				moved = 0;
-				av = 0;
-				svg.setPointerCapture(e.pointerId);
-				svg.classList.add("is-grabbing");
-			},
-			on,
-		);
-		svg.addEventListener(
-			"pointermove",
-			(e) => {
-				if (!drag) return;
-				const a = angle(e);
-				let d = a - drag.a;
-				if (d > Math.PI) d -= 2 * Math.PI;
-				if (d < -Math.PI) d += 2 * Math.PI;
-				drag.a = a;
-				theta += d;
-				moved += Math.abs(d);
-				av = d * 0.8;
-				place();
-			},
-			on,
-		);
-		const up = (e: PointerEvent) => {
-			if (!drag) return;
-			drag = null;
-			svg.classList.remove("is-grabbing");
-			// A press without a drag is a pick.
-			if (moved < 0.03) {
-				const el = document.elementFromPoint(e.clientX, e.clientY)?.closest(".orbit-node");
-				const i = nodes.findIndex((n) => n.g === el);
-				// Focus has already picked a pressed artist; a press on empty space clears the pick.
-				select(i);
-			}
-			if (calm()) av = 0;
-			else loop();
-		};
-		svg.addEventListener("pointerup", up, on);
-		svg.addEventListener("pointercancel", up, on);
-		const ro = new ResizeObserver(build);
-		ro.observe(stage);
-		return () => {
-			ac.abort();
-			ro.disconnect();
-			cancelAnimationFrame(raf);
-			svg.innerHTML = "";
-		};
-	}, [sig]);
-
-	if (list.length < 3) return null;
-	const picked = list[sel];
+	const at = artists.findIndex((a) => itemKey(a) === sel);
+	const picked = artists[at];
 	return (
-		<figure className="panel play-stage">
+		<figure className="panel play-stage orbit-panel">
 			<div className="panel-head">
 				<h2>{t("Your orbit")}</h2>
-				<span className="panel-aside" role="status">
+				<span className="panel-aside">
 					{picked ? (
 						<>
-							#{sel + 1} {picked.name}
-							{byTime && picked.durationMs !== undefined
-								? ` · ${duration(picked.durationMs)}`
-								: picked.count !== undefined &&
-									` · ${tn(picked.count, "{n} play", "{n} plays", picked.count.toLocaleString(LOCALE))}`}{" "}
-							·{" "}
-							<a className="credit" href={href(picked)} target="_blank" rel="noreferrer noopener">
-								{t("Open in Spotify")}
-								<span className="sr-only">{t(" (opens in a new tab)")}</span>
+							{[`#${at + 1} ${picked.name}`, timeOf(picked) ?? playsOf(picked)].filter(Boolean).join(" · ")} ·{" "}
+							<a className="credit" href={hrefOf(picked)}>
+								{t("Open artist page")}
 							</a>
 						</>
 					) : byTime ? (
@@ -291,8 +541,17 @@ export function ArtistOrbit({
 				</span>
 			</div>
 			<div className="orbit-stage" ref={stageRef}>
-				<svg ref={svgRef} aria-label={t("Your top artists in orbit. Arrow keys spin it.")} />
+				{/* biome-ignore lint/a11y/useSemanticElements: a fieldset can't hold a drawing */}
+				<svg
+					ref={svgRef}
+					role="group"
+					aria-label={t(
+						"Your top artists in orbit. Arrow keys go from artist to artist, Enter opens the artist's page.",
+					)}
+				/>
 			</div>
 		</figure>
 	);
 }
+
+const hrefOf = (a: TopArtist) => `#/artist?name=${encodeURIComponent(a.name)}`;

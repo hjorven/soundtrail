@@ -75,11 +75,26 @@ export function loadPictures(urls: (string | undefined)[], each?: () => void): P
 export const within = (p: Promise<unknown> | null, ms: number): Promise<unknown> =>
 	p ? Promise.race([p, new Promise((r) => setTimeout(r, ms))]) : Promise.resolve();
 
+/** What a reader sees as one character: an emoji or an accented letter is never cut in half. */
+function characters(text: string): string[] {
+	if (typeof Intl.Segmenter !== "function") return Array.from(text);
+	return Array.from(new Intl.Segmenter().segment(text), (s) => s.segment);
+}
+
+/** How many of the characters fit into `max` px together with `end`. */
+function howMany(ctx: CanvasRenderingContext2D, chars: string[], max: number, end: string): number {
+	let n = chars.length;
+	while (n > 1 && ctx.measureText(chars.slice(0, n).join("") + end).width > max) n--;
+	return n;
+}
+
 export function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
 	if (ctx.measureText(text).width <= max) return text;
-	let t = text;
-	while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
-	return `${t.trimEnd()}…`;
+	const chars = characters(text);
+	return `${chars
+		.slice(0, howMany(ctx, chars, max, "…"))
+		.join("")
+		.trimEnd()}…`;
 }
 
 export function logo(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, p: Palette) {
@@ -110,26 +125,99 @@ export function logo(ctx: CanvasRenderingContext2D, x: number, y: number, size: 
 	ctx.restore();
 }
 
-/** Text in at most `lines` lines of `max` px; whatever is left over is cut at the end of the last one. */
-export function clamp(ctx: CanvasRenderingContext2D, text: string, max: number, lines: number): string[] {
-	const all = wrap(ctx, text, max);
-	if (all.length <= lines) return all;
-	return [...all.slice(0, lines - 1), fit(ctx, all.slice(lines - 1).join(" "), max)];
+/** Scripts written without spaces: their lines may break after any character. */
+const NO_SPACES = /[\u0e00-\u0eff\u3040-\u30ff\u3400-\u9fff]/;
+const HYPHENS = /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{P}]+$/u;
+
+/** The pieces a line may end after. A dash stays with the word before it: no line starts with "- Remastered". */
+const wordsOf = (text: string) =>
+	text
+		.replace(/ ([-–—]) /g, "\u00a0$1 ")
+		.split(" ")
+		.filter(Boolean);
+
+/** Where to divide a word of which `most` characters fit: between "AnnenMay" and "Kantereit" if it can, and never just before its end. */
+function divide(chars: string[], most: number): number {
+	if (most >= chars.length) return chars.length;
+	for (let i = most; i > most * 0.4; i--) if (/\p{Ll}/u.test(chars[i - 1]) && /\p{Lu}/u.test(chars[i])) return i;
+	return Math.max(Math.ceil(most / 2), Math.min(most, chars.length - 4));
 }
 
-/** Words to lines of at most `max` px. */
-export function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
+/**
+ * Words to lines of at most `max` px. A word wider than that is divided, never drawn past the edge.
+ * With `limit`, whatever is left over is cut at the end of the last line.
+ */
+export function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, limit = Infinity): string[] {
+	const width = (x: string) => ctx.measureText(x).width;
 	const lines: string[] = [];
-	let line = "";
-	for (const word of text.split(" ")) {
-		// A single word wider than the line is cut, not drawn past the edge.
-		const w = fit(ctx, word, max);
-		const next = line ? `${line} ${w}` : w;
-		if (line && ctx.measureText(next).width > max) {
-			lines.push(line);
-			line = w;
-		} else line = next;
+	let words = wordsOf(text);
+	while (words.length) {
+		if (lines.length === limit - 1) return [...lines, fit(ctx, words.join(" "), max)];
+		let n = 0;
+		while (n < words.length && width(words.slice(0, n + 1).join(" ")) <= max) n++;
+		if (n) {
+			lines.push(words.slice(0, n).join(" "));
+			words = words.slice(n);
+			continue;
+		}
+		const hyphen = HYPHENS.test(words[0]) ? "-" : "";
+		const chars = characters(words[0]);
+		const most = howMany(ctx, chars, max, hyphen);
+		const cut = hyphen ? divide(chars, most) : most;
+		lines.push(chars.slice(0, cut).join("") + (cut < chars.length ? hyphen : ""));
+		words = [chars.slice(cut).join(""), ...words.slice(1)].filter(Boolean);
 	}
-	if (line) lines.push(line);
 	return lines;
+}
+
+/** Text in at most `lines` lines of `max` px; whatever is left over is cut at the end of the last one. */
+export const clamp = (ctx: CanvasRenderingContext2D, text: string, max: number, lines: number): string[] =>
+	wrap(ctx, text, max, lines);
+
+/** Whether the text stands in `lines` lines of `max` px with nothing cut and no word divided. */
+export function whole(ctx: CanvasRenderingContext2D, text: string, max: number, lines: number): boolean {
+	if (wordsOf(text).some((w) => !NO_SPACES.test(w) && ctx.measureText(w).width > max)) return false;
+	return wrap(ctx, text, max).length <= lines;
+}
+
+/** The largest size from `most` down to `least` at which every text stands whole in `lines` lines of `max` px. */
+export function sizeFor(
+	ctx: CanvasRenderingContext2D,
+	texts: string[],
+	weight: number,
+	max: number,
+	lines: number,
+	most: number,
+	least: number,
+): number {
+	for (let size = most; size > least; size -= 2) {
+		ctx.font = font(weight, size);
+		if (texts.every((x) => whole(ctx, x, max, lines))) return size;
+	}
+	return least;
+}
+
+/** A picture filling a box; until it is here, the first letter on `back`. The caller clips. */
+export function drawPicture(
+	ctx: CanvasRenderingContext2D,
+	bmp: ImageBitmap | null | undefined,
+	name: string,
+	[x, y, w, h]: [number, number, number, number],
+	back: string,
+	ink: string,
+) {
+	if (bmp) {
+		const s = Math.max(w / bmp.width, h / bmp.height);
+		ctx.drawImage(bmp, x + (w - bmp.width * s) / 2, y + (h - bmp.height * s) / 2, bmp.width * s, bmp.height * s);
+		return;
+	}
+	ctx.save();
+	ctx.fillStyle = back;
+	ctx.fillRect(x, y, w, h);
+	ctx.fillStyle = ink;
+	ctx.font = font(900, Math.min(w, h) * 0.46);
+	ctx.textAlign = "center";
+	ctx.textBaseline = "middle";
+	ctx.fillText((characters(name.trim())[0] ?? "").toUpperCase(), x + w / 2, y + h / 2 + Math.min(w, h) * 0.03);
+	ctx.restore();
 }
