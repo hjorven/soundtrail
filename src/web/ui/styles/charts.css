@@ -52,15 +52,19 @@
 	display: grid;
 	gap: var(--mark-gap);
 	height: 168px;
-	container-type: inline-size;
+	container: bars / inline-size;
 }
 .bar-col {
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
+	container: bar-col / inline-size;
 }
+/* Room above the bars for the number on the highest one. */
 .bar-track {
+	position: relative;
 	flex: 1;
+	padding-top: 20px;
 	display: flex;
 	align-items: flex-end;
 	justify-content: center;
@@ -71,6 +75,23 @@
 	min-height: 4px;
 	border-radius: var(--mark-r) var(--mark-r) 0 0;
 	background: var(--bar);
+}
+/* No plays, no bar. */
+.bar.is-none {
+	min-height: 0;
+}
+.bar-top {
+	position: absolute;
+	top: 0;
+	left: 50%;
+	color: var(--text);
+	font-size: 0.75rem;
+	font-weight: 700;
+	line-height: 16px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	pointer-events: none;
+	transform: translateX(-50%);
 }
 .bar-col:hover .bar {
 	background: var(--sub);
@@ -90,11 +111,14 @@
 	white-space: nowrap;
 }
 
-/* The first label starts at its bar, so it never runs out of the card. */
-.bar-col:first-child .bar-tick {
-	justify-content: flex-start;
+/* On thin bars the first label starts at its bar, so it never runs out of the card.
+   Wide ones have room to center it like the others. */
+@container bar-col (max-width: 35.98px) {
+	.bar-col:first-child .bar-tick {
+		justify-content: flex-start;
+	}
 }
-@container (max-width: 520px) {
+@container bars (max-width: 520px) {
 	.bar-tick.is-minor {
 		visibility: hidden;
 	}
@@ -124,6 +148,9 @@
 	height: 100%;
 	border-radius: 0 var(--mark-r) var(--mark-r) 0;
 	background: var(--bar);
+}
+.hbar.is-none {
+	min-width: 0;
 }
 .hbar-row:hover .hbar {
 	background: var(--sub);
@@ -285,4 +312,32 @@
 }
 .cal-facts .note {
 	margin: 0;
+}
+
+/* Another period: bars move from the old value to the new one, then the number lands. */
+@media (prefers-reduced-motion: no-preference) {
+	.fx-in .bar,
+	.fx-done .bar {
+		transition: height var(--time-mid) var(--ease-glide);
+	}
+	.fx-in .hbar,
+	.fx-done .hbar {
+		transition: width var(--time-mid) var(--ease-glide);
+	}
+	.fx-wait .bar-top {
+		opacity: 0;
+	}
+	.fx-in .bar-top {
+		animation: bar-top 0.2s ease-out backwards;
+		animation-delay: calc(var(--i) * 22ms + 0.6s);
+	}
+	.fx-in .bar-top.is-moved,
+	.fx-done .bar-top.is-moved {
+		animation: bar-top 0.2s ease-out 0.5s backwards;
+	}
+}
+@keyframes bar-top {
+	from {
+		opacity: 0;
+	}
 }
