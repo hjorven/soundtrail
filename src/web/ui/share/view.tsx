@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { formatShare, genreTitle } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
-import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
+import { LANG, LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { readLastFmConfig } from "../../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/client";
 import { ANY_WINDOW_SOURCES, PERIOD_LABELS, type PeriodWindow, yearWindow } from "../../../shared/providers/periods";
@@ -23,7 +23,7 @@ import { duration, formatHour, num } from "../components/format";
 import { sourceInSentence, useStat } from "../data";
 import { useMotion } from "../fx/motion";
 import { listenerPersona } from "../insights";
-import { printFrame, recordCardVideo, videoType } from "../video";
+import { bandFrame, printFrame, recordCardVideo, videoType } from "../video";
 import { type Card, draw, type Format, type Theme } from "./card";
 
 const CONTENTS = ["artists", "lineup", "receipt", "persona", "tracks", "albums", "genres", "numbers"] as const;
@@ -145,6 +145,8 @@ export function ShareView() {
 			const s = summary.data;
 			const totals: [string, string][] = [];
 			if (s) totals.push([t("Plays"), num(s.plays)]);
+			const skips = Math.round((s?.skipRate ?? 0) * 100);
+			if (skips > 0) totals.push([t("Voided (skips)"), t("{n}%", { n: skips })]);
 			if (s?.durationMs !== undefined) totals.push([t("Time"), duration(s.durationMs)]);
 			if (s?.uniqueArtists !== undefined) totals.push([t("Artists"), num(s.uniqueArtists)]);
 			const now = new Date();
@@ -155,10 +157,10 @@ export function ShareView() {
 					items: tracks.data.slice(0, n).map((x) => ({
 						name: x.name,
 						sub: x.artistName,
-						value: x.count !== undefined ? num(x.count) : `#${x.rank}`,
+						value: x.count !== undefined ? num(x.count) : undefined,
 					})),
 					totals,
-					stamp: `${now.toLocaleDateString(LOCALE)} ${now.toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit" })}`,
+					stamp: `${now.toLocaleDateString(LOCALE)} ${now.toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit", hourCycle: h24 || LANG === "de" ? "h23" : "h12" })}`,
 				},
 			};
 		}
@@ -260,11 +262,11 @@ export function ShareView() {
 		);
 
 	const motion = useMotion();
-	// While the receipt prints, this jumps to the finished card (Share, Copy and Download read the canvas).
+	// While the receipt prints or the lineup arrives, this jumps to the finished card (Share, Copy and Download read the canvas).
 	const finishPrint = useRef<() => void>(() => {});
 	// The draw in progress; reading the canvas waits for it, so an export never shows the previous card.
 	const ready = useRef<Promise<void>>(Promise.resolve());
-	// The look the receipt last finished printing in: data refreshing in the background doesn't reprint it.
+	// The look the receipt or lineup last finished arriving in: data refreshing in the background doesn't replay it.
 	const printed = useRef("");
 	useEffect(() => {
 		const el = canvas.current;
@@ -272,7 +274,7 @@ export function ShareView() {
 		let frame = 0;
 		let stopped = false;
 		const key = `${chosen}|${format}|${theme}|${pictures}`;
-		const print = Boolean(card.receipt) && motion && printed.current !== key;
+		const print = Boolean(card.receipt || card.lineup) && motion && printed.current !== key;
 		// Every card is drawn off screen and copied over only if nothing newer started meanwhile.
 		const full = document.createElement("canvas");
 		const show = () => {
@@ -284,8 +286,8 @@ export function ShareView() {
 		const job = (async () => {
 			const box = await draw(full, card, format, theme, pictures);
 			if (stopped) return;
-			if (!print || !box?.print) {
-				if (card.receipt) printed.current = key;
+			if (!print || !box) {
+				if (card.receipt || card.lineup) printed.current = key;
 				return show();
 			}
 			const base = document.createElement("canvas");
@@ -303,12 +305,13 @@ export function ShareView() {
 				show();
 			};
 			const t0 = performance.now();
-			const span = Math.min(2200, 140 * pr.lines.length);
+			const span = pr ? Math.min(2200, 140 * pr.lines.length) : 1800;
 			const tick = () => {
 				if (stopped) return;
 				const p = (performance.now() - t0) / span;
 				ctx.drawImage(base, 0, 0);
-				printFrame(ctx, full, pr, p);
+				if (pr) printFrame(ctx, full, pr, p);
+				else bandFrame(ctx, full, box, p);
 				if (p < 1) frame = requestAnimationFrame(tick);
 				else finishPrint.current();
 			};
@@ -337,7 +340,7 @@ export function ShareView() {
 		if (card.genres)
 			return `${card.title} (${where}): ${card.genres.map((g) => `${genreTitle(g.name)} ${formatShare(g.share)}`).join(", ")}.${tail}`;
 		if (card.persona) return `${card.title} (${where}): ${stop(card.persona.name)} ${card.persona.line}${tail}`;
-		if (card.lineup) return `${stop(`${card.title} (${where}): ${card.lineup.join(", ")}`)}${tail}`;
+		if (card.lineup) return `${stop(`${card.title} (${where}): ${card.lineup.join(" · ")}`)}${tail}`;
 		if (card.receipt)
 			return `${stop(`${card.title} (${where}): ${card.receipt.items.map((it, i) => item(i + 1, it.name)).join(", ")}`)}${tail}`;
 		// "This year: 54 days 8 hr of music." The title ("My listening", „Meine Musik“) would say music twice.
