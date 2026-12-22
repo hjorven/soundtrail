@@ -6,7 +6,14 @@ import { getJson, HttpError } from "../src/shared/net/http";
 import { getV3Db, v3Get, v3Put } from "../src/shared/storage/v3-db";
 import { genreTones } from "../src/web/ui/data";
 
-const settle = () => new Promise((r) => setTimeout(r, 30));
+/** Waits for the state itself, not for a fixed time: a busy machine takes longer. */
+const until = async (ready: () => boolean | Promise<boolean>) => {
+	const end = Date.now() + 10_000;
+	while (!(await ready())) {
+		assert.ok(Date.now() < end, "still not there after 10 s");
+		await new Promise((r) => setTimeout(r, 5));
+	}
+};
 const mine = (prefix: string) => (k: string) => k.startsWith(prefix);
 
 /** A query on screen; returns how to take it off again. */
@@ -27,7 +34,7 @@ test("seven failing blocks: one next try, at the time the host said", async () =
 			return up ? Promise.resolve(i) : failure();
 		}),
 	);
-	await settle();
+	await until(() => health(mine("web:a:")).failed.length === 7);
 	const h = health(mine("web:a:"));
 	assert.equal(h.failed.length, 7);
 	assert.ok(h.retry && Math.abs(h.retry.at - before - 90_000) < 1000);
@@ -52,7 +59,7 @@ test("a private profile is not asked again by itself", async () => {
 		calls++;
 		return Promise.reject(new HttpError("private", "hidden"));
 	});
-	await settle();
+	await until(() => health(mine("web:b:")).failed.length === 1 && !health(mine("web:b:")).pending);
 	calls = 0;
 	await retryFailed();
 	assert.equal(calls, 0);
@@ -81,14 +88,14 @@ test("a paused host says how long, and a try by hand gets through", async () => 
 
 test("without a network the last copy shows, also when the key has a new date", async () => {
 	const off = show("web:c:top:monday", () => Promise.resolve(["Nova"]), "web:c:top:latest");
-	await settle();
+	await until(async () => (await v3Get("cache", "web:c:top:latest")) !== undefined);
 	off();
 	const later = show(
 		"web:c:top:tuesday",
 		() => Promise.reject(new HttpError("offline", "no network")),
 		"web:c:top:latest",
 	);
-	await settle();
+	await until(() => getEntry("web:c:top:tuesday").error !== undefined);
 	const e = getEntry<string[]>("web:c:top:tuesday");
 	assert.deepEqual(e.data, ["Nova"]);
 	assert.ok(e.error instanceof HttpError);
@@ -116,9 +123,9 @@ test("saved copies are limited, and copies of the own history go", async () => {
 test("memory: 300 different queries leave at most 120", async () => {
 	for (let i = 0; i < 300; i++) {
 		show(`web:e:${i}`, () => Promise.resolve(i))();
-		if (i % 50 === 0) await settle();
+		if (i % 50 === 0) await until(() => getEntry(`web:e:${i}`).status === "success");
 	}
-	await settle();
+	await until(() => getEntry("web:e:299").status === "success");
 	show("web:e:last", () => Promise.resolve(0))();
 	const kept = Array.from({ length: 300 }, (_, i) => getEntry(`web:e:${i}`)).filter((e) => e.status === "success");
 	assert.ok(kept.length <= 120, `${kept.length} kept`);

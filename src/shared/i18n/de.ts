@@ -445,6 +445,15 @@ export const DE: Record<string, string> = {
 	"Not in your top 50 for {period}.": "Nicht in deinen Top 50 für „{period}“.",
 	"Not recorded": "Nicht erfasst",
 	"Now showing: {period}": "Zeigt jetzt: {period}",
+	"This link leads to a page that doesn't exist. You're on Home.":
+		"Dieser Link führt zu einer Seite, die es nicht gibt. Du bist auf der Startseite.",
+	"This link names a period that doesn't exist. You're seeing “{shown}”.":
+		"Der Zeitraum in diesem Link existiert nicht. Du siehst „{shown}“.",
+	"{source} doesn't have “{period}”. You're seeing “{shown}”.":
+		"Bei {source} gibt es „{period}“ nicht. Du siehst „{shown}“.",
+	"There are no cards for {year} here. You're seeing “{shown}”.":
+		"Für {year} gibt es hier keine Karten. Du siehst „{shown}“.",
+	"There is no year “{year}” here. You're seeing {shown}.": "Das Jahr „{year}“ gibt es hier nicht. Du siehst {shown}.",
 	"Nothing here for this period yet.": "Für diesen Zeitraum gibt es hier noch nichts.",
 	"Nothing imported yet.": "Noch nichts importiert.",
 	"Nothing played yet.": "Noch nichts gehört.",
