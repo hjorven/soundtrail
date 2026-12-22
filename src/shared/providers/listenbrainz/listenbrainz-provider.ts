@@ -27,10 +27,15 @@
  * Stats days are UTC days; windows are local. They're compared by calendar
  * date, so a listen near midnight can land on the neighbouring day.
  *
+ * Hours and weekdays: ListenBrainz counts them in UTC, and clocks change during a
+ * year, so up to MAX_PAGES pages they are counted from the listens. Above that
+ * the UTC numbers are shifted by one offset and marked `approx`.
+ *
  * No listening time (ranks by plays only), no genres, no artist images.
  */
 
 import { t } from "../../i18n/i18n";
+import { LIST_DEPTH, mergeSame, mergeTracks } from "../merge-same";
 import { once } from "../once";
 import { dateKey, type PeriodId, type PeriodWindow, windowDays } from "../periods";
 import { bucketCounts, dayCounts, monthsOf } from "../play-days";
@@ -128,7 +133,8 @@ const listenPages = (u: string): PlaySource<Listen> => ({
 				artists: listenArtists(l),
 				album: listenAlbum(l),
 			})),
-			pages: 1,
+			// By size: a small first page must not cost a tenth of what can be loaded.
+			pages: count / PAGE_SIZE,
 			// A short page is the last one, unless ListenBrainz names an older listen.
 			end: oldest === undefined || (batch.length < count && (!first || oldest <= first)),
 		};
@@ -222,18 +228,15 @@ function listenAlbum(l: LbListen) {
 	};
 }
 
-/** Counts items, keeping the first (newest) version of each, ranked by count. */
-function tally<T extends { key: string }>(items: T[], limit: number): Array<T & { count: number; rank: number }> {
+/** Counts items, keeping the first (newest) version of each, most played first. */
+function tally<T extends { key: string }>(items: T[]): Array<T & { count: number; rank: number }> {
 	const by = new Map<string, T & { count: number }>();
 	for (const it of items) {
 		const hit = by.get(it.key);
 		if (hit) hit.count++;
 		else by.set(it.key, { ...it, count: 1 });
 	}
-	return [...by.values()]
-		.sort((a, b) => b.count - a.count)
-		.slice(0, limit)
-		.map((it, i) => ({ ...it, rank: i + 1 }));
+	return [...by.values()].sort((a, b) => b.count - a.count).map((it, i) => ({ ...it, rank: i + 1 }));
 }
 
 const strip = <T extends { key: string }>({ key: _key, ...rest }: T) => rest;
@@ -243,7 +246,7 @@ const strip = <T extends { key: string }>({ key: _key, ...rest }: T) => rest;
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const WEEK_MIN = 7 * 1440;
 
-/** Daily activity is UTC weekday x hour; shift it into local time (offset taken mid-window). */
+/** Daily activity is UTC weekday x hour; shift it into local time (offset taken mid-window, so only roughly right). */
 function localBuckets(
 	da: Record<string, Array<{ hour: number; listen_count: number }>>,
 	w: PeriodWindow,
@@ -264,18 +267,33 @@ function localBuckets(
 	return { hours, weekdays };
 }
 
+const inLocalTime = (plays: Listen[]) => ({
+	hours: bucketCounts(plays, "hour"),
+	weekdays: bucketCounts(plays, "weekday"),
+});
+
 async function activityBuckets(
 	a: QueryArgs,
-): Promise<Pick<Buckets, "partial" | "coverage"> & { hours: number[]; weekdays: number[] }> {
+): Promise<Pick<Buckets, "partial" | "coverage" | "approx"> & { hours: number[]; weekdays: number[] }> {
 	const range = STATS_RANGE[a.window.id];
 	if (range) {
 		const r = await stats<LbDailyActivityPayload>("daily-activity", range, {}, a.signal);
-		if (r && statsFit(a.window, r.payload.from_ts))
-			return { ...localBuckets(r.payload.daily_activity ?? {}, a.window), partial: false };
+		if (r && statsFit(a.window, r.payload.from_ts)) {
+			const rough = localBuckets(r.payload.daily_activity ?? {}, a.window);
+			const total = rough.hours.reduce((n, c) => n + c, 0);
+			const span =
+				total <= PAGE_SIZE * MAX_PAGES
+					? await listensIn(a.window, a.signal).catch(() => {
+							a.signal?.throwIfAborted();
+							return null;
+						})
+					: null;
+			return span && !span.partial ? inLocalTime(span.plays) : { ...rough, approx: true };
+		}
 	}
 	const span = await listensIn(a.window, a.signal);
-	const out = { hours: bucketCounts(span.plays, "hour"), weekdays: bucketCounts(span.plays, "weekday") };
-	if (!span.partial) return { ...out, partial: false };
+	const out = inLocalTime(span.plays);
+	if (!span.partial) return out;
 	const total = a.window.id === "all-time" ? await listenCount(a.signal).catch(() => undefined) : undefined;
 	return { ...out, partial: true, coverage: { since: span.since * 1000, plays: span.plays.length, total } };
 }
@@ -362,72 +380,85 @@ export const listenBrainzProvider: Provider = {
 	async topTracks(a): Promise<TopTrack[]> {
 		const range = STATS_RANGE[a.window.id];
 		if (range) {
-			const r = await stats<LbRecordingsPayload>("recordings", range, { count: a.limit }, a.signal);
+			const r = await stats<LbRecordingsPayload>(
+				"recordings",
+				range,
+				{ count: Math.max(a.limit, LIST_DEPTH) },
+				a.signal,
+			);
 			if (r && statsFit(a.window, r.payload.from_ts))
-				return (r.payload.recordings ?? []).slice(0, a.limit).map((t, i) => ({
-					rank: i + 1,
-					uri: lbUri("recording", t.recording_mbid, t.artist_name, t.track_name),
-					name: t.track_name,
-					artistName: t.artist_name,
-					artistUri: t.artist_mbids?.[0] ? lbUri("artist", t.artist_mbids[0]) : undefined,
-					artistUris: t.artist_mbids?.map((id) => lbUri("artist", id)),
-					albumName: t.release_name || undefined,
-					albumUri: t.release_mbid ? lbUri("release", t.release_mbid) : undefined,
-					image: caaImage(t.caa_release_mbid, t.caa_id),
-					count: t.listen_count,
-				}));
+				return mergeTracks(
+					(r.payload.recordings ?? []).map((t, i) => ({
+						rank: i + 1,
+						uri: lbUri("recording", t.recording_mbid, t.artist_name, t.track_name),
+						name: t.track_name,
+						artistName: t.artist_name,
+						artistUri: t.artist_mbids?.[0] ? lbUri("artist", t.artist_mbids[0]) : undefined,
+						artistUris: t.artist_mbids?.map((id) => lbUri("artist", id)),
+						albumName: t.release_name || undefined,
+						albumUri: t.release_mbid ? lbUri("release", t.release_mbid) : undefined,
+						image: caaImage(t.caa_release_mbid, t.caa_id),
+						count: t.listen_count,
+					})),
+					a,
+				);
 		}
 		const ls = await allListens(a.window, a.signal);
-		return tally(
-			ls.map((l) => l.track),
-			a.limit,
-		).map(strip);
+		return mergeTracks(tally(ls.map((l) => l.track)).map(strip), a);
 	},
 
 	async topArtists(a): Promise<TopArtist[]> {
 		const range = STATS_RANGE[a.window.id];
 		if (range) {
-			const r = await stats<LbArtistsPayload>("artists", range, { count: a.limit }, a.signal);
+			const r = await stats<LbArtistsPayload>("artists", range, { count: Math.max(a.limit, LIST_DEPTH) }, a.signal);
 			if (r && statsFit(a.window, r.payload.from_ts))
-				return (r.payload.artists ?? []).slice(0, a.limit).map((ar, i) => ({
-					rank: i + 1,
-					uri: lbUri("artist", ar.artist_mbid, ar.artist_name),
-					name: ar.artist_name,
-					count: ar.listen_count,
-				}));
+				return mergeSame(
+					(r.payload.artists ?? []).map((ar, i) => ({
+						rank: i + 1,
+						uri: lbUri("artist", ar.artist_mbid, ar.artist_name),
+						name: ar.artist_name,
+						count: ar.listen_count,
+					})),
+					a,
+				);
 		}
 		const ls = await allListens(a.window, a.signal);
-		return tally(
-			ls.flatMap((l) => l.artists),
-			a.limit,
-		).map((ar) => ({
-			rank: ar.rank,
-			uri: lbUri("artist", ar.mbid, ar.name),
-			name: ar.name,
-			count: ar.count,
-		}));
+		return mergeSame(
+			tally(ls.flatMap((l) => l.artists)).map((ar) => ({
+				rank: ar.rank,
+				uri: lbUri("artist", ar.mbid, ar.name),
+				name: ar.name,
+				count: ar.count,
+			})),
+			a,
+		);
 	},
 
 	async topAlbums(a): Promise<TopAlbum[]> {
 		const range = STATS_RANGE[a.window.id];
 		if (range) {
 			// Release groups, so editions of one album count together (as on listenbrainz.org).
-			const r = await stats<LbReleaseGroupsPayload>("release-groups", range, { count: a.limit }, a.signal);
+			const r = await stats<LbReleaseGroupsPayload>(
+				"release-groups",
+				range,
+				{ count: Math.max(a.limit, LIST_DEPTH) },
+				a.signal,
+			);
 			if (r && statsFit(a.window, r.payload.from_ts))
-				return (r.payload.release_groups ?? []).slice(0, a.limit).map((g, i) => ({
-					rank: i + 1,
-					uri: lbUri("release-group", g.release_group_mbid, g.artist_name, g.release_group_name),
-					name: g.release_group_name,
-					artistName: g.artist_name,
-					image: caaImage(g.caa_release_mbid, g.caa_id),
-					count: g.listen_count,
-				}));
+				return mergeSame(
+					(r.payload.release_groups ?? []).map((g, i) => ({
+						rank: i + 1,
+						uri: lbUri("release-group", g.release_group_mbid, g.artist_name, g.release_group_name),
+						name: g.release_group_name,
+						artistName: g.artist_name,
+						image: caaImage(g.caa_release_mbid, g.caa_id),
+						count: g.listen_count,
+					})),
+					a,
+				);
 		}
 		const ls = await allListens(a.window, a.signal);
-		return tally(
-			ls.map((l) => l.album).filter((x) => x !== null),
-			a.limit,
-		).map(strip);
+		return mergeSame(tally(ls.map((l) => l.album).filter((x) => x !== null)).map(strip), a);
 	},
 
 	async recent({ limit, signal }): Promise<RecentPlay[]> {
@@ -444,12 +475,24 @@ export const listenBrainzProvider: Provider = {
 
 	async hourly(a): Promise<Buckets> {
 		const b = await activityBuckets(a);
-		return { counts: b.hours, durationMs: Array(24).fill(0), partial: b.partial || undefined, coverage: b.coverage };
+		return {
+			counts: b.hours,
+			durationMs: Array(24).fill(0),
+			partial: b.partial,
+			coverage: b.coverage,
+			approx: b.approx,
+		};
 	},
 
 	async weekday(a): Promise<Buckets> {
 		const b = await activityBuckets(a);
-		return { counts: b.weekdays, durationMs: Array(7).fill(0), partial: b.partial || undefined, coverage: b.coverage };
+		return {
+			counts: b.weekdays,
+			durationMs: Array(7).fill(0),
+			partial: b.partial,
+			coverage: b.coverage,
+			approx: b.approx,
+		};
 	},
 
 	// Listening activity has per-day buckets only for week and month ranges,
