@@ -34,7 +34,6 @@ export const DE: Record<string, string> = {
 	"A few crossings": "Ein paar Überschneidungen",
 	"A file in the zip is too large to read.": "Eine Datei in der Zip ist zu groß zum Lesen.",
 	"A friend": "Jemand",
-	"A history file in the zip isn't valid JSON.": "Eine Verlaufsdatei in der Zip ist kein gültiges JSON.",
 	"A lot in common": "Viel gemeinsam",
 	"A year ago": "Vor einem Jahr",
 	"API key": "API-Key",
@@ -510,7 +509,11 @@ export const DE: Record<string, string> = {
 	"The device or system it played on": "Gerät oder System, auf dem er lief",
 	"The file is read in this browser and not uploaded. Soundtrail keeps totals only and cuts every IP address before saving.":
 		"Die Datei wird in diesem Browser gelesen und nicht hochgeladen. Soundtrail behält nur Summen und kürzt jede IP-Adresse vor dem Speichern.",
+	"The file is damaged.": "Die Datei ist beschädigt.",
+	"The file is empty.": "Die Datei ist leer.",
 	"The file isn't valid JSON or CSV.": "Die Datei ist weder gültiges JSON noch CSV.",
+	"The file isn't valid JSON. It may be cut off.":
+		"Die Datei ist kein gültiges JSON. Vielleicht ist sie abgeschnitten.",
 	"The last 26 weeks. Mint marks the weeks of your chosen period ({period}).":
 		"Die letzten 26 Wochen. Mint zeigt die Wochen deines gewählten Zeitraums ({period}).",
 	"The last 26 weeks. The Mint point is the week of your chosen period ({period}).":
@@ -528,6 +531,7 @@ export const DE: Record<string, string> = {
 	"The track before ended": "Der Song davor war zu Ende",
 	"The track before failed": "Der Song davor ließ sich nicht abspielen",
 	"The zip file is damaged.": "Die Zip-Datei ist beschädigt.",
+	"The zip file is incomplete. Download it again.": "Die Zip-Datei ist unvollständig. Lade sie noch einmal herunter.",
 	"The zip has {n} files; at most {max} are read.": "Die Zip hat {n} Dateien, gelesen werden höchstens {max}.",
 	"Their public stats, read straight from ListenBrainz.": "Öffentliche Stats, direkt von ListenBrainz gelesen.",
 	"Their tracks in your top 100": "Songs von diesem Künstler in deinen Top 100",
@@ -551,6 +555,10 @@ export const DE: Record<string, string> = {
 	"This is a stats summary export, not play history.": "Das ist eine Stats-Zusammenfassung, kein Hörverlauf.",
 	"This is the streaming history only. On its privacy page Spotify also offers your account data and technical log information; this page doesn't read those.":
 		"Das ist nur der Streaming-Verlauf. Auf seiner Datenschutzseite bietet Spotify außerdem deine Kontodaten und technische Protokolldaten an; die liest diese Seite nicht.",
+	"There is another zip inside this zip. Unpack it once and pick the zip inside.":
+		"In dieser Zip steckt noch eine Zip. Entpack sie einmal und wähl die Zip darin aus.",
+	"This file has over {n} million entries, more than this app will read.":
+		"Diese Datei hat über {n} Millionen Einträge, mehr als diese App liest.",
 	"This isn't a zip file.": "Das ist keine Zip-Datei.",
 	"This month": "Dieser Monat",
 	"This part couldn't be shown.": "Dieser Teil ließ sich nicht anzeigen.",

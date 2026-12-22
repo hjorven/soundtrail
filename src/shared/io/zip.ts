@@ -18,8 +18,10 @@ const CENTRAL = 0x02014b50;
 const LOCAL = 0x04034b50;
 
 export class ZipError extends Error {}
+/** The archive as a whole is too much to read, not just one file in it. */
+export class ZipLimitError extends ZipError {}
 
-interface Entry {
+export interface ZipEntry {
 	name: string;
 	method: number;
 	compressedSize: number;
@@ -27,7 +29,15 @@ interface Entry {
 	offset: number;
 }
 
-function entries(buf: ArrayBuffer): Entry[] {
+/** By content, not by name: a zip saved as .json still is one. */
+export function isZip(buf: ArrayBuffer): boolean {
+	if (buf.byteLength < 4) return false;
+	const head = new DataView(buf).getUint32(0, true);
+	return head === LOCAL || head === EOCD;
+}
+
+/** The archive's table of contents. */
+export function zipEntries(buf: ArrayBuffer): ZipEntry[] {
 	const v = new DataView(buf);
 	let eocd = -1;
 	for (let p = buf.byteLength - 22; p >= Math.max(0, buf.byteLength - 22 - 0xffff); p--) {
@@ -36,17 +46,21 @@ function entries(buf: ArrayBuffer): Entry[] {
 			break;
 		}
 	}
-	if (eocd < 0) throw new ZipError(t("This isn't a zip file."));
+	// The table of contents comes last, so a download that broke off has the start of a zip but not its end.
+	if (eocd < 0)
+		throw new ZipError(isZip(buf) ? t("The zip file is incomplete. Download it again.") : t("This isn't a zip file."));
 	const count = v.getUint16(eocd + 10, true);
 	if (count > ZIP_LIMITS.maxEntries)
-		throw new ZipError(t("The zip has {n} files; at most {max} are read.", { n: count, max: ZIP_LIMITS.maxEntries }));
+		throw new ZipLimitError(
+			t("The zip has {n} files; at most {max} are read.", { n: count, max: ZIP_LIMITS.maxEntries }),
+		);
 	let p = v.getUint32(eocd + 16, true);
-	const out: Entry[] = [];
+	const out: ZipEntry[] = [];
 	const dec = new TextDecoder();
 	for (let i = 0; i < count; i++) {
 		if (p + 46 > buf.byteLength || v.getUint32(p, true) !== CENTRAL) throw new ZipError(t("The zip file is damaged."));
 		const nameLen = v.getUint16(p + 28, true);
-		const e: Entry = {
+		const e: ZipEntry = {
 			method: v.getUint16(p + 10, true),
 			compressedSize: v.getUint32(p + 20, true),
 			size: v.getUint32(p + 24, true),
@@ -77,7 +91,8 @@ async function inflate(data: Uint8Array, budget: { left: number; entryLeft: numb
 		budget.entryLeft -= value.byteLength;
 		if (budget.left < 0 || budget.entryLeft < 0) {
 			await reader.cancel();
-			throw new ZipError(t("A file in the zip unpacks to more data than this app will read."));
+			const text = t("A file in the zip unpacks to more data than this app will read.");
+			throw budget.left < 0 ? new ZipLimitError(text) : new ZipError(text);
 		}
 		chunks.push(value);
 	}
@@ -90,26 +105,30 @@ async function inflate(data: Uint8Array, budget: { left: number; entryLeft: numb
 	return out;
 }
 
-/** Each entry whose name passes `want`, unpacked and decoded one at a time, in archive order. */
-export async function* zipTexts(
-	buf: ArrayBuffer,
-	want: (name: string) => boolean,
-): AsyncGenerator<{ name: string; text: string }> {
+/**
+ * Unpacks files one at a time. A ZipError means that file can't be read and the next one may be;
+ * a ZipLimitError means stop.
+ */
+export function zipReader(buf: ArrayBuffer): (e: ZipEntry) => Promise<string> {
 	const v = new DataView(buf);
 	const budget = { left: ZIP_LIMITS.maxTotalBytes, entryLeft: 0 };
-	for (const e of entries(buf)) {
-		if (!want(e.name)) continue;
-		if (v.getUint32(e.offset, true) !== LOCAL) throw new ZipError(t("The zip file is damaged."));
+	return async (e) => {
+		if (v.getUint32(e.offset, true) !== LOCAL) throw new ZipError(t("The file is damaged."));
 		const start = e.offset + 30 + v.getUint16(e.offset + 26, true) + v.getUint16(e.offset + 28, true);
-		if (start + e.compressedSize > buf.byteLength) throw new ZipError(t("The zip file is damaged."));
+		if (start + e.compressedSize > buf.byteLength) throw new ZipError(t("The file is damaged."));
 		const raw = new Uint8Array(buf, start, e.compressedSize);
 		budget.entryLeft = ZIP_LIMITS.maxEntryBytes;
 		let bytes: Uint8Array;
 		if (e.method === 0) {
 			if (raw.byteLength > ZIP_LIMITS.maxEntryBytes) throw new ZipError(t("A file in the zip is too large to read."));
 			bytes = raw;
-		} else if (e.method === 8) bytes = await inflate(raw, budget);
-		else throw new ZipError(t("Unsupported compression in {file}.", { file: e.name }));
-		yield { name: e.name, text: new TextDecoder().decode(bytes) };
-	}
+		} else if (e.method === 8) {
+			try {
+				bytes = await inflate(raw, budget);
+			} catch (err) {
+				throw err instanceof ZipError ? err : new ZipError(t("The file is damaged."));
+			}
+		} else throw new ZipError(t("Unsupported compression in {file}.", { file: e.name }));
+		return new TextDecoder().decode(bytes);
+	};
 }
