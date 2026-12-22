@@ -65,7 +65,7 @@ The browser does talk to other services directly:
 - **Genres for a Spotify export** (off unless stats.fm is connected): artist names go to stats.fm's public search. Switch: **Settings, Options, Look up genres for your Spotify export**.
 - **Compare:** the link you share carries your top 50 artists and top 10 genres with their counts, the period and the name you typed. Comparing with a ListenBrainz user asks ListenBrainz for that user's stats. Anyone with the link can read them.
 
-The data trail keeps totals in the browser, plus up to 12 example entries for the panel that shows a single play, the up to five tracks you played most in private sessions, and the up to five you skipped most. IP addresses are cut before anything is saved. Deleting the Spotify export in Settings removes all of it.
+The data trail keeps every entry of your Spotify export in short form in the browser: when it played and for how long, the title, the device, the country, why it started and ended, and the shuffle, skipped, offline and private session switches. That includes podcasts and private sessions; the page shows titles from private sessions only when you ask. This way files imported one after another add up and none counts twice. IP addresses are cut before anything is saved; in place of the full address a scrambled code only shows whether the same one comes up again. The data trail is not part of the backup file. Deleting the Spotify export in Settings removes all of it.
 
 ## The hard part
 
