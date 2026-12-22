@@ -9,6 +9,8 @@ import { isLite } from "../fx/motion";
 
 /** Parts that are the same before and after a page change: they stand still. */
 const FRAME = ".topbar, .load-bar, .demo-banner, .scroll-hint";
+/** These too, but only if they were there on the page before: Sources and Settings have no time ruler. */
+const KEPT = ".ruler, .status-line";
 /** The large picture of an artist, album or song page. */
 const PORTRAIT = ".artist-portrait";
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
@@ -16,6 +18,8 @@ const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 let from: DOMRect | null = null;
 let picture: string | undefined;
 let tone: Tone | undefined;
+/** The parts of the page before. */
+let before = new Set<Element>();
 
 /** The picture that belongs to a link. Only links marked with `data-fly` show their own page's picture. */
 const artOf = (link: Element | undefined): Element | null =>
@@ -33,6 +37,7 @@ function placeOnScreen(el: Element | null | undefined): DOMRect | null {
 export function rememberPicture(link: Element | undefined): void {
 	const art = link ? artOf(link) : document.querySelector(`#main ${PORTRAIT}`);
 	from = placeOnScreen(art);
+	before = new Set(document.getElementById("main")?.children);
 	const img = link && (art instanceof HTMLImageElement ? art : art?.querySelector("img"));
 	picture = img?.complete && img.naturalWidth > 0 ? img.src : undefined;
 	const tile = link && art?.matches(".is-empty") ? (art as HTMLElement).style : undefined;
@@ -64,9 +69,11 @@ export function enterPage(main: HTMLElement, link?: Element): void {
 	const home = start && placeOnScreen(artOf(link)) ? artOf(link) : null;
 	const portrait = home ? null : start && main.querySelector(PORTRAIT);
 	for (const part of main.children) {
+		const stays = part.matches(FRAME) || (part.matches(KEPT) && before.has(part));
 		// Around a picture on its way home the list is simply there, as it was left.
-		if (!part.matches(FRAME) && !(home && part.contains(home))) rise(part, portrait);
+		if (!stays && !(home && part.contains(home))) rise(part, portrait);
 	}
+	before.clear();
 	const flying = home ?? portrait;
 	const end = placeOnScreen(flying);
 	if (!start || !flying || !end) return;
