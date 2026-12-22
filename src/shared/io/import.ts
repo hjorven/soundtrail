@@ -356,8 +356,8 @@ export async function importFiles(files: FileLike[], options: ImportOptions = {}
 		total.files.push(...one.files);
 		restoreSettings(parsed.settings, total);
 	}
-	const trail = trailComplete ? collector?.finish() : null;
-	if (trail) total.trail = await saveDataTrail(trail).catch(() => false);
+	const entries = trailComplete ? collector?.entries() : null;
+	if (entries) total.trail = await saveDataTrail(entries).catch(() => false);
 	// Nothing came of any file: say why.
 	if (firstError && total.imported === 0 && total.duplicates === 0 && !total.trail) throw firstError;
 	return total;
