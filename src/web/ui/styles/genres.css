@@ -1,0 +1,30 @@
+/* ---------- genres ---------- */
+
+.genres {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+	gap: 8px;
+}
+.genre-tile {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	min-height: 104px;
+	padding: 14px 16px;
+	border-radius: var(--radius-tile);
+}
+/* A tile is a link: hover shows an outline in the text colour, not a lift or a shadow. */
+.genre-name {
+	font-size: 1.125rem;
+	font-weight: 800;
+	letter-spacing: -0.01em;
+	text-transform: capitalize;
+	overflow-wrap: anywhere;
+}
+.genre-share {
+	align-self: flex-end;
+	font-size: 1.75rem;
+	font-weight: 900;
+	letter-spacing: -0.03em;
+	font-variant-numeric: tabular-nums;
+}

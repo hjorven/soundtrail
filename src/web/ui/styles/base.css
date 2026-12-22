@@ -1,0 +1,129 @@
+@font-face {
+	font-family: "Figtree";
+	src: url("../../fonts/figtree-latin.woff2") format("woff2");
+	font-weight: 300 900;
+	font-display: swap;
+}
+
+/*
+ * Soundtrail, brand book v2 rules:
+ * - Solid brand colours only. No gradients, no alpha, no blur, no shadows.
+ * - Night = app frame. Panel = sidebar and page. Raised = every box inside a page.
+ * - Mint means "this one": active choice, primary button, chart peak, logo.
+ * - Data colours only as solid fills (genre tiles, missing artwork), with their ink.
+ * - One left edge: everything in a page starts at the page gutter.
+ */
+:root {
+	color-scheme: dark;
+	--bg: #0b0d0c; /* Night */
+	--panel: #151816; /* Panel */
+	--elev: #1f2421; /* Raised */
+	--hover: #2a312c; /* Raised hover / selected */
+	--line: #2b312d;
+	--bar: #4f5551; /* chart and list bars: Mist on Raised, baked to a solid */
+	--text: #f3f5f2; /* Paper */
+	--sub: #a7b0ab; /* Mist */
+	--accent: #2ce5a0; /* Mint */
+	--accent-press: #17b47a; /* Mint deep */
+	--danger: #e8613c; /* Ember */
+	--l1: #235e47;
+	--l2: #268e67;
+	--l3: #29be87;
+	--gutter: 24px;
+	--mark: 14px; /* chart mark: bar thickness and calendar cell */
+	--mark-gap: 4px;
+	--mark-r: 4px;
+	--radius: 8px;
+	--radius-tile: 12px;
+	--font: "Figtree", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+/* No native scrollbars: on phones the scroll cue replaces them, and the
+   desktop frame keeps the same flat edge on every side. */
+html,
+body,
+.main,
+.grow {
+	scrollbar-width: none;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.main::-webkit-scrollbar,
+.grow::-webkit-scrollbar {
+	display: none;
+}
+
+html,
+body {
+	margin: 0;
+	height: 100%;
+	background: var(--bg);
+	color: var(--text);
+	font-family: var(--font);
+	font-size: 16px;
+	line-height: 1.4;
+	-webkit-font-smoothing: antialiased;
+}
+
+a {
+	color: inherit;
+	text-decoration: none;
+}
+
+button,
+input {
+	font: inherit;
+	color: inherit;
+}
+
+h1,
+h2,
+h3,
+p {
+	margin: 0;
+}
+
+fieldset {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+}
+
+/* One visible focus style everywhere: a Mint ring just outside the element. */
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.muted {
+	color: var(--sub);
+}
+.small {
+	font-size: 0.8125rem;
+}
+.block {
+	display: block;
+}
+
+.note {
+	margin: 0 0 12px;
+	color: var(--sub);
+	font-size: 0.875rem;
+}
+.note.is-error {
+	color: var(--danger);
+}
+.note.is-ok {
+	color: var(--accent);
+}
+
+.kicker {
+	color: var(--sub);
+	font-size: 0.875rem;
+	font-weight: 700;
+}

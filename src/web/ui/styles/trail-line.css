@@ -1,0 +1,81 @@
+/* Trail line (trends over time): dots before the chosen period, one solid
+   line for the period, the Mint ring on the latest value. Same colours as
+   the bars: other weeks in the neutral bar tone, the chosen period in Mint. */
+.trail-line svg {
+	display: block;
+	width: 100%;
+	height: auto;
+	overflow: visible;
+}
+.tl-base {
+	stroke: var(--line);
+	stroke-width: 1;
+}
+.tl-dot {
+	fill: var(--bar);
+}
+.tl-on {
+	fill: var(--accent);
+}
+.tl-solid {
+	fill: none;
+	stroke: var(--accent);
+	stroke-width: 4;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.tl-hit {
+	fill: transparent;
+}
+.tl-ring {
+	fill: var(--accent);
+}
+.tl-hole {
+	fill: var(--elev);
+}
+.tl-ticks {
+	position: relative;
+	height: 1.2em;
+	margin-top: 4px;
+	color: var(--sub);
+	font-size: 0.75rem;
+}
+.tl-ticks > span {
+	position: absolute;
+	top: 0;
+	white-space: nowrap;
+	transform: translateX(-50%);
+}
+.tl-ticks > span.is-first {
+	transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+	/* Dots step in from the left, then the line draws once, then the ring lands. */
+	.fx-wait .tl-dot,
+	.fx-wait .tl-on,
+	.fx-wait .tl-end {
+		opacity: 0;
+	}
+	.fx-wait .tl-solid {
+		stroke-dasharray: 1;
+		stroke-dashoffset: 1;
+	}
+	.fx-in .tl-dot,
+	.fx-in .tl-on {
+		animation: import-light 0.3s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+		animation-delay: calc(var(--i) * 30ms);
+		transform-box: fill-box;
+		transform-origin: center;
+	}
+	.fx-in .tl-solid {
+		stroke-dasharray: 1;
+		animation: st-draw 0.8s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+		animation-delay: calc(var(--i) * 30ms + 100ms);
+	}
+	.fx-in .tl-end {
+		animation: st-pop 0.45s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+		animation-delay: calc(var(--i) * 30ms + 850ms);
+		transform-box: fill-box;
+		transform-origin: center;
+	}
+}

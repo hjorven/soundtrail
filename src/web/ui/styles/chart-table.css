@@ -1,0 +1,37 @@
+/* ---------- charts: figure + data table ---------- */
+
+figure.chart {
+	margin: 0;
+}
+.chart-toggle {
+	gap: 6px;
+	margin-top: 10px;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+.data-table {
+	width: 100%;
+	margin-top: 8px;
+	border-collapse: collapse;
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+.data-table th,
+.data-table td {
+	padding: 6px 4px;
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+}
+.data-table td {
+	text-align: right;
+	color: var(--sub);
+}
+.data-table thead th {
+	color: var(--sub);
+	font-weight: 700;
+}
+.data-table thead th:last-child {
+	text-align: right;
+}

@@ -15,9 +15,11 @@ import { t } from "../../shared/i18n/i18n";
 import { HttpError } from "../../shared/net/http";
 import { connectLastFm, connectListenBrainz, connectStatsFm } from "../../shared/providers/connections";
 import type { ProviderId } from "../../shared/settings/registry";
-import { Busy, Choice, Icon, Lockup, Progress, SrOnly } from "./components";
+import { Busy, Choice, Lockup, Progress, SrOnly } from "./components/basics";
+import { Icon } from "./components/icons";
 import { errorText } from "./data";
-import { Field, ImportDone, useImport } from "./sources";
+import { ImportDone, useImport } from "./sources/import";
+import { Field } from "./sources/parts";
 
 type SourceKey = "listenbrainz" | "statsfm" | "import" | "lastfm";
 

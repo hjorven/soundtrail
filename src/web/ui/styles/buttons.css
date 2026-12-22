@@ -1,0 +1,80 @@
+/* ---------- buttons ---------- */
+
+.btn,
+.btn-outline,
+.btn-danger {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	padding: 0 22px;
+	border-radius: 999px;
+	font-size: 0.875rem;
+	font-weight: 700;
+	cursor: pointer;
+}
+.is-small {
+	min-height: 32px;
+	padding: 0 14px;
+}
+.btn {
+	border: 0;
+	background: var(--accent);
+	color: var(--bg);
+}
+.btn:hover:not(:disabled) {
+	background: var(--accent-press);
+}
+.btn-outline {
+	border: 1px solid var(--sub);
+	background: none;
+}
+.btn-outline:hover:not(:disabled) {
+	border-color: var(--text);
+}
+.btn-outline.is-danger {
+	border-color: var(--danger);
+	color: var(--danger);
+}
+.btn-danger {
+	border: 0;
+	background: var(--danger);
+	color: var(--bg);
+}
+.btn:disabled,
+.btn-danger:disabled {
+	background: var(--hover);
+	color: var(--sub);
+	cursor: not-allowed;
+}
+.btn-outline:disabled {
+	border-color: var(--hover);
+	color: var(--bar);
+	cursor: not-allowed;
+}
+.badge {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	min-height: 32px;
+	padding: 0 14px;
+	border-radius: 999px;
+	background: var(--accent);
+	color: var(--bg);
+	font-size: 0.8125rem;
+	font-weight: 800;
+}
+.link {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--text);
+	font-weight: 700;
+	text-decoration: underline;
+	cursor: pointer;
+}
+.link:disabled {
+	color: var(--sub);
+	cursor: progress;
+}

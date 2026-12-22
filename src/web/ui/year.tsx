@@ -23,9 +23,12 @@ import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import { ANY_WINDOW_SOURCES, type PeriodWindow, yearWindow } from "../../shared/providers/periods";
 import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { Tone } from "../brand";
-import { Art, Choice, duration, formatHour, Icon, num, SrOnly } from "./components";
+import { Choice, SrOnly } from "./components/basics";
+import { Art } from "./components/cards";
+import { duration, formatHour, num } from "./components/format";
+import { Icon } from "./components/icons";
 import { genreTones, itemKey, sourceInSentence, toneOf, tonesFor, useDaily, useStat } from "./data";
-import { haptic, Roll, useMotion } from "./fx";
+import { haptic, Roll, useMotion } from "./fx/motion";
 
 // Month names from Intl in the UI language ("Jan" / "Jan.", "March" / "März").
 const monthName = (m: number, month: "short" | "long") => new Date(2026, m, 1).toLocaleDateString(LOCALE, { month });

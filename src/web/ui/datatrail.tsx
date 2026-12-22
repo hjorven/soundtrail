@@ -24,12 +24,15 @@ import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { DataTrail, DeviceFamily, TrailDevice, TrailEntry, TrailJourney } from "../../shared/io/data-trail";
 import { demoDataTrail } from "../../shared/providers/demo/demo-trail";
 import { loadDataTrail } from "../../shared/storage/data-trail";
-import { Busy, ChartFigure, duration, Icon, num, Progress, SrOnly } from "./components";
+import { Busy, Progress, SrOnly } from "./components/basics";
+import { ChartFigure } from "./components/charts";
+import { duration, num } from "./components/format";
+import { Icon } from "./components/icons";
 import { DATA_CHANGED } from "./data";
-import { Enter, haptic } from "./fx";
+import { Enter, haptic } from "./fx/motion";
 import { pluck } from "./sound";
-import { useImport, usePlayCount } from "./sources";
-import { Tile } from "./views";
+import { useImport, usePlayCount } from "./sources/import";
+import { Tile } from "./views/shared";
 import { WorldMap } from "./worldmap";
 
 /* ---------------- words ---------------- */

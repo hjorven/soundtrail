@@ -1,0 +1,122 @@
+/* ---------- sources ---------- */
+
+/* Cards side by side as soon as two fit, so wide screens don't leave half the page empty. */
+.sources-sample {
+	grid-column: 1 / -1;
+	margin: 8px 0 0;
+}
+.sources {
+	display: grid;
+	/* Two columns at most, and the cards always fill the row: three across
+	   left a lone card under them, or an empty third beside them. */
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, max(460px, calc(50% - 4px))), 1fr));
+	gap: 8px;
+}
+.source-card {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 20px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+	scroll-margin-top: 16px;
+}
+.source-card h3 {
+	margin-bottom: 4px;
+	font-size: 1.25rem;
+	font-weight: 800;
+}
+.source-card a {
+	text-decoration: underline;
+}
+.source-card a:hover {
+	color: var(--text);
+}
+.source-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 16px;
+}
+.source-head .muted {
+	max-width: 52ch;
+}
+.source-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+.source-form {
+	display: flex;
+	align-items: flex-end;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+.field {
+	display: flex;
+	flex: 1 1 200px;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+.field label {
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+.field-hint {
+	color: var(--sub);
+	font-weight: 500;
+}
+.field input {
+	min-height: 44px;
+	padding: 0 14px;
+	border: 1px solid var(--sub);
+	border-radius: 6px;
+	background: var(--panel);
+	outline: none;
+}
+.field input:hover {
+	border-color: var(--text);
+}
+.steps {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding-left: 1.25rem;
+	color: var(--sub);
+}
+.steps strong {
+	color: var(--text);
+}
+.option {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+}
+.option + .option {
+	padding-top: 16px;
+	border-top: 1px solid var(--line);
+}
+.button-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+/* Destructive actions sit apart from the safe ones, below a line. */
+.danger-zone {
+	display: grid;
+	gap: 16px;
+	padding-top: 16px;
+	border-top: 1px solid var(--line);
+}
+.confirm {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	font-size: 0.875rem;
+	font-weight: 700;
+}

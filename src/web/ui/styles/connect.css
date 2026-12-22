@@ -1,0 +1,144 @@
+/* ---------- connect screen (UX concept 2) ---------- */
+
+.connect {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+	align-items: center;
+	gap: 32px;
+	min-height: calc(100dvh - 140px);
+	padding: 40px var(--gutter);
+}
+/* Brand book 02 Logo: one left edge. The mark starts at the same gutter as
+   the form instead of floating in the middle of its column. */
+.connect-art {
+	display: grid;
+	place-items: center start;
+}
+.trail {
+	width: 100%;
+	max-width: 340px;
+	height: auto;
+	overflow: visible;
+}
+/* The logo in grey; parts turn Mint as you go. Same weights as the mark: nothing thinner. */
+.trail-dot {
+	fill: var(--hover);
+	transform-box: fill-box;
+	transform-origin: center;
+}
+.trail-dot.is-lit {
+	fill: var(--accent);
+}
+.trail-solid {
+	fill: none;
+	stroke: var(--hover);
+	stroke-width: 4.4;
+	stroke-linecap: round;
+}
+.trail-solid.is-fill {
+	stroke: var(--accent);
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	visibility: hidden;
+}
+/* While the name is checked the solid part draws most of the way and waits there. */
+.trail-solid.is-fill.is-busy {
+	stroke-dashoffset: 0.14;
+	visibility: visible;
+}
+.trail-solid.is-fill.is-done {
+	stroke-dashoffset: 0;
+	visibility: visible;
+}
+.trail-ring {
+	fill: var(--hover);
+}
+.trail-ring.is-done {
+	fill: var(--accent);
+}
+.trail-hole {
+	fill: var(--panel);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.trail-dot {
+		transition: fill 0.12s;
+	}
+	/* --wait staggers dots that light in the same step (paste, Connect). */
+	.trail-dot.is-lit {
+		transition-delay: var(--wait, 0ms);
+		animation: trail-pop 0.26s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+		animation-delay: var(--wait, 0ms);
+	}
+	.trail-solid.is-fill {
+		transition:
+			stroke-dashoffset 0.35s ease-out,
+			visibility 0s 0.35s;
+	}
+	.trail-solid.is-fill.is-busy {
+		transition: stroke-dashoffset 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) var(--wait, 0ms);
+	}
+	.trail-solid.is-fill.is-done {
+		transition: stroke-dashoffset 0.25s ease-out;
+	}
+	/* The ring lights when the line has arrived. */
+	.trail-ring {
+		transition: fill 0.12s 0.25s;
+	}
+	.trail-ring.is-done {
+		animation: trail-pop 0.4s 0.25s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+		transform-box: fill-box;
+		transform-origin: center;
+	}
+}
+@keyframes trail-pop {
+	from {
+		transform: scale(0.6);
+	}
+}
+.connect-form {
+	display: grid;
+	gap: 16px;
+	max-width: 520px;
+}
+.connect-form h1 {
+	margin-top: 12px;
+	font-size: clamp(2.25rem, 5vw, 3.25rem);
+	font-weight: 900;
+	letter-spacing: -0.04em;
+	line-height: 1.02;
+}
+.connect-form h1:focus {
+	outline: none;
+}
+.connect-sources .choice-options {
+	flex-wrap: wrap;
+}
+.connect-sources .choice-legend {
+	float: none;
+	width: 100%;
+	margin-bottom: 8px;
+}
+.connect-what {
+	min-height: 3em;
+	color: var(--sub);
+}
+.connect-fields {
+	display: flex;
+	align-items: flex-end;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+.connect-fields .field {
+	flex: 1 1 220px;
+}
+@media (max-width: 900px) {
+	.connect {
+		grid-template-columns: 1fr;
+		gap: 8px;
+		min-height: 0;
+		padding-top: 24px;
+	}
+	.trail {
+		max-width: 160px;
+	}
+}

@@ -1,0 +1,25 @@
+/* With a mouse there is room for a second row, so no chip is ever cut. On
+   touch widths the row scrolls, snaps to whole chips, and the arrows mark the
+   cut edges. */
+@media (min-width: 901px) {
+	.chips .choice-options {
+		flex-wrap: wrap;
+		overflow-x: visible;
+	}
+	.chips {
+		overflow: visible;
+	}
+}
+@media (max-width: 900px) {
+	.chips .choice-options {
+		scroll-snap-type: x mandatory;
+		scroll-padding-inline: 44px;
+	}
+	.chips .choice-opt {
+		scroll-snap-align: start;
+	}
+	/* A chip only partly in view is hidden (see TopBar); it keeps its place. */
+	.chips .choice-opt.is-clipped {
+		visibility: hidden;
+	}
+}

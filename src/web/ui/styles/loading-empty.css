@@ -1,0 +1,33 @@
+/* ---------- loading ---------- */
+
+.loaded {
+	position: relative;
+}
+.updating {
+	position: absolute;
+	top: -30px;
+	right: 0;
+	color: var(--sub);
+	font-size: 0.75rem;
+	font-weight: 700;
+}
+
+/* ---------- notice + unavailable pages ---------- */
+
+.notice-slot {
+	padding: 16px var(--gutter) 0;
+}
+.notice-slot:empty {
+	display: none;
+}
+.notice-slot .notice {
+	margin: 0;
+}
+.empty-page {
+	display: grid;
+	justify-items: start;
+	gap: 14px;
+	padding: 24px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+}

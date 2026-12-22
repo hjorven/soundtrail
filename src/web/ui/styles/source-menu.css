@@ -1,0 +1,100 @@
+/* ---------- radio list (active source) ---------- */
+
+.library-head h2 {
+	font-size: 1rem;
+	font-weight: 700;
+	color: var(--sub);
+}
+.radio-list {
+	display: grid;
+	gap: 2px;
+}
+.radio-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 12px;
+	border-radius: 6px;
+	cursor: pointer;
+}
+.radio-row:hover {
+	background: var(--elev);
+}
+/* A real radio: a ring, and a Mint dot inside when chosen. */
+.radio-row input {
+	appearance: none;
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	margin: 0;
+	border: 2px solid var(--sub);
+	border-radius: 50%;
+	cursor: inherit;
+}
+.radio-row input::after {
+	content: "";
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--accent);
+	transform: scale(0);
+}
+.radio-row input:checked {
+	border-color: var(--accent);
+}
+.radio-row input:checked::after {
+	transform: scale(1);
+}
+.radio-text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.radio-name {
+	font-weight: 700;
+}
+.radio-sub {
+	color: var(--sub);
+	font-size: 0.8125rem;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* ---------- menu (source switcher) ---------- */
+
+.menu-item {
+	display: grid;
+	grid-template-columns: 16px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	color: inherit;
+}
+.menu-item:focus-visible {
+	outline: none;
+	background: var(--hover);
+	box-shadow: inset 0 0 0 2px var(--accent);
+}
+.menu-check {
+	display: grid;
+	place-items: center;
+	width: 16px;
+	color: var(--accent);
+}
+.menu-text {
+	min-width: 0;
+}
+.menu-sep {
+	height: 1px;
+	margin: 4px 6px;
+	border: 0;
+	background: var(--line);
+}
+.menu-item.is-link {
+	margin-top: 0;
+	border-top: 0;
+	border-radius: 6px;
+}

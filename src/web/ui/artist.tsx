@@ -13,9 +13,13 @@ import { useApp } from "../../app/state";
 import { LOCALE, midSentence, t, tn } from "../../shared/i18n/i18n";
 import { PERIOD_LABELS } from "../../shared/providers/periods";
 import type { ArtistDetail, TopArtist, TopTrack } from "../../shared/providers/types";
-import { Art, ago, Bars, ChartFigure, duration, Icon, Loaded, num, SrOnly } from "./components";
+import { Loaded, SrOnly } from "./components/basics";
+import { Art } from "./components/cards";
+import { Bars, ChartFigure } from "./components/charts";
+import { ago, duration, num } from "./components/format";
+import { Icon } from "./components/icons";
 import { itemKey, spotifyHref, useArtistDetail, useStat } from "./data";
-import { Tile } from "./views";
+import { Tile } from "./views/shared";
 
 const CHART_MONTHS = 24;
 

@@ -10,7 +10,9 @@ import { useApp } from "../../app/state";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { PeriodWindow } from "../../shared/providers/periods";
 import type { TopTrack } from "../../shared/providers/types";
-import { Art, num, Shelf } from "./components";
+import { Shelf } from "./components/basics";
+import { Art } from "./components/cards";
+import { num } from "./components/format";
 import { itemKey, useStat } from "./data";
 
 const SOURCES = new Set(["local", "demo", "listenbrainz"]);

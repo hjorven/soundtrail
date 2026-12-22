@@ -1,6 +1,6 @@
 /**
  * Soundtrail brand constants. The brand book (logo, colours, type, voice)
- * is the reference; change names and colours here and in ui/style.css.
+ * is the reference; change names and colours here and in ui/styles/base.css.
  */
 export const BRAND = {
 	name: "Soundtrail",

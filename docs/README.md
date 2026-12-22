@@ -49,7 +49,7 @@ The `listening-stats` names come from the original project and were kept so back
 
 ## Motion
 
-One set of rules for everything that moves, so new pieces feel like the old ones. The code lives in [`fx.tsx`](../src/web/ui/fx.tsx); the brand book has the short version.
+One set of rules for everything that moves, so new pieces feel like the old ones. The code lives in [`fx/`](../src/web/ui/fx/); the brand book has the short version.
 
 **What may move**
 

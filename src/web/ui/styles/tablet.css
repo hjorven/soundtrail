@@ -1,0 +1,134 @@
+/* =====================================================================
+ * Device fixes from the screenshot run (PC, iPad, phones).
+ * ===================================================================== */
+
+/* The heading takes focus after navigation so reading starts there; it isn't a control, so no ring. */
+h1:focus {
+	outline: none;
+}
+
+/* Very wide screens: content stays about 1400 px wide and centred, so rows are full instead of half empty. */
+@media (min-width: 901px) {
+	.main {
+		--gutter: max(24px, calc((100vw - 304px - 1400px) / 2));
+	}
+}
+
+/* Tablets held upright (no sidebar, but far more room than a phone). */
+@media (min-width: 561px) and (max-width: 900px) {
+	:root {
+		--gutter: 24px;
+	}
+	.hero {
+		flex-direction: row;
+		align-items: flex-end;
+	}
+	.hero-art {
+		width: 160px;
+		height: 160px;
+	}
+	.stats {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+	.stat-value {
+		font-size: 1.5rem;
+	}
+	.grid {
+		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+		margin-inline: -8px;
+	}
+	.card {
+		padding: 8px;
+	}
+	.card-title {
+		font-size: 1rem;
+	}
+	.genres {
+		grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+	}
+	.rows {
+		margin-inline: -12px;
+	}
+	.row {
+		gap: 14px;
+		padding: 8px 12px;
+	}
+	.row .row-cell.is-text {
+		display: block;
+	}
+	.topbar {
+		padding: 12px var(--gutter);
+	}
+	.switch-wrap {
+		padding-right: 0;
+	}
+	.source-btn-label,
+	.topbar-share {
+		display: inline-flex;
+	}
+	.footer {
+		flex-direction: row;
+	}
+}
+
+/* Phones: the rank list keeps rank, cover, title and plays. The album and
+   the listened time don't fit beside a readable title, so they're left out
+   and the columns are laid out again instead of leaving their gaps. */
+@media (max-width: 560px) {
+	.rank-list .row {
+		grid-template-columns: 1.5rem 40px minmax(0, 1fr) !important;
+		grid-auto-flow: column;
+		grid-auto-columns: 3.25rem;
+	}
+	.rank-list .row .is-time {
+		display: none;
+	}
+}
+
+/* The source menu is a sheet on small screens; it has to sit above the tab bar.
+   The sheet lives inside the sticky top bar, whose own layer would otherwise
+   keep it under the tab bar whatever its z-index, so the bar is lifted while
+   a menu is open. */
+@media (max-width: 900px) {
+	.menu {
+		z-index: 40;
+	}
+	.topbar:has(.menu) {
+		z-index: 30;
+	}
+}
+
+@media (pointer: coarse) {
+	.check-row {
+		min-height: 44px;
+	}
+}
+
+/* Phone scroll cue: the first sections continue below the tab bar. A solid
+   pill (no gradient, as in the brand book) says so until the page is moved. */
+.scroll-hint {
+	position: fixed;
+	right: var(--gutter);
+	bottom: calc(78px + env(safe-area-inset-bottom));
+	z-index: 19;
+	display: none;
+	align-items: center;
+	gap: 6px;
+	/* The cue sits over content; taps must reach the link underneath. */
+	pointer-events: none;
+	padding: 7px 12px;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	background: var(--elev);
+	color: var(--sub);
+	font-size: 0.75rem;
+	font-weight: 700;
+}
+@media (max-width: 900px) {
+	.scroll-hint {
+		display: inline-flex;
+	}
+}
+.scroll-hint[hidden] {
+	display: none;
+}

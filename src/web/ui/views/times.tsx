@@ -1,0 +1,376 @@
+/** Listening times: hours, weekdays, the 26-week calendar and the weekly trail. */
+import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { WEEKDAYS_LONG, WEEKDAYS_SHORT } from "../../../app/format";
+import { useSetting } from "../../../app/hooks/useSetting";
+import { useApp } from "../../../app/state";
+import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
+import { PERIOD_LABELS } from "../../../shared/providers/periods";
+import type { Buckets, DayCount } from "../../../shared/providers/types";
+import { Loaded } from "../components/basics";
+import { Bars, ChartFigure, HBars, TrailLine } from "../components/charts";
+import { duration, formatHour, num } from "../components/format";
+import { calendarDays, rhythmWindow, useDaily, useStat, useSupports } from "../data";
+import { Enter } from "../fx/motion";
+import { isEmpty, Page, Unavailable } from "./shared";
+
+function useRhythm() {
+	const { window: win } = useApp();
+	return rhythmWindow(win);
+}
+
+/** Said once above both charts, not in each. */
+export function RhythmNote() {
+	const { periodId } = useApp();
+	const r = useRhythm();
+	return (
+		<p className="note">
+			{r.widened
+				? t("{period} is too short for a pattern. Showing the last 4 weeks instead.", {
+						period: PERIOD_LABELS[periodId],
+					})
+				: t("{period}, counted in plays.", { period: PERIOD_LABELS[periodId] })}
+		</p>
+	);
+}
+
+const playsText = (n: number) => tn(n, "{n} play", "{n} plays", num(n));
+
+/** level: 2 where the charts sit right under the page title, 3 under a shelf heading. */
+export function HourChart({ level = 3 }: { level?: 2 | 3 }) {
+	const [h24] = useSetting("use24HourTime");
+	const r = useRhythm();
+	const q = useStat<Buckets>("hourly", { window: r.win });
+	const b = q.data;
+	const peak = b?.counts.some((v) => v > 0) ? b.counts.indexOf(Math.max(...b.counts)) : -1;
+	const cell = (h: number) =>
+		b ? `${playsText(b.counts[h])}${b.durationMs[h] ? `, ${duration(b.durationMs[h])}` : ""}` : "";
+	return (
+		<ChartFigure
+			level={level}
+			title={t("Time of day")}
+			summary={peak >= 0 && t("Busiest at {hour}", { hour: formatHour(peak, h24) })}
+			head={[t("Hour"), t("Plays")]}
+			rows={b?.counts.map((_, h) => [formatHour(h, h24), cell(h)])}
+		>
+			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<div className="skeleton chart" />}>
+				{(d) => (
+					<>
+						<Bars
+							values={d.counts}
+							labels={d.counts.map((_, h) => formatHour(h, h24))}
+							ticks={d.counts.map((_, h) => (h % 6 === 0 ? formatHour(h, h24) : ""))}
+							tip={(h) => `${formatHour(h, h24)}: ${cell(h)}`}
+						/>
+						{d.partial && <p className="note">{t("Based on your most recent scrobbles only.")}</p>}
+					</>
+				)}
+			</Loaded>
+		</ChartFigure>
+	);
+}
+
+export function WeekdayChart({ level = 3 }: { level?: 2 | 3 }) {
+	const r = useRhythm();
+	const q = useStat<Buckets>("weekday", { window: r.win });
+	const b = q.data;
+	const peak = b?.counts.some((v) => v > 0) ? b.counts.indexOf(Math.max(...b.counts)) : -1;
+	const cell = (i: number) =>
+		b ? `${playsText(b.counts[i])}${b.durationMs[i] ? `, ${duration(b.durationMs[i])}` : ""}` : "";
+	return (
+		<ChartFigure
+			level={level}
+			title={t("Day of the week")}
+			summary={peak >= 0 && t("Busiest on {day}", { day: WEEKDAYS_LONG[peak] })}
+			head={[t("Day"), t("Plays")]}
+			rows={b?.counts.map((_, i) => [WEEKDAYS_LONG[i], cell(i)])}
+		>
+			<Loaded q={q} empty={(d) => d.counts.every((v) => v === 0)} skeleton={<div className="skeleton chart" />}>
+				{(d) => (
+					<>
+						<HBars
+							values={d.counts}
+							labels={WEEKDAYS_SHORT}
+							value={(i) => num(d.counts[i])}
+							tip={(i) => `${WEEKDAYS_LONG[i]}: ${cell(i)}`}
+						/>
+						{d.partial && <p className="note">{t("Based on your most recent scrobbles only.")}</p>}
+					</>
+				)}
+			</Loaded>
+		</ChartFigure>
+	);
+}
+
+/** Four fixed steps instead of opacity, so every cell is one of five solid colours. */
+function level(count: number, max: number): number {
+	if (count <= 0) return 0;
+	return Math.min(4, Math.ceil((count / max) * 4));
+}
+
+/**
+ * When the calendar is wider than the screen it scrolls, and it opens at the
+ * newest week (right edge), so "now" is visible and you scroll back in time.
+ */
+function CalScroll({ children }: { children: ReactNode }) {
+	const ref = useRef<HTMLDivElement>(null);
+	// Stays at the newest week while the layout settles (fonts, the facts wrapping), until you scroll it.
+	const moved = useRef(false);
+	useLayoutEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		const toEnd = () => {
+			if (!moved.current) el.scrollLeft = el.scrollWidth;
+		};
+		toEnd();
+		const ro = new ResizeObserver(toEnd);
+		ro.observe(el);
+		if (el.firstElementChild) ro.observe(el.firstElementChild);
+		return () => ro.disconnect();
+	}, []);
+	const touch = () => {
+		moved.current = true;
+	};
+	return (
+		<div className="cal-block" ref={ref} aria-hidden="true" onPointerDown={touch} onWheel={touch}>
+			{children}
+		</div>
+	);
+}
+
+/** Longest run of consecutive days with music. */
+function longestRun(days: DayCount[]): number {
+	let best = 0;
+	let run = 0;
+	for (const d of days) {
+		run = !d.unknown && d.count > 0 ? run + 1 : 0;
+		best = Math.max(best, run);
+	}
+	return best;
+}
+
+const dayLabel = (date: string, opts: Intl.DateTimeFormatOptions) =>
+	new Date(`${date}T00:00`).toLocaleDateString(LOCALE, opts);
+
+/**
+ * 26 whole weeks, Monday on top, newest week on the right. Cells use the
+ * shared 14 px mark, so the grid keeps its size and the facts beside it
+ * use the rest of the width.
+ */
+function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
+	const q = useDaily<DayCount[]>(calendarDays(26));
+	const H = heading === 2 ? "h2" : "h3";
+	return (
+		<div className="panel">
+			<div className="panel-head">
+				<H>{t("Last 26 weeks")}</H>
+			</div>
+			<Loaded q={q} empty={isEmpty} skeleton={<div className="skeleton chart" />}>
+				{(days) => {
+					const max = Math.max(1, ...days.map((d) => d.count));
+					const unknown = days.filter((d) => d.unknown).length;
+					const active = days.filter((d) => !d.unknown && d.count > 0).length;
+					const best = days.reduce((a, d) => (d.count > a.count ? d : a), days[0]);
+					// Month label over the first week column that starts in that month.
+					const months: { col: number; label: string }[] = [];
+					for (let i = 0; i < days.length; i += 7) {
+						const date = new Date(`${days[i].date}T00:00`);
+						if (i === 0 || date.getDate() <= 7)
+							months.push({ col: i / 7, label: dayLabel(days[i].date, { month: "short" }) });
+					}
+					// The first month is usually cut short; drop its label when the next one follows closely.
+					if (months.length > 1 && months[1].col < 3) months.shift();
+					return (
+						<div className="cal-layout is-weeks">
+							<CalScroll>
+								<div className="cal">
+									<div className="cal-months" aria-hidden="true">
+										{months.map((m) => (
+											<span key={`${m.col}${m.label}`} style={{ gridColumn: m.col + 1 }}>
+												{m.label}
+											</span>
+										))}
+									</div>
+									<div className="cal-days" aria-hidden="true">
+										<span>{WEEKDAYS_SHORT[0]}</span>
+										<span />
+										<span>{WEEKDAYS_SHORT[2]}</span>
+										<span />
+										<span>{WEEKDAYS_SHORT[4]}</span>
+										<span />
+										<span />
+									</div>
+									{/* The grid soaks in from your biggest day outward, once. */}
+									<Enter className="cal-grid" hold={1800} heavy>
+										{days.map((d, i) => {
+											const label = dayLabel(d.date, { weekday: "short", day: "numeric", month: "short" });
+											const bi = days.indexOf(best);
+											const dist = Math.hypot(Math.floor(i / 7) - Math.floor(bi / 7), (i % 7) - (bi % 7));
+											return (
+												<span
+													key={d.date}
+													className={`cal-cell${d.unknown ? " is-unknown" : ""}`}
+													data-level={d.unknown ? undefined : level(d.count, max)}
+													style={{ "--d": `${Math.round(dist * 32)}ms` } as React.CSSProperties}
+													title={d.unknown ? t("{label}: not loaded", { label }) : `${label}: ${playsText(d.count)}`}
+												/>
+											);
+										})}
+									</Enter>
+								</div>
+								<span className="cal-legend" aria-hidden="true">
+									{t("Less")}
+									{[0, 1, 2, 3, 4].map((l) => (
+										<span key={l} className="cal-cell" data-level={l} />
+									))}
+									{t("More")}
+								</span>
+							</CalScroll>
+							<div className="cal-side">
+								<p className="cal-side-head">{t("In these 26 weeks")}</p>
+								<dl className="cal-facts">
+									<div>
+										<dt>{t("Days with music")}</dt>
+										<dd>
+											{num(active)} <small>{t("of {total}", { total: num(days.length - unknown) })}</small>
+										</dd>
+									</div>
+									<div>
+										<dt>{t("Longest run")}</dt>
+										<dd>
+											{num(longestRun(days))} <small>{t("days")}</small>
+										</dd>
+									</div>
+									{best && best.count > 0 && (
+										<div>
+											<dt>{t("Biggest day")}</dt>
+											<dd>
+												{num(best.count)} <small>{t("plays")}</small>
+											</dd>
+											<dd className="cal-fact-sub">
+												{dayLabel(best.date, { weekday: "long", day: "numeric", month: "long" })}
+											</dd>
+										</div>
+									)}
+								</dl>
+								{unknown > 0 && (
+									<p className="note">{t("The oldest {n} days aren't loaded from Last.fm.", { n: num(unknown) })}</p>
+								)}
+							</div>
+						</div>
+					);
+				}}
+			</Loaded>
+		</div>
+	);
+}
+
+/**
+ * The same 26 weeks as the calendar, summed per week and drawn as a trail:
+ * weeks before the chosen period are dots, the period is the solid line.
+ * Shares the calendar's query, so it costs no extra request.
+ */
+function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
+	const q = useDaily<DayCount[]>(calendarDays(26));
+	const { window: win, periodId } = useApp();
+	const [weekStart] = useSetting("weekStart");
+	return (
+		<Loaded q={q} empty={isEmpty} skeleton={<div className="skeleton chart" />}>
+			{(days) => {
+				// Each day joins the week it belongs to by date (and the "Week starts on" setting), not by
+				// its position, so a short or shifted list can't move every week.
+				const first = weekStart === "sunday" ? 0 : 1;
+				const weeks: { date: string; start: number; end: number; count: number | undefined }[] = [];
+				for (const day of days) {
+					const d = new Date(`${day.date}T00:00`);
+					const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() - first + 7) % 7));
+					const last = weeks[weeks.length - 1];
+					const week =
+						last && last.start === start.getTime()
+							? last
+							: {
+									date: day.date,
+									start: start.getTime(),
+									// Calendar arithmetic, so a week with a clock change still ends at midnight.
+									end: new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7).getTime(),
+									count: undefined as number | undefined,
+								};
+					if (week !== last) weeks.push(week);
+					if (!day.unknown) week.count = (week.count ?? 0) + day.count;
+				}
+				const nowWeek = weeks.length - 1;
+				const weekLabel = (i: number) =>
+					t("Week of {date}", { date: dayLabel(weeks[i].date, { day: "numeric", month: "short" }) });
+				const cell = (i: number) => {
+					const c = weeks[i].count;
+					if (c === undefined) return t("not loaded");
+					return i === nowWeek ? t("{plays} so far", { plays: playsText(c) }) : playsText(c);
+				};
+				// The solid stretch is every week that overlaps the chosen period.
+				const inside = weeks.map((w) => w.start < win.end && w.end > win.start);
+				let solidFrom = inside.indexOf(true);
+				let solidTo = inside.lastIndexOf(true);
+				if (solidFrom < 0) solidFrom = solidTo = nowWeek;
+				const ticks = weeks.map((w, i) =>
+					i === 0 || new Date(`${w.date}T00:00`).getDate() <= 7 ? dayLabel(w.date, { month: "short" }) : "",
+				);
+				// The first month is usually cut short; drop its label when the next one follows closely.
+				if (ticks.slice(1, 4).some(Boolean)) ticks[0] = "";
+				const peak = weeks.reduce((a, w, i) => ((w.count ?? -1) > (weeks[a].count ?? -1) ? i : a), 0);
+				return (
+					<ChartFigure
+						level={level}
+						title={t("Week by week")}
+						summary={
+							(weeks[peak].count ?? 0) > 0 &&
+							t("Biggest week: {date}", { date: dayLabel(weeks[peak].date, { day: "numeric", month: "short" }) })
+						}
+						head={[t("Week"), t("Plays")]}
+						rows={weeks.map((_, i) => [weekLabel(i), cell(i)])}
+					>
+						<TrailLine
+							values={weeks.map((w) => w.count)}
+							solidFrom={solidFrom}
+							solidTo={solidTo}
+							ticks={ticks}
+							tip={(i) => `${weekLabel(i)}: ${cell(i)}`}
+						/>
+						<p className="note">
+							{weeks.length > 0 && win.start < weeks[0].start
+								? t("The last 26 weeks. {period} reaches further back, so all of them are in Mint.", {
+										period: PERIOD_LABELS[periodId],
+									})
+								: solidFrom === solidTo
+									? t("The last 26 weeks. The Mint point is the week of your chosen period ({period}).", {
+											period: PERIOD_LABELS[periodId],
+										})
+									: t("The last 26 weeks. Mint marks the weeks of your chosen period ({period}).", {
+											period: PERIOD_LABELS[periodId],
+										})}
+						</p>
+					</ChartFigure>
+				);
+			}}
+		</Loaded>
+	);
+}
+
+export function TimesView() {
+	const ok = useSupports("hourly");
+	return (
+		<Page title={t("Listening times")}>
+			{ok ? (
+				<>
+					<RhythmNote />
+					<div className="two-col">
+						<HourChart level={2} />
+						<WeekdayChart level={2} />
+					</div>
+					<Calendar heading={2} />
+					<WeekTrail level={2} />
+				</>
+			) : (
+				<Unavailable what={t("listening times")} />
+			)}
+		</Page>
+	);
+}

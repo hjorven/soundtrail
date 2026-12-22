@@ -1,0 +1,172 @@
+/* ---------- shell ---------- */
+
+.shell {
+	display: grid;
+	grid-template-columns: 280px minmax(0, 1fr);
+	gap: 8px;
+	height: 100dvh;
+	padding: 8px;
+}
+
+.panel {
+	background: var(--panel);
+	border-radius: var(--radius);
+}
+
+.sidebar {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-height: 0;
+}
+.grow {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.nav {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 12px 8px;
+}
+.brand {
+	display: flex;
+	padding: 6px 12px 14px;
+	border-radius: 6px;
+	font-size: 1.5rem;
+}
+.lockup {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+}
+.wordmark {
+	font-weight: 800;
+	letter-spacing: -0.045em;
+	line-height: 1;
+}
+.nav-item {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 10px 12px;
+	border-radius: 6px;
+	color: var(--sub);
+	font-weight: 700;
+}
+/* Three states: rest (Mist), hover (Paper), current page (Paper on Raised). */
+.nav-item:hover {
+	color: var(--text);
+}
+.nav-item[aria-current] {
+	color: var(--text);
+	background: var(--elev);
+}
+
+.library {
+	padding: 12px 8px;
+}
+.library-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 4px 4px 12px 12px;
+	color: var(--sub);
+	font-weight: 700;
+}
+.text-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	min-height: 32px;
+	padding: 0 4px;
+	border-radius: 4px;
+	color: var(--sub);
+	font-size: 0.875rem;
+	font-weight: 700;
+}
+.text-link:hover {
+	color: var(--text);
+}
+.library ul {
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.library-item {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	padding: 8px 12px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	text-align: left;
+	cursor: pointer;
+}
+.library-item:hover,
+.library-item[aria-pressed="true"] {
+	background: var(--elev);
+}
+/* The active source gets a Mint edge on the side the list is read from. */
+.library-item[aria-pressed="true"]::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 10px;
+	bottom: 10px;
+	width: 3px;
+	border-radius: 2px;
+	background: var(--accent);
+}
+.library-glyph {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 40px;
+	height: 40px;
+	border-radius: 6px;
+	background: var(--hover);
+	color: var(--text);
+	font-weight: 800;
+}
+.library-text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.library-name {
+	font-weight: 700;
+}
+.library-sub {
+	color: var(--sub);
+	font-size: 0.8125rem;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.library .note {
+	padding: 0 12px;
+}
+
+.icon-btn {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	color: var(--sub);
+	cursor: pointer;
+}
+.icon-btn:hover {
+	background: var(--hover);
+	color: var(--text);
+}

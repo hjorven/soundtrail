@@ -1,0 +1,48 @@
+/* ---------- On this day ---------- */
+
+.otd {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 8px;
+}
+.otd-year {
+	display: grid;
+	align-content: start;
+	gap: 12px;
+	padding: 16px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+}
+.otd-year .kicker {
+	margin: 0;
+}
+.otd-list {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.otd-list li {
+	display: grid;
+	grid-template-columns: 44px minmax(0, 1fr);
+	align-items: center;
+	gap: 12px;
+}
+.otd-list .art {
+	width: 44px;
+	height: 44px;
+	border-radius: 4px;
+}
+.otd-text {
+	display: grid;
+	min-width: 0;
+}
+.otd-text > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.otd-name {
+	font-weight: 700;
+}

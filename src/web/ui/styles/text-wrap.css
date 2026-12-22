@@ -1,0 +1,39 @@
+/* Long values in a stat tile ("12 minutes ago", "vor 11 Stunden") wrap at a
+   space instead of being cut at the tile edge. */
+.stat-value {
+	white-space: normal;
+	text-wrap: balance;
+}
+
+/* Card titles may take more lines on every screen, so albums with the same
+   long prefix ("Die Fantastischen Vier Album 1/2") stay apart. Words break
+   only when one alone is wider than the card. */
+.card-title {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	white-space: normal;
+	overflow-wrap: break-word;
+	/* A single name wider than the card ("AnnenMayKantereit") breaks at a
+	   syllable with a hyphen, not at a random letter. */
+	hyphens: auto;
+	text-wrap: pretty;
+}
+.grid.is-albums .card-title {
+	-webkit-line-clamp: 3;
+}
+.card-title .card-rank {
+	margin-right: 6px;
+}
+
+/* No single word left on the last line of running text. */
+p {
+	text-wrap: pretty;
+}
+
+/* Phones can't drag a file onto the page, so "or drop it here" would promise nothing. */
+@media (pointer: coarse) {
+	.drop-zone > span.muted {
+		display: none;
+	}
+}

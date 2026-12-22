@@ -1,0 +1,306 @@
+/** Home. */
+import { genreTitle } from "../../../app/format";
+import { useSetting } from "../../../app/hooks/useSetting";
+import { useApp } from "../../../app/state";
+import { t, tn } from "../../../shared/i18n/i18n";
+import { playThreshold } from "../../../shared/io/import";
+import { PERIOD_LABELS } from "../../../shared/providers/periods";
+import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
+import { Loaded, NEW_TAB, Shelf, SrOnly } from "../components/basics";
+import { Art } from "../components/cards";
+import { duration, formatDelta, formatHour, num } from "../components/format";
+import { spotifyHref, useStat, useSupports } from "../data";
+import { homeInsights, listenerPersona } from "../insights";
+import { OnThisDay } from "../onthisday";
+import { AlbumGrid } from "./albums";
+import { ArtistGrid } from "./artists";
+import { GenreGrid } from "./genres";
+import { RecentList } from "./history";
+import { MonthNotice, YearNotice } from "./home-notices";
+import { EmptyPeriod, moreIf, RankSwitch, SHELF, Tile } from "./shared";
+import { HourChart, RhythmNote, WeekdayChart } from "./times";
+import { TrackList } from "./tracks";
+
+/** Same wording as the listening-time tile, when the source knows the period before. */
+function playsDelta(now: number, before: number | undefined, periodId: string): { sub?: string; tone?: "up" | "down" } {
+	const d = formatDelta(now, before, periodId);
+	if (!d) return {};
+	if (d.flat) return { sub: d.text };
+	return { sub: `${d.up ? "↑" : "↓"} ${d.text}`, tone: d.up ? "up" : "down" };
+}
+
+/** One or two plain sentences about the period, under the hero. */
+function Insights() {
+	const { window: win, periodId } = useApp();
+	const summary = useStat<Summary>("summary");
+	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
+	// The same hours as the "Busiest hour" tile below, so the sentence can't contradict it.
+	const hourly = useStat<Buckets>("hourly", { window: win });
+	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
+	// Only once every input is in, so the type doesn't flip while the page loads.
+	const ready = [artists, hourly, genres].every((q) => !q.supported || q.data !== undefined || q.status === "error");
+	const persona = ready ? listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length) : null;
+	// One type per screen: when the listener type below is not about the hours,
+	// the hours sentence ("You're an evening listener") would read as a second one.
+	const lines = homeInsights(summary.data, persona && !persona.fromHours ? undefined : hourly.data, periodId);
+	if (!lines.length && !persona) return null;
+	return (
+		<div className="insights">
+			{lines.map((l) => (
+				<p key={l}>{l}</p>
+			))}
+			{persona && !persona.fromHours && (
+				<p className="insights-type">
+					{t("Your type:")} <strong>{persona.name}</strong>.{" "}
+					<a className="text-link" href="#/share?what=persona">
+						{t("Make it a card")}
+					</a>
+				</p>
+			)}
+		</div>
+	);
+}
+
+function Hero() {
+	const { periodId } = useApp();
+	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
+	const summary = useStat<Summary>("summary");
+	const top = artists.data?.[0];
+	const plays = summary.data?.plays;
+	// One fact the tiles below don't repeat: how big #1 is in your listening.
+	const share = top?.count !== undefined && plays ? Math.round((top.count / plays) * 100) : undefined;
+	if (!top && artists.status !== "loading") return null;
+	return (
+		<header className="hero">
+			{top ? (
+				<a className="hero-art" href={spotifyHref(top.uri, top.name)} target="_blank" rel="noreferrer noopener">
+					<Art src={top.image} name={top.name} round />
+					<SrOnly>
+						{top.name}
+						{NEW_TAB}
+					</SrOnly>
+				</a>
+			) : (
+				<span className="hero-art skeleton is-round" />
+			)}
+			<div className="hero-text">
+				<h1 className="hero-title">
+					<span className="kicker">
+						{t("Top artist")} · {PERIOD_LABELS[periodId]}
+						<SrOnly>: </SrOnly>
+					</span>
+					{top?.name ?? " "}
+				</h1>
+				{top && (
+					<p className="hero-meta">
+						{top.count !== undefined ? tn(top.count, "{n} play", "{n} plays", num(top.count)) : t("#1 of your artists")}
+						{share !== undefined && share > 0 && ` · ${t("{n}% of everything you played", { n: share })}`}
+						{top.genres?.length ? ` · ${top.genres.slice(0, 2).join(", ")}` : ""}
+					</p>
+				)}
+			</div>
+		</header>
+	);
+}
+
+/**
+ * The numbers for the period. A tile only appears when the source knows the
+ * value: a made-up zero would be wrong, not empty.
+ */
+function StatTiles() {
+	const { periodId, window: win, providerId } = useApp();
+	const [h24] = useSetting("use24HourTime");
+	const summary = useStat<Summary>("summary");
+	// Busiest hour uses the real period, unlike the rhythm charts.
+	const hourly = useStat<Buckets>("hourly", { window: win });
+	return (
+		<Loaded
+			q={summary}
+			empty={(s) => s.plays === 0}
+			emptyText={<EmptyPeriod />}
+			skeleton={
+				<div className="stats">
+					{[0, 1, 2, 3].map((i) => (
+						<div key={i} className="stat skeleton" />
+					))}
+				</div>
+			}
+		>
+			{(s) => {
+				const delta = s.durationMs !== undefined ? formatDelta(s.durationMs, s.previousDurationMs, periodId) : null;
+				const counts = hourly.data?.counts;
+				const peak = counts?.some((c) => c > 0) ? counts.indexOf(Math.max(...counts)) : -1;
+				// Every tile is built first, so the last one can stretch over the
+				// columns its row would leave empty (4 across, 2 on phones).
+				const tiles: React.ReactElement[] = [];
+				if (s.durationMs !== undefined)
+					tiles.push(
+						<Tile
+							key="time"
+							main
+							label={t("Listening time")}
+							value={duration(s.durationMs)}
+							sub={delta && (delta.flat ? delta.text : `${delta.up ? "↑" : "↓"} ${delta.text}`)}
+							tone={delta && !delta.flat ? (delta.up ? "up" : "down") : undefined}
+						/>,
+					);
+				// Where skips are known, a play is one that ran past the play threshold; say so
+				// when there is room (no comparison line), so the count matches the import's wording.
+				const pd = playsDelta(s.plays, s.previousPlays, periodId);
+				tiles.push(
+					<Tile
+						key="plays"
+						label={t("Plays")}
+						value={num(s.plays)}
+						main={s.durationMs === undefined}
+						sub={
+							pd.sub ??
+							(s.skipRate !== undefined && providerId !== "demo" && playThreshold() > 0
+								? t("each {s} s or longer", { s: String(Math.round(playThreshold() / 1000)) })
+								: undefined)
+						}
+						tone={pd.tone}
+					/>,
+				);
+				if (s.uniqueArtists !== undefined)
+					tiles.push(
+						<Tile
+							key="artists"
+							label={t("Artists")}
+							value={num(s.uniqueArtists)}
+							sub={s.newArtists ? t("{n} heard for the first time", { n: num(s.newArtists) }) : undefined}
+						/>,
+					);
+				if (s.uniqueTracks !== undefined)
+					tiles.push(<Tile key="tracks" label={t("Tracks")} value={num(s.uniqueTracks)} />);
+				if (s.activeDays !== undefined && s.windowDays > 1)
+					tiles.push(
+						<Tile
+							key="days"
+							label={t("Active days")}
+							value={t("{n} of {total}", { n: num(s.activeDays), total: num(s.windowDays) })}
+						/>,
+					);
+				if (s.streak !== undefined && s.streak >= 1)
+					tiles.push(
+						<Tile
+							key="streak"
+							label={t("Current streak")}
+							value={tn(s.streak, "{n} day", "{n} days", num(s.streak))}
+							sub={
+								s.streak > 1
+									? s.streakToday === false
+										? t("in a row, up to yesterday")
+										: t("in a row, up to today")
+									: s.streakToday === false
+										? t("yesterday")
+										: t("today")
+							}
+						/>,
+					);
+				if (peak >= 0) tiles.push(<Tile key="hour" label={t("Busiest hour")} value={formatHour(peak, h24)} />);
+				if (s.topGenre)
+					tiles.push(
+						<Tile
+							key="genre"
+							label={t("Top genre")}
+							value={genreTitle(s.topGenre.name)}
+							sub={t("{n}% of plays", { n: Math.round(s.topGenre.share * 100) })}
+						/>,
+					);
+				if (s.skipRate !== undefined && s.plays > 0)
+					tiles.push(
+						<Tile
+							key="skipped"
+							label={t("Skipped")}
+							value={t("{n}%", { n: Math.round(s.skipRate * 100) })}
+							sub={t("of everything started")}
+						/>,
+					);
+				const slots = tiles.length + 1; // the main tile spans two columns
+				const fill4 = (4 - (slots % 4)) % 4;
+				const fill2 = slots % 2;
+				return <div className={`stats fill4-${fill4} fill2-${fill2}`}>{tiles}</div>;
+			}}
+		</Loaded>
+	);
+}
+
+function HomeArtists() {
+	const q = useStat<TopArtist[]>("topArtists", { limit: SHELF });
+	return (
+		<Shelf title={t("Artists")} more={moreIf(q.data, 4, "#/artists")}>
+			<ArtistGrid limit={SHELF} shelf />
+		</Shelf>
+	);
+}
+function HomeTracks() {
+	const q = useStat<TopTrack[]>("topTracks", { limit: 5 });
+	return (
+		<Shelf title={t("Tracks")} more={moreIf(q.data, 5, "#/tracks")} aside={<RankSwitch />}>
+			<TrackList limit={5} compact />
+		</Shelf>
+	);
+}
+function HomeAlbums() {
+	const q = useStat<TopAlbum[]>("topAlbums", { limit: SHELF });
+	if (!q.supported) return null;
+	return (
+		<Shelf title={t("Albums")} more={moreIf(q.data, 4, "#/albums")}>
+			<AlbumGrid limit={SHELF} shelf />
+		</Shelf>
+	);
+}
+function HomeGenres() {
+	const q = useStat<TopGenre[]>("topGenres", { limit: 8 });
+	if (!q.supported) return null;
+	return (
+		<Shelf title={t("Genres")} more={moreIf(q.data, 8, "#/genres")}>
+			<GenreGrid limit={8} shelf />
+		</Shelf>
+	);
+}
+
+export function HomeView() {
+	const hasRhythm = useSupports("hourly");
+	const summary = useStat<Summary>("summary");
+	const nothing = summary.data?.plays === 0 && !summary.refreshing;
+	return (
+		<>
+			<div className="notice-slot">
+				{/* December: the year. January: the year just finished, else "December is done". */}
+				{new Date().getMonth() === 11 ? (
+					<YearNotice />
+				) : new Date().getMonth() === 0 ? (
+					<YearNotice fallback={<MonthNotice />} />
+				) : (
+					<MonthNotice />
+				)}
+			</div>
+			<Hero />
+			<Insights />
+			<div className="content">
+				<StatTiles />
+				{/* A period without plays says so once (in the tiles), not again in every list. */}
+				{!nothing && <HomeArtists />}
+				{!nothing && <HomeTracks />}
+				<OnThisDay />
+				{!nothing && <HomeAlbums />}
+				{!nothing && <HomeGenres />}
+				{hasRhythm && (
+					// "Show all" here leads to the page that adds the 26-week calendar.
+					<Shelf title={t("Listening times")} more="#/times">
+						<RhythmNote />
+						<div className="two-col">
+							<HourChart />
+							<WeekdayChart />
+						</div>
+					</Shelf>
+				)}
+				<Shelf title={t("History")} more="#/history">
+					<RecentList limit={5} />
+				</Shelf>
+			</div>
+		</>
+	);
+}

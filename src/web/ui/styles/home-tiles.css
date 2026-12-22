@@ -1,0 +1,18 @@
+/* ---------- home tiles: no lone tile in the last row ---------- */
+.stats.fill4-1 > .stat:last-child {
+	grid-column: span 2;
+}
+.stats.fill4-2 > .stat:last-child {
+	grid-column: span 3;
+}
+.stats.fill4-3 > .stat:last-child {
+	grid-column: span 4;
+}
+@media (max-width: 560px) {
+	.stats > .stat:last-child:not(.is-main) {
+		grid-column: auto;
+	}
+	.stats.fill2-1 > .stat:last-child {
+		grid-column: span 2;
+	}
+}
