@@ -132,6 +132,7 @@
 	grid-area: form;
 	align-self: start;
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 16px;
 	max-width: 520px;
 }
@@ -231,7 +232,7 @@
 	display: none;
 }
 /* Without the sidebar the trail is the logo: small beside the name and the heading, so the source comes first. */
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-width: 1199px) and (max-height: 500px) {
 	.connect {
 		grid-template:
 			"art head" auto
