@@ -64,9 +64,10 @@ export interface TopGenre extends Ranked {
 	name: string;
 	/**
 	 * 0..1 of all plays in the window, or of the listening time when ranked by time. An artist
-	 * can have several genres, so the shares of all genres can add up to more than 1.
+	 * can have several genres, so the shares of all genres can add up to more than 1. Undefined
+	 * when the source only gives the order (stats.fm without play counts).
 	 */
-	share: number;
+	share?: number;
 	/**
 	 * The part of all plays (or time) that is this genre and another one at once, by the other's
 	 * name. Only among the first GENRE_PAIRS genres, and only from sources that know the artists.
@@ -112,7 +113,7 @@ export interface Summary {
 	topGenre?: {
 		name: string;
 		/** As in TopGenre: of the plays, or of the listening time when ranked by time. */
-		share: number;
+		share?: number;
 		/** 0..1 of all plays, however the list is ranked. */
 		playShare?: number;
 		/** 0..1 of all plays whose artist has a known genre. Undefined when the source can't tell. */

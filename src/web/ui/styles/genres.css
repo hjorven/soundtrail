@@ -27,8 +27,25 @@
 	font-weight: 900;
 	letter-spacing: -0.03em;
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+/* The longest one, "unter 1 %", in two columns on a small phone. */
+@media (max-width: 380px) {
+	.genre-share.is-long {
+		font-size: 1.25rem;
+	}
+}
+.genres-rest {
+	margin-top: 16px;
 }
 /* The page itself is a panel, and a note in a panel stands under a chart. This one stands above the tiles. */
 .panel .note.genre-hint {
 	margin: 0 0 12px;
+}
+/*
+ * While the genres load the end of the page is far below. Without any the page gets short: the
+ * footer shows up in its new place then, instead of jumping there.
+ */
+main:has(.genre-hint.is-waiting) > :is(.beta-note, .footer) {
+	visibility: hidden;
 }

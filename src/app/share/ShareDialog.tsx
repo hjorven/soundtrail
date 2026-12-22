@@ -169,7 +169,11 @@ export function ShareDialog({ open, onClose }: { open: boolean; onClose: () => v
 				value: value(x.count),
 			}));
 		if (c === "genres")
-			return genres.data?.map((x) => ({ title: x.name, subtitle: formatPercent(x.share), value: "" }));
+			return genres.data?.map((x) => ({
+				title: x.name,
+				subtitle: x.share === undefined ? "" : formatPercent(x.share),
+				value: "",
+			}));
 		return undefined;
 	}, [c, counts, tracks.data, artists.data, albums.data, genres.data]);
 	const ready = c === "stats" ? !!s : !!items;

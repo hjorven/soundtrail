@@ -36,7 +36,8 @@ export interface Card {
 	/** Whose colour "Your colour" is: the top artist, track, album or genre. Without it, the first entry. */
 	colourOf?: string;
 	rows?: Row[];
-	genres?: { name: string; share: number }[];
+	/** Without a share only the order is known. */
+	genres?: { name: string; share?: number }[];
 	numbers?: { big: string; bigLabel: string; facts: [string, string][] };
 	/** Festival-bill layout: the top artist headlines, then two smaller tiers. */
 	lineup?: string[];
@@ -98,7 +99,11 @@ export function describe(card: Card): string {
 	const fact = ([label, value]: [string, string]) => `${label}: ${value}`;
 	const body: string[] = [];
 	for (const r of card.rows ?? []) body.push(`${r.rank}. ${list([r.name, r.sub, r.value])}`);
-	for (const g of card.genres ?? []) body.push(`${genreTitle(g.name)}: ${formatShare(g.share)}`);
+	card.genres?.forEach((g, i) => {
+		body.push(
+			g.share === undefined ? `${i + 1}. ${genreTitle(g.name)}` : `${genreTitle(g.name)}: ${formatShare(g.share)}`,
+		);
+	});
 	if (card.lineup) body.push(list(card.lineup));
 	if (card.glance) {
 		const { artist, tracks, big, bigLabel } = card.glance;

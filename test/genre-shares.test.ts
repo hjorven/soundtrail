@@ -145,6 +145,35 @@ test("stats.fm: the same share on Home and Genres, of plays or of time, in the o
 	assert.equal(new Set(asked).size, asked.length, "asked for the same thing twice");
 });
 
+test("stats.fm without Plus: the order, but no share made up from a missing number", async () => {
+	localStorage.setItem("listening-stats:statsfm", JSON.stringify({ username: "tester", isPlus: false }));
+	const tags = ["pop", "indie", "hip hop"];
+	const window = periodWindow("this-year", Date.now());
+	for (const none of [null, undefined, 0]) {
+		globalThis.fetch = (async (url: string) => {
+			const items = new URL(url).pathname.endsWith("/top/genres")
+				? tags.map((tag, i) => ({ position: i + 1, streams: none, playedMs: none, genre: { tag } }))
+				: { count: 640, durationMs: 128_000_000, cardinality: {} };
+			return new Response(JSON.stringify({ items }), { status: 200 });
+		}) as typeof fetch;
+		// A window of its own each time, so no earlier answer is used again.
+		const at = { ...window, start: window.start + (none === null ? 1000 : none === 0 ? 2000 : 3000) };
+		const list = await statsFmProvider.topGenres?.({ window: at, rank: "streams", limit: 50 });
+		const summary = await statsFmProvider.summary?.({ window: at, rank: "streams", limit: 10 });
+		assert.deepEqual(
+			list?.map((g) => [g.rank, g.name, g.share]),
+			[
+				[1, "pop", undefined],
+				[2, "indie", undefined],
+				[3, "hip hop", undefined],
+			],
+		);
+		assert.equal(summary?.topGenre?.name, "pop");
+		assert.equal(summary?.topGenre?.share, undefined);
+		assert.equal(summary?.topGenre?.playShare, undefined);
+	}
+});
+
 test("genre hopper: only when no genre is in more than 15% of the plays with a known genre", () => {
 	const persona = (topGenre: object) =>
 		listenerPersona({
