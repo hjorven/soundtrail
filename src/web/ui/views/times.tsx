@@ -11,6 +11,7 @@ import { Bars, ChartFigure, HBars, TrailLine } from "../components/charts";
 import { duration, formatHour, num } from "../components/format";
 import { calendarDays, rhythmWindow, useDaily, useStat, useSupports } from "../data";
 import { Enter } from "../fx/motion";
+import { CoverageNote, LoadTrail } from "../load-trail";
 import { isEmpty, Page, Unavailable } from "./shared";
 
 function useRhythm() {
@@ -22,7 +23,7 @@ function useRhythm() {
 export function RhythmNote() {
 	const { periodId } = useApp();
 	const r = useRhythm();
-	return (
+	const note = (
 		<p className="note">
 			{r.widened
 				? t("{period} is too short for a pattern. Showing the last 4 weeks instead.", {
@@ -31,6 +32,7 @@ export function RhythmNote() {
 				: t("{period}, counted in plays.", { period: PERIOD_LABELS[periodId] })}
 		</p>
 	);
+	return <LoadTrail>{note}</LoadTrail>;
 }
 
 const playsText = (n: number) => tn(n, "{n} play", "{n} plays", num(n));
@@ -61,7 +63,7 @@ export function HourChart({ level = 3 }: { level?: 2 | 3 }) {
 							ticks={d.counts.map((_, h) => (h % 6 === 0 ? formatHour(h, h24) : ""))}
 							tip={(h) => `${formatHour(h, h24)}: ${cell(h)}`}
 						/>
-						{d.partial && <p className="note">{t("Based on your most recent scrobbles only.")}</p>}
+						<CoverageNote of={d} />
 					</>
 				)}
 			</Loaded>
@@ -93,7 +95,7 @@ export function WeekdayChart({ level = 3 }: { level?: 2 | 3 }) {
 							value={(i) => num(d.counts[i])}
 							tip={(i) => `${WEEKDAYS_LONG[i]}: ${cell(i)}`}
 						/>
-						{d.partial && <p className="note">{t("Based on your most recent scrobbles only.")}</p>}
+						<CoverageNote of={d} />
 					</>
 				)}
 			</Loaded>
@@ -252,9 +254,7 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 										</div>
 									)}
 								</dl>
-								{unknown > 0 && (
-									<p className="note">{t("The oldest {n} days aren't loaded from Last.fm.", { n: num(unknown) })}</p>
-								)}
+								{unknown > 0 && <p className="note">{t("The oldest {n} days aren't loaded.", { n: num(unknown) })}</p>}
 							</div>
 						</div>
 					);

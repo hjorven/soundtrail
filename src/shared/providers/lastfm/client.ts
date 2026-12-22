@@ -41,25 +41,46 @@ export const isValidApiKey = (k: string) => /^[a-f0-9]{32}$/i.test(k.trim());
 export const isValidLfmUsername = (u: string) => /^[A-Za-z][A-Za-z0-9_-]{1,14}$/.test(u.trim());
 
 // Last.fm error codes we treat specially
-const ERR_INVALID_KEY = 10;
-const ERR_SUSPENDED_KEY = 26;
 const ERR_NOT_FOUND = 6;
+const ERR_INVALID_KEY = 10;
+const ERR_PRIVATE = 17;
+const ERR_SUSPENDED_KEY = 26;
 const ERR_RATE = 29;
+const ERR_NEEDS_PRO = 33;
 
 // Since 1 Dec 2026 Last.fm only accepts keys whose owner has Pro, so a valid key can be rejected too
 const KEY_REJECTED = () =>
 	t(
 		"Last.fm didn't accept the API key. Since 1 December, keys only work if the account that owns them has Last.fm Pro.",
 	);
+const NOT_ANSWERING = () => t("Last.fm isn't answering properly right now. Try again later.");
 
 /**
- * Last.fm sends rate limits as HTTP 200 with an error code. Reported as a
- * failure so the circuit breaker sees them, instead of resetting on "success".
+ * Last.fm explains errors in the body, with status 200 or an error status.
+ * Reported as a failure so the circuit breaker sees outages and rate limits,
+ * instead of resetting on "success".
  */
-const rateLimited = (body: unknown) =>
-	(body as { error?: unknown } | null)?.error === ERR_RATE
-		? new HttpError("rate-limited", t("Last.fm asked us to slow down"))
-		: null;
+function lfmError(body: unknown): HttpError | null {
+	const code = Number((body as { error?: unknown } | null)?.error);
+	if (!code) return null;
+	switch (code) {
+		case ERR_INVALID_KEY:
+		case ERR_SUSPENDED_KEY:
+		case ERR_NEEDS_PRO:
+			return new HttpError("auth", KEY_REJECTED());
+		case ERR_PRIVATE:
+			return new HttpError(
+				"private",
+				t("This Last.fm profile hides its recent listening. Turn that off in your Last.fm privacy settings."),
+			);
+		case ERR_NOT_FOUND:
+			return new HttpError("not-found", t("Last.fm doesn't know that user"));
+		case ERR_RATE:
+			return new HttpError("rate-limited", t("Last.fm asked us to slow down"));
+		default:
+			return new HttpError("server", NOT_ANSWERING());
+	}
+}
 
 // A handful of calls at a time across all widgets: Last.fm allows about 5 a second per key.
 const MAX_RUNNING = 4;
@@ -89,21 +110,22 @@ export async function lfmCall<T>(
 		format: "json",
 		...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
 	});
-	let body: T & { error?: number; message?: string };
 	try {
-		body = await limited(() => getJson(`${BASE}?${qs}`, { signal, bodyError: rateLimited }));
+		return await limited(() => getJson<T>(`${BASE}?${qs}`, { signal, bodyError: lfmError }));
 	} catch (e) {
-		// 403 from Last.fm = bad key; give the user something to act on
+		// Without an explanation in the body, 403 means a bad key; the rest is an outage.
 		if (e instanceof HttpError && e.kind === "auth") throw new HttpError("auth", KEY_REJECTED(), e.status);
+		if (e instanceof HttpError && (e.kind === "server" || e.kind === "bad-response"))
+			throw new HttpError(e.kind, NOT_ANSWERING(), e.status);
 		throw e;
 	}
-	if (typeof body?.error === "number") {
-		if (body.error === ERR_INVALID_KEY || body.error === ERR_SUSPENDED_KEY) throw new HttpError("auth", KEY_REJECTED());
-		if (body.error === ERR_NOT_FOUND) throw new HttpError("not-found", t("Last.fm doesn't know that user"));
-		if (body.error === ERR_RATE) throw new HttpError("rate-limited", t("Last.fm asked us to slow down"));
-		throw new HttpError("server", t("Last.fm error {code}", { code: body.error }));
-	}
-	return body;
+}
+
+/** A number Last.fm should have sent. Missing is an error, never zero. */
+export function lfmCount(s: string | undefined): number {
+	const n = Number.parseInt(s ?? "", 10);
+	if (!Number.isFinite(n)) throw new HttpError("bad-response", NOT_ANSWERING());
+	return n;
 }
 
 // --- shapes ---------------------------------------------------------------

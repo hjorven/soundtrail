@@ -5,13 +5,17 @@
  * all time uses the overall top lists. Last.fm has no listening time, so it
  * ranks by plays only. Hour/weekday/heatmap data comes from paging through
  * scrobbles, capped so a big library doesn't fire hundreds of requests; the
- * result is marked partial when the cap is hit.
+ * result is marked partial when the cap is hit. Totals (the period, each
+ * month) are one small request each and always complete.
  */
 
 import { t } from "../../i18n/i18n";
 import { withSpotify } from "../../spotify/resolve";
-import { dateKey, PERIOD_IDS, weekdayIndex } from "../periods";
-import type { Buckets, DayCount, Provider, QueryArgs, RecentPlay } from "../types";
+import { once } from "../once";
+import { PERIOD_IDS } from "../periods";
+import { bucketCounts, dayCounts, monthsOf } from "../play-days";
+import { PlayLog, type PlaySource, type PlaySpan } from "../play-log";
+import type { Buckets, DayCount, MonthCount, Provider, QueryArgs, RecentPlay } from "../types";
 import {
 	asArray,
 	type LastFmConfig,
@@ -20,6 +24,7 @@ import {
 	type LfmTrack,
 	lfmArtistName,
 	lfmCall,
+	lfmCount,
 	lfmImage,
 	readLastFmConfig,
 } from "./client";
@@ -39,60 +44,72 @@ const count = (s: string | undefined) => Number.parseInt(s ?? "", 10) || 0;
 const isAllTime = (a: QueryArgs) => a.window.id === "all-time";
 const win = (a: QueryArgs) => ({ from: sec(Math.max(0, a.window.start)), to: sec(a.window.end) });
 
-type Scrobbles = { tracks: LfmTrack[]; partial: boolean };
+/** A call several widgets make: the summary and the artist list share one chart, all share the totals. */
+const shared: typeof lfmCall = (method, params, c, signal) =>
+	once(
+		`lastfm|${c.username}|${c.apiKey}|${method}|${JSON.stringify(params)}`,
+		() => lfmCall(method, params, c),
+		signal,
+	);
 
-/**
- * The hour and weekday widgets ask for the same range at the same time; they
- * share one walk through the pages instead of each fetching up to 15.
- */
-const sharedScrobbles = new Map<string, Promise<Scrobbles>>();
-const SHARE_MS = 60_000;
-
-function scrobbles(from: number, to: number, signal?: AbortSignal): Promise<Scrobbles> {
-	const key = `${cfg().username}|${from}|${to}`;
-	let p = sharedScrobbles.get(key);
-	if (!p) {
-		// Not tied to one caller's signal, since others may be waiting on it too.
-		p = fetchScrobbles(from, to);
-		sharedScrobbles.set(key, p);
-		const drop = () => sharedScrobbles.delete(key);
-		p.then(() => setTimeout(drop, SHARE_MS), drop);
-	}
-	if (!signal) return p;
-	return new Promise((resolve, reject) => {
-		if (signal.aborted) return reject(signal.reason);
-		signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-		p.then(resolve, reject);
-	});
+/** Scrobbles in [from, to): one small request, whatever the size of the library. */
+function totalIn(from: number, to: number, signal?: AbortSignal): Promise<number> {
+	return shared<{ recenttracks?: { "@attr"?: { total?: string } } }>(
+		"user.getrecenttracks",
+		{ from, to, limit: 1 },
+		cfg(),
+		signal,
+	).then((r) => lfmCount(r.recenttracks?.["@attr"]?.total));
 }
 
-/** Scrobbles (oldest page last) in [from, to], up to MAX_PAGES pages. */
-async function fetchScrobbles(from: number, to: number, signal?: AbortSignal): Promise<Scrobbles> {
+type Scrobble = { at: number };
+type RecentPage = { recenttracks?: { track?: LfmTrack | LfmTrack[]; "@attr"?: { totalPages?: string } } };
+
+/** Pages count back from one fixed moment, so the same page never moves while more are loaded. */
+const scrobblePages = (c: LastFmConfig): PlaySource<Scrobble> => ({
+	maxPages: MAX_PAGES,
+	pageSize: PAGE_SIZE,
+	async load({ anchor, bottom, from, page, room }) {
+		// After the first page, guess from the pace so far how many are needed, a few at a time:
+		// Last.fm allows roughly 5 requests a second per key.
+		const guess = page ? Math.ceil(((bottom - from) * page) / Math.max(1, anchor - bottom)) : 1;
+		const pages = Math.min(Math.max(guess, 1), 4, room);
+		const got = await Promise.all(
+			Array.from({ length: pages }, (_, i) =>
+				lfmCall<RecentPage>("user.getrecenttracks", { from: 1, to: anchor, limit: PAGE_SIZE, page: page + 1 + i }, c),
+			),
+		);
+		const total = lfmCount(got[0].recenttracks?.["@attr"]?.totalPages);
+		return {
+			// A playing track has no date yet and isn't a scrobble.
+			plays: got
+				.flatMap((pg) => asArray(pg.recenttracks?.track))
+				.filter((x) => x.date?.uts && x["@attr"]?.nowplaying !== "true")
+				.map((x) => ({ at: Number(x.date?.uts) })),
+			pages,
+			end: page + pages >= total,
+		};
+	},
+});
+
+let log: { key: string; log: PlayLog<Scrobble> } | undefined;
+
+function scrobbles(from: number, to: number, signal?: AbortSignal): Promise<PlaySpan<Scrobble>> {
 	const c = cfg();
-	type Page = { recenttracks: { track: LfmTrack | LfmTrack[]; "@attr": { totalPages: string } } };
-	const first = await lfmCall<Page>("user.getrecenttracks", { from, to, limit: PAGE_SIZE, page: 1 }, c, signal);
-	const total = count(first.recenttracks["@attr"]?.totalPages);
-	const pages = Math.min(total, MAX_PAGES);
-	const rest: Page[] = [];
-	// A few at a time: Last.fm allows roughly 5 requests a second per key.
-	for (let p = 2; p <= pages; p += 4) {
-		const batch = [];
-		for (let q = p; q < p + 4 && q <= pages; q++) {
-			batch.push(lfmCall<Page>("user.getrecenttracks", { from, to, limit: PAGE_SIZE, page: q }, c, signal));
-		}
-		rest.push(...(await Promise.all(batch)));
-	}
-	const tracks = [first, ...rest]
-		.flatMap((pg) => asArray(pg.recenttracks.track))
-		.filter((t) => t.date?.uts && t["@attr"]?.nowplaying !== "true");
-	return { tracks, partial: total > MAX_PAGES };
+	const key = `${c.username}|${c.apiKey}`;
+	if (log?.key !== key) log = { key, log: new PlayLog(scrobblePages(c)) };
+	return log.log.read(from, to, signal);
 }
 
-function bucketize(tracks: LfmTrack[], kind: "hour" | "weekday"): number[] {
-	const out = Array(kind === "hour" ? 24 : 7).fill(0);
-	for (const t of tracks) {
-		const ms = Number(t.date?.uts) * 1000;
-		out[kind === "hour" ? new Date(ms).getHours() : weekdayIndex(ms)]++;
+async function buckets(a: QueryArgs, kind: "hour" | "weekday"): Promise<Buckets> {
+	const w = win(a);
+	const span = await scrobbles(w.from, w.to, a.signal);
+	const counts = bucketCounts(span.plays, kind);
+	const out: Buckets = { counts, durationMs: counts.map(() => 0), partial: span.partial };
+	if (span.partial) {
+		// Only to say how much is missing; without it the note names the date alone.
+		const total = await totalIn(w.from, w.to, a.signal).catch(() => undefined);
+		out.coverage = { since: span.since * 1000, plays: span.plays.length, total };
 	}
 	return out;
 }
@@ -106,26 +123,28 @@ export const lastFmProvider: Provider = {
 
 	async summary(a) {
 		const c = cfg();
-		type Recent = { recenttracks: { "@attr": { total: string } } };
-		const totalIn = (from: number, to: number) =>
-			lfmCall<Recent>("user.getrecenttracks", { from, to, limit: 1 }, c, a.signal).then((r) =>
-				count(r.recenttracks["@attr"]?.total),
-			);
 		const w = win(a);
-		const [plays, artists] = await Promise.all([
-			totalIn(w.from, w.to),
+		const [plays, info] = await Promise.all([
+			totalIn(w.from, w.to, a.signal),
 			isAllTime(a)
-				? lfmCall<{ user: { artist_count: string } }>("user.getinfo", {}, c, a.signal).then((r) =>
-						count(r.user.artist_count),
-					)
-				: lfmCall<{ weeklyartistchart: { artist: LfmArtist[] } }>("user.getweeklyartistchart", w, c, a.signal).then(
-						(r) => asArray(r.weeklyartistchart.artist).length,
+				? shared<{ user?: { artist_count?: string; registered?: { unixtime?: string } } }>(
+						"user.getinfo",
+						{},
+						c,
+						a.signal,
+					).then(({ user }) => ({
+						artists: count(user?.artist_count) || undefined,
+						since: count(user?.registered?.unixtime) * 1000 || undefined,
+					}))
+				: shared<{ weeklyartistchart: { artist: LfmArtist[] } }>("user.getweeklyartistchart", w, c, a.signal).then(
+						(r) => ({ artists: asArray(r.weeklyartistchart.artist).length, since: undefined }),
 					),
 		]);
 		return {
 			plays,
-			uniqueArtists: artists,
+			uniqueArtists: info.artists,
 			windowDays: Math.max(1, Math.ceil((a.window.end - Math.max(0, a.window.start)) / 86_400_000)),
+			firstPlayAt: info.since,
 		};
 	},
 
@@ -134,7 +153,7 @@ export const lastFmProvider: Provider = {
 		const items = isAllTime(a)
 			? asArray(
 					(
-						await lfmCall<{ toptracks: { track: LfmTrack[] } }>(
+						await shared<{ toptracks: { track: LfmTrack[] } }>(
 							"user.gettoptracks",
 							{ period: "overall", limit: a.limit },
 							c,
@@ -143,7 +162,7 @@ export const lastFmProvider: Provider = {
 					).toptracks.track,
 				)
 			: asArray(
-					(await lfmCall<{ weeklytrackchart: { track: LfmTrack[] } }>("user.getweeklytrackchart", win(a), c, a.signal))
+					(await shared<{ weeklytrackchart: { track: LfmTrack[] } }>("user.getweeklytrackchart", win(a), c, a.signal))
 						.weeklytrackchart.track,
 				);
 		return withSpotify(
@@ -164,7 +183,7 @@ export const lastFmProvider: Provider = {
 		const items = isAllTime(a)
 			? asArray(
 					(
-						await lfmCall<{ topartists: { artist: LfmArtist[] } }>(
+						await shared<{ topartists: { artist: LfmArtist[] } }>(
 							"user.gettopartists",
 							{ period: "overall", limit: a.limit },
 							c,
@@ -174,7 +193,7 @@ export const lastFmProvider: Provider = {
 				)
 			: asArray(
 					(
-						await lfmCall<{ weeklyartistchart: { artist: LfmArtist[] } }>(
+						await shared<{ weeklyartistchart: { artist: LfmArtist[] } }>(
 							"user.getweeklyartistchart",
 							win(a),
 							c,
@@ -195,7 +214,7 @@ export const lastFmProvider: Provider = {
 		const items = isAllTime(a)
 			? asArray(
 					(
-						await lfmCall<{ topalbums: { album: LfmAlbum[] } }>(
+						await shared<{ topalbums: { album: LfmAlbum[] } }>(
 							"user.gettopalbums",
 							{ period: "overall", limit: a.limit },
 							c,
@@ -204,7 +223,7 @@ export const lastFmProvider: Provider = {
 					).topalbums.album,
 				)
 			: asArray(
-					(await lfmCall<{ weeklyalbumchart: { album: LfmAlbum[] } }>("user.getweeklyalbumchart", win(a), c, a.signal))
+					(await shared<{ weeklyalbumchart: { album: LfmAlbum[] } }>("user.getweeklyalbumchart", win(a), c, a.signal))
 						.weeklyalbumchart.album,
 				);
 		return withSpotify(
@@ -242,17 +261,8 @@ export const lastFmProvider: Provider = {
 		);
 	},
 
-	async hourly(a): Promise<Buckets> {
-		const w = win(a);
-		const { tracks, partial } = await scrobbles(w.from, w.to, a.signal);
-		return { counts: bucketize(tracks, "hour"), durationMs: Array(24).fill(0), partial };
-	},
-
-	async weekday(a): Promise<Buckets> {
-		const w = win(a);
-		const { tracks, partial } = await scrobbles(w.from, w.to, a.signal);
-		return { counts: bucketize(tracks, "weekday"), durationMs: Array(7).fill(0), partial };
-	},
+	hourly: (a) => buckets(a, "hour"),
+	weekday: (a) => buckets(a, "weekday"),
 
 	async playCount({ track, window, signal }) {
 		const c = cfg();
@@ -279,28 +289,14 @@ export const lastFmProvider: Provider = {
 		return r.track?.userplaycount !== undefined ? count(r.track.userplaycount) : null;
 	},
 
-	async daily({ days, signal }): Promise<DayCount[]> {
-		const today = new Date();
-		const first = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (days - 1));
-		const { tracks, partial } = await scrobbles(sec(first.getTime()), sec(Date.now()), signal);
-		const byDate = new Map<string, number>();
-		let oldest = Number.POSITIVE_INFINITY;
-		for (const t of tracks) {
-			const ms = Number(t.date?.uts) * 1000;
-			oldest = Math.min(oldest, ms);
-			const k = dateKey(ms);
-			byDate.set(k, (byDate.get(k) ?? 0) + 1);
-		}
-		// Pages come newest first; when capped, days before the oldest one we got are unknown.
-		const loadedFrom = partial && Number.isFinite(oldest) ? dateKey(oldest) : "";
-		return Array.from({ length: days }, (_, i) => {
-			const date = dateKey(new Date(first.getFullYear(), first.getMonth(), first.getDate() + i).getTime());
-			return {
-				date,
-				count: byDate.get(date) ?? 0,
-				durationMs: 0,
-				...(loadedFrom && date < loadedFrom ? { unknown: true } : {}),
-			};
-		});
-	},
+	daily: ({ days, end, signal }): Promise<DayCount[]> =>
+		dayCounts(days, end, (from, to) => scrobbles(sec(from), Math.ceil(to / 1000), signal)),
+
+	monthly: ({ window, signal }): Promise<MonthCount[]> =>
+		Promise.all(
+			monthsOf(window).map(async ({ month, start, end }) => ({
+				month,
+				count: await totalIn(sec(start), sec(end), signal),
+			})),
+		),
 };

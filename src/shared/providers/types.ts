@@ -89,6 +89,8 @@ export interface Summary {
 	streakToday?: boolean;
 	skipRate?: number;
 	topGenre?: { name: string; share: number };
+	/** All time only: no play is older than this (ms). Last.fm: the day the account was made. */
+	firstPlayAt?: number;
 }
 
 /** Plays and minutes per bucket. hour: 24 buckets; weekday: 7, Monday first. */
@@ -97,6 +99,8 @@ export interface Buckets {
 	durationMs: number[];
 	/** True when only part of the window could be fetched (Last.fm page cap). */
 	partial?: boolean;
+	/** With `partial`: how much was loaded, and back to when (ms). */
+	coverage?: { since: number; plays: number; total?: number };
 }
 
 export interface DayCount {
@@ -105,6 +109,14 @@ export interface DayCount {
 	count: number;
 	durationMs: number;
 	/** The source couldn't load this day (Last.fm page cap); not the same as no music. */
+	unknown?: boolean;
+}
+
+export interface MonthCount {
+	/** Local month, YYYY-MM */
+	month: string;
+	count: number;
+	/** The source couldn't count this month; not the same as no music. */
 	unknown?: boolean;
 }
 
@@ -140,8 +152,10 @@ export interface Provider {
 	recent?(a: { limit: number; signal?: AbortSignal }): Promise<RecentPlay[]>;
 	hourly?(a: QueryArgs): Promise<Buckets>;
 	weekday?(a: QueryArgs): Promise<Buckets>;
-	/** Per-day totals for the last `days` days, for the heatmap. */
-	daily?(a: { days: number; signal?: AbortSignal }): Promise<DayCount[]>;
+	/** Per-day totals for the last `days` days before `end` (ms, exclusive; now when left out). */
+	daily?(a: { days: number; end?: number; signal?: AbortSignal }): Promise<DayCount[]>;
+	/** Plays per calendar month of `window`, for sources where days can be incomplete. */
+	monthly?(a: { window: PeriodWindow; signal?: AbortSignal }): Promise<MonthCount[]>;
 	/** One artist, all time, matched by name. null = never played. */
 	artistDetail?(a: { name: string; signal?: AbortSignal }): Promise<ArtistDetail | null>;
 	/** How often one track was played, all time or inside `window`. null = unknown. */
