@@ -585,6 +585,10 @@ export const DE: Record<string, string> = {
 	"No plays in this period yet. Pick a wider period above to compare.":
 		"In diesem Zeitraum noch keine Plays. Wähl oben einen längeren Zeitraum zum Vergleichen.",
 	"No plays in this period.": "Keine Plays in diesem Zeitraum.",
+	"All plays in this account are from private sessions, and those are left out.":
+		"Alle Plays in diesem Konto sind aus Private Sessions, und die bleiben gerade weg.",
+	"All plays in this period are from private sessions, and those are left out.":
+		"Alle Plays in diesem Zeitraum sind aus Private Sessions, und die bleiben gerade weg.",
 	"No plays yet": "Noch keine Plays",
 	"Your stats": "Deine Stats",
 	"There are no plays in this account yet.": "In diesem Konto sind noch keine Plays.",
@@ -1243,8 +1247,8 @@ export const DE: Record<string, string> = {
 	"or drop it anywhere on this page": "oder irgendwo auf dieser Seite ablegen",
 	"place down": "Platz runter",
 	"place up": "Platz hoch",
-	"{n} place up.": "{n} Platz hoch.",
-	"{n} places up.": "{n} Plätze hoch.",
+	"({n} place up).": "({n} Platz hoch).",
+	"({n} places up).": "({n} Plätze hoch).",
 	"{n} other climbed as far.": "{n} weiterer stieg genauso weit.",
 	"{n} others climbed as far.": "{n} weitere stiegen genauso weit.",
 	"{n} is new.": "{n} ist neu.",
