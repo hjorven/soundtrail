@@ -2,10 +2,11 @@
 import { type CSSProperties, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../../../shared/i18n/i18n";
 import { Enter } from "../fx/motion";
-import { pluck } from "../sound";
 import { soleWinner } from "../winner";
 import { num } from "./format";
 import { Icon } from "./icons";
+import { ChartTitle, cutsOf, useReadout, useRowReadout } from "./readout";
+import { slotAt } from "./readout-core";
 
 /** Whether the winner changed since the chart came up: only then does its number fade in after the bars have moved. */
 function useMoved(peak: number): boolean {
@@ -19,7 +20,8 @@ function useMoved(peak: number): boolean {
 
 /**
  * Vertical bars on one scale; the one highest is Mint and carries its value, everything else is one
- * neutral. A tie or a handful of plays has no winner. New values move the bars. Read through the data table.
+ * neutral. A tie or a handful of plays has no winner. New values move the bars. Read bar by bar
+ * (readout.tsx) or through the data table.
  */
 export function Bars({
 	values,
@@ -29,7 +31,7 @@ export function Bars({
 	tip,
 }: {
 	values: number[];
-	/** Name per bar (used in the tooltip). */
+	/** Name per bar. */
 	labels: string[];
 	/** Axis text per bar; empty string = no tick. */
 	ticks: string[];
@@ -40,34 +42,47 @@ export function Bars({
 	const max = Math.max(1, ...values);
 	const peak = soleWinner(values);
 	const moved = useMoved(peak);
+	const read = useReadout({
+		count: values.length,
+		rest: peak >= 0 ? peak : values.indexOf(Math.max(...values)),
+		top: peak,
+		tip,
+		height: (i) => values[i] / max,
+		at: (el, x, _y, now) => slotAt(x, cutsOf(el.querySelectorAll(".bar-col"), "x"), now),
+		// In the free strip above all bars, where the number of the highest one stands otherwise.
+		anchor: (el, i) => {
+			const r = el.querySelectorAll(".bar-track")[i]?.getBoundingClientRect();
+			return r ? { x: r.left + r.width / 2, y: r.top + 12 } : null;
+		},
+		string: (el, i) => el.querySelectorAll(".bar")[i],
+	});
 	return (
-		<Enter
-			className="bars"
-			aria-hidden="true"
-			style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}
-		>
-			{values.map((v, i) => (
-				<div
-					key={labels[i]}
-					className="bar-col"
-					title={tip(i)}
-					onPointerEnter={(e) => e.pointerType === "mouse" && pluck(v / max)}
-				>
-					<div className="bar-track">
-						<div
-							className={`bar${i === peak ? " is-peak" : ""}${v > 0 ? "" : " is-none"}`}
-							style={{ height: `${(v / max) * 100}%`, "--i": i } as React.CSSProperties}
-						/>
-						{i === peak && (
-							<span className={`bar-top${moved ? " is-moved" : ""}`} style={{ "--i": i } as React.CSSProperties}>
-								{num(v)}
-							</span>
-						)}
+		<div className={`readout${read.index === null ? "" : " is-reading"}`} ref={read.ref} {...read.bind}>
+			<Enter
+				className="bars"
+				aria-hidden="true"
+				style={{ gridTemplateColumns: `repeat(${values.length}, minmax(0, 1fr))` }}
+			>
+				{values.map((v, i) => (
+					<div key={labels[i]} className={`bar-col${i === read.index ? " is-read" : ""}`} data-tip={tip(i)}>
+						<div className="bar-track">
+							<div
+								className={`bar${i === peak ? " is-peak" : ""}${v > 0 ? "" : " is-none"}`}
+								style={{ height: `${(v / max) * 100}%`, "--i": i } as React.CSSProperties}
+							/>
+							{i === peak && (
+								<span className={`bar-top${moved ? " is-moved" : ""}`} style={{ "--i": i } as React.CSSProperties}>
+									{num(v)}
+								</span>
+							)}
+							{i === read.index && <span className="read-ring" style={{ "--at": v / max } as React.CSSProperties} />}
+						</div>
+						<span className={`bar-tick${minor?.[i] ? " is-minor" : ""}`}>{ticks[i]}</span>
 					</div>
-					<span className={`bar-tick${minor?.[i] ? " is-minor" : ""}`}>{ticks[i]}</span>
-				</div>
-			))}
-		</Enter>
+				))}
+			</Enter>
+			{read.value}
+		</div>
 	);
 }
 
@@ -76,7 +91,7 @@ export function Bars({
  * chosen period are grey dots, the chosen stretch is one solid Mint line with
  * a Mint dot on each point, and the Mint ring sits on the period's latest value. The ring and the one
  * highest point carry their value. A step that is still running is reached by dots, so its low value
- * doesn't read as a drop. Read through the data table, like the bars.
+ * doesn't read as a drop. Read point by point or through the data table, like the bars.
  */
 export function TrailLine({
 	values,
@@ -99,17 +114,7 @@ export function TrailLine({
 }) {
 	// Drawn at the width it gets, 1:1, so dots and line keep the chart grid's size on a phone
 	// and on a wide screen instead of scaling with the panel.
-	const box = useRef<HTMLDivElement>(null);
 	const [W, setW] = useState(640);
-	useLayoutEffect(() => {
-		const el = box.current;
-		if (!el) return;
-		const measure = () => el.clientWidth > 0 && setW(Math.round(el.clientWidth));
-		measure();
-		const ro = new ResizeObserver(measure);
-		ro.observe(el);
-		return () => ro.disconnect();
-	}, []);
 	const H = 150;
 	const top = 30;
 	const base = 140;
@@ -152,9 +157,33 @@ export function TrailLine({
 			const under = i !== peak && peak >= 0 && Math.abs(x(i) - x(peak)) < 56 && at - y(values[peak] ?? 0) < 18;
 			return { i, y: under ? at + 24 : at - 14, text: num(values[i] ?? 0) };
 		});
-	const step = n > 1 ? (W - 2 * pad) / (n - 1) : W;
+	const { ref, ...read } = useReadout({
+		count: n,
+		rest: peak >= 0 ? peak : ring >= 0 ? ring : n - 1,
+		top: peak,
+		tip,
+		height: (i) => (values[i] ?? 0) / max,
+		// One column per step over the full height, so every point answers and none covers its neighbour.
+		at: (el, px, _y, now) => {
+			const cuts = values.slice(1).map((_, i) => (x(i) + x(i + 1)) / 2);
+			return slotAt(px - el.getBoundingClientRect().left, cuts, now);
+		},
+		anchor: (el, i) => {
+			const r = el.getBoundingClientRect();
+			return { x: r.left + x(i), y: r.top + y(values[i] ?? 0) - 14 };
+		},
+	});
+	useLayoutEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		const measure = () => el.clientWidth > 0 && setW(Math.round(el.clientWidth));
+		measure();
+		const ro = new ResizeObserver(measure);
+		ro.observe(el);
+		return () => ro.disconnect();
+	}, [ref]);
 	return (
-		<div ref={box}>
+		<div className={`readout${read.index === null ? "" : " is-reading"}`} ref={ref} {...read.bind}>
 			<Enter className="trail-line" aria-hidden="true" hold={2200}>
 				<svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
 					<line x1={pad} x2={W - pad} y1={base} y2={base} className="tl-base" />
@@ -196,12 +225,12 @@ export function TrailLine({
 							{m.text}
 						</text>
 					))}
-					{/* One column per step over the full height, so every point answers and none covers its neighbour. */}
-					{values.map((_, i) => (
-						<rect key={`h${i}`} x={x(i) - step / 2} y={0} width={step} height={H} className="tl-hit">
-							<title>{tip(i)}</title>
-						</rect>
-					))}
+					{read.index !== null && values[read.index] !== undefined && (
+						<g className="tl-read">
+							<circle cx={x(read.index)} cy={y(values[read.index] ?? 0)} r={9} />
+							<circle cx={x(read.index)} cy={y(values[read.index] ?? 0)} r={3.5} className="tl-hole" />
+						</g>
+					)}
 				</svg>
 				{/* Ticks are HTML, so they keep a readable size when the chart shrinks on a phone. */}
 				<div className="tl-ticks">
@@ -214,6 +243,7 @@ export function TrailLine({
 					)}
 				</div>
 			</Enter>
+			{read.value}
 		</div>
 	);
 }
@@ -236,26 +266,36 @@ export function HBars({
 }) {
 	const max = Math.max(1, ...values);
 	const peak = soleWinner(values);
+	const read = useRowReadout({
+		count: values.length,
+		rest: peak >= 0 ? peak : values.indexOf(Math.max(...values)),
+		top: peak,
+		tip,
+		height: (i) => values[i] / max,
+		row: ".hbar-row",
+		track: ".hbar-track",
+		bar: ".hbar",
+		end: (i) => values[i] / max,
+	});
 	return (
-		<Enter className="hbars" aria-hidden="true" hold={1100}>
-			{values.map((v, i) => (
-				<div
-					key={labels[i]}
-					className="hbar-row"
-					title={tip(i)}
-					onPointerEnter={(e) => e.pointerType === "mouse" && pluck(v / max)}
-				>
-					<span className="hbar-label">{labels[i]}</span>
-					<span className="hbar-track">
-						<span
-							className={`hbar${i === peak ? " is-peak" : ""}${v > 0 ? "" : " is-none"}`}
-							style={{ width: `${(v / max) * 100}%`, "--i": i } as React.CSSProperties}
-						/>
-					</span>
-					<span className="hbar-value">{value(i)}</span>
-				</div>
-			))}
-		</Enter>
+		<div className="readout" ref={read.ref} {...read.bind}>
+			<Enter className="hbars" aria-hidden="true" hold={1100}>
+				{values.map((v, i) => (
+					<div key={labels[i]} className={`hbar-row${i === read.index ? " is-read" : ""}`} data-tip={tip(i)}>
+						<span className="hbar-label">{labels[i]}</span>
+						<span className="hbar-track">
+							<span
+								className={`hbar${i === peak ? " is-peak" : ""}${v > 0 ? "" : " is-none"}`}
+								style={{ width: `${(v / max) * 100}%`, "--i": i } as React.CSSProperties}
+							/>
+							{i === read.index && <span className="read-ring" style={{ "--at": v / max } as React.CSSProperties} />}
+						</span>
+						<span className="hbar-value">{value(i)}</span>
+					</div>
+				))}
+			</Enter>
+			{read.value}
+		</div>
 	);
 }
 
@@ -289,7 +329,7 @@ export function ChartFigure({
 				{level === 2 ? <h2 id={`${id}-t`}>{title}</h2> : <h3 id={`${id}-t`}>{title}</h3>}
 				{summary && <span className="panel-aside">{summary}</span>}
 			</div>
-			{children}
+			<ChartTitle.Provider value={`${id}-t`}>{children}</ChartTitle.Provider>
 			{rows && rows.length > 0 && (
 				<>
 					<button

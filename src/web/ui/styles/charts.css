@@ -94,11 +94,11 @@
 	pointer-events: none;
 	transform: translateX(-50%);
 }
-.bar-col:hover .bar {
+.bar-col.is-read .bar {
 	background: var(--sub);
 }
 .bar.is-peak,
-.bar-col:hover .bar.is-peak {
+.bar-col.is-read .bar.is-peak {
 	background: var(--accent);
 }
 .bar-tick {
@@ -141,6 +141,7 @@
 	line-height: 1;
 }
 .hbar-track {
+	position: relative;
 	display: flex;
 	height: var(--mark);
 }
@@ -153,16 +154,83 @@
 .hbar.is-none {
 	min-width: 0;
 }
-.hbar-row:hover .hbar {
+.hbar-row.is-read .hbar,
+.dt-lane.is-read .dt-span:not(.is-peak) {
 	background: var(--sub);
 }
 .hbar.is-peak,
-.hbar-row:hover .hbar.is-peak {
+.hbar-row.is-read .hbar.is-peak {
 	background: var(--accent);
 }
 .hbar-value {
 	text-align: right;
 	font-variant-numeric: tabular-nums;
+}
+
+/* Reading a value (readout.tsx): a Paper ring on the mark, the value above it on
+   Night like the map's card. Sideways the finger reads, up and down it scrolls. */
+.readout {
+	position: relative;
+	border-radius: var(--mark-r);
+	outline-offset: 6px;
+	touch-action: pan-y;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+.read-ring {
+	position: absolute;
+	z-index: 1;
+	width: 14px;
+	height: 14px;
+	border: 4px solid var(--text);
+	border-radius: 50%;
+	outline: 2px solid var(--elev);
+	background: var(--elev);
+	pointer-events: none;
+}
+.bar-track > .read-ring {
+	left: 50%;
+	/* 20 px: the strip above the bars. */
+	bottom: calc((100% - 20px) * var(--at));
+	transform: translate(-50%, 50%);
+}
+.hbar-track > .read-ring,
+.dt-lane-track > .read-ring {
+	top: 50%;
+	left: calc(100% * var(--at));
+	transform: translate(-50%, -50%);
+}
+.dt-lane-track {
+	position: relative;
+}
+/* Above its neighbours, or the next bar covers half of the ring. */
+.bar-col.is-read {
+	z-index: 1;
+}
+.is-reading .bar-top {
+	visibility: hidden;
+}
+.read-value {
+	position: absolute;
+	z-index: 3;
+	width: max-content;
+	max-width: min(100%, 300px);
+	padding: 5px 9px;
+	border-radius: var(--radius);
+	background: var(--bg);
+	color: var(--text);
+	font-size: 0.8125rem;
+	font-weight: 700;
+	line-height: 1.25;
+	font-variant-numeric: tabular-nums;
+	text-wrap: balance;
+	pointer-events: none;
+}
+@media (forced-colors: active) {
+	.read-value {
+		border: 1px solid CanvasText;
+	}
 }
 
 /* Calendar: square cells that grow with the card from the 14 px mark up to
@@ -175,6 +243,7 @@
 	gap: 24px 40px;
 }
 .cal-layout.is-weeks {
+	position: relative;
 	/* The facts sit next to the grid they describe, not at the far edge. */
 	justify-content: flex-start;
 }
@@ -195,6 +264,14 @@
 	grid-template-columns: auto auto;
 	gap: 6px 8px;
 	width: max-content;
+}
+/* Wider than the screen: sideways scrolls through the weeks, a tap reads a day. */
+.cal-block[data-scrolls] .cal {
+	touch-action: pan-x pan-y;
+}
+.cal-cell.is-read {
+	outline: 2px solid var(--text);
+	outline-offset: 1px;
 }
 .cal-months {
 	grid-column: 2;
