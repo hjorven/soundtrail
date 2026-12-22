@@ -12,6 +12,7 @@ import { num } from "../components/format";
 import { hasGenre, useGenreArtists } from "../components/genre-artists";
 import { Icon } from "../components/icons";
 import { GONE_FROM, gone, type Movement, movement } from "../components/moves";
+import { rowKeys } from "../components/row-keys";
 import { CardShapes, StageShapes } from "../components/shapes";
 import { itemKey, tonesFor, useStat } from "../data";
 import { ArtistOrbit, orbitHint } from "../fx/artist-orbit";
@@ -46,13 +47,14 @@ function RankedCards({
 }) {
 	// Neighbours never share a colour (brand book), so tones are assigned per list.
 	const tones = tonesFor(list.map((a) => a.name));
+	const keys = rowKeys(list);
 	const measure = (a: TopArtist) => (rank === "minutes" ? a.durationMs : a.count) ?? 0;
 	const top = Math.max(...list.map(measure));
 	return (
 		<Enter as="ol" className="grid is-artists" hold={1100}>
 			{list.map((a, i) => (
 				<ArtistCard
-					key={itemKey(a)}
+					key={keys[i]}
 					a={a}
 					tone={tones[i]}
 					rank={rank}
@@ -102,6 +104,7 @@ function MovesLine({
 /** Who was near the top in the period before and is missing now. */
 function Gone({ list }: { list: TopArtist[] }) {
 	const tones = tonesFor(list.map((a) => a.name));
+	const keys = rowKeys(list);
 	return (
 		<Shelf title={t("Not in the list anymore")}>
 			<p className="note gone-note">
@@ -109,7 +112,7 @@ function Gone({ list }: { list: TopArtist[] }) {
 			</p>
 			<ul className="gone">
 				{list.map((a, i) => (
-					<li key={itemKey(a)}>
+					<li key={keys[i]}>
 						<a className="gone-link" href={artistHref(a.name)}>
 							<Art src={a.image} name={a.name} round tone={tones[i]} />
 							<span>
@@ -140,17 +143,12 @@ function ArtistShelf({ limit }: { limit: number }) {
 			{(d) => {
 				const list = d.slice(0, shelfCount(cols));
 				const tones = tonesFor(list.map((a) => a.name));
+				const keys = rowKeys(list);
 				return (
 					<div ref={flip}>
 						<ol className="grid is-artists" ref={gridRef}>
 							{list.map((a, i) => (
-								<ArtistCard
-									key={itemKey(a)}
-									a={a}
-									tone={tones[i]}
-									rank={rank}
-									move={moveOf(prev, itemKey(a), a.rank)}
-								/>
+								<ArtistCard key={keys[i]} a={a} tone={tones[i]} rank={rank} move={moveOf(prev, itemKey(a), a.rank)} />
 							))}
 						</ol>
 					</div>
