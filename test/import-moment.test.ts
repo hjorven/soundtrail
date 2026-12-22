@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { importFile, importFiles } from "../src/shared/io/import";
 import { firstPlayAt, importSummary } from "../src/shared/providers/local/import-summary";
+import { setSetting } from "../src/shared/settings/registry";
 import { clearDataTrail } from "../src/shared/storage/data-trail";
 import { clearPlayEvents } from "../src/shared/storage/play-events";
 import { filesIn, historyIn } from "../src/web/ui/drop-zone";
@@ -119,9 +120,47 @@ test("a folder is read to the end, with the folders inside it", async () => {
 	});
 	const many = Array.from({ length: 250 }, (_, i) => leaf(`f${i}.json`));
 	const top = dir("top", [...many, dir("inner", [leaf("deep.json")])]) as unknown as FileSystemDirectoryEntry;
-	const found = names(await filesIn(top));
+	const found = names((await filesIn(top)) ?? []);
 	assert.equal(found.length, 251);
 	assert.ok(found.includes("deep.json"));
+	// Half a history would look like a whole one.
+	const disk = Array.from({ length: 60 }, (_, i) => dir(`d${i}`, many.slice(0, 100)));
+	assert.equal(await filesIn(dir("disk", disk) as unknown as FileSystemDirectoryEntry), null);
+	const full = Array.from({ length: 5000 }, (_, i) => leaf(`f${i}.json`));
+	assert.equal((await filesIn(dir("full", full) as unknown as FileSystemDirectoryEntry))?.length, 5000);
+});
+
+test("the first day is one of a play that counts", async () => {
+	await importFile(
+		file("a.json", [
+			entry(at(2015, 3, 4), "Private", "A", 200_000, { incognito_mode: true }),
+			entry(at(2024, 7, 5), "One"),
+		]),
+	);
+	assert.equal(await firstPlayAt(), at(2015, 3, 4));
+	setSetting("countPrivate", false);
+	try {
+		assert.equal(await firstPlayAt(), at(2024, 7, 5));
+	} finally {
+		setSetting("countPrivate", true);
+	}
+});
+
+test("new plays are found by their place, also between old ones and at the same second", async () => {
+	const t = at(2021, 5, 1);
+	await importFile(file("a.json", [entry(t, "A1"), entry(at(2023, 5, 1), "A2")]));
+	const r = await importFile(
+		file("b.json", [entry(t, "B1"), entry(at(2022, 5, 1), "B2"), entry(at(2023, 6, 1), "B3")]),
+	);
+	assert.equal(r.imported, 3);
+	assert.deepEqual(
+		(await importSummary(r.imported)).years.map((y) => [y.year, y.plays, y.added]),
+		[
+			[2021, 2, 1],
+			[2022, 1, 1],
+			[2023, 2, 1],
+		],
+	);
 });
 
 test("a folder with nothing in it says so, but never over a running import", async () => {

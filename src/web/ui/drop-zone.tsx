@@ -48,18 +48,20 @@ export function historyIn(files: File[]): File[] {
 	return (history.length > 0 ? history : data).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Every file in a folder and the folders inside it. What can't be opened is left out. */
-export async function filesIn(folder: FileSystemDirectoryEntry): Promise<File[]> {
+/** Every file in a folder and the folders inside it, or null when there are too many. What can't be opened is left out. */
+export async function filesIn(folder: FileSystemDirectoryEntry): Promise<File[] | null> {
 	const files: File[] = [];
 	const folders = [folder];
 	let seen = 0;
-	for (let next = folders.shift(); next && seen < MAX_ENTRIES; next = folders.shift()) {
+	for (let next = folders.shift(); next; next = folders.shift()) {
 		const reader = next.createReader();
 		for (;;) {
 			// A folder comes in parts (Chrome: 100 at a time); an empty part is the end.
 			const part = await new Promise<FileSystemEntry[]>((done) => reader.readEntries(done, () => done([])));
-			if (part.length === 0 || seen >= MAX_ENTRIES) break;
+			if (part.length === 0) break;
 			seen += part.length;
+			// What was found so far could be half a history, and nobody would notice.
+			if (seen > MAX_ENTRIES) return null;
 			for (const entry of part) {
 				if (entry.isDirectory) folders.push(entry as FileSystemDirectoryEntry);
 				else {
@@ -86,7 +88,14 @@ async function take(data: DataTransfer): Promise<void> {
 	let empty = "";
 	for (const { entry, file } of items) {
 		if (entry?.isDirectory) {
-			const found = historyIn(await filesIn(entry as FileSystemDirectoryEntry));
+			const all = await filesIn(entry as FileSystemDirectoryEntry);
+			if (!all)
+				return refuseImport(
+					t("The folder “{folder}” holds too many files to search. Drop only the folder from Spotify's zip.", {
+						folder: entry.name,
+					}),
+				);
+			const found = historyIn(all);
 			files.push(...found);
 			if (found.length === 0) empty ||= entry.name;
 		} else if (file) files.push(file);
@@ -111,6 +120,11 @@ export function DropZone() {
 		};
 		const onEnd = () => {
 			own = false;
+		};
+		// A dragged link that vanishes with its page never says that the drag is over. While something is
+		// dragged there are no pointer events, so the next one without a pressed button says it.
+		const onPointer = (e: PointerEvent) => {
+			if (e.buttons === 0) own = false;
 		};
 		const onOver = (e: DragEvent) => {
 			if (!hasFiles(e)) return;
@@ -139,6 +153,7 @@ export function DropZone() {
 		const on = { capture: true };
 		window.addEventListener("dragstart", onStart, on);
 		window.addEventListener("dragend", onEnd, on);
+		window.addEventListener("pointermove", onPointer, on);
 		window.addEventListener("dragenter", onOver, on);
 		window.addEventListener("dragover", onOver, on);
 		window.addEventListener("dragleave", onLeave, on);
@@ -147,6 +162,7 @@ export function DropZone() {
 			clearTimeout(timer);
 			window.removeEventListener("dragstart", onStart, on);
 			window.removeEventListener("dragend", onEnd, on);
+			window.removeEventListener("pointermove", onPointer, on);
 			window.removeEventListener("dragenter", onOver, on);
 			window.removeEventListener("dragover", onOver, on);
 			window.removeEventListener("dragleave", onLeave, on);

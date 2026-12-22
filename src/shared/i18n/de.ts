@@ -214,6 +214,8 @@ export const DE: Record<string, string> = {
 	"Let go to import": "Loslassen zum Importieren",
 	"There is no zip, JSON or CSV file in the folder “{folder}”.":
 		"Im Ordner „{folder}“ liegt keine Zip-, JSON- oder CSV-Datei.",
+	"The folder “{folder}” holds too many files to search. Drop only the folder from Spotify's zip.":
+		"Der Ordner „{folder}“ hat zu viele Dateien zum Durchsuchen. Zieh nur den Ordner aus Spotifys Zip hierher.",
 	"Each line is a run of plays from abroad, with the countries in the order they first appeared.":
 		"Jede Zeile ist eine Folge von Plays aus dem Ausland, mit den Ländern in der Reihenfolge, in der sie zuerst auftauchten.",
 	early: "früh",
@@ -376,6 +378,8 @@ export const DE: Record<string, string> = {
 	"Your plays can't be read right now.": "Deine Plays sind gerade nicht lesbar.",
 	"Your plays spread over {n} genres.": "Deine Plays verteilen sich auf {n} Genres.",
 	"Go to your stats": "Zu deinen Stats",
+	"Compare with {name}": "Mit {name} vergleichen",
+	"Back to the compare link": "Zurück zum Vergleichslink",
 	"since {date}": "seit {date}",
 	"{n} artist": "{n} Künstler",
 	"{n} artists": "{n} Künstler",
