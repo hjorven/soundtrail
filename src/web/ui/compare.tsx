@@ -53,6 +53,7 @@ import {
 	spanDates,
 	spanLabel,
 	spanOf,
+	spanOfList,
 	type Taste,
 	windowOfDays,
 } from "./compare-core";
@@ -169,15 +170,19 @@ interface Mine {
 	retry(): void;
 }
 
-/** Your own side: top artists and genres of one window, and the days they really cover. */
-function useMine(win: PeriodWindow, custom?: string): Mine {
-	const { providerId, source, rank } = useApp();
-	const opts = custom === undefined ? {} : { window: win, part: custom };
+/**
+ * Your own side: top artists and genres, and the days they really cover. For the period of the
+ * bar, or for a `window`; `days` names one that ends elsewhere than the period it is called after.
+ */
+function useMine({ window: own, days }: { window?: PeriodWindow; days?: string } = {}): Mine {
+	const { providerId, source, rank, window: bar } = useApp();
+	const win = own ?? bar;
+	const opts = { window: own, part: days };
 	const artists = useStat<TopArtist[]>("topArtists", { ...opts, limit: TOP });
 	const genres = useStat<TopGenre[]>("topGenres", { ...opts, limit: 10 });
 	// An export ends somewhere, often weeks before today.
 	const summary = useStat<Summary>("summary", { ...opts, off: !isOwnHistory(providerId) });
-	const key = `${source}|${win.id}|${win.start}|${rank}|${custom ?? ""}`;
+	const key = `${source}|${win.id}|${win.start}|${rank}|${days ?? ""}`;
 	const ready = artists.data !== undefined && answered(artists) && answered(genres) && answered(summary);
 	const held = useRef<{ key: string; source: string; taste: Taste }>(undefined);
 	const { data: list } = artists;
@@ -185,7 +190,9 @@ function useMine(win: PeriodWindow, custom?: string): Mine {
 	const until = summary.data?.dataUntil;
 	const sample = providerId === "demo";
 	// The end of a running window moves every minute; its date is what counts.
-	const { from, to } = spanOf(win, until);
+	const { from, to } = days
+		? spanOf(win, until)
+		: spanOfList(win, artists.fetchedAt ?? win.end - 1, getSetting("weekStart"), until);
 	const taste = useMemo<Taste | undefined>(
 		() =>
 			ready && list
@@ -451,7 +458,7 @@ function useHeard() {
 }
 
 function FriendResult({ partner, onForget }: { partner: Exclude<Partner, { kind: "me" }>; onForget: () => void }) {
-	const { periodId, setPeriod, provider, providerId, window: win } = useApp();
+	const { periodId, setPeriod, provider, providerId } = useApp();
 	const weekStart = getSetting("weekStart");
 	const now = Date.now();
 	const lbName = partner.kind === "listenbrainz" ? partner.name : null;
@@ -461,8 +468,8 @@ function FriendResult({ partner, onForget }: { partner: Exclude<Partner, { kind:
 	const [daysFor, setDaysFor] = useState<PeriodId | null>(null);
 	const linkTaste = partner.kind === "link" ? partner.taste : undefined;
 	const theirDays = useMemo(() => linkTaste && windowOfDays(linkTaste), [linkTaste]);
-	const onTheirDays = daysFor === periodId && theirDays !== undefined;
-	const mine = useMine(onTheirDays ? theirDays : win, onTheirDays ? `${linkTaste?.from}~${linkTaste?.to}` : undefined);
+	const onTheirDays = daysFor === periodId && linkTaste !== undefined && theirDays !== undefined;
+	const mine = useMine(onTheirDays ? { window: theirDays, days: `${linkTaste.from}~${linkTaste.to}` } : {});
 	const heard = useHeard();
 
 	const friendNow = linkTaste ?? (lb.refreshing ? undefined : lb.data);
@@ -749,8 +756,8 @@ function OwnResult(props: { a: SideId; b: SideId; onSides: (a: SideId, b: SideId
 		if (periodId !== a) onSides(periodId, periodId === b ? a : b);
 	}, [periodId, a, b, onSides]);
 
-	const mineA = useMine(useSide(a), a);
-	const mineB = useMine(useSide(b), b);
+	const mineA = useMine({ window: useSide(a) });
+	const mineB = useMine({ window: useSide(b) });
 	const error = mineA.error ?? mineB.error;
 	const ready = mineA.current && mineB.current && !!mineA.taste && !!mineB.taste;
 	const held = useRef<{ a: SideId; b: SideId; one: Taste; two: Taste }>(undefined);
@@ -888,8 +895,8 @@ function WithYourself({ onSides }: { onSides: (a: SideId, b: SideId) => void }) 
 }
 
 function SendLink() {
-	const { window: win, periodId } = useApp();
-	const mine = useMine(win);
+	const { periodId } = useApp();
+	const mine = useMine();
 	const [name, setName] = useState("");
 	// What was copied, so the message goes as soon as the link is another one.
 	const [copied, setCopied] = useState<{ url: string; ok: boolean } | null>(null);

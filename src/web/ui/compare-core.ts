@@ -234,6 +234,15 @@ export function spanOf(w: PeriodWindow, dataUntil?: number): Span {
 	return w.id === "all-time" ? { period: w.id, to } : { period: w.id, from: dateKey(w.start), to };
 }
 
+/**
+ * The days a list covers that was fetched at `fetchedAt`. Without a network that can be a saved
+ * copy from another day, and its "last month" is the one before that day.
+ */
+export function spanOfList(w: PeriodWindow, fetchedAt: number, weekStart: WeekStart, dataUntil?: number): Span {
+	const older = dateKey(fetchedAt) < dateKey(w.end - 1);
+	return spanOf(older ? periodWindow(w.id, fetchedAt, weekStart) : w, dataUntil);
+}
+
 /** Days in both spans as a share of the days in either; undefined when a link doesn't say its days. */
 export function sharedDays(a: Span, b: Span): number | undefined {
 	if (a.period === "all-time" && b.period === "all-time") return 1;

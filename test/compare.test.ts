@@ -18,6 +18,7 @@ import {
 	sideWindow,
 	spanLabel,
 	spanOf,
+	spanOfList,
 	type Taste,
 	windowOfDays,
 } from "../src/web/ui/compare-core";
@@ -123,6 +124,18 @@ test("compare: shared days, counted by hand", () => {
 	assert.equal(sharedDays(d("2026-03-01", "2026-03-31"), d("2026-04-01", "2026-04-30")), 0);
 	// An export that ends on the 5th covers five days of the month, not all of it.
 	assert.equal(spanOf(periodWindow("this-month", at(2026, 12, 22)), at(2026, 12, 5, 9)).to, "2026-12-05");
+});
+
+test("compare: a saved copy from last month keeps its own days", () => {
+	const jan = at(2027, 1, 5, 10);
+	const last = periodWindow("last-month", jan);
+	assert.equal(spanOfList(last, at(2026, 12, 22), "monday").from, "2026-11-01");
+	assert.equal(spanOfList(last, jan, "monday").from, "2026-12-01");
+	assert.deepEqual(spanOfList(periodWindow("this-year", jan), at(2026, 12, 22), "monday"), {
+		period: "this-year",
+		from: "2026-01-01",
+		to: "2026-12-22",
+	});
 });
 
 test("compare: the window for a link's days starts and ends at local midnight", () => {
