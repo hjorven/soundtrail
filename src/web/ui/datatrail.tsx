@@ -891,6 +891,7 @@ function Devices({ trail }: { trail: DataTrail }) {
 	const about = (d: TrailDevice) => [deviceName(d), deviceCode(d), deviceDetail(d)].filter(Boolean).join(", ");
 	const tip = (d: TrailDevice) => `${about(d)}: ${plays(d.plays)}, ${months(d.first, d.last)}`;
 	const read = useRowReadout({
+		label: t("Devices"),
 		count: shown.length,
 		rest: 0,
 		top: 0,

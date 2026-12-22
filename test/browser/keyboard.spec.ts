@@ -1,0 +1,134 @@
+/** Everything around a page by keyboard alone: periods, source, "More", and where the focus goes. */
+import type { Page } from "@playwright/test";
+import { DESKTOP, expect, PHONE, settled, test } from "./app";
+
+/** Tab (or back, for what stands above the heading) until the focus is on it, as someone without a mouse would; fails when it can't be reached. */
+async function tabTo(page: Page, selector: string, key: "Tab" | "Shift+Tab" = "Tab"): Promise<void> {
+	for (let i = 0; i < 200; i++) {
+		if (await page.evaluate((s) => !!document.activeElement?.matches(s), selector)) return;
+		await page.keyboard.press(key);
+	}
+	throw new Error(`${key} never reaches ${selector}`);
+}
+const focused = (page: Page) => page.locator(":focus");
+
+test("wide window: the arrow keys go through all periods", async ({ open }) => {
+	const { page, go } = await open({ size: { width: 1440, height: 900 } });
+	await go("tracks");
+	await tabTo(page, ".topbar .chips input", "Shift+Tab");
+	const seen = new Set<string>();
+	for (let i = 0; i < 8; i++) {
+		await expect(page.locator(".topbar .chips input:checked")).toBeFocused();
+		seen.add(await page.locator(".topbar .chips input:checked").inputValue());
+		await page.keyboard.press("ArrowRight");
+	}
+	expect([...seen].sort()).toEqual(
+		["today", "this-week", "this-month", "last-month", "last-4-weeks", "last-6-months", "this-year", "all-time"].sort(),
+	);
+	// One stop for all of them.
+	await page.keyboard.press("Tab");
+	await expect(page.locator(".topbar .chips input:focus")).toHaveCount(0);
+});
+
+for (const [name, size] of Object.entries({ desktop: DESKTOP, phone: PHONE })) {
+	test(`the period menu opens, moves, chooses and gives the focus back, ${name}`, async ({ open }) => {
+		const { page, go } = await open({ size });
+		await go("tracks?period=last-4-weeks");
+		await tabTo(page, ".period-btn", "Shift+Tab");
+		await page.keyboard.press("Enter");
+		const menu = page.getByRole("menu", { name: "Period" });
+		await expect(menu.getByRole("menuitemradio")).toHaveCount(8);
+		await expect(focused(page)).toHaveText("Last 4 weeks");
+		await page.keyboard.press("End");
+		await expect(focused(page)).toHaveText("All time");
+		await page.keyboard.press("ArrowDown");
+		await expect(focused(page)).toHaveText("Today");
+		await page.keyboard.press("Escape");
+		await expect(menu).toHaveCount(0);
+		await expect(page.locator(".period-btn")).toBeFocused();
+		await expect(page).toHaveURL(/period=last-4-weeks/);
+
+		await page.keyboard.press("ArrowDown");
+		await page.keyboard.press("ArrowDown");
+		await page.keyboard.press("Enter");
+		await expect(menu).toHaveCount(0);
+		await expect(page).toHaveURL(/period=last-6-months/);
+		await expect(page.locator(".period-btn")).toBeFocused();
+		await expect(page.locator("#announcer")).toHaveText("Now showing: Last 6 months");
+	});
+
+	test(`source menu, ${name}`, async ({ open }) => {
+		const { page } = await open({ size });
+		const button = ".topbar .source-btn:not(.period-btn)";
+		await tabTo(page, button, "Shift+Tab");
+		await page.keyboard.press("Space");
+		await expect(page.getByRole("menu")).toBeVisible();
+		await page.keyboard.press("Tab");
+		await expect(page.getByRole("menu")).toHaveCount(0);
+		await page.locator(button).focus();
+		await page.keyboard.press("Enter");
+		await page.keyboard.press("End");
+		await expect(focused(page)).toHaveText("Manage sources");
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(/#\/sources/);
+		await settled(page);
+		await expect(page.locator("h1")).toBeFocused();
+	});
+
+	test(`the first Tab offers the way past the navigation, ${name}`, async ({ open }) => {
+		const { page } = await open({ size });
+		await page.reload();
+		await settled(page);
+		await page.keyboard.press("Tab");
+		await expect(focused(page)).toHaveText("Skip to content");
+		await expect(focused(page)).toBeInViewport();
+		await page.keyboard.press("Enter");
+		await expect(page.locator("#main")).toBeFocused();
+	});
+
+	test(`a link opens its page with the focus on the heading, ${name}`, async ({ open }) => {
+		const { page, go } = await open({ size });
+		await go("artists");
+		await tabTo(page, ".card-link");
+		const artist = (await focused(page).getAttribute("aria-label")) ?? (await focused(page).innerText());
+		await page.keyboard.press("Enter");
+		await expect(page).toHaveURL(/#\/artist\?/);
+		await settled(page);
+		await expect(page.locator("h1")).toBeFocused();
+		await expect(page.locator("h1")).toContainText(artist.replaceAll("\u00ad", ""));
+		await page.goBack();
+		await settled(page);
+		await expect(page.locator(".card-link:focus")).toHaveCount(1);
+	});
+}
+
+test('phone: "More" keeps the focus inside and gives it back', async ({ open }) => {
+	const { page } = await open({ size: PHONE });
+	await tabTo(page, ".bottom-nav button");
+	await page.keyboard.press("Enter");
+	const sheet = page.getByRole("dialog", { name: "More pages" });
+	await expect(sheet).toBeVisible();
+	const links = await sheet.getByRole("link").count();
+	expect(links).toBeGreaterThan(5);
+	for (let i = 0; i < links + 4; i++) {
+		await page.keyboard.press("Tab");
+		// The browser's own bar is the one other place Tab may go; the page behind is not.
+		expect(
+			await page.evaluate(() => {
+				const el = document.activeElement;
+				return el === document.body || !!el?.closest("dialog");
+			}),
+		).toBe(true);
+	}
+	await page.keyboard.press("Escape");
+	await expect(sheet).toHaveCount(0);
+	await expect(page.locator(".bottom-nav button")).toBeFocused();
+
+	await page.keyboard.press("Enter");
+	await tabTo(page, '.sheet a[data-page="genres"]');
+	await page.keyboard.press("Enter");
+	await expect(page).toHaveURL(/#\/genres/);
+	await expect(sheet).toHaveCount(0);
+	await settled(page);
+	await expect(page.locator("h1")).toBeFocused();
+});
