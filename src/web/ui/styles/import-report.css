@@ -1,0 +1,133 @@
+/* ---------- the running import, its report and the backup's settings ---------- */
+
+.import-progress {
+	flex: 1 1 100%;
+	min-width: 0;
+}
+.import-progress .note {
+	margin: 6px 0 0;
+}
+.import-bar {
+	height: 6px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--hover);
+}
+.import-bar span {
+	display: block;
+	height: 100%;
+	border-radius: 999px;
+	background: var(--accent);
+	transform-origin: left;
+}
+.import-progress-line {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	font-variant-numeric: tabular-nums;
+}
+.import-progress-text {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.note.is-part {
+	color: var(--text);
+}
+.import-report {
+	display: grid;
+	gap: 10px;
+	min-width: 0;
+	color: var(--sub);
+	font-size: 0.875rem;
+}
+.import-report .note {
+	margin: 0;
+}
+.import-report ul {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.import-report li {
+	display: flex;
+	gap: 8px;
+}
+.import-report li .icon {
+	flex: none;
+	margin-top: 2px;
+}
+.import-report li > span,
+.import-settings label > span {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.import-file {
+	color: var(--text);
+	font-weight: 700;
+}
+.import-report .is-bad .icon,
+.import-bad {
+	color: var(--danger);
+}
+.import-report summary {
+	min-height: 32px;
+	color: var(--text);
+	font-weight: 700;
+	cursor: pointer;
+}
+.import-report details ul {
+	margin-top: 4px;
+}
+.import-settings {
+	display: grid;
+	gap: 12px;
+	min-width: 0;
+	margin: 0;
+	padding: 12px 0 0;
+	border: 0;
+	border-top: 1px solid var(--line);
+}
+.import-settings legend {
+	float: left;
+	padding: 0;
+	color: var(--text);
+	font-weight: 700;
+}
+.import-settings label {
+	display: flex;
+	gap: 10px;
+	cursor: pointer;
+}
+.import-settings input {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	margin: 0;
+	accent-color: var(--accent);
+}
+.import-settings strong {
+	color: var(--text);
+}
+.import-notice {
+	margin: 12px var(--gutter) 0;
+}
+/* The database can't be opened: this stands where the sources would. */
+.storage-problem {
+	display: grid;
+	justify-items: start;
+	gap: 12px;
+	padding: 16px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+}
+.storage-problem p {
+	margin: 0;
+}
+.connect-outcome .btn {
+	margin-top: 12px;
+}
+.connect .import-report {
+	flex: 1 1 100%;
+}

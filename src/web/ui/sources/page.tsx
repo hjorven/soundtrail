@@ -13,7 +13,7 @@ import { LastFmCard, ListenBrainzCard, StatsFmCard } from "./accounts";
 import { ImportCard, usePlayCount } from "./import";
 
 export function SourcesView({ focus }: { focus?: string }) {
-	const [count, recount, skips] = usePlayCount();
+	const [count, , skips] = usePlayCount();
 	return (
 		<>
 			<header className="page-head">
@@ -29,7 +29,7 @@ export function SourcesView({ focus }: { focus?: string }) {
 				<ListenBrainzCard focus={focus === "listenbrainz"} />
 				<StatsFmCard focus={focus === "statsfm"} />
 				<LastFmCard focus={focus === "lastfm"} />
-				<ImportCard count={count} skips={skips} onChange={recount} focus={focus === "import"} />
+				<ImportCard count={count} skips={skips} focus={focus === "import"} />
 				<SampleData />
 			</div>
 		</>
