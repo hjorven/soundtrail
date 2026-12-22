@@ -303,7 +303,6 @@ export const DE: Record<string, string> = {
 		"Dein Spotify-Export ist drin, aber {n} Einträge waren nicht lesbar.",
 	"Saving is switched off.": "Speichern ist ausgeschaltet.",
 	"Your plays can't be read right now.": "Deine Plays sind gerade nicht lesbar.",
-	Reload: "Neu laden",
 	"Go to your stats": "Zu deinen Stats",
 	Importing: "Wird importiert",
 	"In these 26 weeks": "In diesen 26 Wochen",
@@ -399,6 +398,8 @@ export const DE: Record<string, string> = {
 	Networks: "Netze",
 	New: "Neu",
 	"New to ListenBrainz?": "Neu bei ListenBrainz?",
+	"New version ready.": "Neue Version bereit.",
+	"New version ready. It loads after the import.": "Neue Version bereit. Sie lädt nach dem Import.",
 	Next: "Weiter",
 	Night: "Nacht",
 	No: "Nein",
@@ -519,6 +520,7 @@ export const DE: Record<string, string> = {
 	Recording: "Wird aufgenommen",
 	"Recording a 5-second video…": "Ein 5-Sekunden-Video wird aufgenommen…",
 	"Recording cancelled.": "Aufnahme abgebrochen.",
+	Reload: "Neu laden",
 	"Removes imported plays and the data trail. Connected accounts stay.":
 		"Entfernt importierte Plays und die Datenspur. Verbundene Konten bleiben.",
 	"Removes plays, connected accounts and settings from this browser.":

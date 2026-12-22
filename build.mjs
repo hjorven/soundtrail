@@ -1,4 +1,5 @@
 import { execSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -199,16 +200,24 @@ if (process.argv.includes("--web")) {
 	);
 	// Icons, web app manifest, service worker and the social preview image.
 	cpSync("src/web/public", "dist-web", { recursive: true });
-	// The service worker precaches this release's files; its content changes with them,
-	// so browsers install the new worker and drop the old cache.
-	const sw = readFileSync("dist-web/sw.js", "utf8");
-	if (!sw.includes('"app.js", "app.css"')) throw new Error('Web build: sw.js must precache "app.js", "app.css".');
-	writeFileSync(
-		"dist-web/sw.js",
-		sw
-			.replace('"app.js", "app.css"', `"${name(js)}", "${name(css)}"`)
-			.replace(/const CACHE = "([^"]+)";/, `const CACHE = "$1-${name(js).replace(/^assets\/app-|\.js$/g, "")}";`),
-	);
+	// The service worker precaches this release's files. Its CACHE name is a hash of their
+	// content, so any change installs a new worker and a new cache.
+	const files = Object.keys(metafile.outputs)
+		.map(name)
+		.filter((f) => !f.endsWith(".map"))
+		.sort();
+	const release = createHash("sha256");
+	for (const f of ["index.html", ...files, "manifest.webmanifest", "icon-192.png"])
+		release.update(f).update(readFileSync(join("dist-web", f)));
+	let sw = readFileSync("dist-web/sw.js", "utf8");
+	for (const [from, to] of [
+		['const FILES = ["app.js", "app.css"];', `const FILES = ${JSON.stringify(files)};`],
+		['const CACHE = "soundtrail-dev";', `const CACHE = "soundtrail-${release.digest("hex").slice(0, 12)}";`],
+	]) {
+		if (!sw.includes(from)) throw new Error(`Web build: sw.js must contain ${from}`);
+		sw = sw.replace(from, to);
+	}
+	writeFileSync("dist-web/sw.js", sw);
 	// Security-Header fuer Cloudflare Workers Static Assets (wird auf GitHub Pages ignoriert).
 	copyFileSync("src/web/_headers", "dist-web/_headers");
 	// GitHub Pages runs Jekyll by default; skip it, the files are final.

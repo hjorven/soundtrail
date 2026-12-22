@@ -21,6 +21,7 @@ import { getSetting, setSetting } from "../../shared/settings/registry";
 import { num } from "./components/format";
 import { refreshAll } from "./data";
 import { importErrorText, StopRequest } from "./import-errors";
+import { holdUpdate } from "./shell/hold-update";
 
 export interface ImportOutcome {
 	/** "part": plays came in, but not everything that was in the files. */
@@ -161,6 +162,7 @@ export async function startImport(input: File | FileList | File[] | null | undef
 	if (state.busy) return set({ refused: true });
 	set({ busy: true, progress: null, outcome: null, seen: false, refused: false });
 	const failed = (text: string): ImportOutcome => ({ tone: "error", text, added: 0, trail: false, result: null });
+	const release = holdUpdate();
 	const mine = new AbortController();
 	running = mine;
 	// Deleting the plays in another tab stops this import too.
@@ -174,6 +176,7 @@ export async function startImport(input: File | FileList | File[] | null | undef
 	others?.close();
 	running = null;
 	set({ busy: false, progress: null, outcome, refused: false });
+	release();
 	refreshAll();
 }
 
