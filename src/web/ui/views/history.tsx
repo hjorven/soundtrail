@@ -4,10 +4,10 @@ import { useSetting } from "../../../app/hooks/useSetting";
 import { LANG, LOCALE, t } from "../../../shared/i18n/i18n";
 import { dateKey } from "../../../shared/providers/periods";
 import type { RecentPlay } from "../../../shared/providers/types";
-import { Loaded, NEW_TAB, SrOnly } from "../components/basics";
-import { Art } from "../components/cards";
+import { Loaded, SrOnly } from "../components/basics";
+import { Art, ArtistName, trackHref } from "../components/cards";
 import { ago, duration } from "../components/format";
-import { spotifyHref, useRecent } from "../data";
+import { useRecent } from "../data";
 import { Enter } from "../fx/motion";
 import { type TrailPlay, trailDays } from "../history-core";
 import { isEmpty, Page } from "./shared";
@@ -18,16 +18,10 @@ function RecentRow({ play: p, when }: { play: RecentPlay; when: ReactNode }) {
 		<div className="row is-recent">
 			<Art src={p.image} name={p.name} />
 			<span className="row-main">
-				<a
-					className="row-title row-link"
-					href={spotifyHref(p.uri, `${p.name} ${p.artistName}`)}
-					target="_blank"
-					rel="noreferrer noopener"
-				>
+				<a className="row-title row-link" href={trackHref(p)} data-fly="">
 					{p.name}
-					<SrOnly>{NEW_TAB}</SrOnly>
 				</a>
-				<span className="row-sub">{p.artistName}</span>
+				<ArtistName of={p.artistName} />
 			</span>
 			<span className="row-cell">
 				<SrOnly>{t("played ")}</SrOnly>
@@ -138,7 +132,7 @@ function HistoryTrail() {
 	// The button moves down or goes away: go on reading at the first play it brought.
 	useEffect(() => {
 		if (!had.current || n <= had.current) return;
-		box.current?.querySelectorAll<HTMLElement>(".row-link")[had.current]?.focus({ preventScroll: true });
+		box.current?.querySelectorAll<HTMLElement>(".row-title")[had.current]?.focus({ preventScroll: true });
 		had.current = 0;
 	}, [n]);
 	const more = () => {

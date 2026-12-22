@@ -21,7 +21,7 @@ import { dropBootLogo, keepBootLogo } from "./shell/boot-logo";
 import { useDataEnd } from "./shell/data-end";
 import { Main } from "./shell/main";
 import { BottomNav, Sidebar } from "./shell/navigation";
-import { NO_PERIOD, PAGES } from "./shell/routes";
+import { LIST_OF, NO_PERIOD, PAGES } from "./shell/routes";
 import { UpdateNotice } from "./shell/update";
 import { usePlayCount } from "./sources/import";
 
@@ -65,9 +65,9 @@ function Shell() {
 			document.title = BRAND.name;
 			return;
 		}
-		const artist = page === "artist" ? params.get("name") : null;
+		const item = LIST_OF[page] ? params.get("name") : null;
 		const genre = page === "artists" ? params.get("genre") : null;
-		const name = artist ?? (genre ? t("{genre} artists", { genre: genreTitle(genre) }) : PAGES[page].label);
+		const name = item || (genre ? t("{genre} artists", { genre: genreTitle(genre) }) : PAGES[page].label);
 		const span = NO_PERIOD.has(page) ? "" : ` – ${year ?? PERIOD_LABELS[periodId]}`;
 		document.title = `${name}${span} · ${BRAND.name}`;
 	}, [route, periodId, count, connected, year]);

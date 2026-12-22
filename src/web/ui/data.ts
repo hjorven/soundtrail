@@ -142,6 +142,21 @@ export function useArtistDetail<T>(name: string): Query<T> {
 	);
 }
 
+/** One song or album, all time (the same sources). */
+export function useDetail<T>(kind: "track" | "album", name: string, artist: string): Query<T | null> {
+	const { provider, source } = useApp();
+	const fn = (kind === "track" ? provider.trackDetail : provider.albumDetail) as
+		| ((a: { name: string; artist: string; signal?: AbortSignal }) => Promise<T | null>)
+		| undefined;
+	const id = `${kind}:${JSON.stringify([name.trim().toLowerCase(), artist.trim().toLowerCase()])}`;
+	return useSourceQuery<T | null>(
+		`${kind}Detail`,
+		`web:${source}:${id}`,
+		fn && name.trim() ? (signal) => fn.call(provider, { name, artist, signal }) : null,
+		`${source}:${id}`,
+	);
+}
+
 export function useSupports(q: Parameters<typeof supports>[1]): boolean {
 	return supports(useApp().provider, q);
 }
@@ -210,7 +225,7 @@ export function useLiveRefresh(): void {
 }
 
 /** Image-bearing queries, re-asked when covers come in. */
-const ART_QUERIES = /^web:[^:]+:(topTracks|topArtists|topAlbums|recent|artist):/;
+const ART_QUERIES = /^web:[^:]+:(topTracks|topArtists|topAlbums|recent|artist|track|album):/;
 
 /**
  * Covers looked up in the background (enrichment/art) show up without a
