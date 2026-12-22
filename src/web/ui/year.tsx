@@ -15,7 +15,16 @@
  * - The slides are solid colour fields (Night, Panel, a data tone, Mint for
  *   the last one), like the share cards. No gradients.
  */
-import { type CSSProperties, type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+	type CSSProperties,
+	type KeyboardEvent,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useReducer,
+	useRef,
+	useState,
+} from "react";
 import { formatShare } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
@@ -41,6 +50,8 @@ import {
 	useStat,
 } from "./data";
 import { haptic, Roll, useMotion } from "./fx/motion";
+import { navigate, setParams, useRoute } from "./route";
+import { soleWinner } from "./winner";
 import { daysIn, daysSince, openingYear, yearDays, yearMonths, yearsWithPlays } from "./year-core";
 
 // Month names from Intl in the UI language ("Jan" / "Jan.", "March" / "März").
@@ -130,12 +141,13 @@ function YearTrail({ months, year }: { months: (number | undefined)[]; year: num
 	const now = new Date();
 	const thisMonth = now.getFullYear() === year ? now.getMonth() : 11;
 	// A "biggest month" needs the whole year; with a part of it the ring starts on the latest month.
-	const peak = complete ? known.indexOf(Math.max(...known)) : -1;
+	// Neither is there one when two months tie.
+	const peak = complete ? soleWinner(known) : -1;
 	const first = Math.max(
 		0,
 		months.findIndex((m) => m !== undefined),
 	);
-	const [at, setAt] = useState(complete ? peak : thisMonth);
+	const [at, setAt] = useState(peak >= 0 ? peak : thisMonth);
 	const max = Math.max(1, ...known);
 	// Two rows of six, joined by a turn on the right: a trail, not a chart.
 	const pts = months.map((_, i) => {
@@ -190,7 +202,8 @@ function YearTrail({ months, year }: { months: (number | undefined)[]; year: num
 /* ---------------- the page ---------------- */
 
 export function YearView() {
-	const { provider, providerId, periodId, setPeriod, source } = useApp();
+	const { provider, providerId, source } = useApp();
+	const { params } = useRoute();
 	const [h24] = useSetting("use24HourTime");
 	const motion = useMotion();
 	const thisYear = new Date().getFullYear();
@@ -209,7 +222,8 @@ export function YearView() {
 	const firstYear = firstPlayAt === undefined ? thisYear : new Date(firstPlayAt).getFullYear();
 	const history = useDaily<DayCount[]>(daysSince(firstYear), { off: !ownHistory || !answered(allTime) });
 
-	const [picked, setPicked] = useState<number | null>(null);
+	// Year and slide are in the address (#/year?year=2025&slide=genres): Back and a reload return to them.
+	const picked = params.has("year") ? Number(params.get("year")) : null;
 	const lastHas = (lastSummary.data?.plays ?? 0) > 0;
 	const years = useMemo(() => {
 		if (ownHistory) return yearsWithPlays(history.data ?? []);
@@ -245,8 +259,9 @@ export function YearView() {
 
 	const coarse = useMemo(() => matchMedia("(pointer: coarse)").matches, []);
 	const [stageH, setStageH] = useState<number>();
-	const [index, setIndex] = useState(0);
 	const [run, setRun] = useState(0);
+	// Counts the steps taken, to tell them from slides that come from the address.
+	const [steps, step] = useReducer((n: number) => n + 1, 0);
 	const stage = useRef<HTMLElement>(null);
 	const story = useRef<HTMLElement>(null);
 	const nav = useRef<HTMLDivElement>(null);
@@ -516,7 +531,8 @@ export function YearView() {
 
 		const counts = hourly.data?.counts;
 		if (counts?.some((c) => c > 0)) {
-			const peak = counts.indexOf(Math.max(...counts));
+			// -1: no hour stands out, so none is named.
+			const peak = soleWinner(counts);
 			const most = Math.max(1, ...counts);
 			out.push({
 				id: "rhythm",
@@ -526,10 +542,12 @@ export function YearView() {
 					<div className="st-center">
 						{/* The hour is the headline, not a type name: Home and the share card name the listener
 						    type, which is another rule, and two type names for one year read as a contradiction. */}
-						<p className="st-kicker st-in">{t("Your busiest hour")}</p>
-						<h2 className="st-name st-in" style={{ "--i": 1 } as CSSProperties}>
-							{formatHour(peak, h24)}
-						</h2>
+						<p className="st-kicker st-in">{peak < 0 ? t("Your hours") : t("Your busiest hour")}</p>
+						{peak >= 0 && (
+							<h2 className="st-name st-in" style={{ "--i": 1 } as CSSProperties}>
+								{formatHour(peak, h24)}
+							</h2>
+						)}
 						<div className="st-hours" aria-hidden="true">
 							{counts.map((c, i) => (
 								<span
@@ -540,16 +558,17 @@ export function YearView() {
 							))}
 						</div>
 						<p className="st-lead is-wide st-in" style={{ "--i": 6 } as CSSProperties}>
-							{t("{n}% of your plays fell in that hour.", {
-								n: Math.round(
-									(counts[peak] /
-										Math.max(
-											1,
-											counts.reduce((a, b) => a + b, 0),
-										)) *
-										100,
-								),
-							})}
+							{peak >= 0 &&
+								t("{n}% of your plays fell in that hour.", {
+									n: Math.round(
+										(counts[peak] /
+											Math.max(
+												1,
+												counts.reduce((a, b) => a + b, 0),
+											)) *
+											100,
+									),
+								})}
 							{hourly.data?.partial && ` ${t("Based on your most recent plays only.")}`}
 						</p>
 					</div>
@@ -651,10 +670,7 @@ export function YearView() {
 							type="button"
 							className="btn is-night"
 							onClick={() => {
-								if (current) {
-									if (periodId !== "this-year") setPeriod("this-year");
-									location.hash = "#/share";
-								} else location.hash = `#/share?year=${year}`;
+								navigate(current ? "#/share?period=this-year" : `#/share?year=${year}`);
 							}}
 						>
 							<Icon name="share" size={18} />
@@ -664,8 +680,9 @@ export function YearView() {
 							type="button"
 							className="btn-outline is-night"
 							onClick={() => {
-								setIndex(0);
+								setParams({ slide: null });
 								setRun((r) => r + 1);
+								step();
 							}}
 						>
 							{t("Watch again")}
@@ -689,16 +706,20 @@ export function YearView() {
 		current,
 		yearsKnown,
 		providerId,
-		periodId,
-		setPeriod,
 	]);
 
 	const last = slides.length - 1;
-	const i = Math.min(index, last);
+	// By name, not by number: another source or year can have fewer slides.
+	const i = Math.max(
+		0,
+		slides.findIndex((s) => s.id === params.get("slide")),
+	);
 	const go = (n: number) => {
 		const next = Math.max(0, Math.min(last, n));
-		if (next !== i) haptic();
-		setIndex(next);
+		if (next === i) return;
+		haptic();
+		setParams({ slide: next === 0 ? null : slides[next].id });
+		step();
 	};
 
 	// Every slide gets the same height: what's left of the screen under the heading, above
@@ -738,16 +759,11 @@ export function YearView() {
 	// Not on first mount: opening the page shouldn't grab focus. Also after "Watch again",
 	// whose button disappears with the old slide.
 	const mounted = useRef(false);
-	// Choosing a year leaves the focus on the choice, so the next arrow key chooses again.
-	const stayPut = useRef(false);
+	// Choosing a year is no step: the focus stays on the choice, so the next arrow key chooses again.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only when the slide changes, not when motion does
 	useEffect(() => {
 		if (!mounted.current) {
 			mounted.current = true;
-			return;
-		}
-		if (stayPut.current) {
-			stayPut.current = false;
 			return;
 		}
 		stage.current?.focus({ preventScroll: true });
@@ -756,7 +772,7 @@ export function YearView() {
 		const v = viewportOf(document.getElementById("main"));
 		const target = Math.max(0, Math.round(v.scroll + bottom + 8 - v.bottom));
 		if (Math.abs(target - v.scroll) > 2) v.el.scrollTo({ top: target, behavior: motion ? "smooth" : "auto" });
-	}, [index, run]);
+	}, [steps]);
 
 	// The hint says "use the arrow keys", so they also work before the slide has focus
 	// (page just opened, or focus on the heading), but never while a control or field has it.
@@ -782,11 +798,7 @@ export function YearView() {
 			</div>
 		);
 
-	const pick = (y: number) => {
-		if (index !== 0) stayPut.current = true;
-		setPicked(y);
-		setIndex(0);
-	};
+	const pick = (y: number) => setParams({ year: String(y), slide: null });
 
 	const slide = slides[i];
 	const onKey = (e: KeyboardEvent) => {
@@ -828,6 +840,14 @@ export function YearView() {
 							? t("{year} from {source}. Tap to go through it.", { year, source: sourceInSentence(provider) })
 							: t("{year} from {source}. Tap or use the arrow keys.", { year, source: sourceInSentence(provider) })}
 				</p>
+				{yearsKnown && picked !== null && picked !== year && (
+					<p className="note">
+						{t("There is no year “{year}” here. You're seeing {shown}.", {
+							year: params.get("year") ?? "",
+							shown: year,
+						})}
+					</p>
+				)}
 				{years.length > 1 &&
 					(years.length > MAX_YEAR_CHIPS ? (
 						<label className="year-pick year-select">

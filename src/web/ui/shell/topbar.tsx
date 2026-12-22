@@ -7,6 +7,7 @@ import { announce } from "../a11y";
 import { Choice } from "../components/basics";
 import { Icon } from "../components/icons";
 import { useAnyBusy } from "../data";
+import { leaveLink, shareLink, shareYear, useRoute } from "../route";
 import { available, SOURCE_IDS, sourceDetail, sourceName } from "./active-source";
 
 /** Short chip labels; the page heading carries the full name ("Last 4 weeks"). */
@@ -150,6 +151,7 @@ function SourceSwitch({ count }: { count: number | null }) {
  */
 export function TopBar({ count }: { count: number | null }) {
 	const { provider, periodId, setPeriod } = useApp();
+	const route = useRoute();
 	const bar = useRef<HTMLDivElement>(null);
 	// On a phone the row scrolls; keep the chosen period in the middle. Only the row moves:
 	// scrollIntoView would take the page along, away from what is being compared.
@@ -226,15 +228,17 @@ export function TopBar({ count }: { count: number | null }) {
 					legend={t("Period")}
 					hideLegend
 					className="chips"
-					value={periodId}
+					// Cards for a whole year: no period is chosen, and every one of them leads out.
+					value={shareYear(route, provider.id) === null ? periodId : ("" as PeriodId)}
 					onChange={(p) => {
+						leaveLink();
 						setPeriod(p);
 					}}
 					options={provider.periods.map((p) => ({ value: p, label: CHIP[p] }))}
 				/>
 			</div>
 			{/* Share sits with the period it will show, left of the source. */}
-			<a className="btn-outline is-small topbar-share" href="#/share">
+			<a className="btn-outline is-small topbar-share" href={shareLink(route.page)}>
 				<Icon name="share" size={16} />
 				{t("Share")}
 			</a>
