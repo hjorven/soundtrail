@@ -224,8 +224,14 @@ export const DE: Record<string, string> = {
 	Free: "Kostenlos",
 	"Free and open. Connect Spotify to ListenBrainz once and it records every play from then on.":
 		"Kostenlos und offen. Verbinde Spotify einmal mit ListenBrainz, dann zeichnet es ab da jeden Play auf.",
-	"Free and open. Reads your public ListenBrainz profile; only your username is sent.":
-		"Kostenlos und offen. Liest dein öffentliches ListenBrainz-Profil, nur dein Name wird gesendet.",
+	"Free and open. Reads your public ListenBrainz profile.":
+		"Kostenlos und offen. Liest dein öffentliches ListenBrainz-Profil.",
+	"ListenBrainz only gets your username.": "ListenBrainz bekommt nur deinen Namen.",
+	"Last.fm gets your username and your API key.": "Last.fm bekommt deinen Namen und deinen API-Key.",
+	"For covers and photos, song, album and artist names go to MusicBrainz and Wikimedia and song ids to Spotify, never your account. You can switch that off in Settings.":
+		"Für Cover und Fotos gehen Song-, Album- und Künstlernamen an MusicBrainz und Wikimedia und Song-IDs an Spotify, nie dein Konto. Das kannst du in den Einstellungen ausschalten.",
+	"For covers and photos, song, album and artist names go to MusicBrainz, Wikimedia and stats.fm and song ids to Spotify, never your account. You can switch that off in Settings.":
+		"Für Cover und Fotos gehen Song-, Album- und Künstlernamen an MusicBrainz, Wikimedia und stats.fm und Song-IDs an Spotify, nie dein Konto. Das kannst du in den Einstellungen ausschalten.",
 	"Free profile with your full history and covers. Play counts per track need stats.fm Plus.":
 		"Kostenloses Profil mit deinem ganzen Verlauf und Covern. Plays pro Song brauchen stats.fm Plus.",
 	"Free, and no Spotify login": "Kostenlos und ohne Spotify-Login",
@@ -260,7 +266,7 @@ export const DE: Record<string, string> = {
 	"Import the zip from Spotify and this page shows what is in it.":
 		"Importier die Zip-Datei von Spotify, dann zeigt diese Seite, was drinsteht.",
 	"Import your Spotify export": "Spotify-Export importieren",
-	"Imported plays deleted.": "Importierte Plays gelöscht.",
+	"The Spotify export is deleted from this browser.": "Der Spotify-Export ist aus diesem Browser gelöscht.",
 	"This file couldn't be opened. Pick it again.": "Diese Datei ließ sich nicht öffnen. Wähl sie noch einmal aus.",
 	"This browser has no storage space left. Free up some space, then import the file again.":
 		"Der Speicher dieses Browsers ist voll. Mach Platz frei und importier die Datei dann noch einmal.",
@@ -605,15 +611,48 @@ export const DE: Record<string, string> = {
 	"Rarely the same song twice.": "Selten zweimal derselbe Song.",
 	"Reading your file. Big exports can take a minute.":
 		"Deine Datei wird gelesen. Große Exporte können eine Minute dauern.",
-	"Reads your public stats.fm profile. Only your username is sent. Plus accounts also get play counts per track and ranking by time.":
-		"Liest dein öffentliches stats.fm-Profil. Nur dein Name wird gesendet. Mit Plus gibt es auch Plays pro Song und Sortierung nach Zeit.",
+	"Reads your public stats.fm profile. Plus accounts also get play counts per track and ranking by time.":
+		"Liest dein öffentliches stats.fm-Profil. Mit Plus gibt es auch Plays pro Song und Sortierung nach Zeit.",
+	"stats.fm gets your username. While it is connected, it also gets artist names from your other sources, to look up genres and photos.":
+		"stats.fm bekommt deinen Namen. Solange es verbunden ist, gehen auch Künstlernamen aus deinen anderen Quellen dorthin, um Genres und Fotos nachzuschlagen.",
 	Receipt: "Kassenbon",
 	"Making your 5-second video…": "Dein 5-Sekunden-Video wird erstellt…",
 	"Video cancelled.": "Video abgebrochen.",
 	"Video progress": "Fortschritt des Videos",
 	Reload: "Neu laden",
-	"Removes imported plays and the data trail. Connected accounts stay.":
-		"Entfernt importierte Plays und die Datenspur. Verbundene Konten bleiben.",
+	"Removes the imported plays, the data trail, and the genres and covers looked up. Connected accounts stay.":
+		"Entfernt die importierten Plays, die Datenspur und die nachgeschlagenen Genres und Cover. Verbundene Konten bleiben.",
+	"Delete {n} play ({span})?": "{n} Play löschen ({span})?",
+	"Delete {n} plays ({span})?": "{n} Plays löschen ({span})?",
+	"Delete {n} skip ({span})?": "{n} Skip löschen ({span})?",
+	"Delete {n} skips ({span})?": "{n} Skips löschen ({span})?",
+	"Delete the data trail from this browser?": "Die Datenspur aus diesem Browser löschen?",
+	"Back up first": "Erst sichern",
+	"The backup is in your downloads.": "Das Backup liegt in deinen Downloads.",
+	"Back up or delete": "Sichern oder löschen",
+	"The backup holds your plays, your settings and the data trail with devices, countries and shortened IP addresses. Import it under Sources to bring them back.":
+		"Das Backup enthält deine Plays, deine Einstellungen und die Datenspur mit Geräten, Ländern und gekürzten IP-Adressen. Importier es unter Quellen, um alles zurückzuholen.",
+	"The backup holds your plays and settings. Import it under Sources to bring them back.":
+		"Das Backup enthält deine Plays und Einstellungen. Importier es unter Quellen, um sie zurückzuholen.",
+	"The backup holds your plays and settings. The data trail is only complete in it after you import Spotify's zip once more.":
+		"Das Backup enthält deine Plays und Einstellungen. Die Datenspur ist darin erst vollständig, wenn du die Zip von Spotify noch einmal importierst.",
+	Stored: "Gespeichert",
+	"Last import": "Letzter Import",
+	"Storage used": "Speicherplatz",
+	"About {size}, the app included": "Etwa {size}, mit der App selbst",
+	Protection: "Schutz",
+	"On. The browser doesn't clear this on its own.": "An. Der Browser löscht das nicht von selbst.",
+	"Off. The browser may clear this when space runs low or after a long break. Keep a backup.":
+		"Aus. Der Browser darf das löschen, wenn der Platz knapp wird oder du länger nicht da warst. Heb ein Backup auf.",
+	"Ask the browser to protect it": "Browser um Schutz bitten",
+	"The browser said no for now. It often agrees once you visit more.":
+		"Der Browser hat vorerst abgelehnt. Oft stimmt er zu, wenn du öfter hier bist.",
+	"{n} play found.": "{n} Play gefunden.",
+	"{n} plays found.": "{n} Plays gefunden.",
+	"play found": "Play gefunden",
+	"plays found": "Plays gefunden",
+	"{source} is disconnected. What was saved from it in this browser is deleted.":
+		"{source} ist getrennt. Was davon in diesem Browser gespeichert war, ist gelöscht.",
 	"Removes plays, connected accounts and settings from this browser.":
 		"Entfernt Plays, verbundene Konten und Einstellungen aus diesem Browser.",
 	repeats: "wiederholt",

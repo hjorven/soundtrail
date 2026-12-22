@@ -112,11 +112,110 @@
 	padding-top: 16px;
 	border-top: 1px solid var(--line);
 }
-.confirm {
+/* Texts keep a readable width and leave the buttons beside them alone. */
+.source-text {
+	flex: 1 1 260px;
+	max-width: 60ch;
+}
+.source-name {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.source-sent {
+	margin-top: 8px;
+}
+/* "This one": the ring from the source list, no fill and no border, so it can't pass for a button. */
+.source-active {
+	flex: none;
 	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 32px;
+	font-size: 0.875rem;
+	font-weight: 800;
+}
+/* Mint is taken by the active source; a success line says it in words. */
+.sources .note.is-ok {
+	color: var(--text);
+}
+.source-active::before {
+	content: "";
+	width: 16px;
+	height: 16px;
+	border: 2px solid var(--accent);
+	border-radius: 50%;
+	background: var(--accent) content-box;
+	padding: 3px;
+}
+.source-manage {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+}
+.source-found {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 8px;
+	font-weight: 700;
+}
+.source-found > :first-child {
+	font-size: 2rem;
+	font-weight: 900;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+}
+.stored {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	font-size: 0.875rem;
+}
+.stored > div {
+	display: grid;
+	grid-template-columns: minmax(7.5rem, 9rem) 1fr;
+	gap: 0 12px;
+}
+.stored dt {
+	color: var(--sub);
+}
+.stored dd {
+	margin: 0;
+	min-width: 0;
+}
+.stored-protect {
+	display: block;
+	margin-top: 6px;
+	text-align: left;
+}
+/* The import's trail runs back: the dots go out from right to left and stay out. */
+.delete-done svg {
+	display: block;
+	width: min(100%, 320px);
+	height: auto;
+	margin-top: 12px;
+	fill: var(--line);
+}
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-motion="on"] .delete-done circle {
+		animation: trail-out 0.25s ease-out backwards;
+		animation-delay: calc(var(--i) * 50ms);
+	}
+}
+@keyframes trail-out {
+	from {
+		fill: var(--sub);
+	}
+}
+/* The question has a line of its own; the answers stand below it. */
+.confirm {
+	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
 	gap: 8px;
+	flex-basis: 100%;
 	font-size: 0.875rem;
 	font-weight: 700;
 }

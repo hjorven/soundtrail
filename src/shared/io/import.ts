@@ -9,12 +9,14 @@ import { IS_WEB } from "../constants/env";
 import { t } from "../i18n/i18n";
 import { getSetting, SETTINGS, type SettingName, setSetting } from "../settings/registry";
 import { saveDataTrail } from "../storage/data-trail";
+import { keepStorage } from "../storage/persist";
 import { bulkAddPlayEvents, forEachPlayEventChunk } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
 import { DataTrailCollector } from "./data-trail";
 import { ImportFormatError, ImportLimitError, type Parsed, parseImport } from "./formats";
 import { pacer } from "./pause";
 import { uriMaker } from "./synthetic-uris";
+import { readTrail } from "./trail-backup";
 import { cleanEvent } from "./validate";
 
 export const MAX_FILE_BYTES = 300 * 1024 * 1024;
@@ -453,6 +455,14 @@ export async function importFiles(files: FileLike[], options: ImportOptions = {}
 			addTo(total, err.result);
 			throw new ImportStoppedError(err.cause, total);
 		}
+		const kept = collector && readTrail(parsed.trail);
+		if (kept) {
+			const pause = pacer();
+			for (let i = 0; i < kept.ts.length; i += 1000) {
+				collector.addLedger(kept, i, i + 1000);
+				if (pause.due()) await pause.now();
+			}
+		}
 		progress.done(file.size);
 		restoreSettings(parsed.settings, total);
 	}
@@ -468,6 +478,8 @@ export async function importFiles(files: FileLike[], options: ImportOptions = {}
 		if (files.length === 1 || !(firstError instanceof Error)) throw firstError;
 		throw new NothingImportedError(firstError.message, total);
 	}
+	// Getting the export again takes days, so ask the browser not to clear it.
+	if (IS_WEB && total.imported > 0) void keepStorage();
 	return total;
 }
 

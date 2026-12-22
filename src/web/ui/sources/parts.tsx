@@ -1,23 +1,28 @@
 /** Pieces the Sources, Settings, connect and compare forms share. */
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { t } from "../../../shared/i18n/i18n";
+import { focusHeading } from "../a11y";
 import { SrOnly } from "../components/basics";
 
 /**
  * Two-step destructive action: the button turns into "Question? [Action]
  * [Cancel]" in place. Focus goes to Cancel (the safe choice), Escape
- * cancels, and focus returns to the button that started it.
+ * cancels, and focus returns to the button that started it. Once it's done
+ * that button may be gone or switched off, so the card's heading takes over.
+ * `first` is a safe step offered next to the question (a backup).
  */
 export function ConfirmButton({
 	label,
 	confirm,
 	onConfirm,
 	disabled,
+	first,
 }: {
 	label: string;
 	confirm: string;
 	onConfirm: () => void | Promise<void>;
 	disabled?: boolean;
+	first?: ReactNode;
 }) {
 	const [asking, setAsking] = useState(false);
 	const start = useRef<HTMLButtonElement>(null);
@@ -57,12 +62,18 @@ export function ConfirmButton({
 			}}
 		>
 			<legend className="confirm-q">{confirm}</legend>
+			{first}
 			<button
 				type="button"
 				className="btn-danger is-small"
-				onClick={async () => {
+				onClick={async (e) => {
+					const card = e.currentTarget.closest("section");
 					setAsking(false);
 					await onConfirm();
+					// Unless the user went on to something else meanwhile.
+					requestAnimationFrame(() => {
+						if (document.activeElement === document.body) focusHeading(card);
+					});
 				}}
 			>
 				{label}
@@ -77,6 +88,7 @@ export function ConfirmButton({
 export function Card({
 	title,
 	description,
+	sent,
 	head,
 	children,
 	focus,
@@ -85,6 +97,8 @@ export function Card({
 }: {
 	title: string;
 	description?: ReactNode;
+	/** What leaves this device, and to whom. */
+	sent?: ReactNode;
 	head?: ReactNode;
 	children: ReactNode;
 	focus?: boolean;
@@ -97,7 +111,9 @@ export function Card({
 	useEffect(() => {
 		if (!focus || !ref.current) return;
 		ref.current.scrollIntoView({ block: "start" });
-		ref.current.querySelector<HTMLElement>("input:not([type=file]), button")?.focus({ preventScroll: true });
+		const target = ref.current.querySelector<HTMLInputElement | HTMLButtonElement>("input:not([type=file]), button");
+		if (target && !target.disabled) target.focus({ preventScroll: true });
+		else focusHeading(ref.current);
 	}, [focus]);
 	return (
 		<section className={`source-card${className ? ` ${className}` : ""}`} ref={ref} aria-labelledby={id} {...dropProps}>
@@ -105,6 +121,7 @@ export function Card({
 				<div>
 					<h2 id={id}>{title}</h2>
 					{description && <p className="muted">{description}</p>}
+					{sent && <p className="muted small source-sent">{sent}</p>}
 				</div>
 				{head}
 			</div>
