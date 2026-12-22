@@ -118,20 +118,29 @@ export function spanOf(win: PeriodWindow, queries: Query<unknown>[]): TimeSpan {
 	return spans.reduce<TimeSpan>((a, b) => (b.end < a.end ? b : a), win);
 }
 
+/** The time the numbers on screen for a window are about: that of the oldest copy among them, or the window itself. */
+export function useShownSpan(win: PeriodWindow): TimeSpan {
+	const { source } = useApp();
+	const days = dayOf(win);
+	// As text, so nothing is drawn again while it stays the same.
+	const text = useSyncExternalStore(onHealth, () => {
+		const s = shownSpan((key) => key.startsWith(`web:${source}:`) && key.includes(`:${days}`)) ?? win;
+		return `${s.start}:${s.end}`;
+	});
+	const [start, end] = text.split(":").map(Number);
+	return { start, end };
+}
+
 /**
  * The days a heading has to name because the numbers below are an older copy: " · Dec 1 to 22, 2026".
  * Empty while they reach up to today, unless `always`.
  */
 export function useShownDays(always = false): string {
-	const { source, window: win } = useApp();
-	const days = dayOf(win);
-	const read = () => {
-		const s = shownSpan((key) => key.startsWith(`web:${source}:`) && key.includes(`:${days}`)) ?? win;
-		const same = dateKey(s.end - 1) === dateKey(win.end - 1);
-		// All time has no first day; the line at the top says how old the numbers are.
-		return (same && !always) || win.id === "all-time" ? "" : ` · ${spanText(s.start, s.end - 1)}`;
-	};
-	return useSyncExternalStore(onHealth, read);
+	const { window: win } = useApp();
+	const { start, end } = useShownSpan(win);
+	const same = dateKey(end - 1) === dateKey(win.end - 1);
+	// All time has no first day; the line at the top says how old the numbers are.
+	return (same && !always) || win.id === "all-time" ? "" : ` · ${spanText(start, end - 1)}`;
 }
 
 /** One provider query for the current source and period (or a given window). */
