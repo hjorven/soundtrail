@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { importFile } from "../src/shared/io/import";
-import { localProvider } from "../src/shared/providers/local/local-provider";
-import { MemoryLog, pickDays, sameDate } from "../src/shared/providers/local/memories";
+import { demoStore } from "../src/shared/providers/demo/demo-store";
+import { localProvider, makeHistoryProvider } from "../src/shared/providers/local/local-provider";
+import {
+	dayInYear,
+	daysLikeToday,
+	MemoryLog,
+	mostPlayed,
+	pickDays,
+	sameDate,
+} from "../src/shared/providers/local/memories";
 import { yearWindow } from "../src/shared/providers/periods";
 import { clearPlayEvents } from "../src/shared/storage/play-events";
 import type { PlayEvent } from "../src/shared/types/play-event";
@@ -29,6 +37,75 @@ test("on this day: at most three years, the newest, the oldest and the fullest b
 test("on this day: 29 February is the 28th in other years", () => {
 	assert.equal(sameDate(at(2028, 2, 29, 15), 2027), at(2027, 2, 28));
 	assert.equal(sameDate(at(2028, 2, 29, 15), 2024), at(2024, 2, 29));
+});
+
+test("on this day: on 28 February the 29th of a leap year is not lost", () => {
+	const daily = new Map([
+		["2020-02-28", { count: 4 }],
+		["2020-02-29", { count: 9 }],
+		["2024-02-29", { count: 3 }],
+		["2025-02-28", { count: 2 }],
+	]);
+	const first = at(2020, 1, 1);
+	assert.deepEqual(daysLikeToday(daily, first, at(2027, 2, 28, 12)), [
+		{ year: 2025, count: 2 },
+		{ year: 2024, count: 3, leapDay: true },
+		{ year: 2020, count: 4 },
+	]);
+	// A leap year has the 29th itself, and the day after February is another date.
+	assert.deepEqual(
+		daysLikeToday(daily, first, at(2028, 2, 28, 12)).map((d) => d.year),
+		[2025, 2020],
+	);
+	assert.deepEqual(daysLikeToday(daily, first, at(2027, 3, 1, 12)), []);
+	const { start, end } = dayInYear(2024, at(2027, 2, 28, 12), true);
+	assert.deepEqual([start, end], [at(2024, 2, 29), at(2024, 3, 1)]);
+});
+
+test("on this day: who most of the day was, by plays or by time", () => {
+	const a = (name: string, count: number, minutes?: number) => ({
+		rank: 1,
+		uri: name,
+		name,
+		count,
+		durationMs: minutes === undefined ? undefined : minutes * 60_000,
+	});
+	// One set of 55 minutes and four short songs: each order names its own.
+	const [set, short] = [a("Marathon", 1, 55), a("Sprinter", 4, 4)];
+	assert.equal(mostPlayed([set, short], "minutes"), "Marathon");
+	assert.equal(mostPlayed([short, set], "streams"), "Sprinter");
+	assert.equal(mostPlayed([a("A", 3, 9.5), a("B", 3, 9)], "minutes"), undefined);
+	assert.equal(mostPlayed([a("A", 3), a("B", 3)], "streams"), undefined);
+	// A single play is no majority, and a source without times goes by plays.
+	assert.equal(mostPlayed([a("A", 1, 60)], "minutes"), undefined);
+	assert.equal(mostPlayed([a("A", 1, 60)], "streams"), undefined);
+	assert.equal(mostPlayed([a("A", 2), a("B", 1)], "minutes"), "A");
+	assert.equal(mostPlayed([], "minutes"), undefined);
+});
+
+test("sample data: a milestone at every hour, all year round", async () => {
+	const demo = makeHistoryProvider(demoStore, "demo", "Sample");
+	mock.timers.enable({ apis: ["Date"] });
+	try {
+		// Steps of 17 days: every weekday, both clock changes, and 29 February 2028.
+		for (let day = 0; day < 440; day += 17)
+			for (const [h, min] of [
+				[0, 1],
+				[23, 59],
+			]) {
+				mock.timers.setTime(new Date(2026, 11, 24 + day, h, min).getTime());
+				const m = (await demo.memories?.({}))?.milestone;
+				const when = new Date().toString();
+				assert.ok(m, when);
+				assert.ok(m.play.playedAt < Date.now(), when);
+				// The same number on the artist's own page.
+				if (m.kind !== "hours") continue;
+				const ms = (await demo.artistDetail?.({ name: m.play.artistName }))?.durationMs ?? 0;
+				assert.ok(ms >= m.n * 3_600_000 && ms < (m.n + 8) * 3_600_000, `${when}: ${ms / 3_600_000} h`);
+			}
+	} finally {
+		mock.timers.reset();
+	}
 });
 
 test("milestones: an anniversary needs 50 plays and 90 days of data before it", () => {

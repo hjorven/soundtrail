@@ -214,6 +214,8 @@ export const DE: Record<string, string> = {
 	"Let go to import": "Loslassen zum Importieren",
 	"There is no zip, JSON or CSV file in the folder “{folder}”.":
 		"Im Ordner „{folder}“ liegt keine Zip-, JSON- oder CSV-Datei.",
+	"The folder “{folder}” holds too many files to search. Drop only the folder from Spotify's zip.":
+		"Der Ordner „{folder}“ hat zu viele Dateien zum Durchsuchen. Zieh nur den Ordner aus Spotifys Zip hierher.",
 	"Each line is a run of plays from abroad, with the countries in the order they first appeared.":
 		"Jede Zeile ist eine Folge von Plays aus dem Ausland, mit den Ländern in der Reihenfolge, in der sie zuerst auftauchten.",
 	early: "früh",
@@ -400,6 +402,8 @@ export const DE: Record<string, string> = {
 	"Your plays can't be read right now.": "Deine Plays sind gerade nicht lesbar.",
 	"Your plays spread over {n} genres.": "Deine Plays verteilen sich auf {n} Genres.",
 	"Go to your stats": "Zu deinen Stats",
+	"Compare with {name}": "Mit {name} vergleichen",
+	"Back to the compare link": "Zurück zum Vergleichslink",
 	"since {date}": "seit {date}",
 	"{n} artist": "{n} Künstler",
 	"{n} artists": "{n} Künstler",
@@ -1294,6 +1298,7 @@ export const DE: Record<string, string> = {
 	"the month before": "im Monat davor",
 	"the matching days before": "im gleichen Abschnitt davor",
 	"as many days before": "in ebenso vielen Tagen davor",
+	"the day before": "am Tag davor",
 	"nothing by this time yesterday": "Gestern um diese Zeit noch keine Plays",
 	"nothing by this point last week": "Letzte Woche bis dahin keine Plays",
 	"nothing by this point last month": "Letzten Monat bis dahin keine Plays",
@@ -1303,6 +1308,7 @@ export const DE: Record<string, string> = {
 	"nothing in the 6 months before": "Keine Plays in den 6 Monaten davor",
 	"nothing on the matching days before": "Keine Plays im gleichen Abschnitt davor",
 	"nothing in as many days before": "Keine Plays in ebenso vielen Tagen davor",
+	"nothing the day before": "Keine Plays am Tag davor",
 	"Up to {date}": "Stand: {date}",
 	"this point last month": "zum selben Zeitpunkt letzten Monat",
 	"this point last week": "zum selben Zeitpunkt letzte Woche",

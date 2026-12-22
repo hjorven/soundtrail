@@ -9,14 +9,15 @@ import { useSetting } from "../../app/hooks/useSetting";
 import { useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
-import { dayInYear, pickDays } from "../../shared/providers/local/memories";
+import { dayInYear, mostPlayed, pickDays } from "../../shared/providers/local/memories";
 import type { PeriodWindow } from "../../shared/providers/periods";
 import type { Buckets, Memories, Milestone, TopArtist, TopTrack } from "../../shared/providers/types";
-import { NEW_TAB, Shelf, SrOnly } from "./components/basics";
-import { Art } from "./components/cards";
+import { Shelf } from "./components/basics";
+import { Art, ArtistName, trackHref } from "./components/cards";
 import { duration, formatHour, num, plays } from "./components/format";
-import { itemKey, spotifyHref, useStat, useSupports } from "./data";
+import { itemKey, type Query, useStat } from "./data";
 import { Enter } from "./fx/motion";
+import { useLateArrival } from "./keep-place";
 
 const SOURCES = new Set(["local", "demo", "listenbrainz", "lastfm"]);
 /** Years back, for a source that can't say which ones have plays. */
@@ -40,36 +41,17 @@ function useMemories(today: string) {
 	return { ...q, supported: !!fn };
 }
 
-/** A song that leads to Spotify, its artist to the artist's page where the source has one. */
-function Song({
-	song,
-	image,
-	value,
-}: {
-	song: { uri?: string; name: string; artistName: string };
-	image?: string;
-	value?: string;
-}) {
-	const pages = useSupports("artistDetail");
+/** A song that leads to its page, and its artist to theirs. */
+function Song({ song, image, value }: { song: { name: string; artistName: string }; image?: string; value?: string }) {
 	return (
 		<>
 			<Art src={image} name={song.name} />
 			<span className="otd-text">
-				<a
-					className="otd-name"
-					href={spotifyHref(song.uri, `${song.name} ${song.artistName}`)}
-					target="_blank"
-					rel="noreferrer noopener"
-				>
+				<a className="otd-name" href={trackHref(song)} data-fly="" title={song.name}>
 					{song.name}
-					<SrOnly>{NEW_TAB}</SrOnly>
 				</a>
 				<span className="otd-sub muted small">
-					{pages ? (
-						<a href={`#/artist?name=${encodeURIComponent(song.artistName)}`}>{song.artistName}</a>
-					) : (
-						<span>{song.artistName}</span>
-					)}
+					<ArtistName of={song.artistName} className="otd-artist" />
 					{value && <span className="otd-value">{value}</span>}
 				</span>
 			</span>
@@ -121,6 +103,7 @@ function MilestoneCard({ m }: { m: Milestone }) {
 /** The day in one line: how much, how long, and who most of it was; then its 24 hours as dots. */
 function DaySum({ win }: { win: PeriodWindow }) {
 	const [h24] = useSetting("use24HourTime");
+	const { rank } = useApp();
 	const hourly = useStat<Buckets>("hourly", { window: win });
 	const artists = useStat<TopArtist[]>("topArtists", { window: win, limit: 2 });
 	const b = hourly.data;
@@ -130,9 +113,7 @@ function DaySum({ win }: { win: PeriodWindow }) {
 	const total = b.counts.reduce((a, c) => a + c, 0);
 	const ms = b.durationMs.reduce((a, c) => a + c, 0);
 	const most = Math.max(1, ...b.counts);
-	const [first, second] = artists.data ?? [];
-	// One play is no majority, and with a tie nobody was played most.
-	const winner = first && (first.count ?? 0) > Math.max(1, second?.count ?? 0) ? first.name : undefined;
+	const winner = mostPlayed(artists.data ?? [], rank);
 	const facts = [plays(total), ms > 0 && duration(ms), winner && t("mostly {artist}", { artist: winner })];
 	return (
 		<div className="otd-sum">
@@ -186,6 +167,22 @@ function DayCard({ year, win, tracks }: { year: number; win: PeriodWindow; track
 	);
 }
 
+interface Day {
+	year: number;
+	win: PeriodWindow;
+}
+
+/** The songs of a day and, where the source couldn't say it before, how many plays it had. */
+function useDay(day: Day | undefined, counts: boolean): { tracks: Query<TopTrack[]>; hourly: Query<Buckets> } {
+	return {
+		tracks: useStat<TopTrack[]>("topTracks", { window: day?.win, limit: 3, off: !day }),
+		// The card asks for the same, so this is no request of its own.
+		hourly: useStat<Buckets>("hourly", { window: day?.win, off: !day || !counts }),
+	};
+}
+
+const isWaiting = (q: Query<unknown>) => q.supported && q.data === undefined && q.status !== "error";
+
 export function OnThisDay() {
 	const { providerId } = useApp();
 	const on = SOURCES.has(providerId);
@@ -193,31 +190,35 @@ export function OnThisDay() {
 	const today = new Date().toDateString();
 	const memories = useMemories(today);
 	const days = memories.data?.days;
-	const wins = useMemo(() => {
+	const wins = useMemo<Day[]>(() => {
 		const now = new Date(today).getTime();
-		const years = memories.supported
-			? pickDays(days ?? []).map((d) => d.year)
-			: FIXED.map((n) => new Date(now).getFullYear() - n);
-		return years.map((year) => ({ year, win: dayInYear(year, now) }));
-	}, [today, days, memories.supported]);
-	const ask = (n: number) => ({ window: wins[n]?.win, limit: 3, off: !on || !wins[n] });
-	const lists = [
-		useStat<TopTrack[]>("topTracks", ask(0)),
-		useStat<TopTrack[]>("topTracks", ask(1)),
-		useStat<TopTrack[]>("topTracks", ask(2)),
-		useStat<TopTrack[]>("topTracks", ask(3)),
-		useStat<TopTrack[]>("topTracks", ask(4)),
+		if (!on) return [];
+		if (memories.supported)
+			return pickDays(days ?? []).map((d) => ({ year: d.year, win: dayInYear(d.year, now, d.leapDay) }));
+		return FIXED.map((n) => new Date(now).getFullYear() - n).map((year) => ({ year, win: dayInYear(year, now) }));
+	}, [on, today, days, memories.supported]);
+	const counts = !memories.supported;
+	const asked = [
+		useDay(wins[0], counts),
+		useDay(wins[1], counts),
+		useDay(wins[2], counts),
+		useDay(wins[3], counts),
+		useDay(wins[4], counts),
 	];
-	if (!on) return null;
 	// All at once, so cards don't push each other around.
-	if (wins.some((_, n) => lists[n].data === undefined && lists[n].status !== "error")) return null;
-	const found = wins.flatMap(({ year, win }, n) => {
-		const tracks = lists[n].data ?? [];
-		return tracks.length ? [{ year, win, tracks, count: tracks.reduce((a, x) => a + (x.count ?? 0), 0) }] : [];
+	const waiting = asked.some((d) => isWaiting(d.tracks) || isWaiting(d.hourly));
+	const found = wins.flatMap((day, n) => {
+		const tracks = asked[n].tracks.data ?? [];
+		// The three songs on the card can be a small part of the day.
+		const all = asked[n].hourly.data?.counts ?? tracks.map((x) => x.count ?? 0);
+		return tracks.length ? [{ ...day, tracks, count: all.reduce((a, c) => a + c, 0) }] : [];
 	});
-	const shown = pickDays(found) as typeof found;
+	const shown = pickDays(found);
 	const milestone = memories.data?.milestone;
-	if (!shown.length && !milestone) return null;
+	const some = on && !waiting && (shown.length > 0 || !!milestone);
+	const late = useLateArrival(some);
+	if (some && !late.shown) return <div ref={late.spot} />;
+	if (!some) return null;
 	return (
 		<Shelf title={t("On this day")}>
 			<div className="otd">

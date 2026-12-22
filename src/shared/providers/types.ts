@@ -156,6 +156,8 @@ export interface MonthCount {
 export interface DayTotal {
 	year: number;
 	count: number;
+	/** The plays are from 29 February, asked for on the 28th of a year without one. */
+	leapDay?: boolean;
 }
 
 /** Something that happened today or in the last seven days, now or years ago. */

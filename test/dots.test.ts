@@ -8,7 +8,7 @@ import { type HistoryStore, makeHistoryProvider } from "../src/shared/providers/
 import { dateColumns, playsPerDot, shareOut } from "../src/shared/providers/local/plays";
 import { type PeriodId, periodWindow } from "../src/shared/providers/periods";
 import type { PlayEvent } from "../src/shared/types/play-event";
-import { nearestDot, stackDots, stepDot } from "../src/web/ui/dots-core";
+import { nearestDot, stackDots, stageHeight, stepColumn, stepDot } from "../src/web/ui/dots-core";
 import { at } from "./helpers";
 
 const NOW = at(2026, 12, 22, 23, 50);
@@ -172,4 +172,33 @@ test("pointing finds the nearest dot, arrow keys walk the columns and skip empty
 	assert.equal(stepDot("ArrowRight", l.stacks, 2), 2);
 	assert.equal(stepDot("Home", l.stacks, 2), 0);
 	assert.equal(stepDot("Enter", l.stacks, 0), null);
+});
+
+test("the stage is as tall as its fullest column needs, one height for every order", () => {
+	const even = (dots: number, columns: number) => ({
+		column: Array.from({ length: dots }, (_, i) => i % columns),
+		columns,
+	});
+	// 10 columns of 88 px, 5 dots side by side: 60 dots are two rows, 28 px of 14.
+	assert.equal(stageHeight([even(60, 10)], 880), 120);
+	// 28 columns of 40 px, 2 side by side: 700 dots are 13 rows of 14 px.
+	assert.equal(stageHeight([even(700, 28)], 1120), 182);
+	assert.equal(stageHeight([even(700, 28), even(700, 7)], 1120), 182);
+	assert.equal(stageHeight([even(2000, 28)], 1120), 280);
+	// Few dots stay low, also when an hour has them all.
+	assert.equal(stageHeight([even(60, 10), even(60, 1)], 100), 120);
+	assert.equal(stageHeight([{ column: [], columns: 1 }], 300), 120);
+	// They grow to fill it, and still fit.
+	const few = even(60, 10);
+	const l = stackDots(few.column, 10, () => false, 320, 120);
+	assert.ok(l.pitch > 14 && Math.min(...l.at.filter((_, i) => i % 2)) - l.pitch / 2 >= 0);
+});
+
+test("where a dot is several plays, the arrow keys go through every column", () => {
+	assert.equal(stepColumn("ArrowRight", 24, 22), 23);
+	assert.equal(stepColumn("ArrowRight", 24, 23), 23);
+	assert.equal(stepColumn("ArrowDown", 24, 0), 0);
+	assert.equal(stepColumn("Home", 24, 9), 0);
+	assert.equal(stepColumn("End", 24, 9), 23);
+	assert.equal(stepColumn("Enter", 24, 9), null);
 });

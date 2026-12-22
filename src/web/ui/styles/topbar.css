@@ -29,6 +29,11 @@
 		display: none;
 	}
 }
+/* The bar sticks to the top and is always in view. Without this the browser scrolls the page up on
+   every Tab and arrow key in it, to clear the scroll padding meant for the content below. */
+.topbar:not(.is-still) :is(a, button, input) {
+	scroll-margin-block: calc(-16px - var(--bar-room));
+}
 .topbar > * {
 	flex: none;
 }
