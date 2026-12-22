@@ -165,7 +165,6 @@
 .ot-line svg {
 	display: block;
 	overflow: visible;
-	touch-action: pan-y;
 }
 .ot-line path {
 	fill: none;
@@ -195,9 +194,6 @@
 	fill: var(--elev);
 	stroke: var(--text);
 	stroke-width: 2.5;
-}
-.ot-read {
-	fill: var(--text);
 }
 .ot-ring circle {
 	fill: var(--accent);

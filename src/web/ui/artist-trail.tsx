@@ -11,8 +11,9 @@ import type { ArtistDetail } from "../../shared/providers/types";
 import { heightAt, pieceOf, placeOf, stepStart, stretchOf, type Trail, trailOf } from "./artist-core";
 import { ChartFigure } from "./components/charts";
 import { ago, num, plays, upTo } from "./components/format";
+import { useReadout } from "./components/readout";
+import { cutsBetween, slotAt } from "./components/readout-core";
 import { Enter, useMotion } from "./fx/motion";
-import { pluck } from "./sound";
 import { soleWinner } from "./winner";
 
 const MONTH = new Intl.DateTimeFormat(LOCALE, { month: "short", year: "numeric" });
@@ -132,33 +133,40 @@ function Line({
 	stretch,
 	stations,
 	peak,
-	at,
-	onPoint,
 }: {
 	trail: Trail;
 	stretch: Stretch;
 	stations: Station[];
 	peak: number;
-	/** The step being read. */
-	at: number | null;
-	onPoint: (i: number | null) => void;
 }) {
-	const box = useRef<HTMLDivElement>(null);
+	const { counts, running } = trail;
+	const end = counts.length - 1;
+	const max = Math.max(1, ...counts);
 	const [W, setW] = useState(640);
+	const x = (place: number) => PAD + (place * (W - 2 * PAD)) / end;
+	const y = (v: number) => BASE - (v / max) * (BASE - TOP);
+	const { ref, index, bind, value } = useReadout({
+		count: counts.length,
+		rest: peak >= 0 ? peak : end,
+		top: peak,
+		tip: (i) => `${stepName(trail, i)}: ${plays(counts[i])}`,
+		height: (i) => counts[i] / max,
+		at: (el, px, _y, now) =>
+			slotAt(px - el.getBoundingClientRect().left, cutsBetween(counts.map((_, i) => [x(i), x(i)])), now),
+		anchor: (el, i) => {
+			const r = el.getBoundingClientRect();
+			return { x: r.left + x(i), y: r.top + y(counts[i]) - 14 };
+		},
+	});
 	useLayoutEffect(() => {
-		const el = box.current;
+		const el = ref.current;
 		if (!el) return;
 		const measure = () => el.clientWidth > 0 && setW(el.clientWidth);
 		measure();
 		const ro = new ResizeObserver(measure);
 		ro.observe(el);
 		return () => ro.disconnect();
-	}, []);
-	const { counts, running } = trail;
-	const end = counts.length - 1;
-	const max = Math.max(1, ...counts);
-	const x = (place: number) => PAD + (place * (W - 2 * PAD)) / end;
-	const y = (v: number) => BASE - (v / max) * (BASE - TOP);
+	}, [ref]);
 	const path = (from: number, to: number) =>
 		pieceOf(counts, from, to)
 			.map(([p, v], i) => `${i ? "L" : "M"}${x(p).toFixed(1)} ${y(v).toFixed(1)}`)
@@ -170,27 +178,10 @@ function Line({
 	const later = stretch ? path(to, end) : "";
 	const solid = stretch ? path(from, Math.min(to, done)) : "";
 	const open = stretch ? path(Math.max(from, done), to) : "";
-	const point = (e: React.PointerEvent) => {
-		const r = e.currentTarget.getBoundingClientRect();
-		const i = Math.round(((e.clientX - r.left - PAD) / (r.width - 2 * PAD)) * end);
-		const next = Math.max(0, Math.min(end, i));
-		if (next === at) return;
-		onPoint(next);
-		if (e.pointerType === "mouse") pluck(counts[next] / max);
-	};
 	const labelX = peak >= 0 ? Math.max(18, Math.min(W - 18, x(peak))) : 0;
 	return (
-		<div ref={box} className="ot-line" aria-hidden="true">
-			<svg
-				viewBox={`0 0 ${W} ${H}`}
-				width={W}
-				height={H}
-				aria-hidden="true"
-				onPointerMove={point}
-				onPointerDown={point}
-				onPointerLeave={() => onPoint(null)}
-				onPointerCancel={() => onPoint(null)}
-			>
+		<div ref={ref} className="readout ot-line" {...bind}>
+			<svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
 				<line x1={PAD} x2={W - PAD} y1={BASE} y2={BASE} className="ot-base" />
 				{past && <path d={past} className="ot-dots" />}
 				{later && <path d={later} className="ot-dots" />}
@@ -217,19 +208,22 @@ function Line({
 						</g>
 					</g>
 				)}
-				{peak >= 0 && at === null && (
+				{peak >= 0 && index === null && (
 					<text x={labelX} y={y(counts[peak]) - 16} textAnchor="middle" className="ot-value">
 						{num(counts[peak])}
 					</text>
 				)}
-				{at !== null && (
+				{index !== null && (
 					<>
-						<line x1={x(at)} x2={x(at)} y1={TOP - 12} y2={BASE} className="ot-cursor" />
-						<circle cx={x(at)} cy={y(counts[at])} r={5} className="ot-read" />
+						<line x1={x(index)} x2={x(index)} y1={TOP - 12} y2={BASE} className="ot-cursor" />
+						<g className="tl-read" transform={`translate(${x(index)} ${y(counts[index])})`}>
+							<circle r={9} />
+							<circle r={3.5} className="tl-hole" />
+						</g>
 					</>
 				)}
 			</svg>
-			<div className="ot-ticks">
+			<div className="ot-ticks" aria-hidden="true">
 				{ticksOf(trail, x).map(({ i, text }) => (
 					<span
 						key={i}
@@ -240,6 +234,7 @@ function Line({
 					</span>
 				))}
 			</div>
+			{value}
 		</div>
 	);
 }
@@ -247,7 +242,6 @@ function Line({
 export function YourTrail({ d }: { d: ArtistDetail }) {
 	const { window: win } = useApp();
 	const motion = useMotion();
-	const [at, setAt] = useState<number | null>(null);
 	const trail = trailOf(d);
 	// With only one month there is no line to draw and none that stands out.
 	const short = trail.counts.length === 1;
@@ -255,17 +249,13 @@ export function YourTrail({ d }: { d: ArtistDetail }) {
 	const stations = stationsOf(d, trail, peak);
 	const until = d.dataUntil ?? Date.now();
 	const stretch = useGlide(stretchOf(trail, win, d.firstPlayAt ?? 0, Math.max(until, d.lastPlayAt ?? 0)), motion);
-	const read = at !== null && at < trail.counts.length ? at : null;
 	const most =
 		peak < 0
 			? undefined
 			: trail.size === 1
 				? t("Most in {month}", { month: stepName(trail, peak) })
 				: t("Most in the quarter {months}", { months: stepName(trail, peak) });
-	const summary =
-		read !== null
-			? `${stepName(trail, read)}: ${plays(trail.counts[read])}`
-			: [most, d.dataUntil !== undefined && upTo(d.dataUntil)].filter(Boolean).join(" · ");
+	const summary = [most, d.dataUntil !== undefined && upTo(d.dataUntil)].filter(Boolean).join(" · ");
 	return (
 		<ChartFigure
 			level={2}
@@ -275,7 +265,7 @@ export function YourTrail({ d }: { d: ArtistDetail }) {
 			rows={d.months.map((m) => [MONTH.format(new Date(`${m.key}-01T00:00`)), num(m.count)])}
 		>
 			<Enter className="your-trail" hold={2000}>
-				{!short && <Line trail={trail} stretch={stretch} stations={stations} peak={peak} at={read} onPoint={setAt} />}
+				{!short && <Line trail={trail} stretch={stretch} stations={stations} peak={peak} />}
 				<ol className={`ot-stations${short ? " is-alone" : ""}`}>
 					{stations.map((s, i) => (
 						<li key={s.label} style={{ "--i": i } as CSSProperties}>
