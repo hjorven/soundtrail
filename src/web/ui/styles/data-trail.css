@@ -362,18 +362,22 @@
 }
 /* The track is the time axis, from the first entry to the last: a line, one mark high. */
 .dt-lane-track {
-	display: flex;
 	height: var(--mark);
 	border-radius: var(--mark-r);
 	background: var(--line);
 }
+.dt-pieces {
+	position: absolute;
+	inset: 0;
+}
+/* A month can be two pixels on a phone: never thinner than that, and inside the lane at its end. */
 .dt-span {
-	flex: none;
-	min-width: 6px;
+	position: absolute;
+	left: min(var(--from), 100% - 2px);
+	min-width: 2px;
 	height: 100%;
 	border-radius: var(--mark-r);
 	background: var(--bar);
-	transform-origin: left;
 }
 .dt-lane:hover .dt-span {
 	background: var(--sub);
@@ -389,6 +393,9 @@
 }
 .dt-lane.is-axis {
 	margin-bottom: 6px;
+}
+.data-trail .dt-lanes-note {
+	margin-bottom: 4px;
 }
 .dt-more {
 	margin-top: 12px;
@@ -423,7 +430,8 @@
 .dt-landed .note {
 	margin: 0;
 }
-.dt-old a {
+.dt-old a,
+.dt-lanes-note a {
 	color: var(--text);
 	text-decoration: underline;
 }
@@ -589,6 +597,12 @@ button.dt-journey[aria-pressed="true"] {
 }
 /* The theme replaces backgrounds: the dots of a journey get its text colour. */
 @media (forced-colors: active) {
+	.dt-lane:hover .dt-span {
+		background: CanvasText;
+	}
+	.dt-lane:hover .dt-span.is-peak {
+		background: Highlight;
+	}
 	.dt-dot {
 		forced-color-adjust: none;
 		background: CanvasText;
@@ -618,12 +632,12 @@ button.dt-journey[aria-pressed="true"] {
 		animation: st-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 		animation-delay: calc(var(--i) * 120ms);
 	}
-	/* Device lanes grow along the time axis, top to bottom. */
-	.fx-wait .dt-span {
-		transform: scaleX(0);
+	/* Device lanes fill along the time axis, top to bottom; the gaps stay where they are. */
+	.fx-wait .dt-pieces {
+		clip-path: inset(0 100% 0 0);
 	}
-	.fx-in .dt-span {
-		animation: fx-grow 0.6s cubic-bezier(0.3, 1.2, 0.5, 1) both;
+	.fx-in .dt-pieces {
+		animation: dt-fill 0.6s var(--ease-draw) both;
 		animation-delay: calc(var(--i) * 45ms);
 	}
 	/* Countries ink in from the one with most plays, the rest of the land is already there. */
@@ -648,6 +662,14 @@ button.dt-journey[aria-pressed="true"] {
 	.fx-in .dt-stop {
 		animation: dt-print 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 		animation-delay: calc(var(--i) * 70ms);
+	}
+}
+@keyframes dt-fill {
+	from {
+		clip-path: inset(0 100% 0 0);
+	}
+	to {
+		clip-path: inset(0);
 	}
 }
 @keyframes wm-ink {

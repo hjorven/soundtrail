@@ -946,6 +946,12 @@ export const DE: Record<string, string> = {
 	"These numbers were counted by an earlier version. Import the zip from Spotify once more to count moves, trips and days correctly.":
 		"Diese Zahlen hat eine frühere Version gezählt. Importier die Zip von Spotify nochmal, damit Umzüge, Reisen und Tage richtig zählen.",
 	"Import again": "Neu importieren",
+	"A lane is filled in every month with plays, however few. Gaps are months without.":
+		"Eine Bahn ist in jedem Monat mit Plays gefüllt, auch wenn es nur einer war. Lücken sind Monate ohne Plays.",
+	"These bars run from the first play to the last, gaps included. Import your Spotify export once more to see the months you used each device.":
+		"Diese Balken laufen vom ersten bis zum letzten Play, auch über Lücken. Importier deinen Spotify-Export nochmal, dann siehst du, in welchen Monaten du jedes Gerät benutzt hast.",
+	"1 month with plays": "1 Monat mit Plays",
+	"{n} months with plays": "{n} Monate mit Plays",
 	Source: "Quelle",
 	Sources: "Quellen",
 	Speaker: "Lautsprecher",
