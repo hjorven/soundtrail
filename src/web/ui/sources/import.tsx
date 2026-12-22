@@ -1,7 +1,9 @@
 /** Importing a Spotify export: the hook, the card and the moment it lands. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
 import { playThreshold } from "../../../shared/io/import";
+import { type ImportSummary, importSummary } from "../../../shared/providers/local/import-summary";
 import { countPlaysAndSkips } from "../../../shared/storage/play-events";
 import { Busy, SrOnly } from "../components/basics";
 import { num } from "../components/format";
@@ -9,7 +11,14 @@ import { Icon } from "../components/icons";
 import { DATA_CHANGED } from "../data";
 import { Roll } from "../fx/motion";
 import { storageProblem, storageProblemText } from "../import-errors";
-import { markSeen, setCountError, startImport, useCountError, useImportState } from "../import-store";
+import {
+	type ImportOutcome,
+	markSeen,
+	setCountError,
+	startImport,
+	useCountError,
+	useImportState,
+} from "../import-store";
 import { UseButton } from "./accounts";
 import { ImportProgressBar, ImportReport, toneClass } from "./import-report";
 import { Card } from "./parts";
@@ -29,85 +38,139 @@ export function useImport() {
 	return { busy, msg, added: fresh?.added ?? 0, trail: fresh?.trail ?? false, pick: startImport };
 }
 
-/**
- * The moment an import lands: the number of new plays rolls up, and a trail
- * of dots lights from left to right once, ending in the Mint ring ("this one":
- * your listening, now here). Visual only; the status line says it in words.
- * Where a page already has its trail (the connect screen), only the count shows.
- */
-export function ImportDone({ n, trail = true }: { n: number; trail?: boolean }) {
-	const dots = 14;
+/** What the history holds after an import that brought plays; null until it is counted. */
+export function useImportSummary(outcome: ImportOutcome | null): ImportSummary | null {
+	const [counted, setCounted] = useState<{ of: ImportOutcome; summary: ImportSummary } | null>(null);
+	useEffect(() => {
+		if (!outcome || outcome.added === 0) return;
+		let gone = false;
+		importSummary(outcome.result?.imported ?? outcome.added).then(
+			(summary) => !gone && setCounted({ of: outcome, summary }),
+			// The number of new plays is known either way.
+			() => {},
+		);
+		return () => {
+			gone = true;
+		};
+	}, [outcome]);
+	return counted && counted.of === outcome ? counted.summary : null;
+}
+
+/** The number of new plays rolls up, the first thing to see when an import lands. */
+export function ImportCount({ n }: { n: number }) {
 	return (
-		<div className="import-done" aria-hidden="true">
-			<p className="import-done-count">
-				<span className="import-done-n">
-					<Roll text={`+${num(n)}`} />
-				</span>
-				<span className="import-done-label">{tn(n, "play added", "plays added")}</span>
-			</p>
-			{trail && (
-				<svg className="import-trail" viewBox={`0 0 ${dots * 20 + 20} 20`} role="presentation">
-					{Array.from({ length: dots }, (_, i) => (
-						<circle
-							key={i}
-							className="import-trail-dot"
-							cx={10 + i * 20}
-							cy={10}
-							r={3.5}
-							style={{ "--i": i } as React.CSSProperties}
-						/>
-					))}
+		<p className="import-done-count">
+			<span className="import-done-n">
+				<Roll text={`+${num(n)}`} />
+			</span>{" "}
+			<span className="import-done-label">{tn(n, "play added", "plays added")}</span>
+		</p>
+	);
+}
+
+/** The smallest and the largest dot of a year with plays, as radius. */
+const DOT_MIN = 2.5;
+const DOT_MAX = 6;
+
+/**
+ * The history as a trail: a dot for every year, its size the plays in it, and the Mint ring on
+ * the newest. Lights up once from left to right, and after a later import only the years that
+ * got something new.
+ */
+function YearTrail({ years }: { years: ImportSummary["years"] }) {
+	const most = Math.max(...years.map((y) => y.plays));
+	const last = years.length - 1;
+	const fresh = years.filter((y) => y.added > 0);
+	const label = years
+		.filter((y) => y.plays > 0)
+		.map((y) => `${y.year}: ${num(y.plays)}`)
+		.join(", ");
+	return (
+		<div className="import-years-trail" style={{ "--years": years.length } as React.CSSProperties}>
+			<svg
+				className="import-trail"
+				viewBox={`0 0 ${years.length * 20} 20`}
+				role="img"
+				aria-label={`${t("Plays per year")}: ${label}`}
+			>
+				{years.map(({ year, plays, added }, i) => (
 					<circle
-						className="import-trail-ring"
-						cx={10 + dots * 20}
+						key={year}
+						className={`${i === last ? "import-trail-ring" : "import-trail-dot"}${plays ? "" : " is-empty"}${added ? " is-lit is-new" : ""}`}
+						cx={10 + i * 20}
 						cy={10}
-						r={7}
-						style={{ "--i": dots } as React.CSSProperties}
+						r={i === last ? 7 : plays ? DOT_MIN + (DOT_MAX - DOT_MIN) * Math.sqrt(plays / most) : 1.5}
+						style={{ "--i": fresh.findIndex((y) => y.year === year) } as React.CSSProperties}
 					/>
-				</svg>
-			)}
+				))}
+				<circle className="import-trail-hole" cx={10 + last * 20} cy={10} r={2.5} />
+			</svg>
+			<p className="import-years-ends" aria-hidden="true">
+				<span>{years[0].year}</span>
+				{last > 0 && <span>{years[last].year}</span>}
+			</p>
 		</div>
 	);
 }
 
-/** Import: a button plus a visible drop zone (GOV.UK file upload); the label names every accepted type. */
+/** How it went, in words. What stands big above it is only said, not shown again. */
+function ImportStatus({ outcome }: { outcome: ImportOutcome | null }) {
+	const big = !!outcome && outcome.tone !== "error" && outcome.added > 0;
+	return (
+		<p
+			className={
+				outcome && (!big || outcome.rest) ? `note${big && outcome.tone === "ok" ? "" : toneClass(outcome)}` : "sr-only"
+			}
+			role="status"
+		>
+			{big && <SrOnly>{`${tn(outcome.added, "Added {n} play", "Added {n} plays", num(outcome.added))}. `}</SrOnly>}
+			{big ? outcome.rest : outcome?.text}
+		</p>
+	);
+}
+
+/** Phones can't drag a file onto the page. */
+export const canDrop = () => !matchMedia("(pointer: coarse)").matches;
+
+/** Import: a button plus a visible drop zone (GOV.UK file upload); the label names every accepted type. Drops are taken by DropZone. */
 export function ImportCard({ count, skips, focus }: { count: number | null; skips: number; focus?: boolean }) {
 	const input = useRef<HTMLInputElement>(null);
-	const [over, setOver] = useState(false);
+	const { providerId } = useApp();
 	const { busy, outcome } = useImportState();
 	const countError = useCountError();
 	// On a phone the outcome lands below the fold, under the tab bar: bring it up (scroll-padding keeps it clear).
 	// Not one that was here already when the page opened.
-	const status = useRef<HTMLParagraphElement>(null);
+	const landing = useRef<HTMLDivElement>(null);
 	const [old] = useState(outcome);
+	const summary = useImportSummary(outcome);
+	const fresh = !!outcome && outcome !== old;
+	const toStats = !!outcome && outcome.added > 0 && providerId === "local";
+	// Again once the years are counted, which makes it taller.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: summary re-runs it
 	useEffect(() => {
 		if (!outcome) return;
 		markSeen();
-		if (outcome !== old) status.current?.scrollIntoView({ block: "nearest" });
-	}, [outcome, old]);
+		if (fresh) landing.current?.scrollIntoView({ block: "nearest" });
+	}, [outcome, fresh, summary]);
+	// The button was off while the import ran and lost the focus. Whoever went on elsewhere keeps theirs.
+	const goOn = useRef<HTMLAnchorElement>(null);
+	const choose = useRef<HTMLButtonElement>(null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: once per outcome
+	useEffect(() => {
+		if (!fresh || busy) return;
+		const at = document.activeElement;
+		// A heading only holds the focus after a page change; nobody is typing there.
+		if (!at || at === document.body || at === choose.current || /^H\d$/.test(at.tagName))
+			(goOn.current ?? choose.current)?.focus({ preventScroll: true });
+	}, [outcome, busy]);
+	// Right after the first import every play here is a new one: the same number twice.
+	const counted = !!outcome && outcome.added > 0 && (count ?? 0) <= outcome.added;
 	const pick = (files: FileList | null | undefined) => {
 		void startImport(files);
 		if (input.current) input.current.value = "";
 	};
 	return (
-		<Card
-			title={t("Spotify export")}
-			focus={focus}
-			className={over ? "is-drop" : undefined}
-			head={(count ?? 0) > 0 && <UseButton id="local" />}
-			dropProps={{
-				onDragOver: (e) => {
-					e.preventDefault();
-					setOver(true);
-				},
-				onDragLeave: () => setOver(false),
-				onDrop: (e) => {
-					e.preventDefault();
-					setOver(false);
-					pick(e.dataTransfer.files);
-				},
-			}}
-		>
+		<Card title={t("Spotify export")} focus={focus} head={(count ?? 0) > 0 && <UseButton id="local" />}>
 			<ol className="steps">
 				<li>
 					{t("Request your")} <strong>{t("Extended streaming history")}</strong> {t("on")}{" "}
@@ -135,13 +198,39 @@ export function ImportCard({ count, skips, focus }: { count: number | null; skip
 					aria-hidden="true"
 					onChange={(e) => pick(e.target.files)}
 				/>
-				<button type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
+				<button ref={choose} type="button" className="btn" disabled={busy} onClick={() => input.current?.click()}>
 					{busy ? <Busy text={t("Importing")} /> : t("Choose a zip, JSON or CSV file")}
 				</button>
-				<span className="muted">{t("or drop it here")}</span>
+				{canDrop() && <span className="muted">{t("or drop it anywhere on this page")}</span>}
 			</div>
 			<ImportProgressBar />
-			<p className="muted small">
+			<div ref={landing} className="import-landing">
+				{outcome && outcome.tone !== "error" && outcome.added > 0 && (
+					<div className="import-done">
+						<ImportCount key={outcome.text} n={outcome.added} />
+						{/* Its place is kept while the years are counted. */}
+						<div className="import-years-slot">{summary && <YearTrail years={summary.years} />}</div>
+					</div>
+				)}
+				<ImportStatus outcome={outcome} />
+				{(toStats || outcome?.trail) && (
+					<div className="button-row import-next">
+						{toStats && (
+							<a ref={goOn} className="btn-outline" href="#/">
+								{t("Go to your stats")}
+							</a>
+						)}
+						{/* The same file holds more than plays; say where to see it. */}
+						{outcome?.trail && (
+							<a className="text-link" href="#/datatrail">
+								{t("See what else Spotify kept with every play")}
+								<Icon name="chevron" size={16} />
+							</a>
+						)}
+					</div>
+				)}
+			</div>
+			<p className="muted small" hidden={counted}>
 				{count === null
 					? t("Counting…")
 					: countError
@@ -164,20 +253,7 @@ export function ImportCard({ count, skips, focus }: { count: number | null; skip
 										})
 								: t("Nothing imported yet.")}
 			</p>
-			{outcome && outcome.tone !== "error" && outcome.added > 0 && (
-				<ImportDone key={outcome.text} n={outcome.added} trail={outcome.tone === "ok"} />
-			)}
-			<p ref={status} className={outcome ? `note${toneClass(outcome)}` : "sr-only"} role="status">
-				{outcome?.text}
-			</p>
 			{outcome && <ImportReport outcome={outcome} />}
-			{/* The same file holds more than plays; say where to see it. */}
-			{outcome?.trail && (
-				<a className="text-link" href="#/datatrail">
-					{t("See what else Spotify kept with every play")}
-					<Icon name="chevron" size={16} />
-				</a>
-			)}
 		</Card>
 	);
 }

@@ -12,6 +12,7 @@ import { PERIOD_LABELS } from "../../shared/providers/periods";
 import { BRAND } from "../brand";
 import { ANNOUNCER_ID } from "./a11y";
 import { useArtRefresh, useLiveRefresh } from "./data";
+import { DropZone } from "./drop-zone";
 import { probeFrames, useMotion } from "./fx/motion";
 import { setParams, shareYear, startRoute, useRoute } from "./route";
 import { hasAnySource } from "./shell/active-source";
@@ -90,6 +91,7 @@ function Shell() {
 			<Main route={route} count={count} />
 			<BottomNav route={route} />
 			<UpdateNotice />
+			<DropZone />
 			<div id={ANNOUNCER_ID} className="sr-only" role="status" />
 		</div>
 	);

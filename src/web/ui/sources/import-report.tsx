@@ -9,6 +9,7 @@ import { Icon } from "../components/icons";
 import { refreshAll } from "../data";
 import { entryProblemText } from "../import-errors";
 import { type ImportOutcome, markSeen, stopImport, useImportState } from "../import-store";
+import { yearList } from "../import-years";
 
 /** Files up to here are listed right away; Spotify's zip can hold dozens. */
 const SHOW_FILES = 4;
@@ -18,9 +19,15 @@ export const toneClass = (o: ImportOutcome): string =>
 
 const percent = (share: number) => share.toLocaleString(LOCALE, { style: "percent", maximumFractionDigits: 0 });
 
-/** How far the running import is, on every page that shows it. Nothing while none runs. */
+const DOTS = 14;
+
+/**
+ * How far the running import is, on every page that shows it. Nothing while none runs.
+ * The trail is the share done: a dot for every fifteenth, and the ring waits for the end.
+ * Below it, each year of a Spotify export lights once its file has been read.
+ */
 export function ImportProgressBar() {
-	const { busy, progress, refused } = useImportState();
+	const { busy, progress, years, refused } = useImportState();
 	const box = useRef<HTMLDivElement>(null);
 	const [before] = useState(busy);
 	// Started on this page: bring it up when the button sits at the lower edge.
@@ -41,8 +48,26 @@ export function ImportProgressBar() {
 				aria-valuenow={Math.floor(share * 100)}
 				aria-valuetext={`${step}, ${percent(share)}`}
 			>
-				<span style={{ transform: `scaleX(${share})` }} />
+				<svg className="import-trail" viewBox={`0 0 ${DOTS * 20 + 20} 20`} aria-hidden="true">
+					{Array.from({ length: DOTS }, (_, i) => (
+						<circle
+							key={i}
+							className={`import-trail-dot${share * (DOTS + 1) >= i + 1 ? " is-lit" : ""}`}
+							cx={10 + i * 20}
+							cy={10}
+							r={3.5}
+						/>
+					))}
+					<circle className="import-trail-end" cx={10 + DOTS * 20} cy={10} r={7} />
+				</svg>
 			</div>
+			<ul className="import-years" aria-hidden="true">
+				{yearList(years).map(({ year, read }) => (
+					<li key={year} className={read ? "is-read" : undefined}>
+						{year}
+					</li>
+				))}
+			</ul>
 			<p className="note import-progress-line">
 				<span className="import-progress-text">
 					{percent(share)} · {step}
