@@ -17,6 +17,7 @@ import { Art, ArtistName, trackHref } from "./components/cards";
 import { duration, formatHour, num, plays } from "./components/format";
 import { itemKey, type Query, useStat } from "./data";
 import { Enter } from "./fx/motion";
+import { useLateArrival } from "./keep-place";
 
 const SOURCES = new Set(["local", "demo", "listenbrainz", "lastfm"]);
 /** Years back, for a source that can't say which ones have plays. */
@@ -204,9 +205,8 @@ export function OnThisDay() {
 		useDay(wins[3], counts),
 		useDay(wins[4], counts),
 	];
-	if (!on) return null;
 	// All at once, so cards don't push each other around.
-	if (asked.some((d) => isWaiting(d.tracks) || isWaiting(d.hourly))) return null;
+	const waiting = asked.some((d) => isWaiting(d.tracks) || isWaiting(d.hourly));
 	const found = wins.flatMap((day, n) => {
 		const tracks = asked[n].tracks.data ?? [];
 		// The three songs on the card can be a small part of the day.
@@ -215,7 +215,10 @@ export function OnThisDay() {
 	});
 	const shown = pickDays(found);
 	const milestone = memories.data?.milestone;
-	if (!shown.length && !milestone) return null;
+	const some = on && !waiting && (shown.length > 0 || !!milestone);
+	const late = useLateArrival(some);
+	if (some && !late.shown) return <div ref={late.spot} />;
+	if (!some) return null;
 	return (
 		<Shelf title={t("On this day")}>
 			<div className="otd">

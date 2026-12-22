@@ -9,7 +9,7 @@
  * - Weak devices and "animations off" get the finished picture.
  * - The order buttons are Paper: Mint means the artist here.
  * - With one play per dot, pointing at a dot names the play. Beyond that a dot stands for several,
- *   and a column says its exact number.
+ *   and a column says its exact number, also one with too few plays for a dot.
  * - A canvas, because 2,000 elements would be slow. Its words are in the line above it, in the
  *   slider's value for screen readers, and in the table.
  */
@@ -23,7 +23,7 @@ import { ChartFigure } from "./components/charts";
 import { formatHour, num, plays } from "./components/format";
 import { ChartTitle, mouseMoved } from "./components/readout";
 import { useStat } from "./data";
-import { type DotLayout, nearestDot, stackDots, stepDot } from "./dots-core";
+import { type DotLayout, nearestDot, stackDots, stageHeight, stepColumn, stepDot } from "./dots-core";
 import { useLite, useMotion } from "./fx/motion";
 
 /** More dots than this and they get too small to be told apart. */
@@ -31,10 +31,6 @@ const MOST = 2000;
 const MOST_ON_PHONES = 1200;
 const PHONE = "(max-width: 560px)";
 
-const HEIGHT = 280;
-/** A handful of dots would be lost in the full height. */
-const LOW = 120;
-const FEW = 60;
 /** Room for the names under the columns, in rem. */
 const FOOT_REM = 1.75;
 /** The dots appear over this time, one after the other; each grows for POP_MS. */
@@ -47,14 +43,20 @@ const SPREAD_MS = 450;
 const FINGER = 18;
 /** Sideways travel that makes a touch a reading instead of a scroll. */
 const SLOP = 6;
+/** Free space between two names under the columns (px). */
+const MARK_GAP = 6;
 
 const DOT = "#737a75";
 const MINT = "#2ce5a0";
 const PAPER = "#f3f5f2";
 const MIST = "#a7b0ab";
 
+const ORDERS: DotOrder[] = ["date", "hour", "artist"];
+
 /** What already appeared during this visit: coming back shows it finished. */
 const appeared = new Set<string>();
+/** The order and the artist picked during this visit, for coming back from another page. */
+const picked: { order: DotOrder; artist: string | null } = { order: "date", artist: null };
 
 function usePhone(): boolean {
 	const [on, setOn] = useState(() => matchMedia(PHONE).matches);
@@ -109,8 +111,8 @@ export function EveryPlay() {
 function Dots({ of: d }: { of: PlayDots }) {
 	const { source, window: win } = useApp();
 	const [h24] = useSetting("use24HourTime");
-	const [wanted, setOrder] = useState<DotOrder>("date");
-	const [name, setName] = useState<string | null>(null);
+	const [wanted, setOrder] = useState(picked.order);
+	const [name, setName] = useState(picked.artist);
 	// One day is one column: nothing to order by date.
 	const order = wanted === "date" && d.dates.length < 2 ? "hour" : wanted;
 	// The picked artist stays over a change of period, as long as they have a column there.
@@ -169,7 +171,10 @@ function Dots({ of: d }: { of: PlayDots }) {
 				className="dots-order"
 				legend={t("Order by")}
 				value={order}
-				onChange={setOrder}
+				onChange={(to) => {
+					picked.order = to;
+					setOrder(to);
+				}}
 				options={d.dates.length < 2 ? orders.slice(1) : orders}
 			/>
 			<Stage
@@ -186,7 +191,10 @@ function Dots({ of: d }: { of: PlayDots }) {
 				className="dots-artists"
 				legend={t("Follow an artist")}
 				value={d.artists[artist]}
-				onChange={setName}
+				onChange={(to) => {
+					picked.artist = to;
+					setName(to);
+				}}
 				options={d.artists.map((a) => ({ value: a, label: a, title: a }))}
 			/>
 		</ChartFigure>
@@ -241,11 +249,22 @@ function Stage({
 	const motion = useMotion() && !light;
 	const title = useContext(ChartTitle);
 	const [width, setWidth] = useState(0);
-	const [read, setRead] = useState<number | null>(null);
+	/** What is pointed at: a dot, or a column where a dot is several plays. It belongs to one picture. */
+	const [read, setReading] = useState<{ i: number; d: PlayDots; order: DotOrder } | null>(null);
+	const setRead = (i: number | null) => setReading(i === null ? null : { i, d, order });
 	const [seen, setSeen] = useState(false);
 	const dots = d.columns.date.length;
-	const height = dots < FEW ? LOW : HEIGHT;
-	const hot = read !== null && read < dots ? read : null;
+	const height = useMemo(
+		() =>
+			stageHeight(
+				ORDERS.map((o) => ({ column: d.columns[o], columns: d.counts[o].length })),
+				Math.max(1, width),
+			),
+		[d, width],
+	);
+	// A dot stays the same play in every order, a column doesn't.
+	const hot = read && read.d === d && (d.single || read.order === order) ? read.i : null;
+	const columnOf = (i: number) => (d.single ? d.columns[order][i] : i);
 
 	useLayoutEffect(() => {
 		const el = box.current;
@@ -306,8 +325,13 @@ function Stage({
 			}
 			c.fill();
 		}
-		const { slot } = layout;
-		const column = hot === null ? -1 : d.columns[order][hot];
+		const { slot, stacks } = layout;
+		// Played, but too little for a dot: a flat mark, so the column doesn't look empty.
+		c.fillStyle = DOT;
+		d.counts[order].forEach((n, i) => {
+			if (n > 0 && !stacks[i].length && !grown) c.fillRect((i + 0.5) * slot - 3, height - 2, Math.min(6, slot), 2);
+		});
+		const column = hot === null ? -1 : columnOf(hot);
 		if (hot !== null && d.single) {
 			c.strokeStyle = PAPER;
 			c.lineWidth = 2;
@@ -331,7 +355,8 @@ function Stage({
 			if (!mark) continue;
 			const half = c.measureText(mark).width / 2;
 			const x = Math.max(half, Math.min(width - half, (i + 0.5) * slot));
-			if (x + half > free) continue;
+			// The first and the last one are moved into the picture, closer to their neighbour.
+			if (x + half + MARK_GAP > free) continue;
 			free = x - half;
 			c.fillStyle = i === column ? PAPER : MIST;
 			c.fillText(mark, x, height + foot - 0.4 * rem);
@@ -415,22 +440,24 @@ function Stage({
 		void document.fonts?.ready.then(() => latest.current());
 	}, []);
 
-	/** The dot under a point; with several plays per dot any dot stands for its column. */
+	/** The dot under a point; with several plays per dot, the column. */
 	const find = (e: React.PointerEvent, finger: boolean): number | null => {
 		const el = canvas.current;
 		if (!el) return null;
 		const r = el.getBoundingClientRect();
 		const x = e.clientX - r.left;
 		if (!d.single) {
-			const c = Math.max(0, Math.min(layout.stacks.length - 1, Math.floor(x / layout.slot)));
-			return layout.stacks[c][0] ?? null;
+			return Math.max(0, Math.min(layout.stacks.length - 1, Math.floor(x / layout.slot)));
 		}
 		const i = nearestDot(layout.at, x, e.clientY - r.top, Math.max(layout.pitch * 1.5, finger ? FINGER : 0));
 		return i < 0 ? null : i;
 	};
-	const newest = () => layout.stacks.filter((s) => s.length > 0).pop()?.[0] ?? 0;
+	const newest = () =>
+		d.single
+			? (layout.stacks.filter((s) => s.length > 0).pop()?.[0] ?? 0)
+			: d.counts[order].reduce((last, n, c) => (n > 0 ? c : last), 0);
 	const say = (i: number): string => {
-		const c = d.columns[order][i];
+		const c = columnOf(i);
 		const column = `${text.column(c)}: ${plays(d.counts[order][c])}`;
 		const dot = text.dot(i);
 		return dot ? `${dot}. ${column}` : column;
@@ -441,7 +468,8 @@ function Stage({
 			e.preventDefault();
 			return setRead(null);
 		}
-		const to = stepDot(e.key, layout.stacks, hot ?? newest());
+		const from = hot ?? newest();
+		const to = d.single ? stepDot(e.key, layout.stacks, from) : stepColumn(e.key, layout.stacks.length, from);
 		if (to === null) return;
 		e.preventDefault();
 		setRead(to);
@@ -458,7 +486,7 @@ function Stage({
 				aria-labelledby={title}
 				aria-valuemin={1}
 				aria-valuemax={d.counts[order].length}
-				aria-valuenow={d.columns[order][shown] + 1}
+				aria-valuenow={columnOf(shown) + 1}
 				aria-valuetext={say(shown)}
 				onPointerDown={(e) => {
 					if (e.pointerType !== "mouse") touch.current = { x: e.clientX, y: e.clientY, reading: false };
