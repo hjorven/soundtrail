@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
-import { type Entry, ensure, getEntry, refetch, subscribe } from "./cache";
+import { type Asked, type Entry, ensure, getEntry, refetch, subscribe } from "./cache";
 
 export interface QueryResult<T> extends Entry<T> {
 	retry(): void;
@@ -23,15 +23,20 @@ const IDLE: Entry = { status: "loading", refreshing: false };
  *
  * `saveAs` is the name the saved copy goes by (default: the key), so the
  * newest copy replaces the one from yesterday although the key has a date.
+ *
+ * `asked` says what time the query is about, so a saved copy never stands
+ * under another date than its own.
  */
 export function useQuery<T>(
 	key: string | null,
 	fetcher: (signal: AbortSignal) => Promise<T>,
-	opts: { persist?: boolean; keep?: string; of?: string; saveAs?: string } = {},
+	opts: { persist?: boolean; keep?: string; of?: string; saveAs?: string; asked?: Asked } = {},
 ): QueryResult<T> {
 	// The latest fetcher without re-subscribing on every render.
 	const fetchRef = useRef(fetcher);
 	fetchRef.current = fetcher;
+	const askedRef = useRef(opts.asked);
+	askedRef.current = opts.asked;
 
 	const sub = useCallback((fn: () => void) => (key ? subscribe(key, fn) : () => {}), [key]);
 	const snap = useCallback(() => (key ? getEntry<T>(key) : (IDLE as Entry<T>)), [key]);
@@ -44,7 +49,14 @@ export function useQuery<T>(
 			: entry;
 
 	useEffect(() => {
-		if (key) ensure(key, (signal) => fetchRef.current(signal), opts.persist ?? true, opts.saveAs);
+		if (!key) return;
+		ensure(
+			key,
+			(signal) => fetchRef.current(signal),
+			opts.persist ?? true,
+			opts.saveAs,
+			() => askedRef.current,
+		);
 	}, [key, opts.persist, opts.saveAs]);
 
 	const retry = useCallback(() => {

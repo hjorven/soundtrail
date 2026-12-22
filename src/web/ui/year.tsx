@@ -219,7 +219,9 @@ export function YearView() {
 	const opening = ownHistory || lastHas ? openingYear(years) : thisYear;
 	const year = picked !== null && years.includes(picked) ? picked : opening;
 	const current = year === thisYear;
-	const win = useMemo<PeriodWindow>(() => yearWindow(year), [year]);
+	const today = new Date().toDateString();
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a running year is a day longer after midnight
+	const win = useMemo<PeriodWindow>(() => yearWindow(year), [year, today]);
 	const off = !yearsKnown;
 	const summary = useStat<Summary>("summary", { window: win, off });
 	const artists = useStat<TopArtist[]>("topArtists", { window: win, limit: 5, off });
@@ -455,7 +457,7 @@ export function YearView() {
 		if (s.durationMs === undefined) sum = (current ? t("times this year.") : t("times that year.")) + from;
 		else if (before) {
 			// Up to the same day where this year isn't over, or the data ends earlier.
-			const until = s.dataUntil ?? (current ? Date.now() : undefined);
+			const until = s.dataUntil ?? (current ? (summary.span?.end ?? Date.now()) - 1 : undefined);
 			const last = { year: year - 1, date: until === undefined ? "" : dayMonth(until) };
 			const diff = s.durationMs - before;
 			// Under an hour, or one percent, is no difference anyone would hear.
@@ -880,6 +882,7 @@ export function YearView() {
 	}, [
 		ready,
 		summary.data,
+		summary.span?.end,
 		artists.data,
 		tracks.data,
 		genres.data,
@@ -1134,6 +1137,7 @@ export function YearView() {
 				<div className={ready && failed.length > 0 ? "note is-error year-error" : "sr-only"} role="status">
 					{ready && failed.length > 0 && (
 						<>
+							{broken && summary.outdated && `${t("No numbers for this period yet.")} `}
 							{broken ? errorText(summary.error) : t("Some slides couldn't be loaded.")}{" "}
 							<button type="button" className="link" onClick={retry}>
 								{t("Retry")}

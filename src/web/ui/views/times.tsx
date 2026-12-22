@@ -14,7 +14,7 @@ import { duration, formatHour, num } from "../components/format";
 import { cutsOf, useReadout } from "../components/readout";
 import { slotAt } from "../components/readout-core";
 import { CalendarShapes, HourShapes, WeekdayShapes } from "../components/shapes";
-import { DATA_CHANGED, useDaily, useStat, useSupports } from "../data";
+import { DATA_CHANGED, useDaily, useShownSpan, useStat, useSupports } from "../data";
 import { Enter } from "../fx/motion";
 import { HourRing } from "../hour-ring";
 import { CoverageNote, LoadTrail } from "../load-trail";
@@ -32,7 +32,7 @@ import {
 	weeksOf,
 } from "../times-core";
 import { MIN_FOR_WINNER, soleWinner } from "../winner";
-import { isEmpty, Page, Unavailable, useShownKey } from "./shared";
+import { isEmpty, Page, Unavailable } from "./shared";
 
 /** From when to when an imported history reaches. Other sources answer up to now: null. */
 function useSpan(): Span | null {
@@ -79,12 +79,13 @@ function useFirstPlay(off: boolean): number | undefined {
 export function RhythmNote() {
 	const { periodId } = useApp();
 	const r = useRhythm();
+	const { start, end } = useShownSpan(r.win);
 	const note = (
 		<p className="note">
 			{r.widened
 				? t("{period} is too short for a pattern. Measured over 28 days: {days}.", {
 						period: periodLabel(periodId),
-						days: spanText(r.win.start, r.win.end - 1),
+						days: spanText(start, end - 1),
 					})
 				: t("{period}, counted in plays.", { period: periodLabel(periodId) })}
 		</p>
@@ -176,7 +177,7 @@ export function WeekdayChart({ level = 3 }: { level?: 2 | 3 }) {
 	// All time has no start of its own, and an account can be younger than the period.
 	const since = useFirstPlay(!b);
 	// The days have to be those of the numbers on screen, also while another period loads.
-	const [start, end] = useShownKey(q, `${r.win.start}:${r.win.end}`).split(":").map(Number);
+	const { start, end } = q.span ?? r.win;
 	const first = Math.max(
 		start,
 		span?.counts ?? span?.first ?? 0,

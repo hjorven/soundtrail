@@ -2,7 +2,9 @@
  * A small query cache: each widget asks for one key, sees cached data at
  * once, and gets fresh data as soon as its own request finishes. Results are
  * also saved to IndexedDB: when a request fails with nothing on screen yet
- * (stats.fm down, offline), that saved copy is shown with the error.
+ * (stats.fm down, offline), that saved copy is shown with the error. A copy
+ * knows which days it is about, and stays away once a new day, week, month or
+ * year has begun.
  *
  * When a service or the network fails, one timer for the whole page asks again:
  * first with a single request, and with the rest once that one got an answer.
@@ -10,6 +12,7 @@
  * Entries are replaced (never mutated) so useSyncExternalStore sees changes.
  */
 import { HttpError, liftPauses } from "../../shared/net/http";
+import type { TimeSpan } from "../../shared/providers/periods";
 import { req, txDone } from "../../shared/storage/idb";
 import { getV3Db, v3Get, v3Put } from "../../shared/storage/v3-db";
 
@@ -21,8 +24,20 @@ export interface Entry<T = unknown> {
 	error?: unknown;
 	/** When `data` was fetched (ms). */
 	fetchedAt?: number;
+	/** The time `data` is about; an older copy ends earlier than the period on screen does now. */
+	span?: TimeSpan;
+	/** There is a saved copy, but from before this period began. */
+	outdated?: boolean;
 	/** A request is running while older data is shown. */
 	refreshing: boolean;
+}
+
+/** What a query knows about its time. */
+export interface Asked {
+	/** What is asked for right now. */
+	span: TimeSpan;
+	/** What a saved copy is about (older ones don't say); null when it doesn't answer this question any more. */
+	copySpan(saved: TimeSpan | undefined, at: number): TimeSpan | null;
 }
 
 interface Slot {
@@ -33,6 +48,7 @@ interface Slot {
 	persist: boolean;
 	/** Name of the saved copy. */
 	saveAs?: string;
+	asked?: () => Asked | undefined;
 	stale: boolean;
 	/** Bumped by every invalidation; a fetch that started before a bump is outdated. */
 	gen: number;
@@ -80,6 +96,7 @@ async function run(key: string): Promise<void> {
 	if (s.inflight || !s.fetcher) return s.inflight;
 	const fetcher = s.fetcher;
 	const startGen = s.gen;
+	const span = s.asked?.()?.span;
 	const prev = s.entry;
 	if (prev.status === "success") set(key, { ...prev, refreshing: true });
 	const ctrl = new AbortController();
@@ -91,9 +108,9 @@ async function run(key: string): Promise<void> {
 			// result is already outdated, so keep it stale and fetch again below.
 			s.stale = s.gen !== startGen;
 			const failedBefore = s.entry.error !== undefined;
-			set(key, { status: "success", data, fetchedAt: Date.now(), refreshing: s.stale });
+			set(key, { status: "success", data, fetchedAt: Date.now(), span, refreshing: s.stale });
 			if (failedBefore) recoveredAt = Date.now();
-			if (s.persist && !closed) void save(s.saveAs ?? key, data);
+			if (s.persist && !closed) void save(s.saveAs ?? key, data, span);
 		} catch (error) {
 			// Keep showing the last good data, or fall back to the saved copy; the
 			// widget shows the error next to it.
@@ -103,9 +120,18 @@ async function run(key: string): Promise<void> {
 					: undefined;
 			if (slots.get(key) !== s) return;
 			const cur = slot(key).entry;
-			if (saved && cur.data === undefined)
-				set(key, { status: "success", data: saved.data, fetchedAt: saved.at, error, refreshing: false });
-			else set(key, { ...cur, status: cur.data !== undefined ? "success" : "error", error, refreshing: false });
+			const asked = s.asked?.();
+			const of = saved && asked?.copySpan(saved.span, saved.at);
+			if (saved && of !== null && cur.data === undefined)
+				set(key, { status: "success", data: saved.data, fetchedAt: saved.at, span: of, error, refreshing: false });
+			else
+				set(key, {
+					...cur,
+					status: cur.data !== undefined ? "success" : "error",
+					error,
+					outdated: of === null || undefined,
+					refreshing: false,
+				});
 			if (s.listeners.size > 0 && isTemporary(error)) planRetry(error);
 		} finally {
 			s.inflight = undefined;
@@ -122,11 +148,13 @@ export function ensure(
 	fetcher: (signal: AbortSignal) => Promise<unknown>,
 	persist: boolean,
 	saveAs?: string,
+	asked?: () => Asked | undefined,
 ): void {
 	const s = slot(key);
 	s.fetcher = fetcher;
 	s.persist = persist;
 	s.saveAs = saveAs;
+	s.asked = asked;
 	// Last in the map = used last, so the first ones are the ones to drop.
 	slots.delete(key);
 	slots.set(key, s);
@@ -148,9 +176,9 @@ export function refetch(key: string): Promise<void> {
 }
 
 /** Marks matching keys stale; ones on screen refetch right away. */
-export function invalidate(match: (key: string) => boolean): void {
+export function invalidate(match: (key: string, entry: Entry) => boolean): void {
 	for (const [key, s] of slots) {
-		if (!match(key)) continue;
+		if (!match(key, s.entry)) continue;
 		s.stale = true;
 		s.gen++;
 		if (s.listeners.size > 0) void run(key);
@@ -170,6 +198,8 @@ function dropOldSlots(): void {
 interface Saved {
 	data: unknown;
 	at: number;
+	/** The time `data` is about. Copies from before this was saved don't have it. */
+	span?: TimeSpan;
 }
 
 /** Saved copies of web results; the oldest go first. */
@@ -178,9 +208,9 @@ export const MAX_SAVED = 150;
 const OWN_DATA = /^web:(local|demo)\b/;
 let saves = 0;
 
-async function save(name: string, data: unknown): Promise<void> {
+async function save(name: string, data: unknown, span?: TimeSpan): Promise<void> {
 	try {
-		await v3Put("cache", { data, at: Date.now() } satisfies Saved, name);
+		await v3Put("cache", { data, at: Date.now(), span } satisfies Saved, name);
 		// Once per visit and every now and then.
 		if (saves++ % 40 === 0) await tidySaved();
 	} catch {
@@ -305,6 +335,17 @@ export interface Health {
 	trying: boolean;
 	/** When a query that had failed last got its answer. */
 	recoveredAt: number;
+}
+
+/** The time the numbers on screen are about: of those that match, the ones that end first. */
+export function shownSpan(match: (key: string) => boolean): TimeSpan | undefined {
+	let first: TimeSpan | undefined;
+	for (const [key, s] of slots) {
+		const { data, span } = s.entry;
+		if (s.listeners.size === 0 || data === undefined || !span || !match(key)) continue;
+		if (!first || span.end < first.end) first = span;
+	}
+	return first;
 }
 
 export function health(match: (key: string) => boolean): Health {
