@@ -166,7 +166,6 @@
 	gap: 8px;
 	min-width: 0;
 }
-.cmp-shared,
 .cmp-list {
 	display: grid;
 	gap: 6px;
@@ -174,17 +173,151 @@
 	padding: 0;
 	list-style: none;
 }
-.cmp-shared {
-	counter-reset: cmp;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-	width: 100%;
+/* A line per shared artist (compare-lines.tsx). Heights are in em, so they grow with the font. */
+.cmp-both {
+	container-type: inline-size;
+	max-width: 60rem;
+	--mine: 62cqw; /* where the curves begin and end; a phone has names on the left only */
+	--theirs: 2.25em;
 }
-.cmp-shared li {
-	display: grid;
-	gap: 2px;
-	padding: 10px 12px;
-	border-radius: var(--radius);
-	background: var(--elev);
+.cmp-both > p {
+	margin: 0;
+	max-width: 68ch;
+}
+.cmp-heads {
+	display: flex;
+	justify-content: space-between;
+	gap: 24px;
+	margin-top: 8px;
+	font-size: 0.875rem;
+	font-weight: 700;
+}
+.cmp-heads > * {
+	min-width: 0;
+	max-width: 50%;
+}
+.cmp-heads > :last-child {
+	text-align: end;
+}
+.cmp-lines {
+	position: relative;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 0.9375rem;
+}
+/* As wide as the curves; the straight part before them reaches out of it, up to the name. */
+.cmp-lines svg {
+	position: absolute;
+	top: 0;
+	left: var(--mine);
+	width: calc(100% - var(--mine) - var(--theirs));
+	height: 100%;
+	overflow: visible;
+	clip-path: inset(0 0 0 calc(-1 * var(--mine)));
+	pointer-events: none;
+}
+.cmp-lines path {
+	fill: none;
+	stroke: var(--bar);
+	stroke-width: 2;
+	vector-effect: non-scaling-stroke;
+}
+.cmp-end {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	gap: 0.6em;
+	height: 2.5em;
+	line-height: 1.15;
+}
+.cmp-end.is-mine {
+	z-index: 3;
+	left: 0;
+	max-width: calc(var(--mine) - 0.5em);
+	padding-right: 0.6em;
+	background: var(--panel);
+}
+.cmp-end.is-theirs {
+	right: 0;
+	width: var(--theirs);
+	padding-left: 0.6em;
+}
+.cmp-end.is-theirs .cmp-name {
+	display: none;
+}
+.cmp-place {
+	flex: none;
+	min-width: 1.25em;
+	color: var(--sub);
+	font-variant-numeric: tabular-nums;
+}
+.cmp-name {
+	display: -webkit-box;
+	overflow: hidden;
+	font-weight: 700;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+@container (min-width: 36rem) {
+	.cmp-lines {
+		--mine: 38cqw;
+		--theirs: 36cqw;
+	}
+	.cmp-heads > :last-child {
+		width: 36%;
+		max-width: none;
+		padding-left: 0.6em;
+		text-align: start;
+	}
+	.cmp-end.is-theirs .cmp-name {
+		display: -webkit-box;
+	}
+}
+/* The strongest shared artist, and the one pointed at, above the rest. */
+.cmp-lines .is-top path {
+	stroke: var(--accent);
+	stroke-width: 4;
+}
+.cmp-lines .is-top svg {
+	z-index: 1;
+}
+.cmp-lines li:is(:hover, :focus-within) svg {
+	z-index: 2;
+}
+.cmp-lines li:not(.is-top):is(:hover, :focus-within) path {
+	stroke: var(--text);
+}
+.cmp-lines li:is(:hover, :focus-within) .cmp-place {
+	color: var(--text);
+}
+.cmp-lines li:hover .cmp-name {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+@media (forced-colors: active) {
+	.cmp-lines path,
+	.cmp-lines li:not(.is-top):is(:hover, :focus-within) path {
+		stroke: CanvasText;
+	}
+	.cmp-lines .is-top path {
+		stroke: Highlight;
+	}
+}
+/* The lines run across once, top to bottom. */
+@media (prefers-reduced-motion: no-preference) {
+	.cmp-lines.fx-wait svg {
+		clip-path: inset(0 100% 0 calc(-1 * var(--mine)));
+	}
+	.cmp-lines.fx-in svg {
+		animation: cmp-across var(--time-long) var(--ease-draw) backwards;
+		animation-delay: calc(var(--i) * 30ms);
+	}
+}
+@keyframes cmp-across {
+	from {
+		clip-path: inset(0 100% 0 calc(-1 * var(--mine)));
+	}
 }
 .cmp-link {
 	justify-self: start;

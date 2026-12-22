@@ -128,3 +128,87 @@ test("on a phone your main country lies on top, Fiji is whole, and a journey nam
 	});
 	expect(inside).toEqual([true, true]);
 });
+
+/** Two phones: one with a play in March 2021 and three in May 2024, one with five plays in 2022. */
+const phones = () => {
+	const on = (platform: string, ...days: number[]) =>
+		days.map((ts, i) => entry(ts, `Song ${i}`, "A", 200_000, { platform }));
+	const may = Date.UTC(2024, 4, 10, 12);
+	return [
+		...on("Android OS 13 API 33 (Google, Pixel 7)", ...[1, 2, 3, 4, 5].map((m) => Date.UTC(2022, m, 10, 12))),
+		...on("iOS 17.4 (iPhone14,5)", Date.UTC(2021, 2, 10, 12), may, may + DAY, may + 2 * DAY),
+	];
+};
+
+test("a device is drawn only in the months it played, and each month can be read", async ({ open }) => {
+	const app = await open({ with: "nothing", motion: "off", size: PHONE });
+	await trailOf(app, phones());
+	const page = app.page;
+	const lanes = page.locator(".dt-lanes .dt-lane");
+	await expect(lanes.nth(0).locator(".dt-span")).toHaveCount(1);
+	const old = lanes.nth(1).locator(".dt-span");
+	await expect(old).toHaveCount(2);
+	const [a, b] = [await old.nth(0).boundingBox(), await old.nth(1).boundingBox()];
+	const track = await lanes.nth(1).locator(".dt-lane-track").boundingBox();
+	if (!a || !b || !track) throw new Error("not drawn");
+	// 39 months from March 2021 to May 2024: the first and the last, and nothing between them.
+	expect(a.x).toBeCloseTo(track.x, 0);
+	expect(a.width).toBeLessThan(track.width / 30);
+	expect(b.x + b.width).toBeCloseTo(track.x + track.width, 0);
+	expect(b.width).toBeLessThan(track.width / 30);
+
+	const chart = page.locator(".readout:has(.dt-lanes)");
+	await chart.focus();
+	const value = page.locator(".readout:has(.dt-lanes) .read-value");
+	for (const [key, text] of [
+		["End", "Google Pixel 7, Jun 2022: 1 play"],
+		["ArrowDown", "Mar 2021: 1 play"],
+		["ArrowRight", "May 2024: 3 plays"],
+		["ArrowRight", "May 2024: 3 plays"],
+		["ArrowUp", "Google Pixel 7, Jun 2022: 1 play"],
+	]) {
+		await page.keyboard.press(key);
+		await expect(chart).toHaveAttribute("aria-valuetext", new RegExp(`${text}$`));
+	}
+	await expect(value).toHaveText("Google Pixel 7, Jun 2022: 1 play");
+	await chart.blur();
+	await expect(value).toHaveCount(0);
+	// The focus has scrolled the page.
+	const now = await lanes.nth(1).locator(".dt-lane-track").boundingBox();
+	if (!now) throw new Error("not drawn");
+	await page.mouse.move(now.x + 40, now.y + 5);
+	await page.mouse.move(now.x + 42, now.y + 6);
+	await expect(value).toContainText("Mar 2021: 1 play");
+	await page.mouse.move(now.x + now.width - 40, now.y + 6);
+	await expect(value).toContainText("May 2024: 3 plays");
+});
+
+test("a trail saved without months and without its entries is shown, and asks for the export", async ({ open }) => {
+	const app = await open({ with: "nothing", motion: "off" });
+	await trailOf(app, phones());
+	await expect(app.page.locator(".dt-lanes-note a")).toHaveCount(0);
+	await app.page.evaluate(
+		() =>
+			new Promise<void>((done, fail) => {
+				const r = indexedDB.open("listening-stats-v3");
+				r.onerror = () => fail(r.error);
+				r.onsuccess = () => {
+					const tx = r.result.transaction("meta", "readwrite");
+					const meta = tx.objectStore("meta");
+					meta.delete("data-trail-entries");
+					const get = meta.get("data-trail");
+					get.onsuccess = () => {
+						for (const d of get.result.devices) delete d.months;
+						meta.put(get.result, "data-trail");
+					};
+					tx.oncomplete = () => {
+						r.result.close();
+						done();
+					};
+				};
+			}),
+	);
+	await app.page.reload();
+	await expect(app.page.locator(".dt-lanes .dt-span")).toHaveCount(2);
+	await expect(app.page.locator(".dt-lanes-note a")).toHaveAttribute("href", /#\/sources\?add=import$/);
+});

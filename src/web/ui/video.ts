@@ -186,9 +186,10 @@ function countdownFrame(ctx: CanvasRenderingContext2D, full: HTMLCanvasElement, 
 
 /**
  * The content, band by band, each clipped to its own strip so pieces never overlap. They arrive in
- * the order of `box.bands` (the lineup's from the bottom up). `progress` runs 0..1.
+ * the order of `box.bands` (the lineup's from the bottom up). A figure builds itself up beside them. `progress` runs 0..1.
  */
 export function bandFrame(ctx: CanvasRenderingContext2D, full: HTMLCanvasElement, box: CardBox, progress: number) {
+	box.figure?.(ctx, progress);
 	const u = Math.min(full.width, full.height) / 1080;
 	const rise = 36 * u;
 	// The content may reach a little outside its box: the highest and lowest band reach past it too.

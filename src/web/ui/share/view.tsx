@@ -288,6 +288,7 @@ export function ShareView() {
 				top: artists.data?.[0],
 				hourly: hourly.data,
 				genreCount: genres.data?.length,
+				genres: genres.data,
 				habits: habits.data,
 			};
 			const per = listenerPersona(input, h24);
