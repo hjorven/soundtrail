@@ -128,8 +128,6 @@ export interface Buckets {
 	durationMs: number[];
 	/** True when only part of the window could be fetched (Last.fm page cap). */
 	partial?: boolean;
-	/** True when the hours are only roughly right. */
-	approx?: boolean;
 	/** With `partial`: how much was loaded, and back to when (ms). */
 	coverage?: { since: number; plays: number; total?: number };
 	/** Counted in another time zone and shifted: a play can be an hour off, so no hour is surely the busiest. */
