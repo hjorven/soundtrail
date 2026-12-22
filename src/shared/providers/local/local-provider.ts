@@ -195,6 +195,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				newArtists,
 				activeDays: agg.days.size,
 				windowDays: windowDays(win, idx.firstPlayAt),
+				firstPlayAt: a.window.id === "all-time" ? idx.firstPlayAt : undefined,
 				dataUntil,
 				streak: streakFrom(new Set(idx.daily.keys()), Date.now()),
 				streakToday: idx.daily.has(dateKey(Date.now())),
