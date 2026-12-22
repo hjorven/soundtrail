@@ -14,7 +14,8 @@
 }
 /* Four equal tiles: two and two, never three and one. */
 @container page (max-width: 748px) {
-	.artist-page .stats {
+	.artist-page .stats,
+	.stats:has(> .skeleton) {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
