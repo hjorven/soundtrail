@@ -38,7 +38,7 @@ export function useShownSummary(): { q: Query<Summary>; comparedId: string } {
  * and Last.fm would have to page through raw plays for it.
  */
 const MOVE_SOURCES = new Set(["local", "demo", "statsfm"]);
-export function usePreviousRanks(kind: "topTracks" | "topArtists", limit: number): Ranks | null {
+export function usePreviousRanks(kind: "topTracks" | "topArtists" | "topAlbums", limit: number): Ranks | null {
 	const { providerId, source, rank, window: win } = useApp();
 	const prevWin =
 		win.previous && win.id !== "all-time"
@@ -47,7 +47,7 @@ export function usePreviousRanks(kind: "topTracks" | "topArtists", limit: number
 	const ok = MOVE_SOURCES.has(providerId) && !!prevWin;
 	// Deep enough that "New" really means new, not "was 51st".
 	const depth = Math.max(limit * 4, 200);
-	const q = useStat<{ uri: string; name: string; artistName?: string; rank: number; count?: number }[]>(kind, {
+	const q = useStat<(Parameters<typeof itemKey>[0] & { rank: number; count?: number })[]>(kind, {
 		limit: depth,
 		window: prevWin,
 		off: !ok,

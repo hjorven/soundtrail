@@ -1,15 +1,40 @@
-/* Initials in placeholders scale with the artwork they stand in for. */
-.hero-art .art.is-empty {
-	font-size: 4rem;
+/* Placeholders: a trail with the initial in its ring, drawn at the size of the picture it stands in for. */
+.art.is-empty {
+	position: relative;
+	display: block;
+	overflow: hidden;
 }
+.art.is-empty > svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	font-size: 32px;
+	font-weight: 800;
+}
+/* In a card the tile fills the picture's square. */
 .card-art .art.is-empty {
-	font-size: 2.75rem;
+	position: absolute;
 }
-@media (max-width: 900px) {
-	.hero-art .art.is-empty {
-		font-size: 3rem;
+
+/* A picture that comes in later waits unseen until it has loaded, then covers the tile from below. */
+.art-cover {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	opacity: 0;
+}
+.art-cover.is-in {
+	opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-motion="on"] .art-cover.is-in {
+		animation: art-cover-up var(--time-short) var(--ease-glide);
 	}
-	.card-art .art.is-empty {
-		font-size: 1.5rem;
+}
+@keyframes art-cover-up {
+	from {
+		transform: translateY(100%);
 	}
 }
