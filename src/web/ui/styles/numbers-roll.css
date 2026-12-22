@@ -4,12 +4,29 @@
  * Animations switch or the system's reduced-motion setting.
  * ===================================================================== */
 
+/* The four curves for everything that moves, and three durations. New motion
+   picks one of these; fx/motion.tsx has the copies element.animate() needs. */
+:root {
+	/* glide: moves from one place to another, slides, pages */
+	--ease-glide: cubic-bezier(0.2, 0.8, 0.2, 1);
+	/* pop: dots and rings that appear, with a clear overshoot */
+	--ease-pop: cubic-bezier(0.3, 1.7, 0.5, 1);
+	/* grow: bars and digits that rise to their value, with a small overshoot */
+	--ease-grow: cubic-bezier(0.3, 1.2, 0.5, 1);
+	/* draw: lines that are drawn */
+	--ease-draw: cubic-bezier(0.4, 0, 0.2, 1);
+	--time-short: 0.36s;
+	--time-mid: 0.55s;
+	--time-long: 0.75s;
+}
+
 /* Rolling numbers */
 .roll {
 	position: relative;
 	display: inline-block;
 	line-height: 1.2;
 }
+/* One number with its unit; a long value wraps between these. */
 .roll-chars {
 	display: inline-flex;
 	align-items: flex-end;
@@ -25,7 +42,7 @@
 .roll-strip {
 	display: flex;
 	flex-direction: column;
-	transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.08);
+	transition: transform var(--time-long) var(--ease-grow);
 }
 .roll-strip span {
 	height: 1.2em;

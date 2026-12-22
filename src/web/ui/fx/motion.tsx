@@ -6,10 +6,13 @@
  *   Nothing loops except the "Updating" dots while something is loading.
  * - One switch (Options, "Animations") and the system's reduced-motion
  *   setting turn all of it off; every piece then shows its end state.
+ * - Coming back to a page shows it finished. It plays again when its data
+ *   changed. The curves are the four variables in styles/numbers-roll.css.
  * - Weak devices get the light version: short entrances stay, physics,
  *   big staggered grids and the page crossfade don't. See docs/README.md#motion.
  */
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { DATA_CHANGED } from "../data";
 
 const KEY = "soundtrail:motion";
 const EVENT = "soundtrail:motion";
@@ -152,9 +155,49 @@ export function haptic(ms = 8): void {
 }
 
 /**
+ * What already played during this visit, as page plus content, so coming back
+ * to a page shows it finished instead of playing everything again. Other
+ * numbers (another period, another source) are other content and play.
+ */
+const played = new Set<string>();
+if (typeof window !== "undefined") window.addEventListener(DATA_CHANGED, () => played.clear());
+
+const pageNow = () => location.hash.split("?")[0];
+
+/** Everything a chart or list says: its text plus the values that only stand in tooltips. */
+function contentOf(el: HTMLElement): string {
+	const tips = Array.from(el.querySelectorAll("[title]"), (n) => n.getAttribute("title"));
+	return `${el.className.replace(/ ?fx-\w+/, "")}|${el.textContent}|${tips.join("|")}`;
+}
+
+/**
+ * Calls back once, when the element has come `inset` px into view. In pixels,
+ * not as a share of the element: a fifth of a list of 50 songs is taller than
+ * a laptop screen. What the phone's tab bar covers doesn't count as in view.
+ */
+function whenSeen(el: Element, inset: number, seen: () => void): () => void {
+	if (!("IntersectionObserver" in window)) {
+		seen();
+		return () => {};
+	}
+	const bar = document.querySelector<HTMLElement>(".bottom-nav")?.offsetHeight ?? 0;
+	const io = new IntersectionObserver(
+		(entries) => {
+			if (!entries.some((e) => e.isIntersecting)) return;
+			io.disconnect();
+			seen();
+		},
+		{ rootMargin: `0px 0px -${bar + inset}px 0px` },
+	);
+	io.observe(el);
+	return () => io.disconnect();
+}
+
+/**
  * Wraps a chart or list. While it's off screen its marks wait (fx-wait),
  * when it scrolls into view they play once (fx-in), then it settles
- * (fx-done), which is when hover reactions are allowed.
+ * (fx-done), which is when hover reactions are allowed. On a return to the
+ * page with the same data it starts settled.
  */
 export function Enter({
 	as: Tag = "div",
@@ -178,21 +221,23 @@ export function Enter({
 	const motion = useMotion() && !(heavy && light);
 	const ref = useRef<HTMLElement>(null);
 	const [phase, setPhase] = useState<"wait" | "in" | "done">("wait");
+	const now = useRef(phase);
+	now.current = phase;
+	// Before the first paint, so a finished chart never blinks empty; noted when it
+	// leaves, so the content is the one that was last on screen.
+	useLayoutEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		const page = pageNow();
+		if (played.has(page + contentOf(el))) setPhase("done");
+		return () => {
+			if (now.current !== "wait") played.add(page + contentOf(el));
+		};
+	}, []);
 	useEffect(() => {
 		const el = ref.current;
 		if (!motion || !el || phase !== "wait") return;
-		if (!("IntersectionObserver" in window)) return setPhase("done");
-		const io = new IntersectionObserver(
-			(entries) => {
-				if (entries.some((e) => e.isIntersecting)) {
-					io.disconnect();
-					setPhase("in");
-				}
-			},
-			{ threshold: 0.2 },
-		);
-		io.observe(el);
-		return () => io.disconnect();
+		return whenSeen(el, 40, () => setPhase("in"));
 	}, [motion, phase]);
 	useEffect(() => {
 		if (phase !== "in") return;
@@ -212,10 +257,12 @@ export function Enter({
 	);
 }
 
-function Digit({ d, delay, motion }: { d: number; delay: number; motion: boolean }) {
-	// Starts at 0 so the first view rolls up to the value.
-	const [shown, setShown] = useState(motion ? 0 : d);
-	useEffect(() => setShown(d), [d]);
+function Digit({ d, delay, rolls, seen }: { d: number; delay: number; rolls: boolean; seen: boolean }) {
+	// Starts at 0 and waits there until it is in view, so the first look sees it roll up.
+	const [shown, setShown] = useState(rolls ? 0 : d);
+	useEffect(() => {
+		if (seen) setShown(d);
+	}, [d, seen]);
 	return (
 		<span className="roll-slot">
 			<span className="roll-strip" style={{ transform: `translateY(${-shown * 10}%)`, transitionDelay: `${delay}ms` }}>
@@ -228,25 +275,56 @@ function Digit({ d, delay, motion }: { d: number; delay: number; motion: boolean
 }
 
 /**
- * A number that rolls like an odometer when it changes (period switch).
- * Digits are keyed from the right, so the ones stay the ones when the
- * number gets longer. Screen readers get the plain text.
+ * A number that rolls like an odometer when it first comes into view and when
+ * it changes (period switch). Digits are keyed from the right, so the ones
+ * stay the ones when the number gets longer. A long value wraps before a
+ * number, never between a number and its unit ("37 days / 19 hr"). Screen
+ * readers get the plain text.
  */
 export function Roll({ text }: { text: string }) {
 	const motion = useMotion();
-	const chars = [...text];
+	const ref = useRef<HTMLSpanElement>(null);
+	const [page] = useState(pageNow);
+	const [again] = useState(() => played.has(`${page}#${text}`));
+	const [inView, setInView] = useState(again);
+	const seen = inView || !motion;
+	useEffect(() => {
+		if (seen || !ref.current) return;
+		return whenSeen(ref.current, 0, () => setInView(true));
+	}, [seen]);
+	useEffect(() => {
+		if (!seen) return;
+		return () => {
+			played.add(`${page}#${text}`);
+		};
+	}, [seen, page, text]);
+	const parts = text.split(/ (?=\d)/);
+	const length = [...text].length;
+	let at = 0;
 	return (
-		<span className={`roll${motion ? "" : " is-still"}`}>
+		<span ref={ref} className={`roll${motion ? "" : " is-still"}`}>
 			<span className="sr-only">{text}</span>
-			<span aria-hidden="true" className="roll-chars">
-				{chars.map((ch, i) => {
-					const key = `r${chars.length - 1 - i}`;
-					return /\d/.test(ch) ? (
-						<Digit key={key} d={Number(ch)} delay={i * 40} motion={motion} />
-					) : (
-						<span key={`${key}${ch}`} className="roll-char">
-							{ch}
-						</span>
+			<span aria-hidden="true">
+				{parts.map((part, p) => {
+					const from = at;
+					const chars = [...part];
+					at += chars.length + 1;
+					return (
+						<Fragment key={`p${parts.length - p}`}>
+							{p > 0 && " "}
+							<span className="roll-chars">
+								{chars.map((ch, i) => {
+									const key = `r${length - 1 - from - i}`;
+									return /\d/.test(ch) ? (
+										<Digit key={key} d={Number(ch)} delay={(from + i) * 40} rolls={motion && !again} seen={seen} />
+									) : (
+										<span key={`${key}${ch}`} className="roll-char">
+											{ch}
+										</span>
+									);
+								})}
+							</span>
+						</Fragment>
 					);
 				})}
 			</span>
@@ -254,54 +332,94 @@ export function Roll({ text }: { text: string }) {
 	);
 }
 
+/** --ease-glide, --time-mid and --time-short for element.animate(), which can't read CSS variables. */
+const GLIDE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+const MID = 550;
+const SHORT = 360;
+
+/** Where an element is laid out on the page, whatever is scrolled or moving right now. */
+function layoutPlace(el: HTMLElement): { x: number; y: number } {
+	let x = 0;
+	let y = 0;
+	for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) {
+		x += n.offsetLeft;
+		y += n.offsetTop;
+	}
+	return { x, y };
+}
+
 /**
- * FLIP for ranked lists: when the period changes, each item slides from its
- * old place to its new one, so a track climbing from 7 to 2 is seen climbing.
- * Items (any depth) need a stable `data-key`. New items fade in from the left. Runs
- * only in answer to a change (never on first paint) and not without motion.
+ * FLIP for ranked lists: when the order changes, each item slides from its old
+ * place to its new one, so a track climbing from 7 to 2 is seen climbing.
+ * Items (any depth) need a stable `data-key`. Places are kept relative to the
+ * list, so scrolling in between doesn't count as moving, and new data in the
+ * same order (a cover that came in) moves nothing. Only what can be followed
+ * slides: an item whose old place is off screen fades in from the left like a
+ * new one, and one that leaves the screen just goes. Runs only in answer to a
+ * change (never on first paint) and not without motion.
  */
 export function useFlip<T extends HTMLElement>(dep: unknown): React.RefObject<T> {
 	const ref = useRef<T>(null);
 	const motion = useMotion();
-	const prev = useRef<Map<string, DOMRect>>(new Map());
-	// biome-ignore lint/correctness/useExhaustiveDependencies: measure after every change of the list
+	const prev = useRef<{ dep: unknown; order: string; width: number; at: Map<string, { x: number; y: number }> }>();
+	const moving = useRef(new Map<HTMLElement, Animation>());
+	// After every render: a rank mark or a resized shelf can shift items without new data.
 	useLayoutEffect(() => {
 		const el = ref.current;
 		if (!el) return;
-		const next = new Map<string, DOMRect>();
-		const had = prev.current.size > 0;
-		for (const child of Array.from(el.querySelectorAll<HTMLElement>("[data-key]"))) {
-			const k = child.dataset.key;
-			if (!k) continue;
-			const r = child.getBoundingClientRect();
-			next.set(k, r);
-			if (!motion || !had || typeof child.animate !== "function") continue;
-			const old = prev.current.get(k);
-			if (old) {
-				const dx = old.left - r.left;
-				const dy = old.top - r.top;
-				if (Math.abs(dx) > 1 || Math.abs(dy) > 1)
-					child.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
-						duration: 520,
-						easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-					});
-			} else {
-				child.animate(
+		const items = Array.from(el.querySelectorAll<HTMLElement>("[data-key]"));
+		const base = layoutPlace(el);
+		const at = new Map<string, { x: number; y: number }>();
+		for (const item of items) {
+			const p = layoutPlace(item);
+			at.set(item.dataset.key ?? "", { x: p.x - base.x, y: p.y - base.y });
+		}
+		const order = [...at.keys()].join("\n");
+		const was = prev.current;
+		prev.current = { dep, order, width: el.clientWidth, at };
+		// Another width is another grid: the old places mean nothing in it.
+		if (!motion || !was || was.dep === dep || was.order === order || was.width !== el.clientWidth) return;
+		if (typeof el.animate !== "function") return;
+		const top = el.getBoundingClientRect().top;
+		const visible = (y: number, height: number) => top + y + height > 0 && top + y < window.innerHeight;
+		// Read everything first, then start: mixing the two would lay the page out once per item.
+		const plan = items.map((item) => {
+			const key = item.dataset.key ?? "";
+			const to = at.get(key) ?? { x: 0, y: 0 };
+			let from = was.at.get(key);
+			const running = moving.current.get(item);
+			if (from && running?.playState === "running") {
+				// Caught in the middle of a slide: go on from where it is seen.
+				const m = new DOMMatrixReadOnly(getComputedStyle(item).transform);
+				from = { x: from.x + m.e, y: from.y + m.f };
+			}
+			const height = item.offsetHeight;
+			return { item, to, from: from && visible(from.y, height) ? from : undefined, shown: visible(to.y, height) };
+		});
+		for (const a of moving.current.values()) a.cancel();
+		moving.current.clear();
+		for (const { item, to, from, shown } of plan) {
+			if (!shown) continue;
+			if (!from) {
+				item.animate(
 					[
 						{ opacity: 0, transform: "translateX(-16px)" },
 						{ opacity: 1, transform: "none" },
 					],
-					{
-						duration: 360,
-						delay: 120,
-						easing: "ease-out",
-						fill: "backwards",
-					},
+					{ duration: SHORT, delay: 120, easing: GLIDE, fill: "backwards" },
 				);
+				continue;
 			}
+			const dx = from.x - to.x;
+			const dy = from.y - to.y;
+			if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) continue;
+			const slide = item.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+				duration: MID,
+				easing: GLIDE,
+			});
+			moving.current.set(item, slide);
 		}
-		prev.current = next;
-	}, [dep, motion]);
+	});
 	return ref;
 }
 

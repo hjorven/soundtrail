@@ -8,11 +8,29 @@
 .stats.fill4-3 > .stat:last-child {
 	grid-column: span 4;
 }
+@media (min-width: 901px) and (max-width: 1100px) {
+	.stats > .stat:last-child:not(.is-main) {
+		grid-column: auto;
+	}
+	.stats.fill3-1 > .stat:last-child {
+		grid-column: span 2;
+	}
+	.stats.fill3-2 > .stat:last-child {
+		grid-column: span 3;
+	}
+}
 @media (max-width: 560px) {
 	.stats > .stat:last-child:not(.is-main) {
 		grid-column: auto;
 	}
 	.stats.fill2-1 > .stat:last-child {
 		grid-column: span 2;
+	}
+}
+/* Four tiles on an upright tablet are narrower than two on a phone: one step
+   smaller, so a word like "Electronic" stays whole. */
+@container (max-width: 110px) {
+	.stat .stat-value {
+		font-size: 1.125rem;
 	}
 }

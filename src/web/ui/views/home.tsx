@@ -131,7 +131,7 @@ function StatTiles() {
 				const counts = hourly.data?.counts;
 				const peak = counts?.some((c) => c > 0) ? counts.indexOf(Math.max(...counts)) : -1;
 				// Every tile is built first, so the last one can stretch over the
-				// columns its row would leave empty (4 across, 2 on phones).
+				// columns its row would leave empty (4 across, 3 on small laptops, 2 on phones).
 				const tiles: React.ReactElement[] = [];
 				if (s.durationMs !== undefined)
 					tiles.push(
@@ -219,8 +219,9 @@ function StatTiles() {
 					);
 				const slots = tiles.length + 1; // the main tile spans two columns
 				const fill4 = (4 - (slots % 4)) % 4;
+				const fill3 = (3 - (slots % 3)) % 3;
 				const fill2 = slots % 2;
-				return <div className={`stats fill4-${fill4} fill2-${fill2}`}>{tiles}</div>;
+				return <div className={`stats fill4-${fill4} fill3-${fill3} fill2-${fill2}`}>{tiles}</div>;
 			}}
 		</Loaded>
 	);
