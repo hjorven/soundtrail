@@ -139,6 +139,7 @@ Keep a whole entrance at about 2 seconds or less (the year trail is done at 2.2 
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm check:i18n` | Every `t()`/`tn()` text has a German line in `src/shared/i18n/de.ts`, and no German line is unused. It also refuses a normal space between a number and "%" or "Plays", words the app says differently (the list is in the script), and a number written right beside `t("plays")` |
 | `pnpm test` | Core tests in `test/`, in four time zones and both languages. One combination: `TEST_TZ=UTC TEST_LANG=de pnpm test` |
+| `pnpm test:browser` | After `pnpm build:web`: the built app in real browsers ([`test/browser/`](../test/browser/), Playwright). Once before: `pnpm exec playwright install`. One part of it: `pnpm test:browser motion --project chromium` |
 | `pnpm check:size` | After `pnpm build:web`: what a first visit downloads, at most 185 kB of script and 24 kB of styles (gzip) |
 | `pnpm check` | Lint, type check, `check:i18n`, `pnpm test` and `pnpm build` in one go; run it before a pull request |
 | `pnpm build` | The Listening Stats Spicetify app in `dist/` (checked by CI, not deployed) |
@@ -151,7 +152,7 @@ The service worker ([`sw.js`](../src/web/public/sw.js)) stores a release as a wh
 
 The version shown in the app and used for release tags is `BRAND.version` in [`src/web/brand.ts`](../src/web/brand.ts) (`0.1.0-beta.1`). `package.json` still says `3.2`, the Listening Stats version, which is why the build prints "Built web v3.2"; that number is also written into exported backups, so it was left alone.
 
-CI ([`ci.yml`](../.github/workflows/ci.yml)) runs lint, type check, `check:i18n`, the core tests, the Spicetify build, the web build and `check:size`. Some tests compare with numbers counted by a second program: after changing the test data run `python3 test/expected.py > test/expected.json` (the same for `expected-artist`, `expected-detail` and `expected-genres`), then `npx biome check --write test`.
+CI ([`ci.yml`](../.github/workflows/ci.yml)) runs lint, type check, `check:i18n`, the core tests, the Spicetify build, the web build and `check:size`. In a job per browser it also runs `test:browser`: motion, keyboard, axe, privacy and widths in Chromium, and a short run through the app in Chromium, Firefox and WebKit. Some tests compare with numbers counted by a second program: after changing the test data run `python3 test/expected.py > test/expected.json` (the same for `expected-artist`, `expected-detail` and `expected-genres`), then `npx biome check --write test`.
 
 Two places serve the app:
 
