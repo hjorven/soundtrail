@@ -1,15 +1,207 @@
 /* ---------- loading ---------- */
 
-.loaded {
-	position: relative;
+/* Numbers of another period: still there, but plainly not the answer to what was asked. */
+.loaded.is-old,
+.insights.is-old {
+	opacity: 0.4;
 }
-.updating {
-	position: absolute;
-	top: -30px;
-	right: 0;
+@media (prefers-reduced-motion: no-preference) {
+	.loaded,
+	.insights {
+		transition: opacity 0.12s;
+	}
+}
+
+/* "Updating" beside a heading, once for all the blocks under it. */
+.shelf-title {
+	display: flex;
+	align-items: baseline;
+	gap: 14px;
+	min-width: 0;
+}
+.note-slot {
+	white-space: nowrap;
+}
+.kicker .note-slot {
+	margin-left: 10px;
+}
+.update-note {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
 	color: var(--sub);
 	font-size: 0.75rem;
 	font-weight: 700;
+	letter-spacing: 0;
+}
+.update-note ~ .update-note {
+	display: none;
+}
+.update-note .busy-dots {
+	position: relative;
+	color: var(--accent);
+}
+.update-note.is-end .update-text {
+	visibility: hidden;
+}
+/* The end of the wait: the dots close into a line with a ring, then all of it goes. */
+.update-note.is-end .busy-dots i {
+	animation: none;
+	background: var(--accent);
+}
+.update-note.is-end .busy-dots::before,
+.update-note.is-end .busy-dots::after {
+	content: "";
+	position: absolute;
+	background: var(--accent);
+}
+.update-note.is-end .busy-dots::before {
+	inset: 1.5px 2px;
+	transform-origin: left;
+	animation: note-close 0.18s var(--ease-draw) both;
+}
+.update-note.is-end .busy-dots::after {
+	right: -3px;
+	top: -2px;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	animation: note-ring 0.16s 0.14s var(--ease-pop) both;
+}
+@keyframes note-close {
+	from {
+		transform: scaleX(0);
+	}
+}
+@keyframes note-ring {
+	from {
+		transform: scale(0);
+	}
+}
+/* Little room beside a phone's headings: the dots do, the words stand in the page title. */
+@media (max-width: 600px) {
+	.shelf-title .update-text,
+	.hero-title .update-text {
+		display: none;
+	}
+}
+
+/* A block that couldn't be loaded: the trail has a gap here. The status line says why. */
+.block-gap {
+	width: 90px;
+	height: 28px;
+	margin: 0;
+	border-bottom: 6px dotted var(--bar);
+}
+
+/* ---------- status line: what keeps the source from answering ---------- */
+
+.status-line {
+	display: flex;
+	align-items: center;
+	gap: 6px 14px;
+	margin: 16px var(--gutter) 0;
+	padding: 12px 16px;
+	border-radius: var(--radius);
+	background: var(--elev);
+	font-size: 0.875rem;
+	line-height: 1.4;
+}
+.sl-text {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	gap: 0 6px;
+	min-width: 0;
+	color: var(--sub);
+}
+.sl-text strong {
+	color: var(--text);
+	font-weight: 700;
+}
+.sl-text p {
+	margin: 0;
+	color: var(--danger);
+}
+.sl-next {
+	font-variant-numeric: tabular-nums;
+}
+.status-line .link {
+	flex: none;
+	min-height: 32px;
+}
+.status-line .link[aria-disabled="true"] {
+	color: var(--sub);
+	cursor: progress;
+}
+.sl-trail {
+	flex: none;
+	width: 60px;
+	height: 14px;
+}
+.sl-dot {
+	fill: var(--bar);
+}
+.sl-dot.is-on {
+	fill: var(--sub);
+}
+.sl-line {
+	fill: none;
+	stroke: var(--accent);
+	stroke-width: 3.5;
+	stroke-linecap: round;
+	stroke-dasharray: 1;
+	visibility: hidden;
+}
+.sl-ring {
+	fill: var(--elev);
+	stroke: var(--accent);
+	stroke-width: 3;
+	transform-box: fill-box;
+	transform-origin: center;
+	visibility: hidden;
+}
+.is-closed .sl-line,
+.is-closed .sl-ring {
+	visibility: visible;
+}
+.is-closed .sl-dot {
+	visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-motion="on"] .is-closed .sl-dot {
+		visibility: visible;
+	}
+	:root[data-motion="on"] .is-closed .sl-line {
+		animation: sl-draw 0.55s var(--ease-draw) both;
+	}
+	:root[data-motion="on"] .is-closed .sl-ring {
+		animation: sl-pop 0.3s 0.5s var(--ease-pop) both;
+	}
+}
+@keyframes sl-draw {
+	from {
+		stroke-dashoffset: 1;
+	}
+}
+@keyframes sl-pop {
+	from {
+		transform: scale(0);
+	}
+}
+@media (max-width: 600px) {
+	.status-line {
+		flex-wrap: wrap;
+	}
+	.sl-text {
+		flex-basis: calc(100% - 80px);
+	}
+	.status-line .link {
+		margin-left: 74px;
+	}
+	.status-line.is-message .link {
+		margin-left: 0;
+	}
 }
 
 /* ---------- notice + unavailable pages ---------- */

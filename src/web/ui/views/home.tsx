@@ -1,12 +1,13 @@
 /** Home. */
+import { type ReactNode, useRef } from "react";
 import { genreTitle } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
 import { playThreshold } from "../../../shared/io/import";
-import { PERIOD_LABELS } from "../../../shared/providers/periods";
+import { PERIOD_LABELS, type PeriodId } from "../../../shared/providers/periods";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
-import { Loaded, NEW_TAB, Shelf, SrOnly } from "../components/basics";
+import { Loaded, NEW_TAB, NoteSlot, Shelf, SrOnly, useNoteSlot, useUpdateNote } from "../components/basics";
 import { Art } from "../components/cards";
 import { duration, formatDelta, formatHour, MIN_PLAYS, num, percentFits, upTo } from "../components/format";
 import { spotifyHref, useStat, useSupports } from "../data";
@@ -46,10 +47,34 @@ function Insights() {
 	// the hours sentence ("You're an evening listener") would read as a second one.
 	const s = summary.data;
 	const than = percentFits(s?.durationMs ?? 0, s?.previousDurationMs ?? 0) ? comparedId : "";
-	const lines = homeInsights(s, persona && !persona.fromHours ? undefined : hourly.data, than);
+	const fresh = { lines: homeInsights(s, persona && !persona.fromHours ? undefined : hourly.data, than), persona };
+	// The answers for a new period come in one by one. A sentence made of both periods would be
+	// wrong for either, so the old ones stay, dimmed, until all are in.
+	const inputs = [summary, artists, hours, genres].filter((q) => q.supported);
+	const late = inputs.find((q) => q.old);
+	const whole = useRef(fresh);
+	if (!late) whole.current = fresh;
+	const { note, dim } = useUpdateNote({ refreshing: !!late, error: undefined, old: late?.old });
+	return (
+		<>
+			{note}
+			<Sentences {...whole.current} dim={dim} />
+		</>
+	);
+}
+
+function Sentences({
+	lines,
+	persona,
+	dim,
+}: {
+	lines: string[];
+	persona: ReturnType<typeof listenerPersona>;
+	dim: boolean;
+}) {
 	if (!lines.length && !persona) return null;
 	return (
-		<div className="insights">
+		<div className={dim ? "insights is-old" : "insights"}>
 			{lines.map((l) => (
 				<p key={l}>{l}</p>
 			))}
@@ -65,14 +90,19 @@ function Insights() {
 	);
 }
 
-function Hero() {
+/** Two queries on screen for the same period; while a new one loads they can differ for a moment. */
+const together = (a: { old?: { of?: string } }, b: { old?: { of?: string } }) =>
+	!!a.old === !!b.old && a.old?.of === b.old?.of;
+
+function Hero({ slot }: { slot: ReactNode }) {
 	const { periodId } = useApp();
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
 	const summary = useStat<Summary>("summary");
 	const top = artists.data?.[0];
 	const plays = summary.data?.plays;
 	// One fact the tiles below don't repeat: how big #1 is in your listening.
-	const share = top?.count !== undefined && plays ? Math.round((top.count / plays) * 100) : undefined;
+	const share =
+		top?.count !== undefined && plays && together(artists, summary) ? Math.round((top.count / plays) * 100) : undefined;
 	if (!top && artists.status !== "loading") return null;
 	return (
 		<header className="hero">
@@ -90,8 +120,10 @@ function Hero() {
 			<div className="hero-text">
 				<h1 className="hero-title">
 					<span className="kicker">
-						{t("Top artist")} · {PERIOD_LABELS[periodId]}
+						{/* The period the name is from: while a new one loads, that is still the old one. */}
+						{t("Top artist")} · {PERIOD_LABELS[(artists.old?.of as PeriodId) ?? periodId]}
 						<SrOnly>: </SrOnly>
+						{slot}
 					</span>
 					{top?.name ?? " "}
 				</h1>
@@ -205,7 +237,14 @@ function StatTiles() {
 							}
 						/>,
 					);
-				if (peak >= 0) tiles.push(<Tile key="hour" label={t("Busiest hour")} value={formatHour(peak, h24)} />);
+				if (peak >= 0)
+					tiles.push(
+						<Tile
+							key="hour"
+							label={t("Busiest hour")}
+							value={together(hourly, summary) ? formatHour(peak, h24) : "–"}
+						/>,
+					);
 				if (s.topGenre)
 					tiles.push(
 						<Tile
@@ -272,6 +311,7 @@ function HomeGenres() {
 export function HomeView() {
 	const hasRhythm = useSupports("hourly");
 	const summary = useStat<Summary>("summary");
+	const [slot, slotEl] = useNoteSlot();
 	const nothing = summary.data?.plays === 0 && !summary.refreshing;
 	return (
 		<>
@@ -285,10 +325,14 @@ export function HomeView() {
 					<MonthNotice />
 				)}
 			</div>
-			<Hero />
-			<Insights />
+			<NoteSlot.Provider value={slotEl}>
+				<Hero slot={slot} />
+				<Insights />
+			</NoteSlot.Provider>
 			<div className="content">
-				<StatTiles />
+				<NoteSlot.Provider value={slotEl}>
+					<StatTiles />
+				</NoteSlot.Provider>
 				{/* A period without plays says so once (in the tiles), not again in every list. */}
 				{!nothing && <HomeArtists />}
 				{!nothing && <HomeTracks />}
