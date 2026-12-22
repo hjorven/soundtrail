@@ -65,7 +65,7 @@ type Stretch = [number, number] | null;
 const GLIDE_MS = 550;
 
 /** The chosen stretch on its way from the old period to the new one. */
-function useGlide(target: Stretch, motion: boolean): Stretch {
+export function useGlide(target: Stretch, motion: boolean): Stretch {
 	const [now, setNow] = useState(target);
 	const shown = useRef(target);
 	const from = target?.[0];
@@ -122,16 +122,19 @@ function ticksOf(trail: Trail, x: (i: number) => number, scale: number): { i: nu
 	return out;
 }
 
-function Line({
+export function Line({
 	trail,
 	stretch,
-	stations,
+	stations = [],
 	peak,
+	tip = (i) => `${stepName(trail, i)}: ${plays(trail.counts[i])}`,
 }: {
 	trail: Trail;
 	stretch: Stretch;
-	stations: (Station & { place: number })[];
+	stations?: (Station & { place: number })[];
 	peak: number;
+	/** A step in words. */
+	tip?: (i: number) => string;
 }) {
 	const { counts, running } = trail;
 	const end = counts.length - 1;
@@ -144,7 +147,7 @@ function Line({
 		count: counts.length,
 		rest: peak >= 0 ? peak : end,
 		top: peak,
-		tip: (i) => `${stepName(trail, i)}: ${plays(counts[i])}`,
+		tip,
 		height: (i) => counts[i] / max,
 		at: (el, px, _y, now) =>
 			slotAt(px - el.getBoundingClientRect().left, cutsBetween(counts.map((_, i) => [x(i), x(i)])), now),

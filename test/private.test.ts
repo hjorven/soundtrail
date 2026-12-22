@@ -52,6 +52,7 @@ async function everyAnswer() {
 		track: await p.trackDetail?.({ name: "Nacht0", artist: "Geheim" }),
 		album: await p.albumDetail?.({ name: "Geheimalbum", artist: "Geheim" }),
 		mixTrack: await p.trackDetail?.({ name: "Beides", artist: "Mix" }),
+		genre: await p.genreDetail?.({ name: "geheim" }),
 		both: await p.playCount?.({ track: { uri: BOTH, name: "Beides", artistName: "Mix" } }),
 	};
 }

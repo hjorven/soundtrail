@@ -1,7 +1,9 @@
 /** The artists of one genre, and whether a genre has any to show. */
-import type { TopArtist } from "../../../shared/providers/types";
+import type { TopArtist, TopGenre } from "../../../shared/providers/types";
 import { type Query, useStat, useSupports } from "../data";
 
+/** Every genre there is: one request for the Genres page and the pages of all genres. */
+export const ALL_GENRES = 1000;
 /** As good as all of them. */
 const ALL = 100_000;
 /** Other sources send artists page by page; this many come in one answer. */
@@ -19,6 +21,19 @@ function useTaggable(off?: boolean): { q: Query<TopArtist[]>; whole: boolean } {
 }
 
 export const hasGenre = (genre: string) => (a: TopArtist) => !!a.genres?.includes(genre);
+
+/** The genres these artists also have, by how much of their plays (or time) is both. */
+export function relatedGenres(artists: TopArtist[], genre: string, byTime: boolean, limit = 6): TopGenre[] {
+	const measure = (a: TopArtist) => (byTime ? a.durationMs : a.count) ?? 0;
+	const whole = artists.reduce((sum, a) => sum + measure(a), 0) || 1;
+	const both = new Map<string, number>();
+	for (const a of artists)
+		for (const g of new Set(a.genres)) if (g !== genre) both.set(g, (both.get(g) ?? 0) + measure(a));
+	return [...both]
+		.sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+		.slice(0, limit)
+		.map(([name, sum], i) => ({ rank: i + 1, name, share: sum / whole }));
+}
 
 export const useGenreArtists = () => useTaggable();
 

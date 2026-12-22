@@ -72,6 +72,7 @@ test("links to the open page are told from links to another", () => {
 	assert.ok(same("#/artist?name=AC%2FDC", "#/artist?name=AC/DC&period=today"));
 	assert.ok(!same("#/tracks?period=this-year", "#/tracks?period=today"));
 	assert.ok(!same("#/artists", "#/artists?genre=indie"));
+	assert.ok(!same("#/genre?name=indie", "#/genre?name=pop"));
 	assert.ok(!same("#/artist?name=B", "#/artist?name=A"));
 	assert.ok(!same("#/compare", "#/compare?t=abc"));
 	assert.ok(!same("#/quatsch", "#/"));
@@ -86,16 +87,23 @@ test("Share opens on the year that Your year shows", () => {
 	assert.equal(link("", "2027-01-05T12:00"), "#/share?what=glance&year=2026");
 });
 
+test("a saved link to the artists of a genre opens the page of that genre", () => {
+	const { page, params, known } = parseAddress("#/artists?genre=r%26b&period=today");
+	assert.deepEqual([page, params.get("name"), params.get("genre"), known], ["genre", "r&b", null, true]);
+	assert.equal(params.get("period"), "today");
+	assert.equal(parseAddress("#/artists?genre=").page, "artists");
+});
+
 test("the navigation marks the page something belongs to", () => {
-	assert.equal(navPage("artist", new URLSearchParams("name=A")), "artists");
-	assert.equal(navPage("artists", new URLSearchParams("genre=indie")), "genres");
-	assert.equal(navPage("artists", new URLSearchParams("period=today")), "artists");
+	assert.equal(navPage("artist"), "artists");
+	assert.equal(navPage("genre"), "genres");
+	assert.equal(navPage("artists"), "artists");
 });
 
 test("Share opens on the card of the page it was opened from", () => {
 	assert.equal(shareLink("albums"), "#/share?what=albums");
 	assert.equal(shareLink("artist"), "#/share");
 	assert.equal(shareLink(""), "#/share?what=glance");
-	assert.equal(shareLink("artists", new URLSearchParams("genre=indie")), "#/share?what=genres");
+	assert.equal(shareLink("genre", new URLSearchParams("name=indie")), "#/share?what=genres");
 	assert.equal(plainLink("#/share?what=albums&demo=1"), "#/share?what=albums");
 });

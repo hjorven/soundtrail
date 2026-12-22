@@ -24,10 +24,10 @@ const LOAD: Record<PageCode, () => Promise<Draw>> = {
 	"": () => import("../views/home").then((m) => () => <m.HomeView />),
 	connect: () => import("../connect").then((m) => (p) => <m.Connect onBusy={p.onBusy} />),
 	tracks: () => import("../views/tracks").then((m) => () => <m.TracksView />),
-	artists: () =>
-		import("../views/artists").then((m) => (p) => <m.ArtistsView genre={p.route.params.get("genre") ?? undefined} />),
+	artists: () => import("../views/artists").then((m) => () => <m.ArtistsView />),
 	albums: () => import("../views/albums").then((m) => () => <m.AlbumsView />),
 	genres: () => import("../views/genres").then((m) => () => <m.GenresView />),
+	genre: () => import("../genre").then((m) => (p) => <m.GenreView name={p.route.params.get("name") ?? ""} />),
 	times: () => import("../views/times").then((m) => () => <m.TimesView />),
 	history: () => import("../views/history").then((m) => () => <m.HistoryView />),
 	artist: () => import("../artist").then((m) => (p) => <m.ArtistView name={p.route.params.get("name") ?? ""} />),

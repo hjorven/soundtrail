@@ -5,7 +5,6 @@
  * are commented where the decision is made. The parts live in shell/.
  */
 import { useEffect, useLayoutEffect, useReducer, useState } from "react";
-import { genreTitle } from "../../app/format";
 import { AppStateProvider, useApp } from "../../app/state";
 import { EVENTS, listen } from "../../shared/constants/events";
 import { t } from "../../shared/i18n/i18n";
@@ -23,7 +22,7 @@ import { useDataEnd } from "./shell/data-end";
 import { Main } from "./shell/main";
 import { BottomNav, Sidebar } from "./shell/navigation";
 import { isPageReady, loadOtherPages, loadPage, type PageCode } from "./shell/pages";
-import { LIST_OF, NO_PERIOD, needsConnect, PAGES } from "./shell/routes";
+import { itemOf, NO_PERIOD, needsConnect, PAGES } from "./shell/routes";
 import { UpdateNotice } from "./shell/update";
 import { usePlayCount } from "./sources/play-count";
 
@@ -85,9 +84,7 @@ function Shell() {
 			document.title = BRAND.name;
 			return;
 		}
-		const item = LIST_OF[page] ? params.get("name") : null;
-		const genre = page === "artists" ? params.get("genre") : null;
-		const name = item || (genre ? t("{genre} artists", { genre: genreTitle(genre) }) : PAGES[page].label);
+		const name = itemOf(page, params) || PAGES[page].label;
 		const span = NO_PERIOD.has(page) ? "" : ` – ${year ?? periodLabel(periodId)}`;
 		document.title = `${name}${span} · ${BRAND.name}`;
 	}, [route, periodId, count, connected, year]);

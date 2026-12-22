@@ -1,0 +1,36 @@
+/* ---------- the page of one genre ---------- */
+
+/* Its share stands on the genre's own colour, the one of its tile on the Genres page. */
+.genre-stats > :first-child {
+	background: var(--tone);
+	color: var(--ink);
+}
+.genre-stats > :first-child :is(.stat-label, .stat-sub) {
+	color: inherit;
+}
+.genre-with {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.genre-with a {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 8px;
+	padding: 10px 14px;
+	border-radius: var(--radius-tile);
+	background: var(--elev);
+	color: inherit;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+.genre-with a:hover {
+	background: var(--hover);
+}
+.genre-with .muted {
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+}

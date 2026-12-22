@@ -68,7 +68,15 @@ export function parseAddress(hash: string): Address {
 	const cut = text.indexOf("?");
 	const path = (cut < 0 ? text : text.slice(0, cut)).replace(/^\/+|\/+$/g, "").toLowerCase();
 	const known = Object.hasOwn(PAGES, path);
-	return { page: (known ? path : "") as Page, params: new URLSearchParams(cut < 0 ? "" : text.slice(cut + 1)), known };
+	const params = new URLSearchParams(cut < 0 ? "" : text.slice(cut + 1));
+	const genre = path === "artists" && params.get("genre");
+	if (genre) {
+		// Where the artists of a genre were before it had a page of its own: saved links go on.
+		params.delete("genre");
+		params.set("name", genre);
+		return { page: "genre", params, known };
+	}
+	return { page: (known ? path : "") as Page, params, known };
 }
 
 export function addressOf(page: Page, params: URLSearchParams): string {
@@ -77,7 +85,7 @@ export function addressOf(page: Page, params: URLSearchParams): string {
 }
 
 /** Parameters that make it another page (another artist, song, genre or friend) rather than another look at the same one. */
-const CONTENT = ["name", "artist", "genre", "t"];
+const CONTENT = ["name", "artist", "t"];
 
 /** Whether a link leads to what is already open: it asks for nothing that isn't there. */
 export function isSameView(link: string, here: Pick<Address, "page" | "params">): boolean {
@@ -107,7 +115,7 @@ export function shareLink(from: Page, params?: URLSearchParams, now = new Date()
 		const year = Number(params?.get("year")) || openingYear([thisYear, thisYear - 1], now);
 		return `#/share?what=glance&${year === thisYear ? "period=this-year" : `year=${year}`}`;
 	}
-	if (from === "artists" && params?.has("genre")) return "#/share?what=genres";
+	if (from === "genre") return "#/share?what=genres";
 	if (from === "tracks" || from === "albums" || from === "genres") return `#/share?what=${from}`;
 	if (from === "track") return "#/share?what=tracks";
 	if (from === "album") return "#/share?what=albums";

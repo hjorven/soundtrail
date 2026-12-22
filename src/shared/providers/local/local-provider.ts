@@ -35,6 +35,7 @@ import { readAlbum } from "./album-detail";
 import { artistDetailOf, readArtist } from "./artist-detail";
 import { canTellNew, comparable } from "./coverage";
 import { rowsInHand, timelineOf } from "./daily";
+import { genreDetailOf, readMonths, tracksOf } from "./genre-detail";
 import { genreStats } from "./genre-stats";
 import { emptyLog, habitsOf, logPlay, type PlayLog } from "./habits";
 import { daysLikeToday, MemoryLog } from "./memories";
@@ -244,7 +245,10 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		},
 
 		async topTracks(a) {
-			return ranked((await forList(a)).tracks.values(), a.rank, a.limit).map((t, i) => ({
+			const agg = await forList(a);
+			const tracks =
+				a.genre === undefined ? agg.tracks.values() : tracksOf(agg, await store.allArtistRecords(), a.genre);
+			return ranked(tracks, a.rank, a.limit).map((t, i) => ({
 				rank: i + 1,
 				key: t.key,
 				uri: t.uri,
@@ -370,6 +374,14 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 
 		trackDetail: (a) => detailOf(["track", a.name, a.artist], () => readTrack(readAll, a)),
 		albumDetail: (a) => detailOf(["album", a.name, a.artist], () => readAlbum(readAll, a)),
+
+		async genreDetail({ name }) {
+			const [all, records] = await Promise.all([
+				detailOf(["months"], () => readMonths(readAll)),
+				store.allArtistRecords(),
+			]);
+			return genreDetailOf(all, records, name);
+		},
 
 		async habits(a) {
 			const [idx, records] = await Promise.all([allTimeIndex(), store.allArtistRecords()]);
