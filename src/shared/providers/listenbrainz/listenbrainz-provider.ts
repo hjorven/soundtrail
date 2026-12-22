@@ -3,7 +3,9 @@
  *
  * ListenBrainz precomputes stats for fixed ranges. Where one matches a period
  * exactly it's used; everything else is counted from the listens themselves
- * (paged newest first, capped, marked partial when the cap is hit).
+ * (paged newest first, capped). When the cap is hit, charts are marked partial;
+ * the summary and the top lists say that ListenBrainz isn't done counting
+ * instead, because a part of the plays would pass for the real numbers there.
  *
  * Range semantics, checked against live responses (from_ts/to_ts):
  *   this_week  = Monday 00:00 UTC of the current week -> now
@@ -13,7 +15,7 @@
  *   week       = the previous Monday-to-Sunday week
  *   half_yearly / quarter = the previous calendar half / quarter, NOT a
  *                rolling window, so "last-6-months" isn't offered: counting
- *                it from listens would mean thousands of requests for heavy
+ *                it from listens would mean hundreds of requests for heavy
  *                users, and top lists can't be marked partial.
  *   all_time   = everything
  * Stats lag behind: the "this_*" ranges are recomputed roughly daily from the
@@ -29,10 +31,14 @@
  */
 
 import { t } from "../../i18n/i18n";
-import { dateKey, type PeriodId, type PeriodWindow, weekdayIndex, windowDays } from "../periods";
+import { once } from "../once";
+import { dateKey, type PeriodId, type PeriodWindow, windowDays } from "../periods";
+import { bucketCounts, dayCounts, monthsOf } from "../play-days";
+import { PlayLog, type PlaySource, type PlaySpan } from "../play-log";
 import type {
 	Buckets,
 	DayCount,
+	MonthCount,
 	Provider,
 	QueryArgs,
 	RecentPlay,
@@ -59,6 +65,9 @@ import {
 
 /** ListenBrainz's per-request maximum for listens and stats. */
 const PAGE_SIZE = 1000;
+/** Enough for a day or two, so "on this day" doesn't load weeks of listens. */
+const SMALL_PAGE = 100;
+const SMALL_SPAN_S = 2 * 86_400;
 /** Up to 10,000 listens per window before the result is marked partial. */
 export const MAX_PAGES = 10;
 
@@ -87,32 +96,7 @@ const lastDayKey = (w: PeriodWindow) => dateKey(w.end - 1);
 /** Stats describe the window when their range starts on the window's first day (all time always does). */
 const statsFit = (w: PeriodWindow, fromTs: number) => w.id === "all-time" || utcKey(fromTs) === dateKey(w.start);
 
-// --- shared requests --------------------------------------------------------
-
-/**
- * Widgets ask for the same thing at the same time (hour + weekday share the
- * daily activity, summary + lists share listens); one request serves all.
- */
-const shared = new Map<string, Promise<unknown>>();
-const SHARE_MS = 60_000;
-
-function once<T>(key: string, make: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-	let p = shared.get(key) as Promise<T> | undefined;
-	if (!p) {
-		// Not tied to one caller's signal, since others may be waiting on it too.
-		p = make();
-		shared.set(key, p);
-		const drop = () => shared.delete(key);
-		p.then(() => setTimeout(drop, SHARE_MS), drop);
-	}
-	if (!signal) return p;
-	const q = p;
-	return new Promise((resolve, reject) => {
-		if (signal.aborted) return reject(signal.reason);
-		signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-		q.then(resolve, reject);
-	});
-}
+// --- requests ---------------------------------------------------------------
 
 function stats<T>(what: string, range: LbRange, extra: Record<string, number>, signal?: AbortSignal) {
 	const u = user();
@@ -120,43 +104,69 @@ function stats<T>(what: string, range: LbRange, extra: Record<string, number>, s
 	return once(`${u}|${what}|${JSON.stringify(params)}`, () => lbGet<T>(statsPath(u, what), params), signal);
 }
 
-type Listens = { listens: LbListen[]; partial: boolean };
-
-/** Listens with listened_at in [fromMs, toMs), newest first, up to MAX_PAGES pages. */
-function listens(fromMs: number, toMs: number, signal?: AbortSignal): Promise<Listens> {
-	const u = user();
-	const from = sec(Math.max(0, fromMs));
-	const to = Math.ceil(toMs / 1000);
-	return once(`${u}|listens|${from}|${to}`, () => fetchListens(u, from, to), signal);
+/** What the widgets need from one listen; the full answers would fill the memory. */
+interface Listen {
+	at: number;
+	track: ReturnType<typeof listenTrack>;
+	artists: ReturnType<typeof listenArtists>;
+	album: ReturnType<typeof listenAlbum>;
 }
 
-async function fetchListens(u: string, from: number, to: number): Promise<Listens> {
-	const path = `${userPath(u)}/listens`;
-	const get = async (params: Record<string, number>) =>
-		(await lbGet<LbListensPayload>(path, { count: PAGE_SIZE, ...params }))?.payload.listens ?? [];
-	const inWindow = (l: LbListen) => l.listened_at >= from && l.listened_at < to;
-
-	// min_ts returns the OLDEST listens after it (min_ts and max_ts are exclusive,
-	// and the docs say not to combine them). If that's under a page, it's everything.
-	const first = await get({ min_ts: from - 1 });
-	if (first.length < PAGE_SIZE) return { listens: first.filter(inWindow), partial: false };
-
-	// More than a page: walk back from the window's end instead, newest first,
-	// so a capped result is missing the oldest days rather than the newest.
-	const out: LbListen[] = [];
-	let maxTs = to;
-	for (let page = 0; page < MAX_PAGES; page++) {
-		const batch = await get({ max_ts: maxTs });
-		out.push(...batch.filter(inWindow));
+const listenPages = (u: string): PlaySource<Listen> => ({
+	maxPages: MAX_PAGES,
+	async load({ anchor, bottom, from, page }) {
+		const count = page === 0 && anchor - from <= SMALL_SPAN_S ? SMALL_PAGE : PAGE_SIZE;
+		// max_ts is exclusive, so listens sharing the boundary second are skipped; rare enough to accept.
+		const r = await lbGet<LbListensPayload>(`${userPath(u)}/listens`, { count, max_ts: bottom });
+		const batch = r?.payload.listens ?? [];
+		const first = r?.payload.oldest_listen_ts;
 		const oldest = batch.at(-1)?.listened_at;
-		if (batch.length < PAGE_SIZE || oldest === undefined || oldest < from) return { listens: out, partial: false };
-		// Listens sharing the boundary second are skipped (max_ts is exclusive); rare enough to accept.
-		maxTs = oldest;
-	}
-	return { listens: out, partial: true };
+		return {
+			plays: batch.map((l) => ({
+				at: l.listened_at,
+				track: listenTrack(l),
+				artists: listenArtists(l),
+				album: listenAlbum(l),
+			})),
+			pages: 1,
+			// A short page is the last one, unless ListenBrainz names an older listen.
+			end: oldest === undefined || (batch.length < count && (!first || oldest <= first)),
+		};
+	},
+});
+
+let log: { user: string; log: PlayLog<Listen> } | undefined;
+
+/** Listens in [fromMs, toMs), newest first, up to MAX_PAGES pages. */
+function listens(fromMs: number, toMs: number, signal?: AbortSignal): Promise<PlaySpan<Listen>> {
+	const u = user();
+	if (log?.user !== u) log = { user: u, log: new PlayLog(listenPages(u)) };
+	return log.log.read(sec(Math.max(0, fromMs)), Math.ceil(toMs / 1000), signal);
 }
 
 const listensIn = (w: PeriodWindow, signal?: AbortSignal) => listens(w.start, w.end, signal);
+
+const listenCount = (signal?: AbortSignal): Promise<number | undefined> => {
+	const u = user();
+	return once(
+		`${u}|listen-count`,
+		() => lbGet<{ payload: { count: number } }>(`${userPath(u)}/listen-count`),
+		signal,
+	).then((r) => r?.payload.count);
+};
+
+/**
+ * Every listen of a window, for numbers that are wrong when some are missing.
+ * Throws when there are more than the page limit lets us count ourselves.
+ */
+async function allListens(w: PeriodWindow, signal?: AbortSignal): Promise<Listen[]> {
+	// All time: the total says up front that counting won't get there.
+	const tooMany = w.id === "all-time" && ((await listenCount(signal)) ?? 0) > PAGE_SIZE * MAX_PAGES;
+	const span = tooMany ? null : await listensIn(w, signal);
+	if (!span || span.partial)
+		throw new Error(t("ListenBrainz is still counting your plays for this period. Shorter periods already work."));
+	return span.plays;
+}
 
 // --- mapping ----------------------------------------------------------------
 
@@ -253,22 +263,20 @@ function localBuckets(
 	return { hours, weekdays };
 }
 
-async function activityBuckets(a: QueryArgs): Promise<{ hours: number[]; weekdays: number[]; partial: boolean }> {
+async function activityBuckets(
+	a: QueryArgs,
+): Promise<Pick<Buckets, "partial" | "coverage"> & { hours: number[]; weekdays: number[] }> {
 	const range = STATS_RANGE[a.window.id];
 	if (range) {
 		const r = await stats<LbDailyActivityPayload>("daily-activity", range, {}, a.signal);
 		if (r && statsFit(a.window, r.payload.from_ts))
 			return { ...localBuckets(r.payload.daily_activity ?? {}, a.window), partial: false };
 	}
-	const { listens: ls, partial } = await listensIn(a.window, a.signal);
-	const hours = Array(24).fill(0);
-	const weekdays = Array(7).fill(0);
-	for (const l of ls) {
-		const ms = l.listened_at * 1000;
-		hours[new Date(ms).getHours()]++;
-		weekdays[weekdayIndex(ms)]++;
-	}
-	return { hours, weekdays, partial };
+	const span = await listensIn(a.window, a.signal);
+	const out = { hours: bucketCounts(span.plays, "hour"), weekdays: bucketCounts(span.plays, "weekday") };
+	if (!span.partial) return { ...out, partial: false };
+	const total = a.window.id === "all-time" ? await listenCount(a.signal).catch(() => undefined) : undefined;
+	return { ...out, partial: true, coverage: { since: span.since * 1000, plays: span.plays.length, total } };
 }
 
 // --- summary ------------------------------------------------------------------
@@ -294,38 +302,37 @@ async function statsSummary(a: QueryArgs, range: LbRange): Promise<Summary | nul
 		stats<LbRecordingsPayload>("recordings", range, { count: 1 }, a.signal),
 		w.id === "all-time"
 			? Promise.all([
-					once(
-						`${u}|listen-count`,
-						() => lbGet<{ payload: { count: number } }>(`${userPath(u)}/listen-count`),
-						a.signal,
-					),
+					listenCount(a.signal),
 					once(`${u}|oldest`, () => lbGet<LbListensPayload>(`${userPath(u)}/listens`, { count: 1 }), a.signal),
 				])
 			: null,
 	]);
 	const fits = (p: { payload: { from_ts: number } } | null) => !!p && statsFit(w, p.payload.from_ts);
 	const oldest = allTime?.[1]?.payload.oldest_listen_ts;
+	// listen-count is live; the all-time activity can be weeks behind.
+	const plays = allTime?.[0] ?? (activity ? inWindow.reduce((n, b) => n + b.listen_count, 0) : undefined);
+	if (plays === undefined) return null;
 	return {
-		// listen-count is live; the all-time activity can be weeks behind.
-		plays: allTime?.[0]?.payload.count ?? inWindow.reduce((n, b) => n + b.listen_count, 0),
+		plays,
 		uniqueArtists: fits(artists) ? artists?.payload.total_artist_count : undefined,
 		uniqueTracks: fits(recordings) ? recordings?.payload.total_recording_count : undefined,
 		activeDays: daysAreBuckets ? inWindow.filter((b) => b.listen_count > 0).length : undefined,
 		windowDays: windowDays(w, oldest ? oldest * 1000 : undefined),
+		firstPlayAt: oldest ? oldest * 1000 : undefined,
 	};
 }
 
 async function listensSummary(a: QueryArgs): Promise<Summary> {
-	const { listens: ls } = await listensIn(a.window, a.signal);
+	const ls = await allListens(a.window, a.signal);
 	const artists = new Set<string>();
 	const tracks = new Set<string>();
 	const days = new Set<string>();
 	for (const l of ls) {
-		for (const ar of listenArtists(l)) artists.add(ar.key);
-		tracks.add(listenTrack(l).key);
-		days.add(dateKey(l.listened_at * 1000));
+		for (const ar of l.artists) artists.add(ar.key);
+		tracks.add(l.track.key);
+		days.add(dateKey(l.at * 1000));
 	}
-	const first = ls.at(-1)?.listened_at;
+	const first = ls.at(-1)?.at;
 	return {
 		plays: ls.length,
 		uniqueArtists: artists.size,
@@ -368,8 +375,11 @@ export const listenBrainzProvider: Provider = {
 					count: t.listen_count,
 				}));
 		}
-		const { listens: ls } = await listensIn(a.window, a.signal);
-		return tally(ls.map(listenTrack), a.limit).map(strip);
+		const ls = await allListens(a.window, a.signal);
+		return tally(
+			ls.map((l) => l.track),
+			a.limit,
+		).map(strip);
 	},
 
 	async topArtists(a): Promise<TopArtist[]> {
@@ -384,8 +394,11 @@ export const listenBrainzProvider: Provider = {
 					count: ar.listen_count,
 				}));
 		}
-		const { listens: ls } = await listensIn(a.window, a.signal);
-		return tally(ls.flatMap(listenArtists), a.limit).map((ar) => ({
+		const ls = await allListens(a.window, a.signal);
+		return tally(
+			ls.flatMap((l) => l.artists),
+			a.limit,
+		).map((ar) => ({
 			rank: ar.rank,
 			uri: lbUri("artist", ar.mbid, ar.name),
 			name: ar.name,
@@ -408,9 +421,9 @@ export const listenBrainzProvider: Provider = {
 					count: g.listen_count,
 				}));
 		}
-		const { listens: ls } = await listensIn(a.window, a.signal);
+		const ls = await allListens(a.window, a.signal);
 		return tally(
-			ls.map(listenAlbum).filter((x) => x !== null),
+			ls.map((l) => l.album).filter((x) => x !== null),
 			a.limit,
 		).map(strip);
 	},
@@ -429,38 +442,42 @@ export const listenBrainzProvider: Provider = {
 
 	async hourly(a): Promise<Buckets> {
 		const b = await activityBuckets(a);
-		return { counts: b.hours, durationMs: Array(24).fill(0), partial: b.partial || undefined };
+		return { counts: b.hours, durationMs: Array(24).fill(0), partial: b.partial || undefined, coverage: b.coverage };
 	},
 
 	async weekday(a): Promise<Buckets> {
 		const b = await activityBuckets(a);
-		return { counts: b.weekdays, durationMs: Array(7).fill(0), partial: b.partial || undefined };
+		return { counts: b.weekdays, durationMs: Array(7).fill(0), partial: b.partial || undefined, coverage: b.coverage };
 	},
 
 	// Listening activity has per-day buckets only for week and month ranges,
 	// not for the ~6 months the calendar shows, so days come from listens.
-	async daily({ days, signal }): Promise<DayCount[]> {
-		const today = new Date();
-		const first = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (days - 1));
-		// Rounded to the minute so repeated calls share one fetch.
-		const to = Math.ceil(Date.now() / 60_000) * 60_000;
-		const { listens: ls, partial } = await listens(first.getTime(), to, signal);
-		const byDate = new Map<string, number>();
-		for (const l of ls) {
-			const k = dateKey(l.listened_at * 1000);
-			byDate.set(k, (byDate.get(k) ?? 0) + 1);
+	daily: ({ days, end, signal }): Promise<DayCount[]> => dayCounts(days, end, (from, to) => listens(from, to, signal)),
+
+	/** A year comes in months already; anything else, or a year not computed yet, is counted from the listens. */
+	async monthly({ window: w, signal }): Promise<MonthCount[]> {
+		const months = monthsOf(w);
+		if (w.id === "this-year") {
+			const r = await stats<LbListeningActivityPayload>("listening-activity", "this_year", {}, signal);
+			const by = new Map(
+				(r?.payload.listening_activity ?? []).map((b) => [utcKey(b.from_ts).slice(0, 7), b.listen_count] as const),
+			);
+			if (by.has(months[0].month)) {
+				return months.map(({ month }) => {
+					const count = by.get(month);
+					return count === undefined ? { month, count: 0, unknown: true } : { month, count };
+				});
+			}
 		}
-		// Newest first; when capped, days before the oldest one loaded are unknown.
-		const oldest = ls.at(-1)?.listened_at;
-		const loadedFrom = partial && oldest !== undefined ? dateKey(oldest * 1000) : "";
-		return Array.from({ length: days }, (_, i) => {
-			const date = dateKey(new Date(first.getFullYear(), first.getMonth(), first.getDate() + i).getTime());
-			return {
-				date,
-				count: byDate.get(date) ?? 0,
-				durationMs: 0,
-				...(loadedFrom && date < loadedFrom ? { unknown: true } : {}),
-			};
-		});
+		const span = await listensIn(w, signal);
+		const by = new Map<string, number>();
+		for (const l of span.plays) {
+			const k = dateKey(l.at * 1000).slice(0, 7);
+			by.set(k, (by.get(k) ?? 0) + 1);
+		}
+		const cut = span.partial ? dateKey(span.since * 1000).slice(0, 7) : "";
+		return months.map(({ month }) =>
+			month <= cut ? { month, count: 0, unknown: true } : { month, count: by.get(month) ?? 0 },
+		);
 	},
 };
