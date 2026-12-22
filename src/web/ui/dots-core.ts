@@ -11,8 +11,37 @@ export interface DotLayout {
 	slot: number;
 }
 
+/** The stage is only as tall as its fullest column needs, between these two. */
+const LOW = 120;
+const HIGH = 280;
+/** Up to this many dots stay on the lowest stage; each one more may add a pixel. */
+const FEW = 60;
 const MAX_PITCH = 14;
+/** On the lowest stage a handful of dots may grow, so they don't get lost in it. */
+const FEW_PITCH = 24;
 const MIN_PITCH = 1.5;
+
+const places = (columns: number, width: number, largest: number) => {
+	const slot = width / columns;
+	const gap = Math.min(10, slot * 0.2);
+	return {
+		slot,
+		pitch: Math.max(MIN_PITCH, Math.min(largest, slot - gap)),
+		across: (q: number) => Math.max(1, Math.floor((slot - gap) / q)),
+	};
+};
+
+/** One height for all orders, so another order moves the dots and not the page. */
+export function stageHeight(orders: { column: readonly number[]; columns: number }[], width: number): number {
+	const needs = orders.map(({ column, columns }) => {
+		const held: number[] = Array(columns).fill(0);
+		for (const c of column) held[c]++;
+		const { pitch, across } = places(columns, width, MAX_PITCH);
+		return Math.ceil(Math.max(0, ...held) / across(pitch)) * pitch;
+	});
+	const most = Math.min(HIGH, LOW + Math.max(0, (orders[0]?.column.length ?? 0) - FEW));
+	return Math.ceil(Math.min(most, Math.max(LOW, ...needs)));
+}
 
 /**
  * Stacks the dots in columns, as large as the fullest column allows. The dots picked out by `on`
@@ -33,10 +62,9 @@ export function stackDots(
 		if (!on(i)) stacks[c].push(i);
 	});
 	const most = Math.max(1, ...stacks.map((s) => s.length));
-	const slot = width / columns;
-	const gap = Math.min(10, slot * 0.2);
-	const across = (q: number) => Math.max(1, Math.floor((slot - gap) / q));
-	let pitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, slot - gap));
+	const room = places(columns, width, height <= LOW ? FEW_PITCH : MAX_PITCH);
+	const { slot, across } = room;
+	let pitch = room.pitch;
 	while (pitch > MIN_PITCH && Math.ceil(most / across(pitch)) * pitch > height) pitch -= 0.25;
 	const per = across(pitch);
 	const at = new Float32Array(column.length * 2);
@@ -83,5 +111,18 @@ export function stepDot(key: string, stacks: readonly number[][], dot: number): 
 	if (key === "ArrowLeft") return to(c - 1, row);
 	if (key === "Home") return to(0, 0);
 	if (key === "End") return to(filled.length - 1, 0);
+	return null;
+}
+
+/**
+ * The same for dots that stand for several plays each: there the columns are read, also those with
+ * too few plays for a dot.
+ */
+export function stepColumn(key: string, columns: number, column: number): number | null {
+	const to = (c: number) => Math.max(0, Math.min(columns - 1, c));
+	if (key === "ArrowRight" || key === "ArrowUp") return to(column + 1);
+	if (key === "ArrowLeft" || key === "ArrowDown") return to(column - 1);
+	if (key === "Home") return 0;
+	if (key === "End") return columns - 1;
 	return null;
 }

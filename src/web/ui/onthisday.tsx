@@ -17,6 +17,7 @@ import { Art } from "./components/cards";
 import { duration, formatHour, num, plays } from "./components/format";
 import { itemKey, spotifyHref, useStat, useSupports } from "./data";
 import { Enter } from "./fx/motion";
+import { useLateArrival } from "./keep-place";
 
 const SOURCES = new Set(["local", "demo", "listenbrainz", "lastfm"]);
 /** Years back, for a source that can't say which ones have plays. */
@@ -208,16 +209,18 @@ export function OnThisDay() {
 		useStat<TopTrack[]>("topTracks", ask(3)),
 		useStat<TopTrack[]>("topTracks", ask(4)),
 	];
-	if (!on) return null;
 	// All at once, so cards don't push each other around.
-	if (wins.some((_, n) => lists[n].data === undefined && lists[n].status !== "error")) return null;
+	const waiting = wins.some((_, n) => lists[n].data === undefined && lists[n].status !== "error");
 	const found = wins.flatMap(({ year, win }, n) => {
 		const tracks = lists[n].data ?? [];
 		return tracks.length ? [{ year, win, tracks, count: tracks.reduce((a, x) => a + (x.count ?? 0), 0) }] : [];
 	});
 	const shown = pickDays(found) as typeof found;
 	const milestone = memories.data?.milestone;
-	if (!shown.length && !milestone) return null;
+	const some = on && !waiting && (shown.length > 0 || !!milestone);
+	const late = useLateArrival(some);
+	if (some && !late.shown) return <div ref={late.spot} />;
+	if (!some) return null;
 	return (
 		<Shelf title={t("On this day")}>
 			<div className="otd">

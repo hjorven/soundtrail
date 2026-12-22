@@ -10,7 +10,7 @@ import { isOver, type PeriodId, periodLabel } from "../../../shared/providers/pe
 import { forgetPlays } from "../../../shared/providers/play-log";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import { focusHeading } from "../a11y";
-import { Loaded, NoteSlot, Shelf, SrOnly, useNoteSlot } from "../components/basics";
+import { Loaded, NoteSlot, Shelf, SrOnly, useNoteSlot, useUpdateNote } from "../components/basics";
 import { Art, artistHref } from "../components/cards";
 import { duration, formatDelta, formatHour, MIN_PLAYS, num, upTo } from "../components/format";
 import { ShapeText, TileShapes } from "../components/shapes";
@@ -89,17 +89,22 @@ function Hero({ slot, none }: { slot: ReactNode; none: boolean }) {
 	const { periodId } = useApp();
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
 	const summary = useStat<Summary>("summary");
-	const top = artists.data?.[0];
+	const { note } = useUpdateNote(artists);
+	// The name changes together with the numbers below: a new one beside "Still showing: this year"
+	// would read as that year's.
+	const fits = together(artists, summary);
+	const now = { top: artists.data?.[0], plays: summary.data?.plays, of: artists.old?.of ?? periodId };
+	const held = useRef(now);
+	if (fits) held.current = now;
+	const { top, plays, of } = held.current;
 	const gone = useDethroned(top);
-	const plays = summary.data?.plays;
 	// One fact the tiles below don't repeat: how big #1 is in your listening.
-	const share =
-		top?.count !== undefined && plays && together(artists, summary) ? Math.round((top.count / plays) * 100) : undefined;
+	const share = top?.count !== undefined && plays ? Math.round((top.count / plays) * 100) : undefined;
 	const loading = !top && artists.status === "loading";
 	// In one go: the share comes from the summary, and would push the genres aside when it is later.
 	const metaLoading = loading || (top?.count !== undefined && !summary.data && summary.status === "loading");
 	const days = useShownDays();
-	const period = `${periodLabel((artists.old?.of as PeriodId) ?? periodId)}${days}`;
+	const period = `${periodLabel(of as PeriodId)}${of === periodId ? days : ""}`;
 	return (
 		<header className={`hero is-home${gone ? " is-changing" : ""}`}>
 			<div className="hero-text">
@@ -109,6 +114,7 @@ function Hero({ slot, none }: { slot: ReactNode; none: boolean }) {
 						{none ? t("Your stats") : top || loading ? `${t("Top artist")} · ${period}` : period}
 						<SrOnly>: </SrOnly>
 						{slot}
+						{note}
 					</span>
 					{top ? (
 						<a key={top.name} className="hero-name" href={artistHref(top.name)}>
@@ -222,6 +228,9 @@ function EmptyAccount() {
 	);
 }
 
+/** How many tiles a source usually fills, so their placeholders take the same rows. */
+const TILES: Record<string, number> = { local: 9, demo: 9, statsfm: 7, listenbrainz: 4, lastfm: 2 };
+
 /**
  * The numbers for the period. A tile only appears when the source knows the
  * value: a made-up zero would be wrong, not empty.
@@ -231,10 +240,18 @@ function StatTiles() {
 	const [h24] = useSetting("use24HourTime");
 	const { q: summary, comparedId } = useShownSummary();
 	const byTime = useShownKey(summary, rank) === "minutes";
+	// The page fills from the top: a long name coming in later would push the numbers down.
+	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
+	const early = artists.data === undefined && artists.status !== "error";
 	// Busiest hour uses the real period, unlike the rhythm charts.
 	const hourly = useStat<Buckets>("hourly", { window: win });
 	return (
-		<Loaded q={summary} empty={(s) => s.plays === 0} emptyText={<EmptyPeriod />} skeleton={<TileShapes n={9} />}>
+		<Loaded
+			q={early ? { ...summary, data: undefined } : summary}
+			empty={(s) => s.plays === 0}
+			emptyText={<EmptyPeriod />}
+			skeleton={<TileShapes n={TILES[providerId] ?? 9} />}
+		>
 			{(s) => {
 				const delta = s.durationMs !== undefined ? formatDelta(s.durationMs, s.previousDurationMs, comparedId) : null;
 				const until = s.dataUntil ? upTo(s.dataUntil) : undefined;
@@ -386,8 +403,10 @@ function HomeGenres() {
 }
 
 export function HomeView() {
-	const { periodId } = useApp();
+	const { periodId, providerId } = useApp();
 	useKeepPlace(periodId);
+	// In this browser the sentences are ready a moment after the numbers; online they can take long.
+	const own = providerId === "local" || providerId === "demo";
 	const hasRhythm = useSupports("hourly");
 	const summary = useStat<Summary>("summary");
 	const [slot, slotEl] = useNoteSlot();
@@ -410,9 +429,10 @@ export function HomeView() {
 		);
 	return (
 		<>
-			<div className="notice-slot">
-				{/* December: the year. January: the year just finished, else "December is done". */}
-				{new Date().getMonth() === 11 ? (
+			<div className={own ? "notice-slot is-own" : "notice-slot"}>
+				{/* December: the year. January: the year just finished, else "December is done".
+				    The sample data has a notice of its own at the top already. */}
+				{providerId === "demo" ? null : new Date().getMonth() === 11 ? (
 					<YearNotice />
 				) : new Date().getMonth() === 0 ? (
 					<YearNotice fallback={<MonthNotice />} />
@@ -422,21 +442,29 @@ export function HomeView() {
 			</div>
 			<NoteSlot.Provider value={slotEl}>
 				<Hero slot={slot} none={false} />
+			</NoteSlot.Provider>
+			{/* What comes later than the name and the numbers is only dimmed: "Still showing: this year"
+			    beside the new name would read as if that were the old one. */}
+			<NoteSlot.Provider value={null}>
 				{!nothing && (
 					<Waits always>
-						<Insights />
+						<div className={own ? "home-words is-own" : "home-words"}>
+							<Insights />
+						</div>
 					</Waits>
 				)}
 			</NoteSlot.Provider>
-			<div className="content">
+			<div className={`content is-${providerId}`}>
 				<NoteSlot.Provider value={slotEl}>
 					<StatTiles />
-					{!nothing && (
+				</NoteSlot.Provider>
+				{!nothing && (
+					<NoteSlot.Provider value={null}>
 						<Waits always>
 							<EveryPlay />
 						</Waits>
-					)}
-				</NoteSlot.Provider>
+					</NoteSlot.Provider>
+				)}
 				{/* A period without plays says so once (in the tiles), not again in every list. */}
 				{!nothing && (
 					<Waits>
