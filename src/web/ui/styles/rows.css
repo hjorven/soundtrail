@@ -84,3 +84,87 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+
+/* Ranked songs: a long title takes the lines it needs, since touch and keyboard can't hover for the rest. */
+.rank-list .row-title {
+	white-space: normal;
+	overflow: visible;
+	overflow-wrap: anywhere;
+	hyphens: auto;
+	text-wrap: pretty;
+}
+.rank-list .row-cell.is-measure {
+	color: var(--text);
+}
+.rank-list .is-head .row-cell.is-measure {
+	color: inherit;
+}
+/* Phones have room for one number: the one the list is ranked by. */
+@media (max-width: 560px) {
+	.rank-list .row .row-cell:not(.is-measure) {
+		display: none;
+	}
+	.rank-list .row .row-cell.is-measure {
+		display: block;
+	}
+	.rank-list.is-by-time .row {
+		grid-auto-columns: 4.25rem;
+	}
+}
+
+/* Half of all plays: a line drawn once, ending in a ring, between two songs. */
+.half-mark {
+	list-style: none;
+}
+.half-line {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 12px;
+	color: var(--sub);
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+.half-trail {
+	position: relative;
+	flex: 1;
+	min-width: 32px;
+	height: 12px;
+}
+.half-trail::before,
+.half-trail::after {
+	content: "";
+	position: absolute;
+	box-sizing: border-box;
+}
+.half-trail::before {
+	inset: 5px 12px 5px 0;
+	border-radius: 1px;
+	background: var(--bar);
+	transform-origin: left;
+}
+.half-trail::after {
+	top: 0;
+	right: 0;
+	width: 12px;
+	height: 12px;
+	border: 2px solid var(--bar);
+	border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.half-line.fx-wait .half-trail::before,
+	.half-line.fx-wait .half-trail::after {
+		transform: scale(0);
+	}
+	.half-line.fx-in .half-trail::before {
+		animation: fx-grow var(--time-mid) var(--ease-draw) both;
+	}
+	.half-line.fx-in .half-trail::after {
+		animation: half-ring 0.15s var(--ease-pop) 0.45s both;
+	}
+}
+@keyframes half-ring {
+	from {
+		transform: scale(0);
+	}
+}

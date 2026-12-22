@@ -17,7 +17,7 @@ const TONES: [string, string][] = [
 	["#a2459c", "#f3f5f2"],
 ];
 
-function hash(s: string): number {
+export function hash(s: string): number {
 	let h = 2166136261;
 	for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
 	return h;
@@ -53,4 +53,26 @@ export function demoArt(name: string, round: boolean): string {
 	const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
 	cache.set(key, url);
 	return url;
+}
+
+const fill = (c: string) => encodeURIComponent(`fill="${c}"/>`);
+const PREFIX = "data:image/svg+xml,";
+
+/**
+ * Sample covers for a grid: a cover keeps its own colour unless one of the two before it has the
+ * same, then it takes the next free one. Real covers are left as they are.
+ */
+export function distinctDemoArt(urls: (string | undefined)[]): (string | undefined)[] {
+	const used: number[] = [];
+	return urls.map((url, k) => {
+		const own = url?.startsWith(PREFIX) ? TONES.findIndex(([bg]) => url.includes(fill(bg))) : -1;
+		let i = own;
+		while (i >= 0 && (i === used[k - 1] || i === used[k - 2])) i = (i + 1) % TONES.length;
+		used.push(i);
+		if (!url || i === own) return url;
+		const [bg, ink] = TONES[own];
+		return url
+			.replaceAll(encodeURIComponent(bg), encodeURIComponent(TONES[i][0]))
+			.replaceAll(encodeURIComponent(ink), encodeURIComponent(TONES[i][1]));
+	});
 }
