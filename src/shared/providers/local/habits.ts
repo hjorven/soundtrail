@@ -33,9 +33,17 @@ export interface StyleNumbers {
 	perSong?: number;
 	/** 0..1 of the artists in 28 days that were never heard before. */
 	newShare?: number;
-	/** `known`: share of the plays whose genre is known. `of`: how many genres there are. */
-	genre?: { name: string; share: number; known: number; tagged: number; of?: number };
+	/** `known`: share of the plays whose genre is known. `of`: how many genres there are. `largest`: the first of them. */
+	genre?: { name: string; share: number; known: number; tagged: number; of?: number; largest?: GenrePart[] };
 }
+
+export interface GenrePart {
+	name: string;
+	share: number;
+}
+
+/** More genres than this would be specks in the figure on the share card. */
+export const GENRE_DOTS = 30;
 
 export interface Habits {
 	/** Undefined when the period is too short or has too few plays. */
@@ -203,7 +211,10 @@ function blockNumbers(
 function genreOf(agg: Aggregate, records: Read["records"]): StyleNumbers["genre"] {
 	const { list, tagged } = genreStats(agg, records, "streams");
 	const first = list[0];
-	return first && { name: first.name, share: first.share, known: first.share / tagged, tagged, of: list.length };
+	const largest = list.slice(0, GENRE_DOTS).map(({ name, share }) => ({ name, share }));
+	return (
+		first && { name: first.name, share: first.share, known: first.share / tagged, tagged, of: list.length, largest }
+	);
 }
 
 /* ---------------- what a sentence can be about ---------------- */
