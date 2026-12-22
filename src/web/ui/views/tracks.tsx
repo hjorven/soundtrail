@@ -8,6 +8,7 @@ import { Loaded } from "../components/basics";
 import { type Columns, RowHeader, TrackRow } from "../components/cards";
 import { num } from "../components/format";
 import { type HalfLine, halfLine } from "../components/half-line";
+import { rowKeys } from "../components/row-keys";
 import { SongShapes } from "../components/shapes";
 import { itemKey, tonesFor, useStat, useSupports } from "../data";
 import { Enter, useFlip } from "../fx/motion";
@@ -42,6 +43,7 @@ export function TrackList({ limit, compact }: { limit: number; compact?: boolean
 				const top = Math.max(1, ...d.map(measure));
 				const hasMeasure = d.some((t) => measure(t) > 0);
 				const tones = tonesFor(d.map((t) => t.name));
+				const keys = rowKeys(d);
 				const total = !compact && !byTime && fits ? summary.data?.plays : undefined;
 				const half = halfLine(
 					d.map((t) => t.count),
@@ -52,7 +54,7 @@ export function TrackList({ limit, compact }: { limit: number; compact?: boolean
 						<RowHeader cols={cols} />
 						<Enter as="ol" className="rows" hold={1100}>
 							{d.map((t, i) => (
-								<Fragment key={itemKey(t)}>
+								<Fragment key={keys[i]}>
 									<TrackRow
 										t={t}
 										cols={cols}

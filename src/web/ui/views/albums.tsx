@@ -6,6 +6,7 @@ import type { TopAlbum } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
 import { Loaded } from "../components/basics";
 import { AlbumCard } from "../components/cards";
+import { rowKeys } from "../components/row-keys";
 import { CardShapes } from "../components/shapes";
 import { itemKey, tonesFor, useStat, useSupports } from "../data";
 import { useFlip } from "../fx/motion";
@@ -41,13 +42,14 @@ export function AlbumGrid({ limit, shelf }: { limit: number; shelf?: boolean }) 
 			{(d) => {
 				const list = shelf ? d.slice(0, shelfCount(cols)) : d;
 				const tones = tonesFor(list.map((a) => a.name));
+				const keys = rowKeys(list);
 				const images = distinctDemoArt(list.map((a) => a.image));
 				return (
 					<div ref={flip}>
 						<ol className={`grid is-albums${shelf ? "" : " is-whole"}`} ref={shelf ? gridRef : undefined}>
 							{list.map((a, i) => (
 								<AlbumCard
-									key={itemKey(a)}
+									key={keys[i]}
 									a={{ ...a, image: images[i] }}
 									tone={tones[i]}
 									move={moveOf(prev, itemKey(a), a.rank)}
