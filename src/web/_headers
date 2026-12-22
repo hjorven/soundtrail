@@ -3,12 +3,16 @@
 # The page has no inline script (only <script src="assets/app-[hash].js">), so script-src
 # stays 'self' without 'unsafe-inline'.
 #
-# connect-src and img-src must allow outside hosts: the app reads your stats
-# straight from api.stats.fm, ws.audioscrobbler.com (Last.fm) and
-# api.listenbrainz.org, shows covers from their image hosts (i.scdn.co,
-# Last.fm's CDN, archive.org and its ia*.us.archive.org mirrors) and fetches
-# those covers again as data to draw share cards. The image hosts differ per
-# source and redirect, so both directives allow any https: host.
+# connect-src and img-src name every service the app talks to and nothing else, so
+# code that got in somehow could not send plays or the Last.fm key anywhere.
+#   Data only:  api.stats.fm, ws.audioscrobbler.com (Last.fm), api.listenbrainz.org,
+#               musicbrainz.org, www.wikidata.org, open.spotify.com (oEmbed: covers)
+#   Pictures:   *.scdn.co and *.spotifycdn.com (Spotify), *.mzstatic.com (Apple Music,
+#               used by stats.fm), cdn.stats.fm, Last.fm's CDN on fastly.net,
+#               coverartarchive.org, which redirects to archive.org and its mirrors
+#               (ia*.us.archive.org, dn*.ca.archive.org), and Wikimedia Commons
+# The picture hosts are in both lists: share cards fetch the covers again as data.
+# A new service needs its host here, otherwise the browser blocks it (test/headers.test.ts).
 #
 # esbuild writes hashed files to /assets/ (the app itself and the font), which may be
 # cached for a year: a new release has new names.
@@ -18,7 +22,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: geolocation=(), camera=(), microphone=(), interest-cohort=()
-  Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self'; worker-src 'self'; connect-src 'self' https:
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.scdn.co https://*.spotifycdn.com https://*.mzstatic.com https://cdn.stats.fm https://lastfm.freetls.fastly.net https://lastfm-img.freetls.fastly.net https://coverartarchive.org https://archive.org https://*.archive.org https://commons.wikimedia.org https://upload.wikimedia.org; media-src 'self' blob:; font-src 'self'; worker-src 'self'; connect-src 'self' https://api.stats.fm https://ws.audioscrobbler.com https://api.listenbrainz.org https://musicbrainz.org https://www.wikidata.org https://open.spotify.com https://*.scdn.co https://*.spotifycdn.com https://*.mzstatic.com https://cdn.stats.fm https://lastfm.freetls.fastly.net https://lastfm-img.freetls.fastly.net https://coverartarchive.org https://archive.org https://*.archive.org https://commons.wikimedia.org https://upload.wikimedia.org
 
 # index.html names the hashed app-[hash].js and .css, so it is checked on every visit.
 /
