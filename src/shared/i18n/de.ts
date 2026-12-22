@@ -34,7 +34,6 @@ export const DE: Record<string, string> = {
 	"A few crossings": "Ein paar Überschneidungen",
 	"A file in the zip is too large to read.": "Eine Datei in der Zip ist zu groß zum Lesen.",
 	"A friend": "Jemand",
-	"A history file in the zip isn't valid JSON.": "Eine Verlaufsdatei in der Zip ist kein gültiges JSON.",
 	"A lot in common": "Viel gemeinsam",
 	"A year ago": "Vor einem Jahr",
 	"API key": "API-Key",
@@ -71,7 +70,7 @@ export const DE: Record<string, string> = {
 	"Backup (JSON)": "Backup (JSON)",
 	"Bars play a soft plucked note when you point at them. Taller bars sound higher.":
 		"Balken spielen einen leisen gezupften Ton, wenn du auf sie zeigst. Höhere Balken klingen höher.",
-	"Based on your most recent scrobbles only.": "Nur aus deinen neuesten Scrobbles.",
+	"Based on your most recent plays only.": "Nur aus deinen neuesten Plays.",
 	"Biggest day": "Stärkster Tag",
 	"Biggest week: {date}": "Stärkste Woche: {date}",
 	"Bring in older Spotify or Last.fm history": "Älteren Spotify- oder Last.fm-Verlauf holen",
@@ -236,7 +235,10 @@ export const DE: Record<string, string> = {
 	"Last.fm didn't accept the API key. Since 1 December, keys only work if the account that owns them has Last.fm Pro.":
 		"Last.fm hat den API-Key nicht angenommen. Seit dem 1. Dezember funktionieren Keys nur, wenn das Konto dazu Last.fm Pro hat.",
 	"Last.fm doesn't know that user": "Last.fm kennt diesen Namen nicht",
-	"Last.fm error {code}": "Last.fm-Fehler {code}",
+	"Last.fm isn't answering properly right now. Try again later.":
+		"Last.fm antwortet gerade nicht richtig. Versuch es später nochmal.",
+	"This Last.fm profile hides its recent listening. Turn that off in your Last.fm privacy settings.":
+		"Dieses Last.fm-Profil verbirgt, was zuletzt lief. Schalte das in deinen Last.fm-Einstellungen zur Privatsphäre aus.",
 	"Last.fm isn't connected": "Last.fm ist nicht verbunden",
 	"Latest first": "Neueste zuerst",
 	Less: "Weniger",
@@ -249,6 +251,8 @@ export const DE: Record<string, string> = {
 		"ListenBrainz ist gerade ausgelastet. Versuch es in einer Minute nochmal.",
 	"ListenBrainz isn't answering properly right now. Try again later.":
 		"ListenBrainz antwortet gerade nicht richtig. Versuch es später nochmal.",
+	"ListenBrainz is still counting your plays for this period. Shorter periods already work.":
+		"ListenBrainz zählt deine Plays für diesen Zeitraum noch. Kürzere Zeiträume klappen schon.",
 	"ListenBrainz isn't connected": "ListenBrainz ist nicht verbunden",
 	"ListenBrainz refused access": "ListenBrainz hat den Zugriff verweigert",
 	"ListenBrainz sent something unreadable": "ListenBrainz hat etwas Unlesbares geschickt",
@@ -256,6 +260,10 @@ export const DE: Record<string, string> = {
 	Listened: "Hörzeit",
 	"Listening time": "Hörzeit",
 	"Listening times": "Hörzeiten",
+	"Loading your plays, back to {date} so far": "Deine Plays laden, bisher zurück bis {date}",
+	"Only your newest {n} plays, back to {date}.": "Nur deine neuesten {n} Plays, zurück bis {date}.",
+	"Only your newest {n} of {total} plays, back to {date}.":
+		"Nur deine neuesten {n} von {total} Plays, zurück bis {date}.",
 	Loading: "Wird geladen",
 	"Loading…": "Wird geladen…",
 	"Loading your stats": "Deine Stats werden geladen",
@@ -504,7 +512,11 @@ export const DE: Record<string, string> = {
 	"The device or system it played on": "Gerät oder System, auf dem er lief",
 	"The file is read in this browser and not uploaded. Soundtrail keeps totals only and cuts every IP address before saving.":
 		"Die Datei wird in diesem Browser gelesen und nicht hochgeladen. Soundtrail behält nur Summen und kürzt jede IP-Adresse vor dem Speichern.",
+	"The file is damaged.": "Die Datei ist beschädigt.",
+	"The file is empty.": "Die Datei ist leer.",
 	"The file isn't valid JSON or CSV.": "Die Datei ist weder gültiges JSON noch CSV.",
+	"The file isn't valid JSON. It may be cut off.":
+		"Die Datei ist kein gültiges JSON. Vielleicht ist sie abgeschnitten.",
 	"The last 26 weeks. Mint marks the weeks of your chosen period ({period}).":
 		"Die letzten 26 Wochen. Mint zeigt die Wochen deines gewählten Zeitraums ({period}).",
 	"The last 26 weeks. The Mint point is the week of your chosen period ({period}).":
@@ -513,7 +525,7 @@ export const DE: Record<string, string> = {
 		"Die letzten 26 Wochen. {period} reicht weiter zurück, darum sind alle in Mint.",
 	"The networks you used most": "Deine meistgenutzten Netze",
 	"The newer kind (IPv6)": "Die neuere Art (IPv6)",
-	"The oldest {n} days aren't loaded from Last.fm.": "Die ältesten {n} Tage sind nicht von Last.fm geladen.",
+	"The oldest {n} days aren't loaded.": "Die ältesten {n} Tage sind nicht geladen.",
 	"The ones you kept coming back to": "Zu denen du immer wieder zurückkamst",
 	"The server took too long to answer.": "Der Server hat zu lange gebraucht.",
 	"The session ended": "Die Sitzung endete",
@@ -522,6 +534,7 @@ export const DE: Record<string, string> = {
 	"The track before ended": "Der Song davor war zu Ende",
 	"The track before failed": "Der Song davor ließ sich nicht abspielen",
 	"The zip file is damaged.": "Die Zip-Datei ist beschädigt.",
+	"The zip file is incomplete. Download it again.": "Die Zip-Datei ist unvollständig. Lade sie noch einmal herunter.",
 	"The zip has {n} files; at most {max} are read.": "Die Zip hat {n} Dateien, gelesen werden höchstens {max}.",
 	"Their public stats, read straight from ListenBrainz.": "Öffentliche Stats, direkt von ListenBrainz gelesen.",
 	"Their tracks in your top 100": "Songs von diesem Künstler in deinen Top 100",
@@ -545,6 +558,10 @@ export const DE: Record<string, string> = {
 	"This is a stats summary export, not play history.": "Das ist eine Stats-Zusammenfassung, kein Hörverlauf.",
 	"This is the streaming history only. On its privacy page Spotify also offers your account data and technical log information; this page doesn't read those.":
 		"Das ist nur der Streaming-Verlauf. Auf seiner Datenschutzseite bietet Spotify außerdem deine Kontodaten und technische Protokolldaten an; die liest diese Seite nicht.",
+	"There is another zip inside this zip. Unpack it once and pick the zip inside.":
+		"In dieser Zip steckt noch eine Zip. Entpack sie einmal und wähl die Zip darin aus.",
+	"This file has over {n} million entries, more than this app will read.":
+		"Diese Datei hat über {n} Millionen Einträge, mehr als diese App liest.",
 	"This isn't a zip file.": "Das ist keine Zip-Datei.",
 	"This month": "Dieser Monat",
 	"This part couldn't be shown.": "Dieser Teil ließ sich nicht anzeigen.",
@@ -719,6 +736,16 @@ export const DE: Record<string, string> = {
 	"the 4 weeks before": "in den 4 Wochen davor",
 	"the 6 months before": "in den 6 Monaten davor",
 	"the month before": "im Monat davor",
+	"the matching days before": "im gleichen Abschnitt davor",
+	"nothing by this time yesterday": "Gestern um diese Zeit noch keine Plays",
+	"nothing by this point last week": "Letzte Woche bis dahin keine Plays",
+	"nothing by this point last month": "Letzten Monat bis dahin keine Plays",
+	"nothing by this point last year": "Letztes Jahr bis dahin keine Plays",
+	"nothing the month before": "Keine Plays im Monat davor",
+	"nothing in the 4 weeks before": "Keine Plays in den 4 Wochen davor",
+	"nothing in the 6 months before": "Keine Plays in den 6 Monaten davor",
+	"nothing on the matching days before": "Keine Plays im gleichen Abschnitt davor",
+	"Up to {date}": "Stand: {date}",
 	"this point last month": "zum selben Zeitpunkt letzten Monat",
 	"this point last week": "zum selben Zeitpunkt letzte Woche",
 	"this point last year": "zum selben Zeitpunkt letztes Jahr",
@@ -726,7 +753,6 @@ export const DE: Record<string, string> = {
 	"times the app quit during a play or a pause": "Mal endete die App mitten im Play oder in der Pause",
 	"times this year.": "Mal in diesem Jahr.",
 	"under 1%": "unter 1 %",
-	"up from nothing at {than}": "{than} war es noch nichts",
 	"via {source}": "über {source}",
 	"with music every day": "mit Musik an jedem Tag",
 	you: "du",
@@ -801,6 +827,7 @@ export const DE: Record<string, string> = {
 	"{plays}. Here's where they took you.": "{plays}. So klang dein Jahr.",
 	"{p} less than {than}": "{p} weniger als {than}",
 	"{p} more than {than}": "{p} mehr als {than}",
+	"{n} times as much as {than}": "{n}-mal so viel wie {than}",
 	"{p}% of plays": "{p} % der Plays",
 	"{source} doesn't record time": "{source} speichert keine Zeit",
 	"{source} doesn't share {what}.": "{source} teilt keine {what}.",

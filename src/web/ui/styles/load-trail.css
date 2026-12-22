@@ -1,0 +1,31 @@
+/* ---------- loading play by play: one dot per page ---------- */
+
+.load-trail {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+}
+.lt-dots {
+	display: inline-flex;
+	gap: 4px;
+}
+.lt-dots i {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--bar);
+}
+.lt-dots i:last-child {
+	background: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+	:root[data-motion="on"] .lt-dots i {
+		animation: lt-dot 0.25s ease-out;
+	}
+	@keyframes lt-dot {
+		from {
+			transform: scale(0);
+		}
+	}
+}

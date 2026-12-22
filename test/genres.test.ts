@@ -143,8 +143,6 @@ test("genre lookup: an import during a run is picked up by it", async () => {
 	const ask: Ask = async (uri, name) => {
 		asked.push(name);
 		if (name === "a") {
-			// Writes are told apart by the millisecond.
-			await new Promise((r) => setTimeout(r, 3));
 			await bulkAddPlayEvents(plays("b", 1));
 			second = run(ask);
 		}
@@ -211,4 +209,15 @@ test("genre lookup: Stop ends a wait at once", async () => {
 	await going;
 	assert.equal(lookupState().outcome, "stopped");
 	assert.ok((await allArtistRecords()).size === 0);
+});
+
+test("genre lookup: plays written in the same millisecond as the last read are seen", async (ctx) => {
+	const now = Date.now();
+	ctx.mock.method(Date, "now", () => now);
+	await bulkAddPlayEvents(plays("a", 1));
+	assert.equal((await lookupCoverage()).total, 1);
+	await bulkAddPlayEvents(plays("b", 1));
+	assert.equal((await lookupCoverage()).total, 2);
+	await clearPlayEvents();
+	assert.equal((await lookupCoverage()).total, 0);
 });
