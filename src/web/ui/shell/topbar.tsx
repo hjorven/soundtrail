@@ -1,16 +1,19 @@
-/** Top bar: period chips, the Share button and the source menu. */
-import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+/** Top bar, one line on every page: the period, the Share button and the source. */
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
 import { PERIOD_LABELS, type PeriodId } from "../../../shared/providers/periods";
 import { announce } from "../a11y";
-import { Choice } from "../components/basics";
+import { Choice, SrOnly } from "../components/basics";
+import { upTo } from "../components/format";
 import { Icon } from "../components/icons";
 import { useAnyBusy } from "../data";
-import { leaveLink, shareLink, shareYear, useRoute } from "../route";
+import { leaveLink, navigate, shareLink, shareYear, useRoute } from "../route";
+import { PickMenu } from "../sheet";
 import { available, SOURCE_IDS, sourceDetail, sourceName } from "./active-source";
+import { NO_PERIOD, type Page } from "./routes";
 
-/** Short chip labels; the page heading carries the full name ("Last 4 weeks"). */
+/** Short labels; the page heading carries the full name ("Last 4 weeks"). */
 const CHIP: Record<PeriodId, string> = {
 	today: t("Today"),
 	"this-week": t("This week"),
@@ -22,148 +25,86 @@ const CHIP: Record<PeriodId, string> = {
 	"all-time": t("All time"),
 };
 
-/**
- * Source switcher: a menu button (APG). The chevron points down because the
- * menu opens below; the menu aligns to the button's right edge so it opens
- * into the page. Keyboard: Enter/Space/↓ open and focus the checked item,
- * ↑↓ Home End move, Enter/Space choose, Escape and Tab close and return focus.
- * On phones the same menu sits at the bottom edge, where the thumb is.
- */
-function SourceSwitch({ count }: { count: number | null }) {
+/** No card to share: Share itself, and the pages without stats of a period or a year. */
+const NO_SHARE = new Set<Page>(["share", "sources", "settings", "datatrail"]);
+
+function SourceSwitch({ count, dataEnd }: { count: number | null; dataEnd: number | null }) {
 	const { providerId, setProvider } = useApp();
-	const [open, setOpen] = useState(false);
-	const wrap = useRef<HTMLDivElement>(null);
-	const button = useRef<HTMLButtonElement>(null);
-	const menu = useRef<HTMLDivElement>(null);
 	const ids = SOURCE_IDS.filter((id) => available(id, count));
-
-	const items = () => [...(menu.current?.querySelectorAll<HTMLElement>("[role^='menuitem']") ?? [])];
-	const close = (refocus: boolean) => {
-		setOpen(false);
-		if (refocus) button.current?.focus();
-	};
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: items() reads the menu that just rendered
-	useEffect(() => {
-		if (!open) return;
-		const all = items();
-		(all.find((el) => el.getAttribute("aria-checked") === "true") ?? all[0])?.focus();
-		const outside = (e: Event) => {
-			if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-		};
-		document.addEventListener("pointerdown", outside);
-		return () => document.removeEventListener("pointerdown", outside);
-	}, [open]);
-
-	const onMenuKey = (e: KeyboardEvent) => {
-		const all = items();
-		const i = all.indexOf(document.activeElement as HTMLElement);
-		const go = (n: number) => {
-			e.preventDefault();
-			all[(n + all.length) % all.length]?.focus();
-		};
-		if (e.key === "ArrowDown") go(i + 1);
-		else if (e.key === "ArrowUp") go(i - 1);
-		else if (e.key === "Home") go(0);
-		else if (e.key === "End") go(all.length - 1);
-		else if (e.key === "Escape") {
-			e.preventDefault();
-			close(true);
-		} else if (e.key === "Tab") setOpen(false);
-	};
-
 	return (
-		<div className="switch-wrap" ref={wrap}>
-			<button
-				ref={button}
-				type="button"
-				className="source-btn"
-				aria-haspopup="menu"
-				aria-expanded={open}
-				onClick={() => setOpen(!open)}
-				onKeyDown={(e) => {
-					if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-						e.preventDefault();
-						setOpen(true);
-					}
-				}}
-			>
-				<span className="source-btn-label">{t("Source")}</span>
-				{/* On the narrowest phones an icon stands in for the name, so a whole period fits beside it. */}
-				<span className="source-btn-icon" aria-hidden="true">
-					<Icon name="sources" size={18} />
-				</span>
-				<span className="source-btn-name">{sourceName(providerId)}</span>
-				<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-					<path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-				</svg>
-			</button>
-			{open && (
-				<div className="menu" role="menu" aria-label={t("Show stats from")} ref={menu} onKeyDown={onMenuKey}>
-					{ids.map((id) => (
-						<button
-							key={id}
-							type="button"
-							role="menuitemradio"
-							aria-checked={providerId === id}
-							tabIndex={-1}
-							className="menu-item"
-							onClick={() => {
-								setProvider(id);
-								close(true);
-							}}
-						>
-							{/* Leading check, as in Apple and web menus; empty slot keeps names aligned. */}
-							<span className="menu-check" aria-hidden="true">
-								{providerId === id && <Icon name="check" size={16} />}
-							</span>
-							<span className="menu-text">
-								<span className="menu-name">{sourceName(id)}</span>
-								<span className="menu-sub">{sourceDetail(id, count)}</span>
-							</span>
-						</button>
-					))}
-					<hr className="menu-sep" />
-					<button
-						type="button"
-						role="menuitem"
-						tabIndex={-1}
-						className="menu-item is-link"
-						onClick={() => {
-							close(false);
-							location.hash = "#/sources";
-						}}
-					>
-						<span className="menu-check" aria-hidden="true" />
-						<span className="menu-text">{t("Manage sources")}</span>
-						<Icon name="chevron" size={16} />
-					</button>
-				</div>
-			)}
-		</div>
+		<PickMenu
+			title={t("Show stats from")}
+			className="source-btn"
+			value={providerId}
+			options={ids.map((id) => ({
+				value: id,
+				label: sourceName(id),
+				subs: [sourceDetail(id, count), id === "local" && dataEnd !== null ? upTo(dataEnd) : undefined],
+			}))}
+			onPick={setProvider}
+			link={{ label: t("Manage sources"), onOpen: () => navigate("#/sources") }}
+		>
+			<span className="source-btn-label">{t("Source")}</span>
+			{/* On the narrowest phones an icon stands in for the name, so the period fits beside it. */}
+			<span className="source-btn-icon" aria-hidden="true">
+				<Icon name="sources" size={18} />
+			</span>
+			<span className="source-btn-name">{sourceName(providerId)}</span>
+		</PickMenu>
 	);
 }
 
+/** Below this width the periods are always one button (style: topbar.css). */
+const PHONE = 560;
+
 /**
- * Period: one choice out of eight, filtering the same page. Material 3 calls
- * this a single-select filter chip row (segmented buttons stop at five
- * options); underneath it is a radio group: one tab stop, arrow keys choose.
+ * Whether all periods fit side by side. They are measured, because their width depends on the
+ * language, the source and the browser's font size. `key` changes with the set of periods.
  */
-export function TopBar({ count }: { count: number | null }) {
-	const { provider, periodId, setPeriod } = useApp();
-	const route = useRoute();
-	const bar = useRef<HTMLDivElement>(null);
-	// On a phone the row scrolls; keep the chosen period in the middle. Only the row moves:
-	// scrollIntoView would take the page along, away from what is being compared.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: re-run when the period changes
+function useFits(room: RefObject<HTMLElement>, key: string): boolean {
+	const [fits, setFits] = useState(true);
+	const need = useRef({ key: "", rem: 0 });
 	useLayoutEffect(() => {
-		const row = bar.current?.querySelector<HTMLElement>(".chips .choice-options");
-		const chip = row?.querySelector("input:checked")?.closest("label");
-		if (!row || !chip) return;
-		const r = row.getBoundingClientRect();
-		const c = chip.getBoundingClientRect();
-		row.scrollLeft += c.left + c.width / 2 - (r.left + r.width / 2);
-	}, [periodId]);
+		const el = room.current;
+		if (!el) return;
+		const rem = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		if (need.current.key !== key) {
+			need.current = { key, rem: 0 };
+			// Shown once to be measured; this effect runs again before anything is painted.
+			if (!fits) return setFits(true);
+		}
+		const measure = () => {
+			const row = el.querySelector<HTMLElement>(".chips .choice-options");
+			if (row) need.current.rem = row.offsetWidth / rem();
+			setFits(innerWidth >= PHONE && need.current.rem * rem() <= el.clientWidth + 1);
+		};
+		measure();
+		const ro = new ResizeObserver(measure);
+		ro.observe(el);
+		const row = el.querySelector(".chips .choice-options");
+		// The web font can arrive after the first measure and is wider or narrower.
+		if (row) ro.observe(row);
+		return () => ro.disconnect();
+	}, [room, key, fits]);
+	return fits;
+}
+
+/**
+ * Period: one choice out of eight, filtering the same page. Where they all fit in one line they
+ * are chips (Material 3: a single-select filter chip row), underneath a radio group with one tab
+ * stop. Where they don't, one button opens them as a menu.
+ */
+function PeriodPicker({ dataEnd }: { dataEnd: number | null }) {
+	const { provider, providerId, periodId, setPeriod } = useApp();
+	const route = useRoute();
+	const room = useRef<HTMLDivElement>(null);
+	const fits = useFits(room, provider.periods.join());
+	// Cards for a whole year: no period is chosen, and every one of them leads out.
+	const year = shareYear(route, provider.id);
+	const pick = (p: PeriodId) => {
+		leaveLink();
+		setPeriod(p);
+	};
 	// The numbers below change without a word; say so once the new ones are there.
 	const busy = useAnyBusy();
 	const said = useRef(periodId);
@@ -175,74 +116,59 @@ export function TopBar({ count }: { count: number | null }) {
 		}, 400);
 		return () => clearTimeout(settled);
 	}, [periodId, busy]);
-	// When the row is wider than the bar, a solid arrow at each cut edge says
-	// there is more, and moves the row along by a few chips.
-	const [edges, setEdges] = useState({ left: false, right: false });
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a new source can bring other periods, a new period another chosen chip
-	useEffect(() => {
-		const row = bar.current?.querySelector<HTMLElement>(".chips .choice-options");
-		if (!row) return;
-		const measure = () => {
-			const left = row.scrollLeft > 2;
-			const right = row.scrollLeft + row.clientWidth < row.scrollWidth - 2;
-			setEdges((was) => (was.left === left && was.right === right ? was : { left, right }));
-			// Only whole chips are shown: one cut by an edge or sitting under an
-			// arrow is hidden until the row moves, so no half word is ever visible.
-			// Its radio stays, for arrow keys and screen readers. On phones cut chips
-			// stay visible (period-row-wide.css): most would never fit as a whole.
-			const box = row.getBoundingClientRect();
-			const from = box.left + (left ? 40 : 0) - 1;
-			const to = box.right - (right ? 40 : 0) + 1;
-			for (const chip of row.querySelectorAll<HTMLElement>(".choice-opt")) {
-				const r = chip.getBoundingClientRect();
-				// The chosen period always stays, even where the row is narrower than it.
-				const chosen = chip.querySelector("input:checked") !== null;
-				chip.classList.toggle("is-clipped", !chosen && (r.left < from || r.right > to));
-			}
-		};
-		measure();
-		const ro = new ResizeObserver(measure);
-		ro.observe(row);
-		row.addEventListener("scroll", measure, { passive: true });
-		return () => {
-			ro.disconnect();
-			row.removeEventListener("scroll", measure);
-		};
-	}, [provider.id, periodId]);
-	const nudge = (dir: 1 | -1) => {
-		const row = bar.current?.querySelector<HTMLElement>(".chips .choice-options");
-		row?.scrollBy({ left: dir * row.clientWidth * 0.6, behavior: "smooth" });
-	};
+	const end = providerId === "local" && dataEnd !== null ? upTo(dataEnd) : undefined;
 	return (
-		<div className={`topbar${edges.left ? " is-cut-left" : ""}${edges.right ? " is-cut-right" : ""}`} ref={bar}>
-			<div className="chips-wrap">
-				{/* Pointer helpers only: keyboard users move through the chips with the arrow keys. */}
-				<button type="button" className="chips-edge is-left" tabIndex={-1} aria-hidden="true" onClick={() => nudge(-1)}>
-					<Icon name="back" size={16} />
-				</button>
-				<button type="button" className="chips-edge is-right" tabIndex={-1} aria-hidden="true" onClick={() => nudge(1)}>
-					<Icon name="chevron" size={16} />
-				</button>
+		<div className="period" ref={room}>
+			{fits ? (
 				<Choice
 					variant="chips"
 					legend={t("Period")}
 					hideLegend
 					className="chips"
-					// Cards for a whole year: no period is chosen, and every one of them leads out.
-					value={shareYear(route, provider.id) === null ? periodId : ("" as PeriodId)}
-					onChange={(p) => {
-						leaveLink();
-						setPeriod(p);
-					}}
+					value={year === null ? periodId : ("" as PeriodId)}
+					onChange={pick}
 					options={provider.periods.map((p) => ({ value: p, label: CHIP[p] }))}
 				/>
-			</div>
+			) : (
+				<>
+					<PickMenu
+						title={t("Period")}
+						note={end}
+						className="source-btn period-btn"
+						value={year === null ? periodId : null}
+						options={provider.periods.map((p) => ({ value: p, label: PERIOD_LABELS[p] }))}
+						onPick={pick}
+					>
+						<SrOnly>{t("Period")}: </SrOnly>
+						<span className="period-btn-name">{year ?? CHIP[periodId]}</span>
+					</PickMenu>
+					{end && <span className="data-end">{end}</span>}
+				</>
+			)}
+		</div>
+	);
+}
+
+export function TopBar({ count, dataEnd }: { count: number | null; dataEnd: number | null }) {
+	const { providerId } = useApp();
+	const { page, params } = useRoute();
+	return (
+		<div className={`topbar${page === "year" ? " is-still" : ""}`}>
+			{NO_PERIOD.has(page) ? (
+				<div className="period">
+					{providerId === "local" && dataEnd !== null && <span className="data-end">{upTo(dataEnd)}</span>}
+				</div>
+			) : (
+				<PeriodPicker dataEnd={dataEnd} />
+			)}
 			{/* Share sits with the period it will show, left of the source. */}
-			<a className="btn-outline is-small topbar-share" href={shareLink(route.page)}>
-				<Icon name="share" size={16} />
-				{t("Share")}
-			</a>
-			<SourceSwitch count={count} />
+			{!NO_SHARE.has(page) && (
+				<a className="btn-outline is-small topbar-share" href={shareLink(page, params)}>
+					<Icon name="share" size={16} />
+					<span className="topbar-share-name">{t("Share")}</span>
+				</a>
+			)}
+			<SourceSwitch count={count} dataEnd={dataEnd} />
 		</div>
 	);
 }

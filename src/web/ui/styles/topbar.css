@@ -19,11 +19,23 @@
 	border-bottom: 1px solid var(--line);
 	background: var(--panel);
 }
-
-.switch-wrap {
-	position: relative;
+/* "Your year" fits its slides into the window; there the bar scrolls away with the page. */
+.topbar.is-still {
+	position: static;
+}
+/* In a low window the slides need that line themselves. */
+@media (max-height: 700px) {
+	.topbar.is-still {
+		display: none;
+	}
+}
+.topbar > * {
 	flex: none;
 }
+.topbar > .period {
+	flex: 1;
+}
+
 .source-btn {
 	display: inline-flex;
 	align-items: center;
@@ -48,7 +60,8 @@
 .source-btn-icon {
 	display: none;
 }
-@media (max-width: 380px) {
+/* In em, so it also follows a large browser font. */
+@media (max-width: 24em) {
 	.source-btn-icon {
 		display: inline-flex;
 	}
@@ -62,52 +75,24 @@
 		white-space: nowrap;
 	}
 }
-/* Drops down from the trigger, aligned to its right edge (it sits at the window's right). */
-.menu {
-	position: absolute;
-	top: calc(100% + 6px);
-	right: 0;
-	z-index: 20;
-	display: grid;
-	min-width: 240px;
-	padding: 6px;
-	border: 1px solid var(--line);
-	border-radius: var(--radius);
-	background: var(--elev);
+/* On phones Share is its sign alone. */
+@media (max-width: 560px) {
+	.topbar .topbar-share {
+		width: 44px;
+		padding: 0;
+		justify-content: center;
+	}
+	.topbar-share-name {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
 }
-.menu-item {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	padding: 8px 10px;
-	border: 0;
-	border-radius: 6px;
-	background: none;
-	text-align: left;
-	cursor: pointer;
-}
-.menu-item:hover {
-	background: var(--hover);
-}
-.menu-item.is-link {
-	margin-top: 4px;
-	border-top: 1px solid var(--line);
-	border-radius: 0 0 6px 6px;
-	color: var(--sub);
-	font-size: 0.875rem;
-	font-weight: 700;
-}
-.menu-name {
-	display: block;
-	font-weight: 700;
-}
-.menu-sub {
-	display: block;
-	color: var(--sub);
-	font-size: 0.8125rem;
-}
-.menu-check {
-	color: var(--accent);
-	font-weight: 800;
+@media (max-width: 900px) {
+	.topbar .topbar-share {
+		display: inline-flex;
+	}
 }

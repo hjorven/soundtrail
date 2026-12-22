@@ -21,8 +21,9 @@ export const PAGES = {
 } satisfies Record<string, { label: string; icon: IconName }>;
 export type Page = keyof typeof PAGES;
 
-/** The navigation entry a page belongs to: an artist's page sits under Artists. */
-export const navPage = (page: Page): Page => (page === "artist" ? "artists" : page);
+/** The navigation entry a page belongs to: an artist's page sits under Artists, the artists of a genre under Genres. */
+export const navPage = (page: Page, params: URLSearchParams): Page =>
+	page === "artist" ? "artists" : page === "artists" && params.has("genre") ? "genres" : page;
 
 /** Pages that show the same thing whatever the period: no period chips, no period in the link or the tab title. */
 export const NO_PERIOD = new Set<Page>(["sources", "settings", "history", "year", "datatrail"]);
