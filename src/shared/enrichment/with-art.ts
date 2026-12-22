@@ -36,6 +36,12 @@ const trackWant = (
 	rank,
 });
 
+/** Album names of this artist's songs, most played first; only sources that keep the plays can tell. */
+async function albumsHeard(p: Provider, name: string): Promise<string[]> {
+	const d = await p.artistDetail?.({ name });
+	return [...new Set((d?.tracks ?? []).flatMap((x) => x.albumName || []))];
+}
+
 export function withArt(p: Provider): Provider {
 	const out: Provider = Object.create(p);
 	if (p.topTracks) {
@@ -45,7 +51,12 @@ export function withArt(p: Provider): Provider {
 	if (p.topArtists) {
 		const f = p.topArtists;
 		out.topArtists = async (a) =>
-			fill<TopArtist>(await f.call(p, a), (x, i) => ({ kind: "artist", name: x.name, rank: i }));
+			fill<TopArtist>(await f.call(p, a), (x, i) => ({
+				kind: "artist",
+				name: x.name,
+				rank: i,
+				albumsHeard: p.artistDetail && (() => albumsHeard(p, x.name)),
+			}));
 	}
 	if (p.topAlbums) {
 		const f = p.topAlbums;
