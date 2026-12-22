@@ -10,6 +10,8 @@ const MAX_TEXT = 500;
 const EARLIEST = Date.UTC(2006, 0, 1); // before Spotify existed
 const MAX_DURATION = 24 * 3_600_000;
 const URI = /^(spotify|listening-stats):(track|artist|album|episode|local):[A-Za-z0-9%:+._-]{1,200}$/;
+// Local files carry artist, album and title in their uri, percent-encoded except for these signs.
+const LOCAL_URI = /^spotify:local:[A-Za-z0-9%:+._~!'()*-]{1,1000}$/;
 
 // Control characters in imported names are replaced with spaces.
 // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point.
@@ -19,7 +21,8 @@ const text = (v: unknown): string | null => (typeof v === "string" ? v.replace(C
 const int = (v: unknown, min: number, max: number): number | null =>
 	typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? Math.round(v) : null;
 
-export const uriOk = (v: unknown): v is string => typeof v === "string" && (v === "" || URI.test(v));
+export const uriOk = (v: unknown): v is string =>
+	typeof v === "string" && (v === "" || URI.test(v) || LOCAL_URI.test(v));
 
 /** A clean PlayEvent, or a reason the row was rejected. */
 export function cleanEvent(raw: unknown, now = Date.now()): PlayEvent | string {
@@ -52,5 +55,6 @@ export function cleanEvent(raw: unknown, now = Date.now()): PlayEvent | string {
 		type: r.type === "skip" ? "skip" : "play",
 	};
 	if (isSafeImageUrl(r.albumArt as string)) ev.albumArt = r.albumArt as string;
+	if (r.incognito === true) ev.incognito = true;
 	return ev;
 }
