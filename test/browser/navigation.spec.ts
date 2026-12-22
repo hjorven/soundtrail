@@ -67,6 +67,13 @@ for (const [width, height] of [
 			for (const item of ['[data-page="sources"]', '[data-page="settings"]', "[aria-current]"])
 				await expect(page.locator(`.sidebar .nav-item${item}`)).toBeInViewport({ ratio: 0.99 });
 		}
+		// Bringing the open page into view must not move the place where Tab starts.
+		await go("share");
+		await page.reload();
+		await settled(page);
+		await expect(page.locator(".sidebar .nav-item[aria-current]")).toBeInViewport({ ratio: 0.99 });
+		await page.keyboard.press("Tab");
+		await expect(page.locator(".skip-link")).toBeFocused();
 	});
 
 test("contrast themes: the focus shows on every entry of the menus", async ({ open }) => {

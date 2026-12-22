@@ -116,7 +116,16 @@ export function Sidebar({ route, count, dataEnd }: { route: Route; count: number
 	// In a low window the pages scroll: the open one comes into view. The last group always is (navigation.css).
 	// biome-ignore lint/correctness/useExhaustiveDependencies: run on navigation
 	useEffect(() => {
-		nav.current?.querySelector(".nav-group:not(:last-child) [aria-current]")?.scrollIntoView({ block: "nearest" });
+		const list = nav.current;
+		const open = list?.querySelector(".nav-group:not(:last-child) [aria-current]");
+		const last = list?.lastElementChild;
+		if (!list || !open || !last || list.scrollHeight <= list.clientHeight) return;
+		// Not scrollIntoView: in Chromium the next Tab would start from there and pass by "Skip to content".
+		const { top, bottom } = open.getBoundingClientRect();
+		const over = bottom - last.getBoundingClientRect().top;
+		const under = list.getBoundingClientRect().top - top;
+		if (over > 0) list.scrollTop += over;
+		else if (under > 0) list.scrollTop -= under;
 	}, [route.visit]);
 	return (
 		<aside className="sidebar">
