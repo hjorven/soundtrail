@@ -12,7 +12,7 @@ import { saveDataTrail } from "../storage/data-trail";
 import { bulkAddPlayEvents, forEachPlayEventChunk } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
 import { DataTrailCollector } from "./data-trail";
-import { ImportLimitError, type Parsed, parseImport } from "./formats";
+import { ImportFormatError, ImportLimitError, type Parsed, parseImport } from "./formats";
 import { pacer } from "./pause";
 import { uriMaker } from "./synthetic-uris";
 import { cleanEvent } from "./validate";
@@ -34,6 +34,8 @@ export interface FileResult {
 	ignored: number;
 	/** Single entries that couldn't be read. */
 	errors: number;
+	/** Why, and how many of them: the codes of `cleanEvent`. */
+	errorKinds?: Record<string, number>;
 }
 
 /** A setting in a backup that differs from the one in use and was left alone. */
@@ -55,6 +57,8 @@ export interface ImportProgress {
 
 export interface ImportOptions {
 	onProgress?: (p: ImportProgress) => void;
+	/** Aborting it stops the import before its next write. What was saved until then stays. */
+	signal?: AbortSignal;
 }
 
 export interface ImportResult {
@@ -74,8 +78,40 @@ export interface ImportResult {
 	settings: number;
 	/** Settings of a v3 backup that were not applied; `applySettings` does it once the user agrees. */
 	settingsLeft: SettingDifference[];
+	/** The settings behind `settings`. */
+	settingsRestored: SettingName[];
 	/** The file was a Spotify export and its data trail was saved (web app only). */
 	trail: boolean;
+	/** There was a data trail, but this browser couldn't save it. */
+	trailFailed: boolean;
+	/** Start of the first and the last readable entry in the files, stored now or before. */
+	first: number | null;
+	last: number | null;
+}
+
+/**
+ * The import ended early: it was stopped, or the browser couldn't save. `cause` says why and
+ * `result` what was saved until then.
+ */
+export class ImportStoppedError extends Error {
+	constructor(
+		readonly cause: unknown,
+		readonly result: ImportResult,
+	) {
+		super(cause instanceof Error ? cause.message : String(cause));
+		this.name = "ImportStoppedError";
+	}
+}
+
+/** None of several files brought anything. The message is the first reason, `result` has one for each file. */
+export class NothingImportedError extends Error {
+	constructor(
+		message: string,
+		readonly result: ImportResult,
+	) {
+		super(message);
+		this.name = "NothingImportedError";
+	}
 }
 
 const fileResult = (name: string, status: FileResult["status"], reason?: string): FileResult => ({
@@ -100,8 +136,26 @@ const emptyResult = (format = ""): ImportResult => ({
 	files: [],
 	settings: 0,
 	settingsLeft: [],
+	settingsRestored: [],
 	trail: false,
+	trailFailed: false,
+	first: null,
+	last: null,
 });
+
+/** Adds what one picked file brought to the total. */
+function addTo(total: ImportResult, one: ImportResult): void {
+	total.format ||= one.format;
+	total.imported += one.imported;
+	total.skips += one.skips;
+	total.duplicates += one.duplicates;
+	total.ignored += one.ignored;
+	total.errors += one.errors;
+	total.errorDetails.push(...one.errorDetails.slice(0, 5 - total.errorDetails.length));
+	total.files.push(...one.files);
+	if (one.first !== null) total.first = Math.min(total.first ?? one.first, one.first);
+	if (one.last !== null) total.last = Math.max(total.last ?? one.last, one.last);
+}
 
 /**
  * Index of start times per track, bucketed by 90 s, so a duplicate check only
@@ -142,10 +196,31 @@ export async function importRows(
 	seen = new Set<string>(),
 	/** 0 to 1, over checking and saving. */
 	onSaved?: (file: string, share: number) => void,
+	signal?: AbortSignal,
 ): Promise<ImportResult> {
 	const res = emptyResult(parsed.format);
+	try {
+		await storeRows(parsed, res, seen, onSaved, signal);
+	} catch (err) {
+		throw new ImportStoppedError(err, res);
+	}
+	return res;
+}
+
+/** Fills `res` as it goes, so it is right even when saving breaks off halfway. */
+async function storeRows(
+	parsed: Parsed,
+	res: ImportResult,
+	seen: Set<string>,
+	onSaved?: (file: string, share: number) => void,
+	signal?: AbortSignal,
+): Promise<void> {
 	res.ignored = parsed.ignored;
-	const pause = pacer();
+	const pacing = pacer();
+	const breathe = async () => {
+		await pacing.now();
+		signal?.throwIfAborted();
+	};
 	const uris = uriMaker();
 	const clean: { e: PlayEvent; file: FileResult }[] = [];
 	let i = 0;
@@ -158,11 +233,13 @@ export async function importRows(
 			if (res.errorDetails.length < 5) res.errorDetails.push(`${f.name}: ${f.error}`);
 		}
 		for (const end = i + f.rows; i < end; i++) {
-			if (pause.due()) await pause.now();
+			if (pacing.due()) await breathe();
 			const e = cleanEvent(parsed.rows[i]);
 			if (typeof e === "string") {
 				res.errors++;
 				file.errors++;
+				file.errorKinds ??= {};
+				file.errorKinds[e] = (file.errorKinds[e] ?? 0) + 1;
 				if (res.errorDetails.length < 5) res.errorDetails.push(`Row ${i + 1}: ${e}`);
 				continue;
 			}
@@ -175,7 +252,7 @@ export async function importRows(
 			clean.push({ e, file });
 		}
 	}
-	if (clean.length === 0) return res;
+	if (clean.length === 0) return;
 
 	// Existing rows in the import's time span, indexed by track.
 	let min = Number.POSITIVE_INFINITY;
@@ -184,8 +261,11 @@ export async function importRows(
 		min = Math.min(min, e.startedAt);
 		max = Math.max(max, e.startedAt);
 	}
+	res.first = min;
+	res.last = max;
 	const index: Index = new Map();
 	await forEachPlayEventChunk(min - SAME_PLAY_MS, max + SAME_PLAY_MS, (rows) => {
+		signal?.throwIfAborted();
 		for (const r of rows) if (!seen.has(exactKey(r))) remember(index, r);
 	});
 
@@ -195,7 +275,7 @@ export async function importRows(
 	// seconds later, or a short track on repeat, are separate plays.
 	const fresh: typeof clean = [];
 	for (const row of clean) {
-		if (pause.due()) await pause.now();
+		if (pacing.due()) await breathe();
 		const exact = exactKey(row.e);
 		if (seen.has(exact) || isDuplicate(index, row.e)) {
 			res.duplicates++;
@@ -209,6 +289,8 @@ export async function importRows(
 	for (let from = 0; from < fresh.length; from += SAVE_ROWS) {
 		const slice = fresh.slice(from, from + SAVE_ROWS);
 		onSaved?.(slice[0].file.name, from / fresh.length);
+		// Between two writes, never during one: whoever stops the import can wait for it to end.
+		signal?.throwIfAborted();
 		res.imported += await bulkAddPlayEvents(slice.map((row) => row.e));
 		for (const { e, file } of slice) {
 			file.imported++;
@@ -217,7 +299,6 @@ export async function importRows(
 			res.skips++;
 		}
 	}
-	return res;
 }
 
 /** Turning one of these on sends names to other services: only the user does that, never a file. */
@@ -250,6 +331,7 @@ function restoreSettings(saved: Record<string, unknown> | undefined, res: Import
 		}
 		setSetting(name, value as never);
 		res.settings++;
+		res.settingsRestored.push(name);
 	}
 }
 
@@ -303,12 +385,20 @@ function progressOf(files: FileLike[], tell: ImportOptions["onProgress"]) {
  * is built once from all of them: each file holds only part of the history.
  *
  * A file that can't be read is in `files` with its reason and doesn't lose what the others
- * brought. When no file brought anything, the first reason is thrown instead.
+ * brought. When no file brought anything, the first reason is thrown instead (with several
+ * files as a `NothingImportedError`). Throws an `ImportStoppedError` when it ends early.
  */
 export async function importFiles(files: FileLike[], options: ImportOptions = {}): Promise<ImportResult> {
 	// The data trail is a page of the web app; the desktop app keeps ignoring those fields.
 	const collector = IS_WEB ? new DataTrailCollector() : undefined;
 	const total = emptyResult();
+	const { signal } = options;
+	// Reading a big file takes a while and writes nothing: a stop doesn't wait for it.
+	const stopped = new Promise<never>((_, reject) => {
+		if (signal?.aborted) reject(signal.reason);
+		signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+	});
+	stopped.catch(() => {});
 	// Safari unpacks more than the history (a ReadMe PDF): those are left out. A single file is always tried.
 	const wanted = files.filter((f) => files.length === 1 || /\.(json|zip|csv)$/i.test(f.name));
 	const progress = progressOf(wanted, options.onProgress);
@@ -324,15 +414,26 @@ export async function importFiles(files: FileLike[], options: ImportOptions = {}
 		progress.at(file.size, "reading", file.name, 0);
 		try {
 			if (file.size > MAX_FILE_BYTES)
-				throw new Error(t("That file is over 300 MB. Split it or import the zip from Spotify instead."));
+				throw new ImportFormatError(t("That file is over 300 MB. Split it or import the zip from Spotify instead."));
 			// Spotify's extended export does carry a "skipped" flag, but it is often empty and means
 			// "pressed next", not "barely heard". Plays and skips follow the user's own play threshold,
 			// as for plays tracked live, so every source counts the same way.
-			parsed = await parseImport(file.name, await file.arrayBuffer(), playThreshold(), {
-				collector,
-				onProgress: (name, share) => progress.at(file.size, "reading", name, share),
-			});
+			const read = async () => {
+				const data = await file.arrayBuffer().catch(() => {
+					// A folder, or a file that was moved or changed since it was picked.
+					throw new ImportFormatError(t("This file couldn't be opened. Pick it again."));
+				});
+				return parseImport(file.name, data, playThreshold(), {
+					collector,
+					onProgress: (name, share) => {
+						signal?.throwIfAborted();
+						progress.at(file.size, "reading", name, share);
+					},
+				});
+			};
+			parsed = await Promise.race([read(), stopped]);
 		} catch (err) {
+			if (signal?.aborted) throw new ImportStoppedError(signal.reason, total);
 			firstError ??= err;
 			if (err instanceof ImportLimitError) trailComplete = false;
 			const reason = err instanceof Error ? err.message : String(err);
@@ -344,22 +445,29 @@ export async function importFiles(files: FileLike[], options: ImportOptions = {}
 		}
 		const stored = seen.get(parsed.format) ?? new Set<string>();
 		seen.set(parsed.format, stored);
-		const one = await importRows(parsed, stored, (name, share) => progress.at(file.size, "saving", name, share));
+		try {
+			const saving = (name: string, share: number) => progress.at(file.size, "saving", name, share);
+			addTo(total, await importRows(parsed, stored, saving, signal));
+		} catch (err) {
+			if (!(err instanceof ImportStoppedError)) throw err;
+			addTo(total, err.result);
+			throw new ImportStoppedError(err.cause, total);
+		}
 		progress.done(file.size);
-		total.format ||= one.format;
-		total.imported += one.imported;
-		total.skips += one.skips;
-		total.duplicates += one.duplicates;
-		total.ignored += one.ignored;
-		total.errors += one.errors;
-		total.errorDetails.push(...one.errorDetails.slice(0, 5 - total.errorDetails.length));
-		total.files.push(...one.files);
 		restoreSettings(parsed.settings, total);
 	}
 	const entries = trailComplete ? collector?.entries() : null;
-	if (entries) total.trail = await saveDataTrail(entries).catch(() => false);
+	if (signal?.aborted) throw new ImportStoppedError(signal.reason, total);
+	if (entries)
+		total.trail = await saveDataTrail(entries).catch(() => {
+			total.trailFailed = true;
+			return false;
+		});
 	// Nothing came of any file: say why.
-	if (firstError && total.imported === 0 && total.duplicates === 0 && !total.trail) throw firstError;
+	if (firstError && total.imported === 0 && total.duplicates === 0 && !total.trail) {
+		if (files.length === 1 || !(firstError instanceof Error)) throw firstError;
+		throw new NothingImportedError(firstError.message, total);
+	}
 	return total;
 }
 

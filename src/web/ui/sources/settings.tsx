@@ -14,6 +14,7 @@ import { Choice, SrOnly } from "../components/basics";
 import { GenreLookup, startLookup } from "../components/genre-lookup";
 import { refreshAll } from "../data";
 import { setMotionPref, useLite, useMotionPref } from "../fx/motion";
+import { useImportState, withoutImport } from "../import-store";
 import { canPlaySound, setSoundPref, useSoundPref } from "../sound";
 import { usePlayCount } from "./import";
 import { Card, ConfirmButton } from "./parts";
@@ -178,6 +179,7 @@ function Options() {
 function DataCard({ count, onChange }: { count: number | null; onChange: () => void }) {
 	const [msg, setMsg] = useState<string>();
 	const { providerId, setProvider } = useApp();
+	const { busy: importing } = useImportState();
 	const date = new Date().toISOString().slice(0, 10);
 	return (
 		<Card title={t("Your data")} description={t("Everything is stored in this browser only.")}>
@@ -215,12 +217,14 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 					<ConfirmButton
 						label={t("Delete")}
 						confirm={t("Delete all imported plays from this browser?")}
-						disabled={!count}
+						disabled={!count && !importing}
 						onConfirm={async () => {
 							await stopLookup();
 							clearLookupResult();
-							await clearPlayEvents();
-							await clearDataTrail();
+							await withoutImport(async () => {
+								await clearPlayEvents();
+								await clearDataTrail();
+							});
 							// The export was the active source: show a connected account instead of nothing.
 							if (providerId === "local") setProvider(fallbackSource());
 							refreshAll();
@@ -241,7 +245,7 @@ function DataCard({ count, onChange }: { count: number | null; onChange: () => v
 						confirm={t("Delete all plays, accounts and settings in this browser?")}
 						onConfirm={async () => {
 							await stopLookup();
-							await wipeEverything();
+							await withoutImport(wipeEverything);
 							location.hash = "";
 							location.reload();
 						}}
