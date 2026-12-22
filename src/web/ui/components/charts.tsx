@@ -257,14 +257,17 @@ export function HBars({
 	labels,
 	value,
 	tip,
+	marks,
 }: {
 	values: number[];
 	labels: string[];
+	/** Other values to hold the bars against: a line across each bar, on the same scale. */
+	marks?: number[];
 	/** Text at the end of each bar. */
 	value: (i: number) => string;
 	tip: (i: number) => string;
 }) {
-	const max = Math.max(1, ...values);
+	const max = Math.max(1, ...values, ...(marks ?? []));
 	const peak = soleWinner(values);
 	const read = useRowReadout({
 		count: values.length,
@@ -288,6 +291,9 @@ export function HBars({
 								className={`hbar${i === peak ? " is-peak" : ""}${v > 0 ? "" : " is-none"}`}
 								style={{ width: `${(v / max) * 100}%`, "--i": i } as React.CSSProperties}
 							/>
+							{marks && marks[i] > 0 && (
+								<span className="hbar-mark" style={{ "--at": marks[i] / max } as React.CSSProperties} />
+							)}
 							{i === read.index && <span className="read-ring" style={{ "--at": v / max } as React.CSSProperties} />}
 						</span>
 						<span className="hbar-value">{value(i)}</span>

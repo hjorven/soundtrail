@@ -49,6 +49,16 @@
 		stroke: Canvas;
 	}
 
+	.orbit-stage {
+		--accent: Highlight;
+		--elev: Canvas;
+		--sub: CanvasText;
+		--line: CanvasText;
+	}
+	.orbit-disc {
+		stroke: CanvasText;
+	}
+
 	/* The calendar keeps its steps, on its own dark ground. */
 	.cal-grid,
 	.cal-legend .cal-cell {

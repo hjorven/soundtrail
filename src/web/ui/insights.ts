@@ -7,9 +7,16 @@
 
 import { formatHour, formatShare, genreTitle } from "../../app/format";
 import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
-import { type Habits, STYLE_DAYS, STYLE_PLAYS, type StyleNumbers } from "../../shared/providers/local/habits";
+import {
+	GENRE_DOTS,
+	type GenrePart,
+	type Habits,
+	STYLE_DAYS,
+	STYLE_PLAYS,
+	type StyleNumbers,
+} from "../../shared/providers/local/habits";
 import { spanText, type TimeSpan, windowDays } from "../../shared/providers/periods";
-import type { Buckets, Summary, TopArtist } from "../../shared/providers/types";
+import type { Buckets, Summary, TopArtist, TopGenre } from "../../shared/providers/types";
 import { num } from "./components/format";
 import { busiestHour } from "./winner";
 
@@ -37,6 +44,21 @@ export interface Axis {
 	decides: boolean;
 }
 
+/** What the figure on the share card is made of: the numbers behind the type, as shown in its text. */
+export type Figure =
+	/** Percent of the plays that are the top artist's. */
+	| { kind: "loyal"; part: number }
+	/** Largest first; `all`: there are no others. */
+	| { kind: "hopper"; genres: GenrePart[]; all: boolean }
+	/** Plays per song in four weeks. */
+	| { kind: "repeat"; times: number }
+	/** Different songs in 100 plays. */
+	| { kind: "collect"; different: number }
+	/** New ones in 100 artists. */
+	| { kind: "explore"; fresh: number }
+	/** Plays per hour; `from`: first hour of the six that make the type; `labels` for 0, 6, 12 and 18. */
+	| { kind: "hours"; counts: number[]; from?: number; labels: string[] };
+
 export interface Persona {
 	/** "The Loyalist" */
 	name: string;
@@ -49,6 +71,8 @@ export interface Persona {
 	proof: string;
 	facts: [string, string][];
 	axes: Axis[];
+	/** Undefined when the source doesn't give what it would show. */
+	figure?: Figure;
 }
 
 /** Everything a style can be read from; sources that don't keep plays have no `habits`. */
@@ -57,6 +81,8 @@ export interface StyleInput {
 	top: TopArtist | undefined;
 	hourly: Buckets | undefined;
 	genreCount: number | undefined;
+	/** For the figure of a source that only has totals. */
+	genres?: TopGenre[];
 	habits: Habits | undefined;
 }
 
@@ -94,8 +120,17 @@ const partHours = (part: number, h24: boolean) => ({
 	to: formatHour((DAY_PARTS[part] + 6) % 24, h24),
 });
 
+/** Every genre with its share of the plays, whatever they are ranked by. Undefined when one has none. */
+function partsOf(genres: TopGenre[] | undefined, plays: number): GenrePart[] | undefined {
+	const parts = genres?.slice(0, GENRE_DOTS).map((g) => ({
+		name: g.name,
+		share: g.count === undefined ? (g.share ?? 0) : g.count / plays,
+	}));
+	return parts?.length && parts.every((g) => g.share > 0) ? parts.sort((a, b) => b.share - a.share) : undefined;
+}
+
 /** The numbers from a source that only has totals. What depends on the length of the period needs about four weeks. */
-function fromTotals({ summary: s, top, hourly, genreCount }: StyleInput): StyleNumbers | undefined {
+function fromTotals({ summary: s, top, hourly, genreCount, genres }: StyleInput): StyleNumbers | undefined {
 	if (!s || s.plays < STYLE_PLAYS || s.windowDays < STYLE_DAYS) return undefined;
 	const month = s.windowDays >= 28 && s.windowDays <= 31;
 	const g = s.topGenre;
@@ -108,7 +143,7 @@ function fromTotals({ summary: s, top, hourly, genreCount }: StyleInput): StyleN
 		perSong: month && s.uniqueTracks ? s.plays / s.uniqueTracks : undefined,
 		genre:
 			g && share && genreCount !== undefined && genreCount >= 8
-				? { name: g.name, share, known: share / tagged, tagged }
+				? { name: g.name, share, known: share / tagged, tagged, largest: partsOf(genres, s.plays) }
 				: undefined,
 	};
 }
@@ -180,7 +215,7 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 	const n = input.habits ? input.habits.style : fromTotals(input);
 	if (!n) return null;
 
-	type Rule = Pick<Persona, "name" | "line" | "why" | "proof"> & { axis: AxisId; fact?: [string, string] };
+	type Rule = Pick<Persona, "name" | "line" | "why" | "proof" | "figure"> & { axis: AxisId; fact?: [string, string] };
 	const rules: { past: number; rule: Rule }[] = [];
 	const axes: Omit<Axis, "decides">[] = [];
 
@@ -228,6 +263,7 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 								})
 							: t("One artist has at least 20% of your plays."),
 					fact: [top.name, t("{p}% of plays", { p: percent(top.share) })],
+					figure: { kind: "loyal", part: percent(top.share) },
 				},
 			});
 		else if (hops)
@@ -242,6 +278,11 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 						? t("Your plays spread over {n} genres.", { n: num(genre.of) })
 						: t("Your top genre has 15% of your plays or less."),
 					fact: [t("Top genre"), `${genreTitle(genre.name)}, ${formatShare(genre.share)}`],
+					figure: genre.largest && {
+						kind: "hopper",
+						genres: genre.largest,
+						all: genre.of !== undefined && genre.of <= genre.largest.length,
+					},
 				},
 			});
 	}
@@ -274,6 +315,7 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 						? t("In 4 weeks ({span}), each song played {n} times on average.", { n: times, span })
 						: t("In 4 weeks, each song played {n} times on average.", { n: times }),
 					fact: [t("Plays per song in 4 weeks"), times],
+					figure: { kind: "repeat", times: shown },
 				},
 			});
 		else if (different >= VARIES * 100)
@@ -288,6 +330,7 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 						? t("In 4 weeks ({span}), {n} of 100 plays are different songs.", { n: different, span })
 						: t("In 4 weeks, {n} of 100 plays are different songs.", { n: different }),
 					fact: [t("Different songs"), t("{n} of 100 plays", { n: different })],
+					figure: { kind: "collect", different },
 				},
 			});
 	}
@@ -317,6 +360,7 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 						? t("In 4 weeks ({span}), {p}% of your artists were new to you.", { p, span })
 						: t("In 4 weeks, {p}% of your artists were new to you.", { p }),
 					fact: [t("New artists in 4 weeks"), t("{n}%", { n: p })],
+					figure: { kind: "explore", fresh: p },
 				},
 			});
 	}
@@ -358,6 +402,12 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 /** A type from the time of day. "Most" is only said of more than half. */
 function hoursRule(hours: number[], h24: boolean) {
 	const best = dayPart(hours);
+	const figure: Figure = {
+		kind: "hours",
+		counts: hours,
+		from: best ? DAY_PARTS[best.part] : undefined,
+		labels: [0, 6, 12, 18].map((h) => formatHour(h, h24)),
+	};
 	if (!best) {
 		const none = t("No time of day stands out.");
 		return {
@@ -366,6 +416,7 @@ function hoursRule(hours: number[], h24: boolean) {
 			line: none,
 			why: t("From the hours of your plays."),
 			proof: none,
+			figure,
 		};
 	}
 	const span = partHours(best.part, h24);
@@ -380,6 +431,7 @@ function hoursRule(hours: number[], h24: boolean) {
 		line,
 		why: t("One of four parts of the day has at least 35% of your plays."),
 		proof: line,
+		figure,
 	};
 }
 

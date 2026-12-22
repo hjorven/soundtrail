@@ -45,6 +45,26 @@
 	touch-action: pan-y;
 	cursor: grab;
 }
+.orbit-you {
+	fill: var(--accent);
+}
+.orbit-hole {
+	fill: var(--elev);
+}
+.orbit-label {
+	fill: var(--sub);
+}
+.orbit-path {
+	fill: none;
+	stroke: var(--line);
+}
+.orbit-ring {
+	fill: none;
+}
+.orbit-path.is-picked,
+.orbit-ring.is-picked {
+	stroke: var(--accent);
+}
 .orbit-node {
 	cursor: pointer;
 }

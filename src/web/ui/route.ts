@@ -40,6 +40,8 @@ export interface Place {
 	/** `Route.from` and `Route.steps` of that entry. */
 	from?: string;
 	steps?: number;
+	/** What the page itself wants to find again, see `keepOnLeave`. */
+	kept?: unknown;
 }
 
 export interface Route {
@@ -175,6 +177,8 @@ let opened: { link: string; nth: number; el: Element } | undefined;
 /** Set while a way-back link is followed: the period chosen by now stays. */
 let keepPeriod = false;
 let started = false;
+/** What the open page wants to find again, asked when it is left. */
+let toKeep: (() => unknown) | null = null;
 /** Closes the open sheet or menu, while there is one. */
 let held: (() => void) | null = null;
 /** The code of the next page is on its way; the page before stays until it is there. */
@@ -245,7 +249,9 @@ function rememberPlace(): void {
 	places.delete(route.visit);
 	// Left by Forward, the entry keeps the link that was opened from it before.
 	const { link, nth } = opened ?? route.place ?? {};
-	places.set(route.visit, { top: placeTop(), link, nth, from: route.from, steps: route.steps });
+	// Left before it was complete, the page keeps what it was to find.
+	const kept = toKeep ? toKeep() : route.place?.kept;
+	places.set(route.visit, { top: placeTop(), link, nth, from: route.from, steps: route.steps, kept });
 	for (const old of places.keys()) {
 		if (places.size <= MAX_PLACES) break;
 		places.delete(old);
@@ -255,6 +261,17 @@ function rememberPlace(): void {
 	} catch {
 		// private mode without storage: only a reload forgets the place
 	}
+}
+
+/**
+ * A page that can be left in a state no address holds (the turned orbit) says here what to remember.
+ * Back, Forward and a reload find it in `Route.place.kept`; it has to survive JSON. Returns the undo.
+ */
+export function keepOnLeave(what: () => unknown): () => void {
+	toKeep = what;
+	return () => {
+		if (toKeep === what) toKeep = null;
+	};
 }
 
 /** The places hold the links that were opened, artist names included: deleting the plays drops them too. */
@@ -377,10 +394,10 @@ function arrive(waited = false): void {
 	writeAddress();
 }
 
-/** The links on the page that lead to an address. */
+/** The links on the page that lead to an address. In a drawing they have `data-href`, see `openFrom`. */
 const linksTo = (link: string) =>
-	[...document.querySelectorAll<HTMLElement>('#main a[href^="#/"]')].filter(
-		(a) => plainLink(a.getAttribute("href") ?? "") === link,
+	[...document.querySelectorAll<HTMLElement>('#main a[href^="#/"], #main [data-href]')].filter(
+		(a) => plainLink(a.getAttribute("href") ?? a.dataset.href ?? "") === link,
 	);
 
 /** The link on this page that was opened before you came back. */
@@ -424,10 +441,21 @@ function onClick(e: MouseEvent): void {
 	} else if (isSameView(href, route)) {
 		e.preventDefault();
 		scrollPage(0, true);
-	} else {
-		const to = plainLink(href);
-		opened = { link: to, nth: Math.max(0, linksTo(to).indexOf(link)), el: link };
-	}
+	} else rememberLink(link, href);
+}
+
+/** Remembers which link is followed, for the way back to it. */
+function rememberLink(link: HTMLElement | SVGElement, href: string): void {
+	const to = plainLink(href);
+	opened = { link: to, nth: Math.max(0, (linksTo(to) as Element[]).indexOf(link)), el: link };
+}
+
+/** Follows a link that is part of a drawing and no `<a>`: an element with `data-href`. */
+export function openFrom(el: HTMLElement | SVGElement): void {
+	const { href } = el.dataset;
+	if (!href) return;
+	rememberLink(el, href);
+	navigate(href);
 }
 
 /** Reads the first address. Runs before the first render, which then already has the right page, period and source. */
