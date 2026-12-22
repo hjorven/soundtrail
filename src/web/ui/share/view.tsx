@@ -8,7 +8,7 @@
  * too, because most places you post a picture also want a sentence.
  * Colours are the brand's solid ones; covers come from the source.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatShare, genreTitle } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
@@ -18,13 +18,14 @@ import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/c
 import { ANY_WINDOW_SOURCES, PERIOD_LABELS, type PeriodWindow, yearWindow } from "../../../shared/providers/periods";
 import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
-import { Busy, Choice, SrOnly } from "../components/basics";
+import { Choice, SrOnly } from "../components/basics";
 import { duration, formatHour, num } from "../components/format";
-import { sourceInSentence, useStat } from "../data";
-import { useMotion } from "../fx/motion";
+import { errorText, type Query, sourceInSentence, useReportBusy, useStat } from "../data";
+import { useLite, useMotion } from "../fx/motion";
 import { listenerPersona } from "../insights";
-import { printFrame, recordCardVideo, videoType } from "../video";
-import { type Card, draw, type Format, type Theme } from "./card";
+import { printFrame, recordCardVideo, VideoError, videoType } from "../video";
+import { loadPictures, within } from "./canvas";
+import { type Card, type CardBox, describe, draw, type Format, pictureUrls, SIZES, type Theme } from "./card";
 
 const CONTENTS = ["artists", "lineup", "receipt", "persona", "tracks", "albums", "genres", "numbers"] as const;
 type Content = (typeof CONTENTS)[number];
@@ -36,10 +37,75 @@ function accountName(id: string): string | undefined {
 	return undefined;
 }
 
+/** A card with what belongs to it, so a picture, its text and its file name can't come from different cards. */
+interface Shown {
+	what: Content;
+	/** The period as it appears in file names. */
+	slug: string;
+	card: Card;
+}
+
+/**
+ * The card as text, to tell a changed card from one that was only built again. The receipt's
+ * time of printing never counts; `art: false` also leaves out the covers, which arrive late.
+ */
+const cardKey = (s: Shown | null, art = true) =>
+	JSON.stringify(s, (k, v) => (k === "stamp" || (k === "image" && !art) ? undefined : v));
+
+/**
+ * Which source and period each result was first seen under. While a new period loads, `useStat`
+ * keeps handing out the old numbers; those must not end up on a card that names the new period.
+ */
+const seenUnder = new WeakMap<object, string>();
+function isCurrent(q: Query<object>, scope: string): boolean {
+	if (q.data === undefined) return false;
+	const first = seenUnder.get(q.data);
+	if (first === undefined) seenUnder.set(q.data, scope);
+	return first === undefined || first === scope || !q.refreshing;
+}
+
+/** Exports wait this long for covers that are still on their way, then go out with letter tiles. */
+const PICTURES_MS = 3000;
+
+/** A card drawn off screen, at full size. */
+async function drawn(card: Card, format: Format, theme: Theme, pictures: boolean) {
+	const el = document.createElement("canvas");
+	const box = await draw(el, card, format, theme, pictures);
+	return { el, box };
+}
+
+function save(blob: Blob, name: string) {
+	const url = URL.createObjectURL(blob);
+	const a = document.createElement("a");
+	a.href = url;
+	a.download = name;
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/**
+ * A card that comes in piece by piece: how long that takes, and one frame of it at 0..1
+ * over `base` (the card without its content). Undefined: the card is simply there.
+ */
+function entrance(card: Card, box: CardBox | undefined) {
+	const print = box?.print;
+	if (!card.receipt || !print) return undefined;
+	return {
+		ms: Math.min(2200, 140 * print.lines.length),
+		frame: (ctx: CanvasRenderingContext2D, full: HTMLCanvasElement, base: HTMLCanvasElement, p: number) => {
+			ctx.drawImage(base, 0, 0);
+			printFrame(ctx, full, print, p);
+		},
+	};
+}
+
 const plays = (n?: number) => (n === undefined ? undefined : tn(n, "{n} play", "{n} plays", num(n)));
 
+/** Failed, and no earlier numbers to show instead. */
+const failedWithout = (q: Query<object>) => q.status === "error" && q.data === undefined;
+
 export function ShareView() {
-	const { periodId, provider, providerId } = useApp();
+	const { periodId, provider, providerId, source, window: appWindow, rank } = useApp();
 	const [h24] = useSetting("use24HourTime");
 	// #/share?what=persona opens on that card (the link from Home).
 	const [content, setContent] = useState<Content>(() => {
@@ -59,7 +125,8 @@ export function ShareView() {
 		setStatusBad(bad);
 	};
 	const [recording, setRecording] = useState(false);
-	const [video, setVideo] = useState<File>();
+	/** The finished video with the text of the card it was made from. */
+	const [video, setVideo] = useState<{ file: File; caption: string }>();
 	const canvas = useRef<HTMLCanvasElement>(null);
 
 	// #/share?year=2025 (from "Your year" on a finished year): the cards cover that whole year
@@ -107,14 +174,31 @@ export function ShareView() {
 	const chosen = contents.some((c) => c[0] === content) ? content : (contents[0]?.[0] ?? "numbers");
 
 	const period = yearWin && year !== null ? String(year) : PERIOD_LABELS[periodId];
-	const periodSlug = yearWin && year !== null ? String(year) : periodId;
 	const who = showName ? accountName(providerId) : undefined;
 	const n = format === "wide" ? Math.min(Number(count), 5) : Number(count);
 
-	// The type needs all its inputs, or it flips while they load.
+	// What each card is made of: `needs` must be there, `uses` is waited for but may fail. Waiting keeps a
+	// card from changing (or printing again) while the rest of its numbers come in.
+	const inputs: Record<Content, { needs: Query<object>; uses: Query<object>[] }> = {
+		artists: { needs: artists, uses: [] },
+		lineup: { needs: artists, uses: [] },
+		receipt: { needs: tracks, uses: [summary] },
+		persona: { needs: summary, uses: [artists, hourly, genres] },
+		tracks: { needs: tracks, uses: [] },
+		albums: { needs: albums, uses: [] },
+		genres: { needs: genres, uses: [] },
+		numbers: { needs: summary, uses: [artists, hourly] },
+	};
+	const win = yearWin ?? appWindow;
+	const scope = `${source}:${win.id}:${win.start}:${rank}`;
+	const { needs, uses } = inputs[chosen];
+	const settled = isCurrent(needs, scope) && uses.every((q) => !q.supported || isCurrent(q, scope) || failedWithout(q));
+	const failed = failedWithout(needs);
+	useReportBusy(!settled && !failed);
+
 	const via = sourceInSentence(provider);
-	const settled = [artists, hourly, genres].every((q) => !q.supported || q.data !== undefined || q.status === "error");
-	const card = useMemo<Card | null>(() => {
+	const built = useMemo<Card | null>(() => {
+		if (!settled) return null;
 		const parts = [
 			who ? `@${who}` : null,
 			providerId === "local" ? t("via your Spotify export") : t("via {source}", { source: via }),
@@ -132,15 +216,22 @@ export function ShareView() {
 					.slice(0, n)
 					.map((a) => ({ rank: a.rank, name: a.name, value: plays(a.count), image: a.image, round: true })),
 			};
-		if (chosen === "persona" && summary.data && settled) {
+		if (chosen === "persona" && summary.data) {
 			const per = listenerPersona(summary.data, artists.data?.[0], hourly.data, genres.data?.length, (h) =>
 				formatHour(h, h24),
 			);
 			// Too few plays for a type: an empty card says "pick a longer period".
-			return per ? { ...base, title: t("My listening type"), persona: per } : { ...base, title: "", rows: [] };
+			return per
+				? { ...base, title: t("My listening type"), persona: per, colourOf: artists.data?.[0]?.name }
+				: { ...base, title: "", rows: [] };
 		}
 		if (chosen === "lineup" && artists.data)
-			return { ...base, title: t("My lineup"), lineup: artists.data.map((a) => a.name) };
+			return {
+				...base,
+				title: t("My lineup"),
+				lineup: artists.data.map((a) => a.name),
+				colourOf: artists.data[0]?.name,
+			};
 		if (chosen === "receipt" && tracks.data) {
 			const s = summary.data;
 			const totals: [string, string][] = [];
@@ -151,6 +242,7 @@ export function ShareView() {
 			return {
 				...base,
 				title: t("My listening receipt"),
+				colourOf: tracks.data[0]?.name,
 				receipt: {
 					items: tracks.data.slice(0, n).map((x) => ({
 						name: x.name,
@@ -200,6 +292,7 @@ export function ShareView() {
 			return {
 				...base,
 				title: t("My listening"),
+				colourOf: artists.data?.[0]?.name,
 				numbers: {
 					big: s.durationMs !== undefined ? duration(s.durationMs) : num(s.plays),
 					bigLabel: s.durationMs !== undefined ? t("of music") : t("plays"),
@@ -224,6 +317,21 @@ export function ShareView() {
 		h24,
 		settled,
 	]);
+
+	const slug = yearWin && year !== null ? String(year) : periodId;
+	// The same card built again (a cover lookup, a refresh in the background) stays the same object.
+	const last = useRef<{ key: string; shown: Shown | null }>({ key: "", shown: null });
+	const latest = useMemo<Shown | null>(() => {
+		if (!built) return null;
+		const shown = { what: chosen, slug, card: built };
+		const key = cardKey(shown);
+		if (last.current.key !== key) last.current = { key, shown };
+		return last.current.shown;
+	}, [built, chosen, slug]);
+	// Until the next card is ready the last one stays up, dimmed, with its own text; it can't be shared then.
+	const shown = latest ?? (failed ? null : last.current.shown);
+	const card = shown?.card ?? null;
+	const waiting = !latest;
 
 	const empty = card
 		? card.rows
@@ -260,72 +368,81 @@ export function ShareView() {
 		);
 
 	const motion = useMotion();
-	// While the receipt prints, this jumps to the finished card (Share, Copy and Download read the canvas).
-	const finishPrint = useRef<() => void>(() => {});
-	// The draw in progress; reading the canvas waits for it, so an export never shows the previous card.
-	const ready = useRef<Promise<void>>(Promise.resolve());
-	// The look the receipt last finished printing in: data refreshing in the background doesn't reprint it.
-	const printed = useRef("");
+	const lite = useLite();
+	/** While a video is recorded the preview shows its frames; this puts the card back. */
+	const repaint = useRef<() => void>(() => {});
+	const filming = useRef(false);
+	// The looks that already came in piece by piece: each does so once, numbers refreshing don't start it again.
+	const played = useRef(new Set<string>());
+	useLayoutEffect(() => {
+		const el = canvas.current;
+		// A canvas starts at 300 x 150; give it the card's size before it is first seen.
+		if (el && el.width === 300 && el.height === 150) [el.width, el.height] = SIZES[format];
+	});
 	useEffect(() => {
 		const el = canvas.current;
 		if (!el || !card || empty) return;
-		let frame = 0;
+		let raf = 0;
 		let stopped = false;
-		const key = `${chosen}|${format}|${theme}|${pictures}`;
-		const print = Boolean(card.receipt) && motion && printed.current !== key;
-		// Every card is drawn off screen and copied over only if nothing newer started meanwhile.
-		const full = document.createElement("canvas");
-		const show = () => {
+		let playing = false;
+		let full: HTMLCanvasElement | undefined;
+		const put = () => {
+			if (stopped || !full || filming.current) return;
+			cancelAnimationFrame(raf);
+			playing = false;
 			el.width = full.width;
 			el.height = full.height;
 			el.getContext("2d")?.drawImage(full, 0, 0);
 		};
-		finishPrint.current = () => {};
-		const job = (async () => {
-			const box = await draw(full, card, format, theme, pictures);
-			if (stopped) return;
-			if (!print || !box?.print) {
-				if (card.receipt) printed.current = key;
-				return show();
-			}
+		repaint.current = put;
+		// Every card is drawn off screen and copied over only if nothing newer started meanwhile.
+		const paint = async () => {
+			const next = await drawn(card, format, theme, pictures);
+			if (stopped) return undefined;
+			full = next.el;
+			return next.box;
+		};
+		void (async () => {
+			// Covers already on this device take a moment to decode: don't flash letter tiles for them.
+			// Slower ones follow one by one, so a host that hangs never holds back the card.
+			let late = false;
+			const covers = pictures
+				? loadPictures(pictureUrls(card), () => late && void paint().then(() => !playing && put()))
+				: null;
+			await within(covers, 120);
+			late = true;
+			const box = await paint();
+			const look = `${shown?.what}|${format}|${theme}|${pictures}`;
+			const comesIn = motion && !played.current.has(look) ? entrance(card, box) : undefined;
 			const base = document.createElement("canvas");
-			await draw(base, card, format, theme, pictures, false);
+			if (comesIn) await draw(base, card, format, theme, pictures, false);
 			const ctx = el.getContext("2d");
-			if (stopped || !ctx) return;
-			const pr = box.print;
-			el.width = full.width;
-			el.height = full.height;
-			finishPrint.current = () => {
-				if (stopped) return;
-				stopped = true;
-				cancelAnimationFrame(frame);
-				printed.current = key;
-				show();
-			};
+			if (stopped || filming.current) return;
+			if (!comesIn || !ctx) return put();
+			played.current.add(look);
+			playing = true;
+			[el.width, el.height] = SIZES[format];
 			const t0 = performance.now();
-			const span = Math.min(2200, 140 * pr.lines.length);
 			const tick = () => {
-				if (stopped) return;
-				const p = (performance.now() - t0) / span;
-				ctx.drawImage(base, 0, 0);
-				printFrame(ctx, full, pr, p);
-				if (p < 1) frame = requestAnimationFrame(tick);
-				else finishPrint.current();
+				if (stopped || filming.current || !full) return;
+				const p = (performance.now() - t0) / comesIn.ms;
+				if (p >= 1) return put();
+				comesIn.frame(ctx, full, base, p);
+				raf = requestAnimationFrame(tick);
 			};
 			tick();
 		})();
-		ready.current = job.catch(() => {});
 		return () => {
 			stopped = true;
-			cancelAnimationFrame(frame);
+			cancelAnimationFrame(raf);
 		};
-	}, [card, empty, format, theme, pictures, motion, chosen]);
+	}, [card, empty, format, theme, pictures, motion, shown?.what]);
 
 	/** A sentence to post with the picture. */
 	const caption = useMemo(() => {
 		if (!card || empty) return "";
 		// In brackets mid-sentence the period is lower case in both languages: "(dieses Jahr)".
-		const where = period.charAt(0).toLocaleLowerCase(LOCALE) + period.slice(1);
+		const where = card.kicker.charAt(0).toLocaleLowerCase(LOCALE) + card.kicker.slice(1);
 		// Every shared card says where it came from, so people who see it can make their own.
 		const tail = " soundtrail.jorven.de #soundtrail";
 		// "1. Mia." not "1. Mia..": a name that ends the sentence may bring its own full stop.
@@ -341,109 +458,181 @@ export function ShareView() {
 		if (card.receipt)
 			return `${stop(`${card.title} (${where}): ${card.receipt.items.map((it, i) => item(i + 1, it.name)).join(", ")}`)}${tail}`;
 		// "This year: 54 days 8 hr of music." The title ("My listening", „Meine Musik“) would say music twice.
-		if (card.numbers) return `${period}: ${card.numbers.big} ${card.numbers.bigLabel}.${tail}`;
+		if (card.numbers) return `${card.kicker}: ${card.numbers.big} ${card.numbers.bigLabel}.${tail}`;
 		return "";
-	}, [card, empty, period]);
+	}, [card, empty]);
 
-	const blob = async () => {
-		await ready.current;
-		finishPrint.current();
+	const fileName = shown ? `soundtrail-${shown.what}-${shown.slug}-${format}` : "";
+	/** The card as it is right now, as a PNG. Drawn anew: the preview may still be printing or recording. */
+	const blob = async (of: Card) => {
+		if (pictures) await within(loadPictures(pictureUrls(of)), PICTURES_MS);
+		const { el } = await drawn(of, format, theme, pictures);
 		return new Promise<Blob>((resolve, reject) =>
-			canvas.current?.toBlob((b) => (b ? resolve(b) : reject(new Error("no image"))), "image/png"),
+			el.toBlob((b) => (b ? resolve(b) : reject(new Error("no image"))), "image/png"),
 		);
 	};
-	const fileName = `soundtrail-${chosen}-${periodSlug}.png`;
 	const canShare =
 		typeof navigator.canShare === "function" &&
 		navigator.canShare({ files: [new File([], "a.png", { type: "image/png" })] });
+	const exporting = useRef(false);
 	const act = async (what: "share" | "copy" | "download" | "caption") => {
+		if (!card || exporting.current) return;
+		exporting.current = true;
+		const name = `${fileName}.png`;
 		try {
 			if (what === "caption") {
 				await navigator.clipboard.writeText(caption);
 				return setStatus(t("Caption copied."));
 			}
+			if (pictures && loadPictures(pictureUrls(card))) setStatus(t("Loading the pictures…"));
 			if (what === "copy") {
+				if (typeof navigator.clipboard?.write !== "function" || typeof ClipboardItem === "undefined")
+					return setStatus(t("This browser can't copy images. Use Download instead."), true);
 				// The promise goes straight into the ClipboardItem: Safari only allows the write
 				// while the click still counts, and drawing the card can take longer than that.
-				await navigator.clipboard.write([new ClipboardItem({ "image/png": blob() })]);
+				await navigator.clipboard.write([new ClipboardItem({ "image/png": blob(card) })]);
 				return setStatus(t("Image copied. Paste it where you want it."));
 			}
-			const b = await blob();
+			const b = await blob(card);
 			if (what === "share") {
-				await navigator.share({ files: [new File([b], fileName, { type: "image/png" })], text: caption });
+				await navigator.share({ files: [new File([b], name, { type: "image/png" })], text: caption });
 				return setStatus("");
 			}
-			const url = URL.createObjectURL(b);
-			const a = document.createElement("a");
-			a.href = url;
-			a.download = fileName;
-			a.click();
-			setTimeout(() => URL.revokeObjectURL(url), 10_000);
-			setStatus(t("Saved as {file}.", { file: fileName }));
+			save(b, name);
+			setStatus(t("Saved as {file}.", { file: name }));
 		} catch (err) {
+			const kind = (err as Error)?.name;
 			// Closing the share sheet isn't an error.
-			if ((err as Error)?.name === "AbortError") return;
+			if (kind === "AbortError") return setStatus("");
 			setStatus(
 				what === "copy"
-					? t("This browser can't copy images. Use Download instead.")
+					? kind === "NotAllowedError"
+						? t("The browser didn't allow copying. Allow access to the clipboard for this page, or use Download.")
+						: t("Copying didn't work. Try again or use Download.")
 					: what === "caption"
 						? t("This browser can't copy text here. Select the caption and copy it by hand.")
 						: t("That didn't work. Try Download."),
 				true,
 			);
+		} finally {
+			exporting.current = false;
+			showStatus();
 		}
 	};
 
-	// A finished video belongs to the card it was made from; any change to the card drops it.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the dependencies are the trigger, not inputs.
+	const take = useRef<{ stop: AbortController; since: number }>();
+	const bar = useRef<HTMLDivElement>(null);
+	const statusLine = useRef<HTMLDivElement>(null);
+	/** After a click on a button above it: brings the message into view where the window is too low for it. */
+	const showStatus = () => requestAnimationFrame(() => statusLine.current?.scrollIntoView({ block: "nearest" }));
+	/** Ends a recording and frees the button at once; whatever the recorder still delivers is dropped. */
+	const endTake = () => {
+		take.current?.stop.abort();
+		take.current = undefined;
+		filming.current = false;
+		setRecording(false);
+		repaint.current();
+	};
+	// A video belongs to the card it was made from: changing the card, or how it looks, drops it and stops a
+	// recording. The choices count at once, not only when the next card is there. Late covers don't count.
+	const made = `${chosen}|${scope}|${n}|${who}|${format}|${theme}|${pictures}|${cardKey(latest, false)}`;
+	const wasWaiting = useRef(waiting);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: `made` is the trigger, not an input.
 	useEffect(() => {
+		// The card you switched to has arrived: what the switch said stays readable.
+		const arrived = wasWaiting.current && !waiting && !take.current;
+		wasWaiting.current = waiting;
+		if (arrived) return;
 		setVideo(undefined);
 		// "Saved as …" belongs to the card that was saved.
 		setStatus("");
-	}, [card, format, theme, pictures]);
+		if (!take.current) return;
+		endTake();
+		setStatus(t("The recording stopped because the card changed."));
+	}, [made]);
+	// Leaving the page stops it too: no file turns up on another page.
+	useEffect(() => () => take.current?.stop.abort(), []);
+
 	const canVideo = videoType() !== undefined;
 	const makeVideo = async () => {
-		if (!card || recording) return;
+		if (!card) return;
+		const mine = { stop: new AbortController(), since: performance.now() };
+		const { signal } = mine.stop;
+		take.current = mine;
+		const text = caption;
 		setVideo(undefined);
 		setRecording(true);
-		setStatus(t("Recording a 5-second video…"));
+		const loading = pictures && loadPictures(pictureUrls(card)) !== null;
+		setStatus(loading ? t("Loading the pictures…") : t("Recording a 5-second video…"));
+		showStatus();
+		let started = false;
 		try {
-			const { blob: v, ext } = await recordCardVideo(card, format, theme, pictures);
-			const name = `soundtrail-${chosen}-${periodSlug}.${ext}`;
-			const file = new File([v], name, { type: v.type });
-			// The share sheet needs a fresh tap (the one that started the recording has expired by now),
-			// so a phone gets a "Share video" button; elsewhere the file is saved right away.
+			const { blob: v, ext } = await recordCardVideo(card, format, theme, pictures, {
+				signal,
+				onFrame: (frame, progress) => {
+					if (!started && loading) setStatus(t("Recording a 5-second video…"));
+					started = true;
+					if (bar.current) {
+						bar.current.style.setProperty("--done", String(progress));
+						bar.current.setAttribute("aria-valuenow", String(Math.round(progress * 10) * 10));
+					}
+					// The preview plays along, except without motion and on devices that need their time for recording.
+					const el = canvas.current;
+					if (!motion || lite || !el) return;
+					filming.current = true;
+					if (el.width !== frame.width || el.height !== frame.height)
+						[el.width, el.height] = [frame.width, frame.height];
+					el.getContext("2d")?.drawImage(frame, 0, 0);
+				},
+			});
+			if (signal.aborted) return;
+			endTake();
+			const file = new File([v], `${fileName}.${ext}`, { type: v.type });
+			// The share sheet needs a fresh tap (the one that started the recording has expired by now), so where
+			// there is one you get "Share video" and "Save video"; elsewhere the file is saved right away.
 			if (
 				typeof navigator.share === "function" &&
 				typeof navigator.canShare === "function" &&
 				navigator.canShare({ files: [file] })
 			) {
-				setVideo(file);
+				setVideo({ file, caption: text });
 				return setStatus(t("Your video is ready."));
 			}
-			const url = URL.createObjectURL(v);
-			const a = document.createElement("a");
-			a.href = url;
-			a.download = name;
-			a.click();
-			setTimeout(() => URL.revokeObjectURL(url), 10_000);
-			setStatus(t("Saved as {file}.", { file: name }));
-		} catch {
-			setStatus(t("This browser can't record the video. Use Download for a picture instead."), true);
-		} finally {
-			setRecording(false);
+			save(file, file.name);
+			setStatus(t("Saved as {file}.", { file: file.name }));
+		} catch (err) {
+			if (signal.aborted) return;
+			endTake();
+			setStatus(
+				err instanceof VideoError && err.why === "hidden"
+					? t("The recording stopped because you left the tab. Try again.")
+					: t("This browser can't record the video. Use Download for a picture instead."),
+				true,
+			);
 		}
+	};
+	const cancelVideo = () => {
+		// The second click of a double click doesn't cancel what the first one started.
+		if (!take.current || performance.now() - take.current.since < 500) return;
+		endTake();
+		setStatus(t("Recording cancelled."));
 	};
 
 	const shareVideo = async () => {
 		if (!video) return;
 		try {
-			await navigator.share({ files: [video], text: caption });
+			await navigator.share({ files: [video.file], text: video.caption });
 			setStatus("");
 		} catch (err) {
-			if ((err as Error)?.name !== "AbortError") setStatus(t("That didn't work. Try Download."), true);
+			if ((err as Error)?.name !== "AbortError") setStatus(t("That didn't work. Try Save video."), true);
 		}
 	};
+	const saveVideo = () => {
+		if (!video) return;
+		save(video.file, video.file.name);
+		setStatus(t("Saved as {file}.", { file: video.file.name }));
+	};
+	const preview = useRef<HTMLDivElement>(null);
 
 	return (
 		<>
@@ -532,41 +721,64 @@ export function ShareView() {
 						</fieldset>
 					)}
 					{/* Nothing to share: no buttons that can't do anything. */}
-					{!empty && (
+					{!empty && !failed && (
 						<div className="share-actions">
 							{canShare && (
-								<button type="button" className="btn" disabled={!card || empty} onClick={() => void act("share")}>
+								<button type="button" className="btn" disabled={waiting} onClick={() => void act("share")}>
 									{t("Share")}
 								</button>
 							)}
 							<button
 								type="button"
 								className={canShare ? "btn-outline" : "btn"}
-								disabled={!card || empty}
+								disabled={waiting}
 								onClick={() => void act("download")}
 							>
 								{t("Download")}
 							</button>
-							<button type="button" className="btn-outline" disabled={!card || empty} onClick={() => void act("copy")}>
+							<button type="button" className="btn-outline" disabled={waiting} onClick={() => void act("copy")}>
 								{t("Copy image")}
 							</button>
 							{canVideo && (
+								// One button for both, so the keyboard focus stays where it is.
 								<button
 									type="button"
 									className="btn-outline"
-									disabled={!card || empty || recording}
-									onClick={() => void makeVideo()}
+									disabled={waiting}
+									onClick={() => (recording ? cancelVideo() : void makeVideo())}
 								>
-									{recording ? <Busy text={t("Recording")} /> : t("Video (5 s)")}
+									{recording ? t("Cancel") : t("Video (5 s)")}
 								</button>
 							)}
 							{video && !recording && (
-								<button type="button" className="btn" onClick={() => void shareVideo()}>
-									{t("Share video")}
-								</button>
+								<>
+									<button type="button" className="btn" onClick={() => void shareVideo()}>
+										{t("Share video")}
+									</button>
+									<button type="button" className="btn-outline" onClick={saveVideo}>
+										{t("Save video")}
+									</button>
+								</>
 							)}
 						</div>
 					)}
+					{/* Right under the buttons, where you are looking after a click. */}
+					<div ref={statusLine} className={status ? "share-status" : "sr-only"}>
+						{recording && (
+							<div
+								ref={bar}
+								className="share-progress"
+								role="progressbar"
+								aria-label={t("Recording")}
+								aria-valuemin={0}
+								aria-valuemax={100}
+								aria-valuenow={0}
+							/>
+						)}
+						<p className={status ? `note ${statusBad ? "is-error" : "is-ok"}` : undefined} role="status">
+							{status}
+						</p>
+					</div>
 					{caption && (
 						<div className="share-caption">
 							<span className="choice-legend">{t("Caption")}</span>
@@ -576,18 +788,39 @@ export function ShareView() {
 							</button>
 						</div>
 					)}
-					<p className={status ? `note ${statusBad ? "is-error" : "is-ok"}` : "sr-only"} role="status">
-						{status}
-					</p>
 				</div>
-				<div className="share-preview">
-					{!card ? (
+				<div className="share-preview" ref={preview} tabIndex={-1} aria-busy={waiting && !failed}>
+					{failed ? null : !card ? (
 						<div className="skeleton tall" />
 					) : empty ? (
 						<div className="share-empty">{emptyNote}</div>
 					) : (
-						<canvas ref={canvas} className={`share-canvas is-${format}`} role="img" aria-label={caption} />
+						<canvas
+							ref={canvas}
+							className={`share-canvas is-${format}${waiting ? " is-waiting" : ""}`}
+							role="img"
+							aria-label={describe(card)}
+						/>
 					)}
+					{/* Always there, so screen readers announce the message when it comes. */}
+					<div className={failed ? "note is-error" : "sr-only"} role="status">
+						{failed && (
+							<>
+								{errorText(needs.error)}{" "}
+								<button
+									type="button"
+									className="link"
+									onClick={() => {
+										// The button goes away with the message; keep the focus here.
+										preview.current?.focus();
+										for (const q of [needs, ...uses]) if (failedWithout(q)) q.retry();
+									}}
+								>
+									{t("Retry")}
+								</button>
+							</>
+						)}
+					</div>
 				</div>
 			</div>
 		</>
