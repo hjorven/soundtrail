@@ -320,6 +320,8 @@ export const DE: Record<string, string> = {
 	"No plays in this period yet. Pick a wider period above to compare.":
 		"In diesem Zeitraum noch keine Plays. Wähl oben einen längeren Zeitraum zum Vergleichen.",
 	"No plays in this period.": "Keine Plays in diesem Zeitraum.",
+	"No plays in {year} yet.": "Noch keine Plays in {year}.",
+	"No plays in {year}.": "Keine Plays in {year}.",
 	"No plays of this artist in your history yet.": "Noch keine Plays von diesem Künstler in deinem Verlauf.",
 	"No source yet.": "Noch keine Quelle.",
 	'No streaming history found in the zip. Request "Extended streaming history" from Spotify.':
@@ -436,6 +438,7 @@ export const DE: Record<string, string> = {
 	"Some common ground": "Einige Gemeinsamkeiten",
 	"Some entries name the exact model: {model}. Others only say the system.":
 		"Manche Einträge nennen das genaue Modell: {model}. Andere nur das System.",
+	"Some slides couldn't be loaded.": "Einige Folien konnten nicht geladen werden.",
 	"Something to try.": "Etwas zum Ausprobieren.",
 	"Something went wrong.": "Etwas ist schiefgelaufen.",
 	Sound: "Ton",
@@ -548,6 +551,10 @@ export const DE: Record<string, string> = {
 	"Time of day": "Tageszeit",
 	Title: "Titel",
 	Today: "Heute",
+	"Too many plays to load the whole year, so there is no trail here.":
+		"Zu viele Plays, um das ganze Jahr zu laden. Deshalb gibt es hier keine Spur.",
+	"Too many plays to load the whole year. The trail starts in {month}.":
+		"Zu viele Plays, um das ganze Jahr zu laden. Die Spur beginnt im {month}.",
 	"Too many requests right now. Try again in a minute.":
 		"Gerade zu viele Anfragen. Versuch es in einer Minute nochmal.",
 	"Top artist": "Top-Künstler",
@@ -645,7 +652,7 @@ export const DE: Record<string, string> = {
 	"Your year as a trail": "Dein Jahr als Spur",
 	"Your year, traced": "Dein Jahr, nachgezeichnet",
 	"Your {year}": "Dein Jahr {year}",
-	"Your {year} is ready.": "Dein Jahr {year} ist fertig.",
+	"Your {year} is ready.": "Dein Jahr {year} ist da.",
 	"a yes or no on every play": "ein Ja oder Nein bei jedem Play",
 	"about the same as {than}": "etwa so viel wie {than}",
 	albums: "Alben",

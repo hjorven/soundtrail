@@ -20,15 +20,35 @@ import { formatShare } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
-import { ANY_WINDOW_SOURCES, type PeriodWindow, yearWindow } from "../../shared/providers/periods";
-import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
+import { ANY_WINDOW_SOURCES, type PeriodWindow, periodWindow, yearWindow } from "../../shared/providers/periods";
+import type {
+	Buckets,
+	DayCount,
+	MonthCount,
+	Summary,
+	TopArtist,
+	TopGenre,
+	TopTrack,
+} from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { Choice, SrOnly } from "./components/basics";
 import { Art } from "./components/cards";
 import { duration, formatHour, num } from "./components/format";
 import { Icon } from "./components/icons";
-import { genreTones, itemKey, sourceInSentence, toneOf, tonesFor, useDaily, useStat } from "./data";
+import {
+	errorText,
+	genreTones,
+	itemKey,
+	type Query,
+	sourceInSentence,
+	toneOf,
+	tonesFor,
+	useDaily,
+	useMonthly,
+	useStat,
+} from "./data";
 import { haptic, Roll, useMotion } from "./fx/motion";
+import { daysIn, daysSince, openingYear, yearDays, yearMonths, yearsWithPlays } from "./year-core";
 
 // Month names from Intl in the UI language ("Jan" / "Jan.", "March" / "März").
 const monthName = (m: number, month: "short" | "long") => new Date(2026, m, 1).toLocaleDateString(LOCALE, { month });
@@ -53,16 +73,24 @@ function viewportOf(main: HTMLElement | null) {
 	return { top: 0, bottom: Math.min(innerHeight, tabTop), scroll: window.scrollY, el: window as HTMLElement | Window };
 }
 
+/** Answered for this very request: data kept on screen from another year doesn't count. */
+const answered = (q: Query<unknown>) => !q.supported || q.status === "error" || (q.data !== undefined && !q.refreshing);
+
 /** Lowest slide height before the story may run past the screen; the slides scale their art down to it. */
 const MIN_STAGE = 340;
 const MAX_STAGE = 760;
+/**
+ * On a phone held sideways the heading and a slide don't fit together. There the story fills
+ * the screen on its own, and the page scrolls to it with the first step.
+ */
+const FLAT_SCREEN = 480;
+const MIN_FLAT_STAGE = 200;
 
-/** Days since 1 January of `year`, including today, for the daily query. */
-function daysSince(year: number): number {
-	const now = new Date();
-	const jan1 = new Date(year, 0, 1);
-	return Math.floor((now.getTime() - jan1.getTime()) / 86_400_000) + 1;
-}
+/** When a rolling number starts, after the slide's own delay: once it has faded in far enough to be seen. */
+const ROLL_AFTER = 260;
+
+/** Up to this many years as chips; a longer history gets a menu that stays one line on a phone. */
+const MAX_YEAR_CHIPS = 4;
 
 interface Slide {
 	id: string;
@@ -72,6 +100,30 @@ interface Slide {
 	body: React.ReactNode;
 }
 
+/**
+ * A number that rolls once it can be seen: it stands at zeros while its line fades in. Each
+ * number stays with its unit, so "58 days 21 hr" can break between the two on a narrow phone.
+ */
+function LateRoll({ text, i }: { text: string; i: number }) {
+	const motion = useMotion();
+	const [started, setStarted] = useState(false);
+	useEffect(() => {
+		const timer = setTimeout(() => setStarted(true), i * 110 + 80 + ROLL_AFTER);
+		return () => clearTimeout(timer);
+	}, [i]);
+	const parts = text.match(/\d\S*(?:\s+[^\s\d]+)*/g) ?? [text];
+	return (
+		<>
+			<SrOnly>{text}</SrOnly>
+			<span className="st-roll" aria-hidden="true">
+				{parts.map((part, n) => (
+					<Roll key={`${n}${part}`} text={motion && !started ? part.replace(/\d/g, "0") : part} />
+				))}
+			</span>
+		</>
+	);
+}
+
 /* ---------------- the year trail (concept 09) ---------------- */
 
 /**
@@ -79,11 +131,19 @@ interface Slide {
  * on the biggest month; drag it (or use the arrow keys, it's a slider) to
  * walk the year. Past months are solid, months still to come stay dotted.
  */
-function YearTrail({ months, year }: { months: number[]; year: number }) {
-	const peak = months.indexOf(Math.max(...months));
-	const thisMonth = new Date().getFullYear() === year ? new Date().getMonth() : 11;
-	const [at, setAt] = useState(peak);
-	const max = Math.max(1, ...months);
+function YearTrail({ months, year }: { months: (number | undefined)[]; year: number }) {
+	const complete = months.every((m) => m !== undefined);
+	const known = months.map((m) => m ?? 0);
+	const now = new Date();
+	const thisMonth = now.getFullYear() === year ? now.getMonth() : 11;
+	// A "biggest month" needs the whole year; with a part of it the ring starts on the latest month.
+	const peak = complete ? known.indexOf(Math.max(...known)) : -1;
+	const first = Math.max(
+		0,
+		months.findIndex((m) => m !== undefined),
+	);
+	const [at, setAt] = useState(complete ? peak : thisMonth);
+	const max = Math.max(1, ...known);
 	// Two rows of six, joined by a turn on the right: a trail, not a chart.
 	const pts = months.map((_, i) => {
 		const row = i < 6 ? 0 : 1;
@@ -97,16 +157,16 @@ function YearTrail({ months, year }: { months: number[]; year: number }) {
 			<svg viewBox="0 0 420 240" aria-hidden="true">
 				<path d={d} className="yt-path" pathLength={1} />
 				{pts.map((pt, i) => {
-					const r = 4 + (months[i] / max) * 16;
+					const r = 4 + (known[i] / max) * 16;
 					return (
 						<g key={MONTHS[i]} style={{ "--i": i } as CSSProperties} className="yt-month">
 							<circle
 								cx={pt.x}
 								cy={pt.y}
 								r={r}
-								className={`yt-dot${i === peak ? " is-peak" : ""}${i > thisMonth ? " is-future" : ""}`}
+								className={`yt-dot${i === peak ? " is-peak" : ""}${i > thisMonth || i < first ? " is-future" : ""}`}
 							/>
-							<text x={pt.x} y={pt.y + (i < 6 ? -30 : 38)} className="yt-label">
+							<text x={pt.x} y={pt.y + (i < 6 ? -34 : 46)} className="yt-label">
 								{MONTHS[i]}
 							</text>
 						</g>
@@ -118,17 +178,17 @@ function YearTrail({ months, year }: { months: number[]; year: number }) {
 				<span className="sr-only">{t("Month")}</span>
 				<input
 					type="range"
-					min={0}
+					min={first}
 					max={11}
 					step={1}
 					value={at}
-					aria-valuetext={`${MONTHS_LONG[at]}: ${playsText(months[at])}`}
+					aria-valuetext={`${MONTHS_LONG[at]}: ${playsText(known[at])}`}
 					onChange={(e) => setAt(Number(e.target.value))}
 				/>
 			</label>
 			<p className="yt-readout" aria-live="polite">
-				<strong>{MONTHS_LONG[at]}</strong> {playsText(months[at])}
-				{at === peak && months[at] > 0 && <span className="yt-badge">{t("your biggest month")}</span>}
+				<strong>{MONTHS_LONG[at]}</strong> {playsText(known[at])}
+				{at === peak && known[at] > 0 && <span className="yt-badge">{t("your biggest month")}</span>}
 			</p>
 		</div>
 	);
@@ -137,27 +197,64 @@ function YearTrail({ months, year }: { months: number[]; year: number }) {
 /* ---------------- the page ---------------- */
 
 export function YearView() {
-	const { provider, providerId, periodId, setPeriod } = useApp();
+	const { provider, providerId, periodId, setPeriod, source } = useApp();
 	const [h24] = useSetting("use24HourTime");
 	const motion = useMotion();
 	const thisYear = new Date().getFullYear();
 	const supported = provider.periods.includes("this-year");
-	// Last year stays reachable: in January the year just finished is the one people want to see
-	// and share, so it opens first then. Only sources that answer for any span can show it.
+
+	// Which years there are. Only sources that answer for any span can show an earlier one. History
+	// kept in this browser is read day by day, so exactly the years with plays are offered; Last.fm
+	// has every year since the account began.
 	const pastOk = ANY_WINDOW_SOURCES.includes(providerId);
+	const ownHistory = providerId === "local" || providerId === "demo";
+	const allTimeWin = useMemo<PeriodWindow>(() => periodWindow("all-time"), []);
+	const allTime = useStat<Summary>("summary", { window: allTimeWin, off: !pastOk });
 	const lastWin = useMemo<PeriodWindow>(() => yearWindow(thisYear - 1), [thisYear]);
-	const lastSummary = useStat<Summary>("summary", { window: lastWin, off: !pastOk });
-	const lastHas = pastOk && (lastSummary.data?.plays ?? 0) > 0;
+	const lastSummary = useStat<Summary>("summary", { window: lastWin, off: !pastOk || ownHistory });
+	const firstYear = useMemo(() => {
+		const s = allTime.data;
+		if (s?.firstPlayAt !== undefined) return new Date(s.firstPlayAt).getFullYear();
+		if (!s || !ownHistory) return thisYear;
+		const now = new Date();
+		return new Date(now.getFullYear(), now.getMonth(), now.getDate() - (s.windowDays - 1)).getFullYear();
+	}, [allTime.data, ownHistory, thisYear]);
+
+	const history = useDaily<DayCount[]>(daysSince(firstYear), { off: !ownHistory || !answered(allTime) });
+
 	const [picked, setPicked] = useState<number | null>(null);
-	const year = lastHas ? (picked ?? (new Date().getMonth() === 0 ? thisYear - 1 : thisYear)) : thisYear;
+	const lastHas = (lastSummary.data?.plays ?? 0) > 0;
+	const years = useMemo(() => {
+		if (ownHistory) return yearsWithPlays(history.data ?? []);
+		const first = Math.min(firstYear, lastHas ? thisYear - 1 : thisYear);
+		return Array.from({ length: thisYear - first + 1 }, (_, n) => thisYear - n);
+	}, [ownHistory, history.data, firstYear, lastHas, thisYear]);
+
+	// Once known, the years (and below the slides) stay up while a refresh runs in the background.
+	const yearsAnswered = answered(allTime) && answered(ownHistory ? history : lastSummary);
+	const [yearsFor, setYearsFor] = useState("");
+	const yearsKnown = yearsFor === source || yearsAnswered;
+	useEffect(() => {
+		if (yearsAnswered) setYearsFor(source);
+	}, [yearsAnswered, source]);
+
+	const opening = ownHistory || lastHas ? openingYear(years) : thisYear;
+	const year = picked !== null && years.includes(picked) ? picked : opening;
 	const current = year === thisYear;
 	const win = useMemo<PeriodWindow>(() => yearWindow(year), [year]);
-	const summary = useStat<Summary>("summary", { window: win });
-	const artists = useStat<TopArtist[]>("topArtists", { window: win, limit: 5 });
-	const tracks = useStat<TopTrack[]>("topTracks", { window: win, limit: 5 });
-	const genres = useStat<TopGenre[]>("topGenres", { window: win, limit: 5 });
-	const hourly = useStat<Buckets>("hourly", { window: win });
-	const daily = useDaily<DayCount[]>(daysSince(year));
+	const off = !yearsKnown;
+	const summary = useStat<Summary>("summary", { window: win, off });
+	const artists = useStat<TopArtist[]>("topArtists", { window: win, limit: 5, off });
+	const tracks = useStat<TopTrack[]>("topTracks", { window: win, limit: 5, off });
+	const genres = useStat<TopGenre[]>("topGenres", { window: win, limit: 5, off });
+	const hourly = useStat<Buckets>("hourly", { window: win, off });
+	const yearDaily = useDaily<DayCount[]>(current ? daysSince(year) : daysIn(year), {
+		end: current ? undefined : win.end,
+		off: off || ownHistory,
+	});
+	const daily = ownHistory ? history : yearDaily;
+	// Exact months, from sources that can only hand over a part of the days.
+	const monthly = useMonthly<MonthCount[]>(win, { off });
 
 	const coarse = useMemo(() => matchMedia("(pointer: coarse)").matches, []);
 	const [stageH, setStageH] = useState<number>();
@@ -166,15 +263,42 @@ export function YearView() {
 	const stage = useRef<HTMLElement>(null);
 	const story = useRef<HTMLElement>(null);
 	const nav = useRef<HTMLDivElement>(null);
+	const heading = useRef<HTMLHeadingElement>(null);
 
-	// Wait for every query, so slides don't appear (and shift the index) one by one.
-	const settled = (q: { data?: unknown; status: string; supported: boolean }) =>
-		q.data !== undefined || q.status === "error" || !q.supported;
-	const ready = [summary, artists, tracks, genres, hourly, daily].every(settled) && (!pastOk || settled(lastSummary));
+	// Wait for every query, so slides don't appear (and shift the index) one by one, and never
+	// show another year's data under this year's number. Covers that come in ask the lists again,
+	// so a list counts as soon as it differs from the one shown for the year before.
+	const lists = [summary, artists, tracks, genres, hourly];
+	const shownBefore = useRef<unknown[]>([]);
+	const yearKey = `${source}:${year}`;
+	const allAnswered =
+		yearsKnown &&
+		answered(daily) &&
+		answered(monthly) &&
+		lists.every((q, n) => answered(q) || (q.data !== undefined && q.data !== shownBefore.current[n]));
+	const [readyFor, setReadyFor] = useState("");
+	const ready = readyFor === yearKey || allAnswered;
 	const loading = !ready;
+	useEffect(() => {
+		if (allAnswered) setReadyFor(yearKey);
+	}, [allAnswered, yearKey]);
+	useEffect(() => {
+		if (ready) shownBefore.current = [summary.data, artists.data, tracks.data, genres.data, hourly.data];
+	}, [ready, summary.data, artists.data, tracks.data, genres.data, hourly.data]);
+
+	const failed = [...lists, daily, monthly, allTime, lastSummary].filter(
+		(q) => q.supported && q.status === "error" && q.data === undefined,
+	);
+	const broken = ready && failed.includes(summary);
+	const retry = () => {
+		for (const q of failed) q.retry();
+		// The button goes away with the message, so the focus moves on to the heading.
+		heading.current?.focus({ preventScroll: true });
+	};
 
 	const slides = useMemo<Slide[]>(() => {
-		const s = summary.data;
+		const s = ready ? summary.data : undefined;
+		const noPlays = s?.plays === 0;
 		const out: Slide[] = [];
 		// The current year isn't over until 31 December, so it is "so far" all year.
 		const soFar = current;
@@ -210,15 +334,24 @@ export function YearView() {
 						{t("Your year, traced")}
 					</p>
 					<h2 className="st-huge st-in" style={{ "--i": 3 } as CSSProperties}>
-						{year}
+						{yearsKnown ? year : "\u00a0"}
 					</h2>
 					<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
 						{s
-							? soFar
-								? t("{plays} so far. Here's where they took you.", { plays: playsText(s.plays) })
-								: t("{plays}. Here's where they took you.", { plays: playsText(s.plays) })
+							? noPlays
+								? soFar
+									? t("No plays in {year} yet.", { year })
+									: t("No plays in {year}.", { year })
+								: soFar
+									? t("{plays} so far. Here's where they took you.", { plays: playsText(s.plays) })
+									: t("{plays}. Here's where they took you.", { plays: playsText(s.plays) })
 							: t("Gathering your plays…")}
 					</p>
+					{noPlays && providerId === "local" && (
+						<a className="btn st-in" style={{ "--i": 5 } as CSSProperties} href="#/sources">
+							{t("Import your Spotify export")}
+						</a>
+					)}
 				</div>
 			),
 		});
@@ -236,7 +369,7 @@ export function YearView() {
 						{s.durationMs !== undefined ? t("You listened for") : t("You pressed play")}
 					</p>
 					<p className="st-number st-in" style={{ "--i": 1 } as CSSProperties}>
-						<Roll text={big} />
+						<LateRoll text={big} i={1} />
 					</p>
 					<p className="st-lead st-in" style={{ "--i": 4 } as CSSProperties}>
 						{s.durationMs !== undefined
@@ -348,7 +481,7 @@ export function YearView() {
 							{song.count !== undefined && ` · ${playsText(song.count)}`}
 						</p>
 						{(tracks.data?.length ?? 0) > 1 && (
-							<p className="st-small st-in" style={{ "--i": 5 } as CSSProperties}>
+							<p className="st-small is-list st-in" style={{ "--i": 5 } as CSSProperties}>
 								{t("Then:")}{" "}
 								{tracks.data
 									?.slice(1, 4)
@@ -431,16 +564,20 @@ export function YearView() {
 										100,
 								),
 							})}
+							{hourly.data?.partial && ` ${t("Based on your most recent scrobbles only.")}`}
 						</p>
 					</div>
 				),
 			});
 		}
 
-		const dayList = (daily.data ?? []).filter((x) => !x.unknown && x.date.startsWith(`${year}-`));
-		if (dayList.some((x) => x.count > 0)) {
-			const months = Array(12).fill(0) as number[];
-			for (const x of dayList) months[Number(x.date.slice(5, 7)) - 1] += x.count;
+		const { days: dayList, months: fromDays, complete } = yearDays(daily.data ?? [], year);
+		const months = monthly.data ? yearMonths(monthly.data, year) : fromDays;
+		const allMonths = months.every((m) => m !== undefined);
+		if (!complete || !allMonths || dayList.some((x) => x.count > 0)) {
+			// Too many plays for the source to hand over: say from when the trail is known. The next
+			// slide, with the biggest day and the longest run, needs every day and is left out then.
+			const from = months.findIndex((m) => m !== undefined && m > 0);
 			out.push({
 				id: "trail",
 				label: t("Your trail"),
@@ -448,11 +585,22 @@ export function YearView() {
 				body: (
 					<div className="st-center">
 						<p className="st-kicker st-in">{t("Your year as a trail")}</p>
-						<YearTrail months={months} year={year} />
+						{(allMonths || from >= 0) && <YearTrail months={months} year={year} />}
+						{!allMonths && (
+							<p className="st-small st-in" style={{ "--i": 5 } as CSSProperties}>
+								{from >= 0
+									? t("Too many plays to load the whole year. The trail starts in {month}.", {
+											month: MONTHS_LONG[from],
+										})
+									: t("Too many plays to load the whole year, so there is no trail here.")}
+							</p>
+						)}
 					</div>
 				),
 			});
+		}
 
+		if (complete && dayList.some((x) => x.count > 0)) {
 			const best = dayList.reduce((a, x) => (x.count > a.count ? x : a), dayList[0]);
 			let run = 0;
 			let longest = 0;
@@ -482,14 +630,14 @@ export function YearView() {
 							<div className="st-in" style={{ "--i": 2 } as CSSProperties}>
 								<dt>{t("Longest run")}</dt>
 								<dd>
-									<Roll text={tn(longest, "1 day", "{n} days", num(longest))} />
+									<LateRoll text={tn(longest, "1 day", "{n} days", num(longest))} i={2} />
 								</dd>
 								<dd className="st-sub">{t("with music every day")}</dd>
 							</div>
 							<div className="st-in" style={{ "--i": 3 } as CSSProperties}>
 								<dt>{t("Days with music")}</dt>
 								<dd>
-									<Roll text={`${num(active)}`} />
+									<LateRoll text={num(active)} i={3} />
 								</dd>
 								<dd className="st-sub">{t("of {n}", { n: num(dayList.length) })}</dd>
 							</div>
@@ -549,9 +697,12 @@ export function YearView() {
 		genres.data,
 		hourly.data,
 		daily.data,
+		monthly.data,
 		h24,
 		year,
 		current,
+		yearsKnown,
+		providerId,
 		periodId,
 		setPeriod,
 	]);
@@ -573,12 +724,16 @@ export function YearView() {
 			const bottom = nav.current;
 			if (!el || !bottom || !story.current) return;
 			const v = viewportOf(document.getElementById("main"));
-			const top = el.getBoundingClientRect().top + v.scroll;
+			const flat = innerHeight <= FLAT_SCREEN;
+			// Sideways, only the bar with the slides stands above the stage; upright, the heading too.
+			const top = flat
+				? v.top + el.getBoundingClientRect().top - story.current.getBoundingClientRect().top
+				: el.getBoundingClientRect().top + v.scroll;
 			const below =
 				bottom.getBoundingClientRect().bottom -
 				el.getBoundingClientRect().bottom +
 				Number.parseFloat(getComputedStyle(story.current).paddingBottom);
-			setStageH(Math.max(MIN_STAGE, Math.min(MAX_STAGE, Math.floor(v.bottom - top - below))));
+			setStageH(Math.max(flat ? MIN_FLAT_STAGE : MIN_STAGE, Math.min(MAX_STAGE, Math.floor(v.bottom - top - below))));
 		};
 		measure();
 		const ro = new ResizeObserver(measure);
@@ -589,7 +744,7 @@ export function YearView() {
 			ro.disconnect();
 			window.removeEventListener("resize", measure);
 		};
-	}, [supported]);
+	}, [supported, broken]);
 
 	// Keep keyboard focus on the stage so arrow keys keep working after a tap.
 	// Where the story is taller than the screen, scroll just far enough that Back and Next
@@ -597,10 +752,16 @@ export function YearView() {
 	// Not on first mount: opening the page shouldn't grab focus. Also after "Watch again",
 	// whose button disappears with the old slide.
 	const mounted = useRef(false);
+	// Choosing a year leaves the focus on the choice, so the next arrow key chooses again.
+	const stayPut = useRef(false);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only when the slide changes, not when motion does
 	useEffect(() => {
 		if (!mounted.current) {
 			mounted.current = true;
+			return;
+		}
+		if (stayPut.current) {
+			stayPut.current = false;
 			return;
 		}
 		stage.current?.focus({ preventScroll: true });
@@ -635,6 +796,12 @@ export function YearView() {
 			</div>
 		);
 
+	const pick = (y: number) => {
+		if (index !== 0) stayPut.current = true;
+		setPicked(y);
+		setIndex(0);
+	};
+
 	const slide = slides[i];
 	const onKey = (e: KeyboardEvent) => {
 		if (e.target instanceof HTMLInputElement) return;
@@ -664,7 +831,9 @@ export function YearView() {
 	return (
 		<div className="year">
 			<div className="page-head year-head">
-				<h1>{t("Your year")}</h1>
+				<h1 ref={heading} tabIndex={-1}>
+					{t("Your year")}
+				</h1>
 				<p className="muted">
 					{/* "from your Spotify export": the import is yours, and needs its article. */}
 					{providerId === "local"
@@ -675,77 +844,99 @@ export function YearView() {
 							? t("{year} from {source}. Tap to go through it.", { year, source: sourceInSentence(provider) })
 							: t("{year} from {source}. Tap or use the arrow keys.", { year, source: sourceInSentence(provider) })}
 				</p>
-				{lastHas && (
-					<Choice
-						variant="chips"
-						legend={t("Which year")}
-						hideLegend
-						value={String(year)}
-						onChange={(v) => {
-							setPicked(Number(v));
-							setIndex(0);
-							setRun((r) => r + 1);
-						}}
-						options={[thisYear - 1, thisYear].map((y) => ({ value: String(y), label: String(y) }))}
-						className="year-pick"
-					/>
-				)}
-			</div>
-			<section
-				ref={story}
-				className="story"
-				aria-roledescription={t("carousel")}
-				aria-label={t("Your {year}", { year })}
-			>
-				<div className="story-progress">
-					{slides.map((s, n) => (
-						<button
-							key={s.id}
-							type="button"
-							className={`story-seg${n < i ? " is-past" : n === i ? " is-now" : ""}`}
-							aria-label={t("{label}, slide {n} of {m}", { label: s.label, n: n + 1, m: slides.length })}
-							aria-current={n === i ? "step" : undefined}
-							onClick={() => go(n)}
+				{years.length > 1 &&
+					(years.length > MAX_YEAR_CHIPS ? (
+						<label className="year-pick year-select">
+							<span className="sr-only">{t("Which year")}</span>
+							<select value={year} onChange={(e) => pick(Number(e.target.value))}>
+								{years.map((y) => (
+									<option key={y} value={y}>
+										{y}
+									</option>
+								))}
+							</select>
+							<Icon name="chevron" size={16} />
+						</label>
+					) : (
+						<Choice
+							variant="chips"
+							legend={t("Which year")}
+							hideLegend
+							value={String(year)}
+							onChange={(v) => pick(Number(v))}
+							options={[...years].reverse().map((y) => ({ value: String(y), label: String(y) }))}
+							className="year-pick"
 						/>
 					))}
+				{/* The region is there before the message, so screen readers announce it. */}
+				<div className={ready && failed.length > 0 ? "note is-error year-error" : "sr-only"} role="status">
+					{ready && failed.length > 0 && (
+						<>
+							{broken ? errorText(summary.error) : t("Some slides couldn't be loaded.")}{" "}
+							<button type="button" className="link" onClick={retry}>
+								{t("Retry")}
+							</button>
+						</>
+					)}
 				</div>
+			</div>
+			{!broken && (
 				<section
-					ref={stage}
-					className={`story-stage tone-${slide.tone}${motion ? " is-moving" : ""}`}
-					style={
-						{
-							height: stageH,
-							...(slide.data && { "--st-bg": slide.data.bg, "--st-ink": slide.data.ink }),
-						} as CSSProperties
-					}
-					// biome-ignore lint/a11y/noNoninteractiveTabindex: the slide takes arrow keys, so it must be focusable
-					tabIndex={0}
-					aria-roledescription={t("slide")}
-					aria-label={t("{label}, {n} of {m}", { label: slide.label, n: i + 1, m: slides.length })}
-					onKeyDown={onKey}
-					onClick={onTap}
+					ref={story}
+					className="story"
+					aria-roledescription={t("carousel")}
+					aria-label={t("Your {year}", { year })}
 				>
-					<div key={`${slide.id}-${run}`} className="story-slide">
-						{slide.body}
+					<div className="story-progress">
+						{slides.map((s, n) => (
+							<button
+								key={s.id}
+								type="button"
+								className={`story-seg${n < i ? " is-past" : n === i ? " is-now" : ""}`}
+								aria-label={t("{label}, slide {n} of {m}", { label: s.label, n: n + 1, m: slides.length })}
+								aria-current={n === i ? "step" : undefined}
+								onClick={() => go(n)}
+							/>
+						))}
 					</div>
-					{loading && i === 0 && <p className="st-small story-wait">{t("Loading your year…")}</p>}
+					<section
+						ref={stage}
+						className={`story-stage tone-${slide.tone}${motion ? " is-moving" : ""}`}
+						style={
+							{
+								height: stageH,
+								...(slide.data && { "--st-bg": slide.data.bg, "--st-ink": slide.data.ink }),
+							} as CSSProperties
+						}
+						// biome-ignore lint/a11y/noNoninteractiveTabindex: the slide takes arrow keys, so it must be focusable
+						tabIndex={0}
+						aria-roledescription={t("slide")}
+						aria-label={t("{label}, {n} of {m}", { label: slide.label, n: i + 1, m: slides.length })}
+						onKeyDown={onKey}
+						onClick={onTap}
+					>
+						<div key={`${slide.id}-${year}-${run}`} className="story-slide">
+							{slide.body}
+						</div>
+						{loading && i === 0 && <p className="st-small story-wait">{t("Loading your year…")}</p>}
+					</section>
+					<p className="sr-only" aria-live="polite">
+						{mounted.current ? t("{label}, slide {n} of {m}", { label: slide.label, n: i + 1, m: slides.length }) : ""}
+					</p>
+					<div className="story-nav" ref={nav}>
+						<button type="button" className="btn-outline" disabled={i === 0} onClick={() => go(i - 1)}>
+							{t("Back")}
+						</button>
+						<span className="muted small" aria-hidden="true">
+							{i + 1} / {slides.length}
+						</span>
+						<button type="button" className="btn" disabled={i === last} onClick={() => go(i + 1)}>
+							{t("Next")}
+							<SrOnly>{t(" slide")}</SrOnly>
+						</button>
+					</div>
 				</section>
-				<p className="sr-only" aria-live="polite">
-					{mounted.current ? t("{label}, slide {n} of {m}", { label: slide.label, n: i + 1, m: slides.length }) : ""}
-				</p>
-				<div className="story-nav" ref={nav}>
-					<button type="button" className="btn-outline" disabled={i === 0} onClick={() => go(i - 1)}>
-						{t("Back")}
-					</button>
-					<span className="muted small" aria-hidden="true">
-						{i + 1} / {slides.length}
-					</span>
-					<button type="button" className="btn" disabled={i === last} onClick={() => go(i + 1)}>
-						{t("Next")}
-						<SrOnly>{t(" slide")}</SrOnly>
-					</button>
-				</div>
-			</section>
+			)}
 		</div>
 	);
 }
