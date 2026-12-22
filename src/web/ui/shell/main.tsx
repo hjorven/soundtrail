@@ -166,6 +166,7 @@ function LanguageLink() {
 }
 
 export function Main({ route, count, dataEnd }: { route: Route; count: number | null; dataEnd: number | null }) {
+	const { providerId } = useApp();
 	const ref = useRef<HTMLElement>(null);
 	const first = useRef(true);
 	// After navigating, start at the top and put focus on the new page's
@@ -222,7 +223,10 @@ export function Main({ route, count, dataEnd }: { route: Route; count: number | 
 			{!welcome && <DemoBanner />}
 			{!welcome && <ImportNotice page={route.page} />}
 			{showBar && <TopBar count={count} dataEnd={dataEnd} />}
-			{!welcome && route.note && <LinkNotice note={route.note} />}
+			{/* With another source chosen, a note about what the one before doesn't have is no longer true. */}
+			{!welcome && route.note && (route.note.why === "page" || route.noteSource === providerId) && (
+				<LinkNotice note={route.note} />
+			)}
 			{!welcome && <StatusLine page={route.page} />}
 			{!welcome && !NO_PERIOD.has(route.page) && <TimeRuler />}
 			<PageView

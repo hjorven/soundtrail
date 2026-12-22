@@ -90,6 +90,21 @@
 .sidebar .nav-title {
 	padding: 0 12px 2px;
 }
+/* Where the pages scroll, Sources and Settings stay in view at the lower edge, and the rest runs under them. */
+.sidebar .nav {
+	scroll-padding-bottom: 6.5rem;
+}
+.sidebar .nav-group:last-child {
+	position: sticky;
+	bottom: -12px; /* the padding of the panel */
+	margin-bottom: -12px;
+	padding-bottom: 12px;
+	background: var(--panel);
+}
+/* Always in view, so the focus on them moves nothing. */
+.sidebar .nav-group:last-child .nav-item {
+	scroll-margin-bottom: -6.5rem;
+}
 /* "Manage" in the box below leads there. */
 .sidebar [data-page="sources"] {
 	display: none;
@@ -134,7 +149,7 @@
    and the room goes to the page. Phones get the tab bar instead (phones-frame.css). */
 @media (max-width: 1199px) {
 	:root {
-		--side: clamp(88px, 5.5rem, 22vw);
+		--side: clamp(96px, 6rem, 22vw);
 	}
 	.sidebar .grow,
 	.sidebar .nav-title,
@@ -145,7 +160,6 @@
 	.sidebar .nav {
 		flex: 1;
 		padding: 8px 4px;
-		scrollbar-width: none;
 	}
 	.brand {
 		justify-content: center;
@@ -157,7 +171,7 @@
 		gap: 1px;
 		min-height: 44px;
 		padding: 3px 0;
-		font-size: 0.6875rem;
+		font-size: 0.75rem;
 		line-height: 1.2;
 		text-align: center;
 	}
@@ -181,6 +195,12 @@
 	}
 	.sidebar .nav-group {
 		gap: 0;
+	}
+}
+/* The scrollbar takes its room from the edges, not from the names. */
+@media (max-width: 1199px) and (max-height: 660px) {
+	.sidebar .nav {
+		padding-inline: 0;
 	}
 }
 .text-link {

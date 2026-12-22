@@ -87,9 +87,18 @@
 	background: var(--hover);
 }
 .menu-item:focus-visible {
-	outline: none;
+	/* Contrast themes drop the shadow and give this outline a colour. */
+	outline: 2px solid transparent;
+	outline-offset: -2px;
 	background: var(--hover);
 	box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* There the open page has a frame of its own (forced-colors.css): the focus on it needs a thicker one. */
+@media (forced-colors: active) {
+	.nav-item[aria-current]:focus-visible,
+	.sheet-item[aria-current]:focus-visible {
+		outline-width: 4px;
+	}
 }
 .menu-check {
 	display: grid;
