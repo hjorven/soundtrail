@@ -18,17 +18,26 @@ import { parseJson, TooManyEntriesError } from "./json-slices";
 import { type Pacer, pacer } from "./pause";
 import { type UriMaker, uriMaker } from "./synthetic-uris";
 import { uriOk } from "./validate";
-import { isZip, ZipError, ZipLimitError, zipEntries, zipReader } from "./zip";
+import { isZip, needsPassword, ZIP_LIMITS, ZipError, ZipLimitError, zipEntries, zipReader } from "./zip";
 
 /** Far above any real history (200 entries a day for 27 years), but a crafted file stops here. */
 export const MAX_ENTRIES = 2_000_000;
+
+/**
+ * Why an entry of Spotify's was left out on purpose: it isn't music, it was never heard
+ * ("silent": 0 s) or it has no title.
+ */
+export type LeftOutKind = "podcast" | "audiobook" | "video" | "silent" | "untitled";
+export type LeftOut = Partial<Record<LeftOutKind, number>>;
 
 /** One history file: the picked file itself, or a file inside the zip. */
 export interface ParsedFile {
 	name: string;
 	/** How many of `rows` came from it. The rows stand in the order of the files. */
 	rows: number;
+	/** Left out on purpose, and why. */
 	ignored: number;
+	leftOut?: LeftOut;
 	/** Why it couldn't be read, in the page's language. */
 	error?: string;
 }
@@ -37,7 +46,7 @@ export interface Parsed {
 	format: string;
 	rows: unknown[];
 	files: ParsedFile[];
-	/** Rows dropped on purpose (podcasts, music videos, zero-length), not errors. */
+	/** Entries left out on purpose, not errors. `files` says why. */
 	ignored: number;
 	/** Saved settings from a v3 backup, by localStorage key. */
 	settings?: Record<string, unknown>;
@@ -54,22 +63,25 @@ const tooMany = () =>
 const isSyntaxError = (e: unknown) => e instanceof SyntaxError;
 
 /** The result for a file that isn't a zip. */
-const single = (name: string, format: string, rows: unknown[], ignored = 0): Parsed => ({
+const single = (name: string, format: string, rows: unknown[], ignored = 0, leftOut: LeftOut = {}): Parsed => ({
 	format,
 	rows,
 	ignored,
-	files: [{ name, rows: rows.length, ignored }],
+	files: [{ name, rows: rows.length, ignored, leftOut }],
 });
 
 const V1_CSV = "Track,Artist,Album,Duration (ms),Played (ms),Started At,Ended At";
-const V2_CSV = `${V1_CSV},Type,Track URI,Artist URI,Album URI,Album Art`;
+/** An extra last column, only in files that hold a play from a private session. */
+export const CSV_PRIVATE = "Private Session";
+export const V2_CSV = `${V1_CSV},Type,Track URI,Artist URI,Album URI,Album Art`;
 
 const unformula = (s: string) => (/^'[=+\-@]/.test(s) ? s.slice(1) : s);
 
 async function parseCsv(name: string, text: string, pause: Pacer): Promise<Parsed> {
 	const lines = text.split(/\r?\n/).filter((l) => l.trim());
 	const header = (lines[0] ?? "").replace(/^﻿/, "").trim();
-	const isV2 = header === V2_CSV;
+	const hasPrivate = header === `${V2_CSV},${CSV_PRIVATE}`;
+	const isV2 = hasPrivate || header === V2_CSV;
 	if (!isV2 && header !== V1_CSV) {
 		if (/^(Period|Rank),/.test(header)) {
 			throw new ImportFormatError(
@@ -107,6 +119,7 @@ async function parseCsv(name: string, text: string, pause: Pacer): Promise<Parse
 			endedAt: Date.parse(ended),
 			type: isV2 && f[7] === "skip" ? "skip" : "play",
 			albumArt: isV2 ? f[11] : undefined,
+			incognito: hasPrivate && f[12] === "yes" ? true : undefined,
 			...ids,
 		});
 	}
@@ -123,7 +136,14 @@ interface SpotifyRecord {
 	episode_name?: unknown;
 	spotify_episode_uri?: unknown;
 	incognito_mode?: unknown;
+	audiobook_title?: unknown;
+	audiobook_uri?: unknown;
+	audiobook_chapter_title?: unknown;
+	audiobook_chapter_uri?: unknown;
 }
+
+const isAudiobook = (r: SpotifyRecord) =>
+	!!(r.audiobook_title || r.audiobook_uri || r.audiobook_chapter_title || r.audiobook_chapter_uri);
 
 const isSpotifyRecord = (v: unknown): v is SpotifyRecord =>
 	!!v && typeof v === "object" && "ms_played" in v && "ts" in v;
@@ -137,13 +157,27 @@ interface SpotifyOptions {
 	pause: Pacer;
 }
 
+/** Why an entry is no play; null when it is one. */
+function leftOutKind(r: SpotifyRecord, played: number, video: boolean): LeftOutKind | null {
+	if (r.spotify_episode_uri || r.episode_name) return "podcast";
+	if (isAudiobook(r)) return "audiobook";
+	if (video) return "video";
+	const name = r.master_metadata_track_name;
+	if (typeof name !== "string" || !name) return "untitled";
+	return played > 0 ? null : "silent";
+}
+
 /**
  * Spotify history rows. Only track fields and the private session switch are
  * read here: IP, country and device fields never reach a play. The data trail
  * counts them separately.
  */
-async function fromSpotify(list: unknown[], o: SpotifyOptions): Promise<{ rows: unknown[]; ignored: number }> {
+async function fromSpotify(
+	list: unknown[],
+	o: SpotifyOptions,
+): Promise<{ rows: unknown[]; ignored: number; leftOut: LeftOut }> {
 	const rows: unknown[] = [];
+	const leftOut: LeftOut = {};
 	let ignored = 0;
 	for (const r of list) {
 		if (o.pause.due()) await o.pause.now();
@@ -152,12 +186,14 @@ async function fromSpotify(list: unknown[], o: SpotifyOptions): Promise<{ rows: 
 			continue;
 		}
 		o.collector?.add([r]);
-		const name = r.master_metadata_track_name;
 		const played = typeof r.ms_played === "number" ? r.ms_played : 0;
-		if (o.video || typeof name !== "string" || !name || r.spotify_episode_uri || r.episode_name || played <= 0) {
+		const why = leftOutKind(r, played, o.video);
+		if (why) {
 			ignored++;
+			leftOut[why] = (leftOut[why] ?? 0) + 1;
 			continue;
 		}
+		const name = r.master_metadata_track_name as string;
 		const artist = typeof r.master_metadata_album_artist_name === "string" ? r.master_metadata_album_artist_name : "";
 		const album = typeof r.master_metadata_album_album_name === "string" ? r.master_metadata_album_album_name : "";
 		// An id in an unknown shape must not cost the play.
@@ -178,14 +214,14 @@ async function fromSpotify(list: unknown[], o: SpotifyOptions): Promise<{ rows: 
 			incognito: r.incognito_mode === true ? true : undefined,
 		});
 	}
-	return { rows, ignored };
+	return { rows, ignored, leftOut };
 }
 
 const SPOTIFY = "Spotify streaming history";
-// "endsong_0 (1).json" is what a browser calls a second download.
-const SPOTIFY_FILE = /(^|\/)(Streaming_History_Audio_[^/]*|endsong_\d+[^/]*)\.json$/i;
+// "endsong_0 (1).json" is what a browser calls a second download, and some programs save it as ".json.txt".
+const SPOTIFY_FILE = /(^|\/)(Streaming_History_Audio_|endsong_\d)[^/]*\.json[^/]*$/i;
 /** Video plays aren't imported as plays, but their entries carry the same device, country and IP fields. */
-const SPOTIFY_VIDEO_FILE = /(^|\/)Streaming_History_Video_[^/]*\.json$/i;
+const SPOTIFY_VIDEO_FILE = /(^|\/)Streaming_History_Video_[^/]*$/i;
 /** "Account data": StreamingHistory0.json, StreamingHistory_music_0.json. */
 const SHORT_HISTORY_FILE = /(^|\/)StreamingHistory(_[a-z]+_)?\d+\.json$/i;
 
@@ -204,6 +240,11 @@ async function parseZip(
 ): Promise<Parsed> {
 	const all = zipEntries(data);
 	const history = all.filter((e) => SPOTIFY_FILE.test(e.name) || SPOTIFY_VIDEO_FILE.test(e.name));
+	if (history.length > ZIP_LIMITS.maxEntries)
+		throw new ImportLimitError(
+			t("The zip has {n} history files; at most {max} are read.", { n: history.length, max: ZIP_LIMITS.maxEntries }),
+		);
+	if (history.length > 0 && history.every((e) => e.encrypted)) throw new ImportFormatError(needsPassword());
 	if (history.length === 0) {
 		if (all.some((e) => SHORT_HISTORY_FILE.test(e.name))) throw shortHistory();
 		if (all.some((e) => /\.zip$/i.test(e.name)))
@@ -244,6 +285,7 @@ async function parseZip(
 		for (const r of part.rows) out.rows.push(r);
 		file.rows = part.rows.length;
 		file.ignored = part.ignored;
+		file.leftOut = part.leftOut;
 		out.ignored += part.ignored;
 	}
 	if (out.files.every((f) => f.error)) throw new ImportFormatError(`${out.files[0].name}: ${out.files[0].error}`);
@@ -272,7 +314,8 @@ export async function parseImport(
 		}
 	}
 	const text = new TextDecoder().decode(data);
-	if (lower.endsWith(".csv")) return parseCsv(name, text, pause);
+	// By its first line, or by its name unless it is plainly JSON.
+	if (text.startsWith(V1_CSV) || (lower.includes(".csv") && !/^\s*[[{]/.test(text))) return parseCsv(name, text, pause);
 	let json: unknown;
 	try {
 		json = await parseJson(text, MAX_ENTRIES, pause);
@@ -295,8 +338,8 @@ export async function parseImport(
 	if (Array.isArray(json)) {
 		// Any entry decides, not the first: one broken entry must not hide the rest.
 		if (json.some(isSpotifyRecord)) {
-			const { rows, ignored } = await fromSpotify(json, { ...spotify, video: SPOTIFY_VIDEO_FILE.test(name) });
-			return single(name, SPOTIFY, rows, ignored);
+			const { rows, ignored, leftOut } = await fromSpotify(json, { ...spotify, video: SPOTIFY_VIDEO_FILE.test(name) });
+			return single(name, SPOTIFY, rows, ignored, leftOut);
 		}
 		// "Account data" (StreamingHistory_music_0.json): only a year, and no ids to match plays by.
 		if (json.some((r) => r && typeof r === "object" && "endTime" in r && "msPlayed" in r)) throw shortHistory();
