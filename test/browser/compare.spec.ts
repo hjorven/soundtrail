@@ -1,7 +1,7 @@
 /** Compare: a line per shared artist, right for the eye, the mouse, the keyboard and screen readers. */
 import axe from "axe-core";
 import { entry } from "../helpers";
-import { DESKTOP, expect, importFile, openPage, PHONE, test } from "./app";
+import { DESKTOP, expect, importFile, openPage, PHONE, settled, test } from "./app";
 
 const HOUR = 3_600_000;
 /** Artist 1 has the most plays, Artist 6 the fewest. */
@@ -26,6 +26,9 @@ for (const [name, size] of Object.entries({ desktop: DESKTOP, phone: PHONE }))
 	test(`places as lines, ${name}`, async ({ open }) => {
 		const { page } = await open({ with: "nothing", size, reducedMotion: "reduce" });
 		await importFile(page, "Streaming_History_Audio_2025_0.json", JSON.stringify(plays));
+		// The import ends on its own screen; an address opened before that is lost.
+		await page.locator(".connect-landed .btn").click();
+		await settled(page);
 		await openPage(page, `compare?period=all-time&t=${link}`);
 		const lines = page.locator(".cmp-lines");
 		await expect(lines.getByRole("link")).toHaveText([
