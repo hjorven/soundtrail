@@ -149,6 +149,35 @@ export interface MonthCount {
 	unknown?: boolean;
 }
 
+/** Plays on one date of an earlier year. */
+export interface DayTotal {
+	year: number;
+	count: number;
+}
+
+/** Something that happened today or in the last seven days, now or years ago. */
+export interface Milestone {
+	/** The nth play, n hours with the play's artist, or n years since that artist was first heard. */
+	kind: "play" | "hours" | "anniversary";
+	n: number;
+	/** Anniversaries: the date is today's, not one of the days before. */
+	today?: boolean;
+	play: RecentPlay;
+}
+
+export interface Memories {
+	/** Earlier years with plays on today's date, newest first. */
+	days: DayTotal[];
+	milestone?: Milestone;
+}
+
+export interface YearNews {
+	/** The first play of the year. */
+	firstPlay?: RecentPlay;
+	/** Of the artists first heard in this year, the most played one. Undefined when nobody can tell. */
+	discovery?: { name: string; count: number; firstPlayAt: number };
+}
+
 /** From when the history reaches, and the plays of every day that has some. */
 export interface PlayTimeline {
 	firstPlayAt?: number;
@@ -210,6 +239,10 @@ export interface Provider {
 	monthly?(a: { window: PeriodWindow; signal?: AbortSignal }): Promise<MonthCount[]>;
 	/** One artist, all time, matched by name. null = never played. */
 	artistDetail?(a: { name: string; signal?: AbortSignal }): Promise<ArtistDetail | null>;
+	/** What today's date brings back from earlier years. */
+	memories?(a: { signal?: AbortSignal }): Promise<Memories>;
+	/** What began in a calendar year. */
+	yearNews?(a: { window: PeriodWindow; signal?: AbortSignal }): Promise<YearNews>;
 	/** One song and one album, all time, matched by title and artist. null = never played. */
 	trackDetail?(a: { name: string; artist: string; signal?: AbortSignal }): Promise<TrackDetail | null>;
 	albumDetail?(a: { name: string; artist: string; signal?: AbortSignal }): Promise<AlbumDetail | null>;
