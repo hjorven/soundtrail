@@ -207,6 +207,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		async topTracks(a) {
 			return ranked((await forList(a)).tracks.values(), a.rank, a.limit).map((t, i) => ({
 				rank: i + 1,
+				key: t.key,
 				uri: t.uri,
 				name: t.name,
 				artistName: t.artistName,

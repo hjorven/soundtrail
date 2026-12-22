@@ -208,8 +208,8 @@ export function useArtRefresh(): void {
  * Spotify id) give an empty uri, so the name stands in; otherwise every such item would
  * share one React key and one previous rank.
  */
-export const itemKey = (x: { uri?: string; name: string; artistName?: string }): string =>
-	x.uri || `name:${x.name.toLowerCase()}|${(x.artistName ?? "").toLowerCase()}`;
+export const itemKey = (x: { key?: string; uri?: string; name: string; artistName?: string }): string =>
+	x.key || x.uri || `name:${x.name.toLowerCase()}|${(x.artistName ?? "").toLowerCase()}`;
 
 /** A source's name inside a sentence: "from sample data", but "from ListenBrainz". */
 export const sourceInSentence = (p: Provider): string => (p.id === "demo" ? midSentence(p.name) : p.name);

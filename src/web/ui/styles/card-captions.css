@@ -30,3 +30,8 @@
 		margin-right: 6px;
 	}
 }
+
+/* The Albums page shows every title in full; only the shelf on the start page cuts. */
+.grid.is-albums.is-whole .card-title {
+	-webkit-line-clamp: none;
+}

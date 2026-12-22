@@ -1,35 +1,75 @@
 /** Artwork, cards, ranked rows and genre tiles. */
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { formatShare } from "../../../app/format";
 import { useApp } from "../../../app/state";
+import { forgetArt } from "../../../shared/enrichment/art";
 import { t, tn } from "../../../shared/i18n/i18n";
+import { hash } from "../../../shared/providers/demo/demo-art";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
+import type { RankMode } from "../../../shared/settings/registry";
 import type { Tone } from "../../brand";
 import { itemKey, spotifyHref, toneOf } from "../data";
 import { NEW_TAB, SrOnly } from "./basics";
 import { duration, num, plays, shortDuration } from "./format";
 import { Icon } from "./icons";
+import { initial } from "./initial";
 
-/** Cover or portrait. A missing or broken image falls back to a solid tone tile with the initial. */
+/**
+ * Stands in for a picture: the logo's trail in one solid colour, its ring around the initial. An
+ * artist's trail comes from below, an album's or song's from the left at a height fixed by its
+ * name; one direction each, so a row of them reads as one set.
+ */
+function TrailMark({ name, round }: { name: string; round?: boolean }) {
+	const cx = round ? 50 : 65;
+	const cy = round ? 42 : 36 + (hash(name) % 5) * 7;
+	return (
+		<svg viewBox="0 0 100 100" aria-hidden="true">
+			{(round ? [94, 85, 76] : [8, 17, 26]).map((at) => (
+				<circle key={at} cx={round ? cx : at} cy={round ? at : cy} r="2.8" fill="currentColor" />
+			))}
+			<circle cx={cx} cy={cy} r="26" fill="none" stroke="currentColor" strokeWidth="4.5" />
+			<text x={cx} y={cy} dy="0.36em" textAnchor="middle" fill="currentColor">
+				{initial(name)}
+			</text>
+		</svg>
+	);
+}
+
+/**
+ * Cover or portrait. A missing or broken picture falls back to a solid tile with a trail and the
+ * initial. A picture that comes in later slides up over that tile, once.
+ */
 export function Art({ src, name, round, tone }: { src?: string; name: string; round?: boolean; tone?: Tone }) {
 	// Remembers which picture failed, so the next item's picture still gets its chance.
 	const [brokenSrc, setBrokenSrc] = useState<string>();
+	const [loadedSrc, setLoadedSrc] = useState<string>();
+	const hadTile = useRef(false);
 	const cls = `art${round ? " is-round" : ""}`;
-	if (src && src !== brokenSrc)
-		return (
-			<img
-				className={cls}
-				src={src}
-				alt=""
-				loading="lazy"
-				referrerPolicy="no-referrer"
-				onError={() => setBrokenSrc(src)}
-			/>
-		);
+	const picture = src && src !== brokenSrc ? src : undefined;
+	if (!picture) hadTile.current = true;
+	const img = picture && {
+		src: picture,
+		loading: "lazy" as const,
+		referrerPolicy: "no-referrer" as const,
+		onError: () => {
+			setBrokenSrc(picture);
+			// A looked-up address that is gone is searched again; any other is left alone.
+			void forgetArt(picture).catch(() => {});
+		},
+	};
+	if (img && !hadTile.current) return <img className={cls} alt="" {...img} />;
 	const c = tone ?? toneOf(name);
 	return (
 		<span className={`${cls} is-empty`} style={{ background: c.bg, color: c.ink }} aria-hidden="true">
-			{name.trim().charAt(0).toUpperCase()}
+			<TrailMark name={name} round={round} />
+			{img && (
+				<img
+					alt=""
+					className={`art-cover${loadedSrc === picture ? " is-in" : ""}`}
+					{...img}
+					onLoad={() => setLoadedSrc(picture)}
+				/>
+			)}
 		</span>
 	);
 }
@@ -52,8 +92,10 @@ function OpenBadge() {
  * What a card says under its name: the measure the list is ranked by, so the
  * order reads right ("Rank by time" shows time, not plays that seem out of order).
  */
-export function useMeasure(): (x: { count?: number; durationMs?: number }) => string | null {
-	const { rank } = useApp();
+export function useMeasure(shown?: RankMode): (x: { count?: number; durationMs?: number }) => string | null {
+	const { rank: selected } = useApp();
+	// While a new order loads, the list on screen is still in the old one (`shown`).
+	const rank = shown ?? selected;
 	return (x) =>
 		rank === "minutes" && x.durationMs !== undefined
 			? duration(x.durationMs)
@@ -101,23 +143,48 @@ function nameArtForFlight(e: React.MouseEvent<HTMLAnchorElement>): void {
 }
 
 /**
- * Very long titles lose their middle, not their end: albums of one artist
- * differ at the end ("… Album 2"), which a plain "…" at the end would hide.
+ * On a shelf, very long titles lose their middle, not their end: albums of one artist
+ * differ at the end ("… Album 2"), which a plain "…" at the end would hide. Cut between words.
  */
 export function midTrim(full: string, max = 44): string {
 	// A short last word ("Album 2", "Vol. 2") never sits alone on its own line.
 	const name = full.replace(/ (\S{1,3})$/, "\u00a0$1");
-	if (name.length <= max) return name;
-	const tail = name.slice(-14).replace(/^\S*\s/, "");
-	return `${name.slice(0, max - tail.length - 2).trimEnd()} … ${tail}`;
+	const chars = [...name];
+	if (chars.length <= max) return name;
+	const tail = chars
+		.slice(-14)
+		.join("")
+		.replace(/^\S*\s/, "");
+	const room = max - [...tail].length - 2;
+	const head = chars.slice(0, room).join("");
+	// Back to the last whole word, unless one long word would take most of the head with it.
+	const words = /\s/.test(chars[room]) ? head : head.replace(/\s+\S*$/, "");
+	return `${(words.length > room / 2 ? words : head).trimEnd()} … ${tail}`;
 }
 
-export function AlbumCard({ a, tone }: { a: TopAlbum; tone?: Tone }) {
-	const measure = useMeasure();
+export function AlbumCard({
+	a,
+	tone,
+	move,
+	rank,
+	whole,
+}: {
+	a: TopAlbum;
+	tone?: Tone;
+	move?: Move;
+	/** The order the list on screen is in. */
+	rank?: RankMode;
+	/** Show the title in full, however long. */
+	whole?: boolean;
+}) {
+	const measure = useMeasure(rank)(a);
+	const title = whole ? a.name : midTrim(a.name);
+	const cut = title.includes(" … ") && title !== a.name;
 	return (
-		<li className="card">
+		<li className="card" data-key={itemKey(a)}>
 			<span className="card-art">
 				<Art src={a.image} name={a.name} tone={tone} />
+				<MoveMark move={move} />
 				<OpenBadge />
 			</span>
 			<span className="card-title">
@@ -131,13 +198,13 @@ export function AlbumCard({ a, tone }: { a: TopAlbum; tone?: Tone }) {
 					rel="noreferrer noopener"
 					title={a.name}
 				>
-					{a.name.length <= 44 ? (
-						midTrim(a.name)
-					) : (
+					{cut ? (
 						<>
-							<span aria-hidden="true">{midTrim(a.name)}</span>
+							<span aria-hidden="true">{title}</span>
 							<SrOnly>{a.name}</SrOnly>
 						</>
+					) : (
+						title
 					)}
 					<SrOnly>{NEW_TAB}</SrOnly>
 				</a>
@@ -145,7 +212,7 @@ export function AlbumCard({ a, tone }: { a: TopAlbum; tone?: Tone }) {
 			{/* The artist gives way first, so the count is never the part that is cut. */}
 			<span className="card-sub is-split">
 				<span className="card-sub-name">{a.artistName}</span>
-				{measure(a) && <span className="card-sub-count">{` · ${measure(a)}`}</span>}
+				{measure && <span className="card-sub-count">{` · ${measure}`}</span>}
 			</span>
 		</li>
 	);
@@ -155,7 +222,12 @@ export interface Columns {
 	album: boolean;
 	plays: boolean;
 	time: boolean;
+	/** The column the list is ranked by. Phones show only this one. */
+	by?: "plays" | "time";
 }
+
+const cellClass = (c: Columns, col: "plays" | "time") =>
+	`row-cell${col === "time" ? " is-time" : ""}${c.by === col ? " is-measure" : ""}`;
 
 function gridFor(c: Columns): string {
 	return [
@@ -168,6 +240,45 @@ function gridFor(c: Columns): string {
 	]
 		.filter(Boolean)
 		.join(" ");
+}
+
+const reducedMotion = "(prefers-reduced-motion: reduce)";
+
+/**
+ * The bar under a title. When its value changes (plays or time, another period) it glides there
+ * from the old length. From script, because a row that moves in the list restarts CSS transitions.
+ */
+function RowBar({ share, rank }: { share: number; rank: number }) {
+	const ref = useRef<HTMLSpanElement>(null);
+	const width = Math.max(2, share * 100);
+	const last = useRef(width);
+	const glide = useRef<{ from: number; to: number; run: Animation }>();
+	useLayoutEffect(() => {
+		const el = ref.current;
+		let from = last.current;
+		last.current = width;
+		if (!el || from === width) return;
+		const now = glide.current;
+		if (now?.run.playState === "running") {
+			// Caught in the middle: go on from the length that is seen.
+			from = now.from + (now.to - now.from) * (now.run.effect?.getComputedTiming().progress ?? 1);
+			now.run.cancel();
+		}
+		glide.current = undefined;
+		if (document.documentElement.dataset.motion !== "on" || matchMedia(reducedMotion).matches) return;
+		if (typeof el.animate !== "function") return;
+		// --time-short and --ease-glide (styles/numbers-roll.css).
+		const run = el.animate([{ width: `${from}%` }, { width: `${width}%` }], {
+			duration: 360,
+			easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+		});
+		glide.current = { from, to: width, run };
+	}, [width]);
+	return (
+		<span className={`row-bar${rank === 1 ? " is-top" : ""}`} aria-hidden="true">
+			<span ref={ref} style={{ width: `${width}%`, "--i": Math.min(rank, 12) } as React.CSSProperties} />
+		</span>
+	);
 }
 
 /**
@@ -225,25 +336,24 @@ export function TrackRow({
 					href={spotifyHref(track.uri, `${track.name} ${track.artistName}`)}
 					target="_blank"
 					rel="noreferrer noopener"
+					title={track.name}
 				>
 					{track.name}
 					<SrOnly>{NEW_TAB}</SrOnly>
 				</a>
-				<span className="row-sub">{track.artistName}</span>
-				<span className={`row-bar${track.rank === 1 ? " is-top" : ""}`} aria-hidden="true">
-					<span
-						style={{ width: `${Math.max(2, share * 100)}%`, "--i": Math.min(track.rank, 12) } as React.CSSProperties}
-					/>
+				<span className="row-sub" title={track.artistName}>
+					{track.artistName}
 				</span>
+				<RowBar share={share} rank={track.rank} />
 			</span>
 			{cols.album && (
-				<span className="row-cell is-text">
+				<span className="row-cell is-text" title={track.albumName}>
 					<SrOnly>{t("Album: ")}</SrOnly>
 					{track.albumName ?? ""}
 				</span>
 			)}
 			{cols.plays && (
-				<span className="row-cell">
+				<span className={cellClass(cols, "plays")}>
 					{track.count !== undefined && (
 						<>
 							{num(track.count)}
@@ -253,7 +363,7 @@ export function TrackRow({
 				</span>
 			)}
 			{cols.time && (
-				<span className="row-cell is-time">
+				<span className={cellClass(cols, "time")}>
 					{track.durationMs ? (
 						<>
 							<SrOnly>{t("listened ")}</SrOnly>
@@ -273,8 +383,8 @@ export function RowHeader({ cols }: { cols: Columns }) {
 			<span />
 			<span>{t("Title")}</span>
 			{cols.album && <span className="row-cell is-text">{t("Album")}</span>}
-			{cols.plays && <span className="row-cell">{t("Plays")}</span>}
-			{cols.time && <span className="row-cell is-time">{t("Listened")}</span>}
+			{cols.plays && <span className={cellClass(cols, "plays")}>{t("Plays")}</span>}
+			{cols.time && <span className={cellClass(cols, "time")}>{t("Listened")}</span>}
 		</div>
 	);
 }

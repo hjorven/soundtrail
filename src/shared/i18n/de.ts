@@ -407,6 +407,8 @@ export const DE: Record<string, string> = {
 	"Private session": "Private Session",
 	"Private sessions": "Private Sessions",
 	"Rank by": "Sortieren nach",
+	"Half of your plays, up to here": "Bis hier: die Hälfte deiner Plays",
+	"These {n} songs: {share} of your plays": "Diese {n} Songs: {share} deiner Plays",
 	"Rarely the same song twice.": "Selten zweimal derselbe Song.",
 	"Reading your file. Big exports can take a minute.":
 		"Deine Datei wird gelesen. Große Exporte können eine Minute dauern.",
