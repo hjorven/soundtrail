@@ -31,10 +31,12 @@ import {
 	ranked,
 	streakFrom,
 } from "./aggregate";
+import { readAlbum } from "./album-detail";
 import { artistDetailOf, readArtist } from "./artist-detail";
 import { canTellNew, comparable } from "./coverage";
 import { genreStats } from "./genre-stats";
 import { emptyLog, habitsOf, logPlay, type PlayLog } from "./habits";
+import { readTrack } from "./track-detail";
 
 /**
  * Where the history comes from. The real source is IndexedDB; the demo
@@ -73,6 +75,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 	let cacheStamp = -1;
 	const windowCache = new Map<string, Promise<Aggregate>>();
 	const artistCache = new Map<string, Promise<{ detail: ArtistDetail | null; uris: string[] }>>();
+	const details = new Map<string, Promise<unknown>>();
 	let indexCache: Promise<AllTimeIndex> | null = null;
 
 	function freshCache(): void {
@@ -81,6 +84,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			cacheStamp = stamp;
 			windowCache.clear();
 			artistCache.clear();
+			details.clear();
 			indexCache = null;
 		}
 	}
@@ -100,6 +104,16 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			if (windowCache.size > 16) windowCache.delete(windowCache.keys().next().value as string);
 			windowCache.set(key, p);
 		}
+		return p;
+	}
+
+	/** One pass per song or album and day: the page asks again when covers come in. */
+	function detailOf<T>(id: string[], read: () => Promise<T>): Promise<T> {
+		freshCache();
+		const key = JSON.stringify([...id, dateKey(Date.now())]);
+		const p = (details.get(key) as Promise<T> | undefined) ?? read();
+		details.set(key, p);
+		p.catch(() => details.delete(key));
 		return p;
 	}
 
@@ -316,6 +330,9 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				genres: known.find((r) => r.genres.length)?.genres,
 			};
 		},
+
+		trackDetail: (a) => detailOf(["track", a.name, a.artist], () => readTrack(store.forEachPlayEventChunk, a)),
+		albumDetail: (a) => detailOf(["album", a.name, a.artist], () => readAlbum(store.forEachPlayEventChunk, a)),
 
 		async habits(a) {
 			const [idx, records] = await Promise.all([allTimeIndex(), store.allArtistRecords()]);
