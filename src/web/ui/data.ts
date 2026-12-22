@@ -1,13 +1,15 @@
 /**
  * Data access for the web UI: one hook per provider query on top of the
  * shared query cache. Decisions:
- * - Switching period keeps the previous numbers on screen (marked as
- *   updating) instead of flashing skeletons; data is replaced, not erased.
+ * - Switching period keeps the previous numbers on screen instead of flashing
+ *   skeletons, but says whose they are: `old` is set until the new ones are in.
+ * - Failures don't speak for themselves in every block: status-line.tsx says
+ *   it once, with the time of the next try.
  * - stats.fm and Last.fm can't push new plays, so their results refresh
  *   every 5 minutes while the page is open.
  */
 import { useEffect, useSyncExternalStore } from "react";
-import { invalidate } from "../../app/query/cache";
+import { invalidate, retryFailed, tidySaved } from "../../app/query/cache";
 import { type QueryResult, useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
 import { listen } from "../../shared/constants/events";
@@ -34,6 +36,11 @@ export interface Query<T> extends QueryResult<T> {
  */
 const savedAs = (source: string) => (source === "listenbrainz" ? ":whole" : "");
 
+const OWN_KEYS = /^web:(local|demo):/;
+
+/** Runs up to now, so tomorrow's window of the same period replaces it. Finished spans stay what they are. */
+const isRunning = (w: PeriodWindow) => !w.comparedWith && w.end > Date.now() - 2 * 60_000;
+
 const never = () => new Promise<never>(() => {});
 
 function useSourceQuery<T>(
@@ -41,8 +48,11 @@ function useSourceQuery<T>(
 	key: string | null,
 	fetcher: ((signal: AbortSignal) => Promise<T>) | null,
 	keep: string,
+	opts: { of?: string; saveAs?: string } = {},
 ): Query<T> {
-	const q = useQuery<T>(fetcher ? key : null, fetcher ?? never, { keep });
+	// Imported history and sample data are in this browser anyway: a second copy is only in the way.
+	const persist = !!key && !OWN_KEYS.test(key);
+	const q = useQuery<T>(fetcher ? key : null, fetcher ?? never, { keep, persist, ...opts });
 	return { ...q, supported: !!fetcher && name !== "" };
 }
 
@@ -67,11 +77,14 @@ export function useStat<T>(
 	const limit = opts.limit ?? 10;
 	// `off` skips the request entirely (hooks can't be called conditionally).
 	const fn = opts.off ? undefined : (provider[name] as ((a: QueryArgs) => Promise<T>) | undefined);
+	// The newest answer for a period has one name, whatever day it was asked on: that is what's left without a network.
+	const span = !opts.window || isRunning(win) ? "latest" : win.start;
 	return useSourceQuery<T>(
 		name,
 		`web:${source}:${name}:${win.id}:${win.start}:${rank}:${limit}${savedAs(source)}`,
 		fn ? (signal) => fn.call(provider, { window: win, rank, limit, signal }) : null,
 		`${source}:${name}:${limit}:${opts.window ? "fixed" : "period"}`,
+		{ of: win.id, saveAs: `web:${source}:${name}:${win.id}:${span}:${rank}:${limit}${savedAs(source)}` },
 	);
 }
 
@@ -104,6 +117,8 @@ export function useDaily<T>(days: number, opts: { end?: number; off?: boolean } 
 		`web:${source}:daily:${days}:${end ?? new Date().toDateString()}`,
 		fn ? (signal) => fn.call(provider, { days, end, signal }) as Promise<T> : null,
 		`${source}:daily${end === undefined ? "" : `:${end}`}`,
+		// By weeks: the number of days up to today changes every day.
+		{ saveAs: `web:${source}:daily:${end === undefined ? `${Math.ceil(days / 7)}w:latest` : `${days}:${end}`}` },
 	);
 }
 
@@ -178,14 +193,26 @@ export function refreshAll(): void {
 
 const REMOTE_REFRESH_MS = 5 * 60_000;
 
-/** Refreshes stats.fm and Last.fm results on screen every 5 minutes. Imported history only changes on import. */
+const isRemote = (k: string) => k.startsWith("web:") && !OWN_KEYS.test(k);
+
+/**
+ * Refreshes stats.fm and Last.fm results on screen every 5 minutes, and everything as soon as the
+ * network is back. Imported history only changes on import.
+ */
 export function useLiveRefresh(): void {
 	useEffect(() => {
-		const t = setInterval(
-			() => invalidate((k) => k.startsWith("web:") && !k.startsWith("web:local")),
-			REMOTE_REFRESH_MS,
-		);
-		return () => clearInterval(t);
+		const t = setInterval(() => invalidate(isRemote), REMOTE_REFRESH_MS);
+		const online = () => {
+			// Failed blocks first (that lifts the pause), then what was only getting old.
+			void retryFailed(true).then(() => invalidate(isRemote));
+		};
+		window.addEventListener("online", online);
+		const tidy = setTimeout(() => void tidySaved().catch(() => {}), 8000);
+		return () => {
+			clearInterval(t);
+			clearTimeout(tidy);
+			window.removeEventListener("online", online);
+		};
 	}, []);
 }
 
@@ -224,11 +251,17 @@ export function errorText(err: unknown): string {
 			case "rate-limited":
 				return t("Too many requests right now. Try again in a minute.");
 			case "circuit-open":
-				return t("Paused after a few failed tries. Retrying shortly.");
+				return t("Paused after a few failed tries. Try again in a minute.");
 			case "auth":
 				return t("{error}. Check the account under Sources.", { error: err.message.replace(/\.$/, "") });
 			case "not-found":
 				return t("{error}. Check the username under Sources.", { error: err.message.replace(/\.$/, "") });
+			case "server":
+			case "bad-response":
+				// A whole sentence already says who and what to do; anything else is a code or a server's own words.
+				return err.message.endsWith(".")
+					? err.message
+					: t("The source isn't answering properly right now. Try again later.");
 			default:
 				return err.message;
 		}
@@ -278,21 +311,20 @@ export function tonesFor(names: string[]): Tone[] {
 /**
  * Genre colours: one rule for the ink drops and the tiles on the same page,
  * so a genre never has one colour in a drop and another on its tile. The top
- * genres each get their own colour as long as the palette lasts; the rest
- * never repeat one of the three before them.
+ * genres each get their own colour as long as the palette lasts. After that the
+ * order repeats: any eight in a row differ, so with two to seven columns no tile
+ * has the colour of the one beside or above it.
  */
 export function genreTones(names: string[]): Tone[] {
 	const out: Tone[] = [];
 	const used = new Set<Tone>();
 	names.forEach((n, k) => {
+		if (k >= TONES.length) {
+			out.push(out[k - TONES.length]);
+			return;
+		}
 		let i = hash(n) % TONES.length;
-		const prev = out[k - 1];
-		const prev2 = out[k - 2];
-		// Unique while the palette lasts (the drops and the first tile rows), then
-		// never the same as the three before.
-		const prev3 = out[k - 3];
-		if (k < TONES.length) while (used.has(TONES[i])) i = (i + 1) % TONES.length;
-		else while (TONES[i] === prev || TONES[i] === prev2 || TONES[i] === prev3) i = (i + 1) % TONES.length;
+		while (used.has(TONES[i])) i = (i + 1) % TONES.length;
 		used.add(TONES[i]);
 		out.push(TONES[i]);
 	});
