@@ -35,10 +35,14 @@ export function useShownSummary(): { q: Query<Summary>; comparedId: string } {
  * Where each item stood in the period right before this one, for the
  * "↑ 3" and "New" marks. Only for sources where that is one cheap query
  * (imported history, sample data, stats.fm's explicit windows); ListenBrainz
- * and Last.fm would have to page through raw plays for it.
+ * and Last.fm would have to page through raw plays for it. Undefined while it is on its way,
+ * null when there is nothing to compare with.
  */
 export const MOVE_SOURCES = new Set(["local", "demo", "statsfm"]);
-export function usePreviousRanks(kind: "topTracks" | "topArtists" | "topAlbums", limit: number): Ranks | null {
+export function usePreviousRanks(
+	kind: "topTracks" | "topArtists" | "topAlbums",
+	limit: number,
+): Ranks | null | undefined {
 	const { providerId, source, rank, window: win } = useApp();
 	const prevWin =
 		win.previous && win.id !== "all-time"
@@ -59,20 +63,27 @@ export function usePreviousRanks(kind: "topTracks" | "topArtists" | "topAlbums",
 	const listKey = useShownKey(list, key);
 	const prevKey = useShownKey(q, key);
 	const fits = listKey === key && prevKey === key;
+	const waiting = !fits || (!q.data && q.status !== "error");
 	return useMemo(() => {
+		if (ok && waiting) return undefined;
 		// Nothing before, or a handful of plays, is nothing to compare with: everything would be "New".
-		if (!ok || !fits || !q.data || q.data.reduce((sum, x) => sum + (x.count ?? MIN_PLAYS), 0) < MIN_PLAYS) return null;
+		if (!ok || !q.data || q.data.reduce((sum, x) => sum + (x.count ?? MIN_PLAYS), 0) < MIN_PLAYS) return null;
 		const m: Ranks = new Map<string, number>();
 		for (const x of q.data) m.set(itemKey(x), x.rank);
 		m.full = q.data.length >= depth;
+		m.before = q.data;
 		return m;
-	}, [ok, fits, q.data, depth]);
+	}, [ok, waiting, q.data, depth]);
 }
 
 /** full: the previous list hit its limit, so a missing item may just have ranked lower. */
-type Ranks = Map<string, number> & { full?: boolean };
+type Ranks = Map<string, number> & {
+	full?: boolean;
+	/** That list itself, for what is missing from the new one. */
+	before?: { rank: number; name: string }[];
+};
 
-export function moveOf(prev: Ranks | null, uri: string, rank: number): Move {
+export function moveOf(prev: Ranks | null | undefined, uri: string, rank: number): Move {
 	if (!prev) return undefined;
 	const was = prev.get(uri);
 	if (was === undefined) return prev.full ? undefined : "new";
