@@ -11,6 +11,7 @@
 #               used by stats.fm), cdn.stats.fm, Last.fm's CDN on fastly.net,
 #               coverartarchive.org, which redirects to archive.org and its mirrors
 #               (ia*.us.archive.org, dn*.ca.archive.org), and Wikimedia Commons
+#               (upload.wikimedia.org, since autumn 2026 thumb.wikimedia.org for scaled pictures)
 # The picture hosts are in both lists: share cards fetch the covers again as data.
 # A new service needs its host here, otherwise the browser blocks it (test/headers.test.ts).
 #
@@ -22,7 +23,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: geolocation=(), camera=(), microphone=(), interest-cohort=()
-  Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.scdn.co https://*.spotifycdn.com https://*.mzstatic.com https://cdn.stats.fm https://lastfm.freetls.fastly.net https://lastfm-img.freetls.fastly.net https://coverartarchive.org https://archive.org https://*.archive.org https://commons.wikimedia.org https://upload.wikimedia.org; media-src 'self' blob:; font-src 'self'; worker-src 'self'; connect-src 'self' https://api.stats.fm https://ws.audioscrobbler.com https://api.listenbrainz.org https://musicbrainz.org https://www.wikidata.org https://open.spotify.com https://*.scdn.co https://*.spotifycdn.com https://*.mzstatic.com https://cdn.stats.fm https://lastfm.freetls.fastly.net https://lastfm-img.freetls.fastly.net https://coverartarchive.org https://archive.org https://*.archive.org https://commons.wikimedia.org https://upload.wikimedia.org
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.scdn.co https://*.spotifycdn.com https://*.mzstatic.com https://cdn.stats.fm https://lastfm.freetls.fastly.net https://lastfm-img.freetls.fastly.net https://coverartarchive.org https://archive.org https://*.archive.org https://commons.wikimedia.org https://upload.wikimedia.org https://thumb.wikimedia.org; media-src 'self' blob:; font-src 'self'; worker-src 'self'; connect-src 'self' https://api.stats.fm https://ws.audioscrobbler.com https://api.listenbrainz.org https://musicbrainz.org https://www.wikidata.org https://open.spotify.com https://*.scdn.co https://*.spotifycdn.com https://*.mzstatic.com https://cdn.stats.fm https://lastfm.freetls.fastly.net https://lastfm-img.freetls.fastly.net https://coverartarchive.org https://archive.org https://*.archive.org https://commons.wikimedia.org https://upload.wikimedia.org https://thumb.wikimedia.org
 
 # index.html names the hashed app-[hash].js and .css, so it is checked on every visit.
 /

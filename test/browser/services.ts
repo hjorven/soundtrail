@@ -30,6 +30,13 @@ function musicBrainz(url: URL): unknown {
 	};
 }
 
+/** As Commons answers since autumn 2026: scaled pictures have a server of their own. */
+const PHOTO = {
+	thumburl:
+		"https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Someone.jpg/500px-Someone.jpg?utm_source=commons.wikimedia.org",
+	extmetadata: { Artist: { value: "<a>Jane Doe</a>" }, LicenseShortName: { value: "CC BY-SA 4.0" } },
+};
+
 const ANSWERS: Record<string, (url: URL) => unknown> = {
 	"musicbrainz.org": musicBrainz,
 	"open.spotify.com": (url) => ({
@@ -39,7 +46,7 @@ const ANSWERS: Record<string, (url: URL) => unknown> = {
 		images: [{ front: true, thumbnails: { 250: "https://ia801609.us.archive.org/1/items/a.jpg" } }],
 	}),
 	"commons.wikimedia.org": () => ({
-		query: { pages: { 1: { imageinfo: [{ thumburl: "https://upload.wikimedia.org/a.jpg" }] } } },
+		query: { pages: { 1: { imageinfo: [PHOTO] } } },
 	}),
 	"api.stats.fm": (url) => ({
 		items: {
@@ -70,7 +77,7 @@ const ANSWERS: Record<string, (url: URL) => unknown> = {
 		};
 	},
 };
-const PICTURES = ["i.scdn.co", "ia801609.us.archive.org", "upload.wikimedia.org"];
+const PICTURES = ["i.scdn.co", "ia801609.us.archive.org", "upload.wikimedia.org", "thumb.wikimedia.org"];
 
 /** Answers a request to a known service; anything else gets no connection. */
 export async function answer(route: Route): Promise<void> {
