@@ -5,10 +5,11 @@ import { enrichArtists, lookupCoverage } from "../src/shared/enrichment/artists"
 import { englishLocale } from "../src/shared/i18n/i18n";
 import { buildJsonExport } from "../src/shared/io/export";
 import { importFile } from "../src/shared/io/import";
+import { historyFacts } from "../src/shared/providers/local/history-facts";
 import { importSummary } from "../src/shared/providers/local/import-summary";
 import { localProvider } from "../src/shared/providers/local/local-provider";
 import { newestPlayAt } from "../src/shared/providers/local/newest-play";
-import { countPrivatePlays, markPrivatePlays } from "../src/shared/providers/local/private-plays";
+import { markPrivatePlays } from "../src/shared/providers/local/private-plays";
 import { periodWindow } from "../src/shared/providers/periods";
 import { browserLocale, clockOf, setSetting, weekStartOf } from "../src/shared/settings/registry";
 import { bulkAddPlayEvents, clearPlayEvents, recentPlayEvents } from "../src/shared/storage/play-events";
@@ -74,7 +75,7 @@ test("private sessions count like any other play until they are left out", async
 	assert.equal(a.album?.plays, 3);
 	assert.equal(a.mixTrack?.plays, 2);
 	assert.equal(a.both, 2);
-	assert.equal(await countPrivatePlays(), 4);
+	assert.equal((await historyFacts()).privatePlays, 4);
 });
 
 test("left out: no list, number, hour, day, song, album or artist page has them, and they come back", async () => {
@@ -158,14 +159,14 @@ async function forgetMarks() {
 	const old = (await recentPlayEvents(1000)).map(({ id: _id, incognito: _incognito, ...e }) => e as PlayEvent);
 	await clearPlayEvents();
 	await bulkAddPlayEvents(old);
-	assert.equal(await countPrivatePlays(), 0);
+	assert.equal((await historyFacts()).privatePlays, 0);
 }
 
 test("plays imported before 12/2026 learn from the data trail that they were private, once", async () => {
 	await importFile(file("Streaming_History_Audio_2024.json", history));
 	await forgetMarks();
 	assert.equal(await markPrivatePlays(), 4);
-	assert.equal(await countPrivatePlays(), 4);
+	assert.equal((await historyFacts()).privatePlays, 4);
 	assert.equal(await markPrivatePlays(), 0);
 	setSetting("countPrivate", false);
 	assert.equal((await localProvider.summary?.(all))?.plays, 6);
@@ -178,7 +179,7 @@ test("importing the same file again marks the plays that are already here", asyn
 	assert.equal(r.imported, 0);
 	assert.equal(await markPrivatePlays(true), 4);
 	assert.equal((await localProvider.summary?.(all))?.plays, 10);
-	assert.equal(await countPrivatePlays(), 4);
+	assert.equal((await historyFacts()).privatePlays, 4);
 });
 
 test("region: clock, week and English follow the browser, without a region nothing is guessed", () => {

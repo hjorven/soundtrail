@@ -83,8 +83,8 @@ export const DE: Record<string, string> = {
 	"Away from home": "Nicht zu Hause",
 	Back: "Zurück",
 	"Backup (JSON)": "Backup (JSON)",
-	"Bars in charts play a soft plucked note when you point at them. Taller bars sound higher.":
-		"Balken in Diagrammen spielen einen leisen gezupften Ton, wenn du darauf zeigst. Höhere Balken klingen höher.",
+	"Charts and the country map play a soft plucked note when you point at them. Higher values sound higher.":
+		"Diagramme und die Länderkarte spielen einen leisen gezupften Ton, wenn du darauf zeigst. Höhere Werte klingen höher.",
 	"Based on your most recent plays only.": "Nur aus deinen neuesten Plays.",
 	"These hours are approximate and can be off by one hour.":
 		"Diese Stunden sind ungefähr und können um eine Stunde daneben liegen.",
@@ -113,8 +113,8 @@ export const DE: Record<string, string> = {
 	Car: "Auto",
 	"Charts and numbers move in once. Off shows everything right away.":
 		"Diagramme und Zahlen bewegen sich einmal herein. Aus zeigt alles sofort.",
-	"With it on, this phone vibrates briefly when you change page.":
-		"Ist es an, vibriert dieses Handy kurz, wenn du die Seite wechselst.",
+	"With it on, this phone vibrates briefly when you change page or slide and when you touch the highest value.":
+		"Ist es an, vibriert dieses Handy kurz, wenn du die Seite oder Folie wechselst und wenn du den höchsten Wert berührst.",
 	Checking: "Wird geprüft",
 	"Choose a zip, JSON or CSV file": "Zip-, JSON- oder CSV-Datei wählen",
 	"Choose another source": "Andere Quelle wählen",
@@ -202,6 +202,10 @@ export const DE: Record<string, string> = {
 	Dismiss: "Ausblenden",
 	Download: "Herunterladen",
 	"Download your imported plays.": "Lade deine importierten Plays herunter.",
+	"No plays are imported right now, so there is nothing to save.":
+		"Gerade sind keine Plays importiert, also gibt es nichts zu sichern.",
+	"Nothing is imported right now, so there is nothing to delete.":
+		"Gerade ist nichts importiert, also gibt es nichts zu löschen.",
 	"Drag one genre into another to add them up.": "Zieh ein Genre in ein anderes, um sie zusammenzurechnen.",
 	"Drop the zip here as it is. No need to unpack it.": "Zieh die Zip-Datei einfach hierher. Entpacken ist nicht nötig.",
 	"Let go to import": "Loslassen zum Importieren",
@@ -700,7 +704,12 @@ export const DE: Record<string, string> = {
 	"Private sessions": "Private Sessions",
 	"Count private sessions": "Private Sessions mitzählen",
 	"Leave them out": "Weglassen",
-	"No imported play is marked as a private session.": "Kein importierter Play ist als Private Session markiert.",
+	"Plays from private sessions count in lists, numbers, share cards and compare links.":
+		"Plays aus Private Sessions zählen in Listen, Zahlen, Share-Karten und Vergleichslinks mit.",
+	"Plays from private sessions are left out, for lookups too. The data trail and your backup keep them.":
+		"Plays aus Private Sessions bleiben weg, auch beim Nachschlagen. Datenspur und Backup behalten sie.",
+	"No imported play is marked as a private session, so this changes nothing right now.":
+		"Kein importierter Play ist als Private Session markiert, also ändert das gerade nichts.",
 	"Older imports and CSV files don't say which plays were private. Import Spotify's zip once more to add that. No play is counted twice.":
 		"Ältere Importe und CSV-Dateien sagen nicht, welche Plays privat waren. Importier die Zip von Spotify nochmal, um das nachzutragen. Kein Play zählt doppelt.",
 	"{n} play from a private session counts here.": "{n}\u00a0Play aus einer Private Session zählt hier mit.",
@@ -811,6 +820,11 @@ export const DE: Record<string, string> = {
 		"Dein Name dort, dein API-Key und der Zeitraum, den du ansiehst.",
 	"Picture servers of these services": "Bildserver dieser Dienste",
 	"The address of every picture you see.": "Die Adresse jedes Bildes, das du siehst.",
+	"Pictures already found or brought along by an import still load.":
+		"Schon gefundene Bilder und solche aus einem Import laden weiter.",
+	"Switched off, pictures already found still load from their servers.":
+		"Ist es aus, laden schon gefundene Bilder weiter von ihren Servern.",
+	"Only on Compare": "Nur beim Vergleichen",
 	"Every service also sees your IP address, as any website does. The requests are counted by your browser.":
 		"Jeder Dienst sieht auch deine IP-Adresse, wie jede Website. Die Anfragen zählt dein Browser.",
 	"{n} request this visit": "{n} Anfrage bei diesem Besuch",
