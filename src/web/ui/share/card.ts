@@ -41,6 +41,8 @@ export interface Card {
 	/** Festival-bill layout: the top artist headlines, then two smaller tiers. */
 	lineup?: string[];
 	persona?: Persona;
+	/** On an empty card: what is missing, where a longer period wouldn't help. */
+	why?: string;
 	/** The period on one picture: top artist, three tracks, time and busiest hour. */
 	glance?: Glance;
 	/** A till receipt: top tracks as line items, totals underneath. */
@@ -107,8 +109,9 @@ export function describe(card: Card): string {
 	for (const s of card.tour?.stops ?? []) if (!s.open) body.push(fact([s.when, list([s.name, s.value])]));
 	if (card.persona) body.push(card.persona.name, card.persona.line, ...card.persona.facts.map(fact));
 	if (card.receipt) {
-		card.receipt.items.forEach((it, i) => {
-			const count = it.value ? fact([t("Plays"), it.value]) : undefined;
+		const { column, items } = card.receipt;
+		items.forEach((it, i) => {
+			const count = it.value ? fact([column, it.value]) : undefined;
 			body.push(`${i + 1}. ${list([it.name, it.sub, count])}`);
 		});
 		body.push(...card.receipt.totals.map(fact));

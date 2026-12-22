@@ -8,9 +8,10 @@
 import { formatHour, formatShare, genreTitle } from "../../app/format";
 import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
 import { type Habits, STYLE_DAYS, STYLE_PLAYS, type StyleNumbers } from "../../shared/providers/local/habits";
+import { windowDays } from "../../shared/providers/periods";
 import type { Buckets, Summary, TopArtist } from "../../shared/providers/types";
 import { num } from "./components/format";
-import { soleWinner } from "./winner";
+import { busiestHour } from "./winner";
 
 /* ---------------- the listening style ---------------- */
 
@@ -109,6 +110,33 @@ function fromTotals({ summary: s, top, hourly, genreCount }: StyleInput): StyleN
 export function tooLittle(input: StyleInput): boolean {
 	const s = input.summary;
 	return !!s && s.plays > 0 && (s.plays < STYLE_PLAYS || s.windowDays < STYLE_DAYS);
+}
+
+/**
+ * Set when only the hours are missing for a style: a source that lists every play has loaded the newest
+ * ones and not the whole period. `days` counts the whole days up to its `end` that are loaded.
+ */
+export function hoursCut(input: StyleInput, end: number): { plays: number; days: number } | null {
+	const { hourly, habits, summary } = input;
+	if (!summary || habits || !hourly?.partial || !hourly.coverage || tooLittle(input)) return null;
+	const { since, plays } = hourly.coverage;
+	const next = new Date(since);
+	next.setHours(24, 0, 0, 0);
+	const start = next.getTime();
+	return { plays, days: start < end ? windowDays({ id: "this-year", start, end }) : 0 };
+}
+
+/** Says so, with the longest period that would do. None does when seven days are already too many. */
+export function hoursCutText({ plays, days }: { plays: number; days: number }, source: string): string {
+	const why = t(
+		"Your listening style needs the hours of all your plays. From {source}, only the newest {n} of this period are loaded.",
+		{ source, n: num(plays) },
+	);
+	const way =
+		days >= STYLE_DAYS
+			? t("Pick a shorter period above, {n} days at most.", { n: num(days) })
+			: t("They cover less than the 7 days it takes.");
+	return `${why} ${way}`;
 }
 
 /**
@@ -269,7 +297,7 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 	const { axis, fact, ...persona } = best;
 	const facts: [string, string][] = [[t("Plays"), num(summary.plays)]];
 	if (fact) facts.push(fact);
-	const peak = hourly && !hourly.partial ? soleWinner(hourly.counts) : -1;
+	const peak = busiestHour(hourly);
 	if (peak >= 0) facts.push([t("Busiest hour"), formatHour(peak, h24)]);
 	if (!fact && input.top) facts.push([t("Top artist"), input.top.name]);
 	return {

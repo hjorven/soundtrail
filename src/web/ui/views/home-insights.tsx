@@ -9,9 +9,11 @@ import { useUpdateNote } from "../components/basics";
 import { MIN_PLAYS } from "../components/format";
 import { Icon } from "../components/icons";
 import { ShapeText } from "../components/shapes";
-import { itemKey, type Query, useStat } from "../data";
+import { itemKey, type Query, sourceInSentence, useStat } from "../data";
 import {
 	type Axis,
+	hoursCut,
+	hoursCutText,
 	listenerPersona,
 	type Persona,
 	type Statement,
@@ -48,12 +50,12 @@ function topChange(top: TopArtist | undefined, before: TopArtist[] | undefined):
 interface Said {
 	said: Statement | null;
 	style: Persona | null;
-	/** Why there is no style, when it is only too early. */
-	early: boolean;
+	/** Why there is no style: too early, or hours that aren't all loaded. */
+	why?: string;
 }
 
 export function Insights() {
-	const { window: win } = useApp();
+	const { window: win, provider } = useApp();
 	const [h24] = useSetting("use24HourTime");
 	const summary = useStat<Summary>("summary");
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
@@ -72,12 +74,15 @@ export function Insights() {
 		genreCount: genres.data?.length,
 		habits: habits.data,
 	};
+	const cut = hoursCut(input, win.end) ?? undefined;
 	// Only once every input is in, so nothing flips while the page loads.
 	const fresh: Said | undefined = ready
 		? {
 				said: statement(habits.data, topChange(input.top, before.data), summary.data?.plays ?? 0, h24),
 				style: listenerPersona(input, h24),
-				early: tooLittle(input),
+				why: tooLittle(input)
+					? t("There isn't enough data yet for your listening style. It takes at least 7 days and 20 plays.")
+					: cut && hoursCutText(cut, sourceInSentence(provider)),
 			}
 		: undefined;
 	// The answers for a new period come in one by one. A sentence made of both periods would be
@@ -101,10 +106,10 @@ export function Insights() {
 	);
 }
 
-function Sentences({ said, style, early, dim }: Said & { dim: boolean }) {
+function Sentences({ said, style, why, dim }: Said & { dim: boolean }) {
 	// One at a time, so there is one Mint mark. It stays open over a change of period.
 	const [open, setOpen] = useState<"said" | "style" | null>(null);
-	if (!said && !style && !early) return null;
+	if (!said && !style && !why) return null;
 	const toggle = (which: "said" | "style") => setOpen(open === which ? null : which);
 	return (
 		<div className={dim ? "insights is-old" : "insights"}>
@@ -118,11 +123,7 @@ function Sentences({ said, style, early, dim }: Said & { dim: boolean }) {
 					{t("Your type:")} <strong>{style.name}</strong>. {style.proof}
 				</Claim>
 			) : (
-				early && (
-					<p className="insights-early">
-						{t("There isn't enough data yet for your listening style. It takes at least 7 days and 20 plays.")}
-					</p>
-				)
+				why && <p className="insights-early">{why}</p>
 			)}
 		</div>
 	);
