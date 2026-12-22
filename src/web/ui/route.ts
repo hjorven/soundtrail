@@ -1,0 +1,294 @@
+/**
+ * The address and the history, in one place. Everything a link can say is read and written here:
+ * the page, the period, and what a page adds (the year and slide of "Your year", the choices on
+ * Share). Pages read `useRoute().params` and change them with `setParams`.
+ *
+ * - A choice on a page replaces the address, so Back leaves the page instead of undoing choices.
+ * - A link to the page that is already open scrolls to its top and adds nothing to the history.
+ * - Every history entry has an id in `history.state`. Under it the scroll position and the opened
+ *   link are kept, so Back, Forward and a reload return to the same spot.
+ */
+import { useSyncExternalStore } from "react";
+import { isDemoOn, setDemo } from "../../shared/providers/demo/demo-provider";
+import { ANY_WINDOW_SOURCES, PERIOD_IDS, type PeriodId } from "../../shared/providers/periods";
+import { activeProviderId, PROVIDERS } from "../../shared/providers/registry";
+import { getSetting, setSetting } from "../../shared/settings/registry";
+import { haptic } from "./fx/motion";
+import { rememberPortrait } from "./shell/page-change";
+import { NO_PERIOD, PAGES, type Page } from "./shell/routes";
+import { placeTop, scrollPage } from "./shell/scroll";
+
+export interface Address {
+	page: Page;
+	params: URLSearchParams;
+	/** False when the address names no page of this app; `page` is Home then. */
+	known: boolean;
+}
+
+/** Why a link couldn't be followed to the letter (Main says it in one sentence). */
+export type LinkNote = { why: "page" } | { why: "period"; period: PeriodId | null } | { why: "year"; year: string };
+
+/** Where a history entry was left. */
+export interface Place {
+	top: number;
+	/** The link that was opened from there; the focus returns to it. */
+	link?: string;
+}
+
+export interface Route {
+	page: Page;
+	params: URLSearchParams;
+	/** The id of the history entry: it changes with every navigation, not with a choice on the page. */
+	visit: string;
+	/** Set on Back, Forward and a reload: where this entry was left. */
+	place: Place | null;
+	note: LinkNote | null;
+}
+
+/* ---------------- reading and writing an address ---------------- */
+
+/** "#/tracks?period=today" in parts. Capitals and extra slashes are forgiven. */
+export function parseAddress(hash: string): Address {
+	const text = hash.replace(/^#/, "");
+	const cut = text.indexOf("?");
+	const path = (cut < 0 ? text : text.slice(0, cut)).replace(/^\/+|\/+$/g, "").toLowerCase();
+	const known = Object.hasOwn(PAGES, path);
+	return { page: (known ? path : "") as Page, params: new URLSearchParams(cut < 0 ? "" : text.slice(cut + 1)), known };
+}
+
+export function addressOf(page: Page, params: URLSearchParams): string {
+	const query = params.toString();
+	return `#/${page}${query ? `?${query}` : ""}`;
+}
+
+/** Parameters that make it another page (another artist, genre or friend) rather than another look at the same one. */
+const CONTENT = ["name", "genre", "t"];
+
+/** Whether a link leads to what is already open: it asks for nothing that isn't there. */
+export function isSameView(link: string, here: Pick<Address, "page" | "params">): boolean {
+	const to = parseAddress(link);
+	if (!to.known || to.page !== here.page) return false;
+	to.params.delete("demo");
+	for (const [k, v] of to.params) if (here.params.get(k) !== v) return false;
+	return CONTENT.every((k) => to.params.get(k) === here.params.get(k));
+}
+
+/** The past year a Share link names ("#/share?year=2025"), if this source can answer for it. */
+export function shareYear(
+	at: Pick<Address, "page" | "params">,
+	providerId: string,
+	thisYear = new Date().getFullYear(),
+): number | null {
+	if (at.page !== "share" || !ANY_WINDOW_SOURCES.includes(providerId)) return null;
+	const year = Number(at.params.get("year"));
+	return Number.isInteger(year) && year > 1990 && year < thisYear ? year : null;
+}
+
+/** The Share link of a page opens on the card that shows the same thing. */
+export function shareLink(from: Page): string {
+	if (from === "tracks" || from === "albums" || from === "genres") return `#/share?what=${from}`;
+	return from === "times" ? "#/share?what=numbers" : "#/share";
+}
+
+/** What a link asks for, checked against the source: the address to show, the period to use, and what didn't fit. */
+export function follow(
+	to: Address,
+	source: { id: string; periods: readonly string[] },
+	thisYear = new Date().getFullYear(),
+): { page: Page; params: URLSearchParams; period: PeriodId | null; note: LinkNote | null } {
+	const params = new URLSearchParams(to.params);
+	const { page } = to;
+	// Only a new tab needs it, see start().
+	params.delete("demo");
+	// Whatever an unknown page's parameters meant, they don't mean it on Home.
+	if (!to.known) return { page, params: new URLSearchParams(), period: null, note: { why: "page" } };
+	let note: LinkNote | null = null;
+	const year = params.get("year");
+	if (page === "share" && year !== null) {
+		if (shareYear(to, source.id, thisYear) !== null) {
+			// The year is the span; a period beside it would say something else.
+			params.delete("period");
+			return { page, params, period: null, note };
+		}
+		params.delete("year");
+		if (/^\d{4}$/.test(year)) note = { why: "year", year };
+	}
+	const period = params.get("period");
+	if (NO_PERIOD.has(page)) params.delete("period");
+	else if (period !== null) {
+		if (source.periods.includes(period)) return { page, params, period: period as PeriodId, note };
+		params.delete("period");
+		if (period !== "")
+			note ??= {
+				why: "period",
+				period: (PERIOD_IDS as readonly string[]).includes(period) ? (period as PeriodId) : null,
+			};
+	}
+	return { page, params, period: null, note };
+}
+
+/* ---------------- the open page ---------------- */
+
+const PLACES_KEY = "soundtrail:places";
+/** More steps back than this start at the top again. */
+const MAX_PLACES = 60;
+
+let route: Route = { page: "", params: new URLSearchParams(), visit: "", place: null, note: null };
+let places = new Map<string, Place>();
+/** The last link clicked on this page. */
+let opened: string | undefined;
+let started = false;
+const subs = new Set<() => void>();
+
+function show(next: Route): void {
+	route = next;
+	for (const fn of subs) fn();
+}
+
+function writeAddress(): void {
+	try {
+		const url = `${location.pathname}${location.search}${addressOf(route.page, route.params)}`;
+		history.replaceState({ visit: route.visit }, "", url);
+	} catch {
+		// Safari allows 100 changes in 30 seconds. The page is right all the same, and the next change writes it.
+	}
+}
+
+function rememberPlace(): void {
+	places.delete(route.visit);
+	// Left by Forward, the entry keeps the link that was opened from it before.
+	places.set(route.visit, { top: placeTop(), link: opened ?? route.place?.link });
+	for (const old of places.keys()) {
+		if (places.size <= MAX_PLACES) break;
+		places.delete(old);
+	}
+	try {
+		sessionStorage.setItem(PLACES_KEY, JSON.stringify([...places]));
+	} catch {
+		// private mode without storage: only a reload forgets the place
+	}
+}
+
+function readPlaces(): Map<string, Place> {
+	try {
+		return new Map(JSON.parse(sessionStorage.getItem(PLACES_KEY) ?? "[]") as [string, Place][]);
+	} catch {
+		return new Map();
+	}
+}
+
+const visitOf = (state: unknown) => (state as { visit?: string } | null)?.visit;
+
+/** The address now names another entry: a link, Back or Forward, or the first page of this tab. */
+function arrive(): void {
+	// The browser reports a step twice (popstate, hashchange); an entry that was seen before has an id.
+	const known = visitOf(history.state);
+	if (started && known === route.visit) return;
+	if (started) rememberPlace();
+	opened = undefined;
+
+	const id = activeProviderId();
+	const { page, params, period, note } = follow(parseAddress(location.hash), PROVIDERS[id]);
+	// The period is set before the page is shown, so nothing is loaded for the one before. On a
+	// reload without a period of your own, the address only holds the one the app had picked.
+	const saved = getSetting("periodByProvider");
+	const picked = started || !known || saved[id] !== undefined;
+	if (period && picked && saved[id] !== period) setSetting("periodByProvider", { ...saved, [id]: period });
+
+	if (started) {
+		if (page !== route.page) haptic();
+		rememberPortrait(page === "artist");
+	}
+	show({
+		page,
+		params,
+		visit: known ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+		place: (known && places.get(known)) || null,
+		note,
+	});
+	writeAddress();
+}
+
+const linkAt = (target: EventTarget | null) =>
+	(target as Element | null)?.closest?.<HTMLAnchorElement>('a[href^="#/"]') ?? null;
+
+/** A link's address without the mark for new tabs. */
+export function plainLink(href: string): string {
+	const { page, params } = parseAddress(href);
+	params.delete("demo");
+	return addressOf(page, params);
+}
+
+/**
+ * Sample data lives in one tab only. While it is on, a link carries that along, so "open in new
+ * tab" shows the same page and not the connect screen. Done when a link is about to be used.
+ */
+function markLink(e: Event): void {
+	const link = linkAt(e.target);
+	const href = link?.getAttribute("href");
+	if (!link || !href) return;
+	const marked = /[?&]demo=1\b/.test(href);
+	if (isDemoOn() && !marked) link.setAttribute("href", `${href}${href.includes("?") ? "&" : "?"}demo=1`);
+	else if (!isDemoOn() && marked) link.setAttribute("href", plainLink(href));
+}
+
+function onClick(e: MouseEvent): void {
+	const link = linkAt(e.target);
+	if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+	if (link.target && link.target !== "_self") return;
+	const href = link.getAttribute("href") ?? "";
+	if (isSameView(href, route)) {
+		e.preventDefault();
+		scrollPage(0, true);
+	} else opened = plainLink(href);
+}
+
+/** Reads the first address. Runs before the first render, which then already has the right page, period and source. */
+export function startRoute(): void {
+	if (started) return;
+	// The page is filled after the browser would have scrolled; Main does it instead.
+	history.scrollRestoration = "manual";
+	places = readPlaces();
+	if (parseAddress(location.hash).params.get("demo") === "1") setDemo(true);
+	arrive();
+	started = true;
+	window.addEventListener("popstate", arrive);
+	window.addEventListener("hashchange", arrive);
+	window.addEventListener("pagehide", rememberPlace);
+	document.addEventListener("pointerdown", markLink, true);
+	document.addEventListener("focusin", markLink);
+	document.addEventListener("click", onClick);
+}
+
+function subscribe(fn: () => void): () => void {
+	subs.add(fn);
+	return () => subs.delete(fn);
+}
+
+export function useRoute(): Route {
+	return useSyncExternalStore(subscribe, () => route);
+}
+
+/** Changes parameters of the open page; null takes one out. No new history entry. */
+export function setParams(change: Record<string, string | null>): void {
+	const params = new URLSearchParams(route.params);
+	for (const [k, v] of Object.entries(change)) {
+		if (v === null) params.delete(k);
+		else params.set(k, v);
+	}
+	if (params.toString() === route.params.toString()) return;
+	show({ ...route, params });
+	writeAddress();
+}
+
+/** Opens a page from code; the same rules as for a link. */
+export function navigate(link: string): void {
+	if (isSameView(link, route)) scrollPage(0, true);
+	else location.hash = link;
+}
+
+/** A period was picked: it takes the place of a year in the link, and a note about the link is settled. */
+export function leaveLink(): void {
+	if (route.note) show({ ...route, note: null });
+	setParams({ year: null });
+}
