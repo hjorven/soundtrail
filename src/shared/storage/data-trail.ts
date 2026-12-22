@@ -1,29 +1,115 @@
 /**
- * Where the data trail lives: one record of totals in v3's `meta` store.
- * It never goes into a backup file, and "Reset" removes it with the database.
+ * Where the data trail lives, in v3's `meta` store: the totals the page shows,
+ * the entries behind them (the ledger, so files can be imported one after
+ * another), and the key for the address codes. None of it goes into a backup
+ * file, and "Reset" removes it with the database.
  */
-import { type DataTrail, isDataTrail } from "../io/data-trail";
+import { type DataTrail, DataTrailCollector, isDataTrail, isTrailLedger, type TrailLedger } from "../io/data-trail";
+import { pacer } from "../io/pause";
+import { withLock } from "./idb";
 import { v3Delete, v3Get, v3Put } from "./v3-db";
 
 const KEY = "data-trail";
+const LEDGER = "data-trail-entries";
+const CODE_KEY = "data-trail-key";
 
 export async function loadDataTrail(): Promise<DataTrail | null> {
 	const v = await v3Get<unknown>("meta", KEY).catch(() => undefined);
 	return isDataTrail(v) ? v : null;
 }
 
+/** This browser's key for the address codes. The browser uses it but never hands it out, not even to this app. */
+async function codeKey(): Promise<CryptoKey> {
+	const had = await v3Get<unknown>("meta", CODE_KEY);
+	if (had instanceof CryptoKey) return had;
+	const key = await crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+	await v3Put("meta", key, CODE_KEY);
+	return key;
+}
+
 /**
- * Keeps the trail that covers more of the history. Spotify's zip always
- * holds the whole history, so a newer zip replaces an older one, while a
- * single year's file imported afterwards doesn't shrink the picture.
+ * Puts a code in place of every whole address: the same address gives the
+ * same code, so the next file's addresses can be compared with this one's.
+ * Where the browser can't do that, each import gets codes of its own and an
+ * address found in two imports counts twice. Whole addresses are never kept.
  */
-export async function saveDataTrail(fresh: DataTrail): Promise<boolean> {
+async function withCodes(ledger: TrailLedger): Promise<TrailLedger> {
+	const key = await codeKey().catch(() => null);
+	const own = `${Date.now()}-${Math.random()}`;
+	const text = new TextEncoder();
+	const code = async (id: string, i: number) => {
+		if (!key) return `${own}-${i}`;
+		const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, text.encode(id)));
+		return btoa(String.fromCharCode(...mac.subarray(0, 12)));
+	};
+	const addresses: TrailLedger["addresses"] = [];
+	for (let i = 0; i < ledger.addresses.length; i += 500) {
+		const part = ledger.addresses.slice(i, i + 500);
+		addresses.push(...(await Promise.all(part.map(async (a, n) => ({ ...a, id: await code(a.id, i + n) })))));
+	}
+	return { ...ledger, addresses };
+}
+
+/** Days with plays, by country, in UTC: how trails saved before the ledger counted them. */
+function utcDays(l: TrailLedger): Map<string, number> {
+	const days = new Set<string>();
+	for (let i = 0; i < l.ts.length; i++)
+		if (l.country[i]) days.add(`${l.countries[l.country[i] - 1]}|${Math.floor(l.ts[i] / 86_400_000)}`);
+	const out = new Map<string, number>();
+	for (const d of days) out.set(d.slice(0, 2), (out.get(d.slice(0, 2)) ?? 0) + 1);
+	return out;
+}
+
+/**
+ * Whether the entries reach as far as a trail saved before they were kept.
+ * Its number of entries says nothing, because a file picked twice was counted
+ * twice; its dates, its addresses and its days per country are right either way.
+ */
+function covers(l: TrailLedger, fresh: DataTrail, old: DataTrail): boolean {
+	if (fresh.first > old.first || fresh.last < old.last || fresh.ips.distinct < old.ips.distinct) return false;
+	const days = utcDays(l);
+	return old.countries.every((c) => (days.get(c.code) ?? 0) >= c.days);
+}
+
+/**
+ * Adds an import to what is there, each entry once, and saves the new totals.
+ * A trail from before entries were kept can't be added to: it stays on the
+ * page until the imports since then cover what it covers.
+ */
+export function saveDataTrail(entries: TrailLedger): Promise<boolean> {
+	return withLock("soundtrail-data-trail", () => merge(entries));
+}
+
+async function merge(entries: TrailLedger): Promise<boolean> {
 	const old = await loadDataTrail();
-	if (old && old.entries > fresh.entries) return false;
-	await v3Put("meta", fresh, KEY);
+	const added = await withCodes(entries);
+	const kept = await v3Get<unknown>("meta", LEDGER).catch(() => undefined);
+	const all = new DataTrailCollector();
+	const pause = pacer();
+	for (const part of isTrailLedger(kept) ? [kept, added] : [added])
+		for (let i = 0; i < part.ts.length; i += 1000) {
+			all.addLedger(part, i, i + 1000);
+			if (pause.due()) await pause.now();
+		}
+	const steps = all.steps();
+	let step = steps.next();
+	while (!step.done) {
+		if (pause.due()) await pause.now();
+		step = steps.next();
+	}
+	const totals = step.value;
+	const ledger = all.entries();
+	if (!totals || !ledger) return false;
+	// Without room for the entries the totals are still worth keeping.
+	await v3Put("meta", ledger, LEDGER).catch(() => {});
+	const reaches = !old || (old.rules ? totals.entries >= old.entries : covers(ledger, totals, old));
+	if (!reaches) return true;
+	await v3Put("meta", totals, KEY);
 	return true;
 }
 
 export async function clearDataTrail(): Promise<void> {
+	await v3Delete("meta", LEDGER);
+	await v3Delete("meta", CODE_KEY);
 	await v3Delete("meta", KEY);
 }

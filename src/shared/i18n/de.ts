@@ -151,8 +151,14 @@ export const DE: Record<string, string> = {
 	"Download your imported plays.": "Lade deine importierten Plays herunter.",
 	"Drag one genre into another to add them up.": "Zieh ein Genre in ein anderes, um sie zusammenzurechnen.",
 	"Drop the zip here as it is. No need to unpack it.": "Zieh die Zip-Datei einfach hierher. Entpacken ist nicht nötig.",
-	"Each line is a run of plays from abroad, with the countries in the order they first appeared. Home here is {country}, the country with most of your plays.":
-		"Jede Zeile ist eine Reihe von Plays aus dem Ausland, mit den Ländern in der Reihenfolge, in der sie zuerst auftauchten. Zuhause ist hier {country}, das Land mit den meisten deiner Plays.",
+	"Each line is a run of plays from abroad, with the countries in the order they first appeared.":
+		"Jede Zeile ist eine Folge von Plays aus dem Ausland, mit den Ländern in der Reihenfolge, in der sie zuerst auftauchten.",
+	"A country counts as home when most plays came from it for three months or longer.":
+		"Als Zuhause zählt ein Land, aus dem drei Monate oder länger die meisten Plays kamen.",
+	"Counted as home: {country}.": "Als Zuhause zählt hier: {country}.",
+	"Home:": "Zuhause:",
+	"{country} until {month}": "{country} bis {month}",
+	"{country} since then": "{country} seitdem",
 	"Each track plays four times or more on average.": "Jeder Song läuft im Schnitt viermal oder öfter.",
 	End: "Ende",
 	"Enter a ListenBrainz username or profile link.": "Gib einen ListenBrainz-Namen oder Profil-Link ein.",
@@ -189,7 +195,7 @@ export const DE: Record<string, string> = {
 	"Free profile with your full history and covers. Play counts per track need stats.fm Plus.":
 		"Kostenloses Profil mit deinem ganzen Verlauf und Covern. Plays pro Song brauchen stats.fm Plus.",
 	"Free, and no Spotify login": "Kostenlos und ohne Spotify-Login",
-	"From the file you imported on {date}.": "Aus der Datei, die du am {date} importiert hast.",
+	"Last import: {date}.": "Letzter Import: {date}.",
 	"From the hours most of your plays happen.": "Aus den Stunden, in denen du am meisten hörst.",
 	"Gathering your plays…": "Deine Plays werden gesammelt…",
 	Genres: "Genres",
@@ -461,8 +467,11 @@ export const DE: Record<string, string> = {
 	"Something went wrong.": "Etwas ist schiefgelaufen.",
 	Sound: "Ton",
 	"Soundtrail is in beta.": "Soundtrail ist in der Beta.",
-	"Soundtrail keeps these totals in this browser and nowhere else. Deleting the Spotify export in Settings deletes them too.":
-		"Soundtrail behält diese Summen in diesem Browser und nirgends sonst. Wenn du unter Einstellungen den Spotify-Export löschst, sind auch sie weg.",
+	"Soundtrail keeps all of this in this browser and nowhere else. Deleting the Spotify export in Settings deletes it too.":
+		"Soundtrail speichert das alles nur in diesem Browser. Löschst du den Spotify-Export in den Einstellungen, verschwindet es mit.",
+	"These numbers were counted by an earlier version. Import the zip from Spotify once more to count moves, trips and days correctly.":
+		"Diese Zahlen hat eine frühere Version gezählt. Importiere die Zip von Spotify noch einmal, damit Umzüge, Reisen und Tage richtig zählen.",
+	"Import again": "Neu importieren",
 	Source: "Quelle",
 	Sources: "Quellen",
 	Speaker: "Lautsprecher",
@@ -516,8 +525,8 @@ export const DE: Record<string, string> = {
 	"The browser or app that played it": "Browser oder App, die ihn abgespielt hat",
 	"The country you were connected from": "Das Land, aus dem du verbunden warst",
 	"The device or system it played on": "Gerät oder System, auf dem er lief",
-	"The file is read in this browser and not uploaded. Soundtrail keeps totals only and cuts every IP address before saving.":
-		"Die Datei wird in diesem Browser gelesen und nicht hochgeladen. Soundtrail behält nur Summen und kürzt jede IP-Adresse vor dem Speichern.",
+	"The file is read in this browser and not uploaded. Soundtrail keeps its entries only here and cuts every IP address first; a scrambled code in its place shows whether the same one comes up again.":
+		"Die Datei wird in diesem Browser gelesen und nicht hochgeladen. Soundtrail speichert ihre Einträge nur hier und kürzt vorher jede IP-Adresse; ein verschlüsselter Code an ihrer Stelle zeigt, ob dieselbe wieder vorkommt.",
 	"The file is damaged.": "Die Datei ist beschädigt.",
 	"The file is empty.": "Die Datei ist leer.",
 	"The file isn't valid JSON or CSV.": "Die Datei ist weder gültiges JSON noch CSV.",
@@ -764,6 +773,7 @@ export const DE: Record<string, string> = {
 	"times the app quit during a play or a pause": "Mal endete die App mitten im Play oder in der Pause",
 	"times this year.": "Mal in diesem Jahr.",
 	"under 1%": "unter 1 %",
+	"over 99%": "über 99 %",
 	"via {source}": "über {source}",
 	"with music every day": "mit Musik an jedem Tag",
 	you: "du",
