@@ -9,18 +9,6 @@
 	/* Numbers are always tabular, also inside a sentence. */
 	font-variant-numeric: tabular-nums;
 }
-/* Between tablet and laptop a row holds three tiles; the last one fills it, as in home-tiles.css for four. */
-@media (min-width: 901px) and (max-width: 1100px) {
-	.data-trail .stats > .stat:last-child:not(.is-main) {
-		grid-column: auto;
-	}
-	.data-trail .stats.fill3-1 > .stat:last-child:not(.is-main) {
-		grid-column: span 2;
-	}
-	.data-trail .stats.fill3-2 > .stat:last-child:not(.is-main) {
-		grid-column: span 3;
-	}
-}
 .dt-lead {
 	max-width: 64ch;
 	margin: 0 0 4px;

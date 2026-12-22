@@ -1,4 +1,4 @@
-/** The scroll position of the page: the main panel scrolls on wide screens, the window on phones. */
+/** The scroll position of the page: the main panel scrolls beside the sidebar or rail, the window on phones. */
 
 const panel = () => document.getElementById("main");
 
@@ -13,6 +13,15 @@ export function scrollPage(top: number, smooth = false): void {
 	panel()?.scrollTo(to);
 	window.scrollTo(to);
 }
+
+/** What the tab bar covers at the bottom. 0 beside the rail, and on a phone held sideways, where it stands at the left. */
+export function tabBarHeight(): number {
+	const bar = document.querySelector(".bottom-nav")?.getBoundingClientRect();
+	return bar && bar.width > bar.height ? bar.height : 0;
+}
+
+/** Whether the page is on its way back to where it was left. */
+export const isReturning = (): boolean => returning !== null;
 
 /** Where the page is on its way back to, while it is. */
 let returning: number | null = null;

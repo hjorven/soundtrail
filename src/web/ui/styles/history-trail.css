@@ -4,6 +4,7 @@
  */
 
 .ht {
+	max-width: 1400px; /* on very wide screens the time stays near its song */
 	--rail: 28px;
 	--pad: 12px; /* of a row, see rows.css and phones-pages.css */
 	--rail-x: 7px; /* middle of the line, so the ring starts at the page's own edge */

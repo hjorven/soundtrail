@@ -7,15 +7,15 @@ h1:focus {
 	outline: none;
 }
 
-/* Very wide screens: content stays about 1400 px wide and centred, so rows are full instead of half empty. */
+/* Very wide screens: the content is centred and as wide as --stage, so rows are full instead of half empty. */
 @media (min-width: 901px) {
 	.main {
-		--gutter: max(24px, calc((100vw - var(--side) - 24px - 1400px) / 2));
+		--gutter: max(24px, calc((100vw - var(--side) - 24px - var(--stage)) / 2));
 	}
 }
 
-/* Tablets held upright (no sidebar, but far more room than a phone). */
-@media (min-width: 561px) and (max-width: 900px) {
+/* Tablets held upright and phones held sideways: far more room than an upright phone. */
+@media (min-width: 561px) and (max-width: 900px), (max-width: 1199px) and (max-height: 500px) and (min-width: 561px) {
 	:root {
 		--gutter: 24px;
 	}
@@ -104,9 +104,15 @@ h1:focus {
 	font-size: 0.75rem;
 	font-weight: 700;
 }
-@media (max-width: 900px) {
+@media (max-width: 600px), (max-width: 1199px) and (max-height: 500px) {
 	.scroll-hint {
 		display: inline-flex;
+	}
+}
+@media (max-width: 1199px) and (max-height: 500px) and (min-width: 561px) {
+	.scroll-hint {
+		right: calc(var(--gutter) + env(safe-area-inset-right));
+		bottom: calc(12px + env(safe-area-inset-bottom));
 	}
 }
 .scroll-hint[hidden] {

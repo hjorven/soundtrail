@@ -22,8 +22,8 @@ import { sheetOpened } from "./route";
 
 /** Room for a menu at its button; a low window (a phone held sideways) gets the sheet as well. */
 const AT_BUTTON = "(min-width: 561px) and (min-height: 501px)";
-/** Phones and upright tablets, where Back is a gesture and is expected to close what is open. */
-const BACK_CLOSES = "(max-width: 900px)";
+/** Phones, also held sideways, and upright tablets, where Back is a gesture and is expected to close what is open. */
+const BACK_CLOSES = "(max-width: 900px), (max-width: 1199px) and (max-height: 500px)";
 /** Between the button and its menu, and between the menu and the window's edge. */
 const GAP = 6;
 /** Pulled down by a third, or flicked at this speed (px per ms), the sheet closes. */
