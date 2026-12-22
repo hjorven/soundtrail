@@ -38,7 +38,7 @@ export function useShownSummary(): { q: Query<Summary>; comparedId: string } {
  * and Last.fm would have to page through raw plays for it. Undefined while it is on its way,
  * null when there is nothing to compare with.
  */
-const MOVE_SOURCES = new Set(["local", "demo", "statsfm"]);
+export const MOVE_SOURCES = new Set(["local", "demo", "statsfm"]);
 export function usePreviousRanks(
 	kind: "topTracks" | "topArtists" | "topAlbums",
 	limit: number,
