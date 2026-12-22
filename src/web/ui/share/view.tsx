@@ -876,12 +876,7 @@ export function ShareView() {
 				<div className="share-preview" ref={preview} tabIndex={-1} aria-busy={waiting && !failed}>
 					{failed ? null : !card ? (
 						// An empty drawing of the card's size takes the room the card will take.
-						<canvas
-							className="skeleton share-canvas"
-							width={SIZES[format][0]}
-							height={SIZES[format][1]}
-							aria-hidden="true"
-						/>
+						<canvas className="skeleton share-canvas" width={SIZES[format][0]} height={SIZES[format][1]} />
 					) : empty ? (
 						<div className="share-empty">{emptyNote}</div>
 					) : (
