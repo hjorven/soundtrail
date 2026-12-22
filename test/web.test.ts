@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatDelta, formatHour, formatListening, formatShare, genreTitle } from "../src/app/format";
+import { firstPeriod } from "../src/app/state";
 import { DE } from "../src/shared/i18n/de";
 import { LANG, t } from "../src/shared/i18n/i18n";
 import { getJson, type HttpError } from "../src/shared/net/http";
+import { parseProfileLink } from "../src/shared/providers/connections";
 import { compareTastes, decodeTaste, encodeTaste, normName, type Taste } from "../src/web/ui/compare-core";
 
 test("the language setting is used", () => {
@@ -86,4 +88,34 @@ test("requests stop after three server errors, a 404 doesn't count", async () =>
 	} finally {
 		globalThis.fetch = real;
 	}
+});
+
+test("profile links: every form people copy, for all three services", () => {
+	for (const link of [
+		"stats.fm/mo-b",
+		"www.stats.fm/mo-b/",
+		"https://stats.fm/mo-b?si=1",
+		"http://stats.fm/user/mo-b#x",
+	])
+		assert.deepEqual(parseProfileLink(link), { source: "statsfm", name: "mo-b" });
+	assert.deepEqual(parseProfileLink(" https://www.last.fm/de/user/mo_b/library "), { source: "lastfm", name: "mo_b" });
+	assert.deepEqual(parseProfileLink("listenbrainz.org/user/Mo%20B/stats/"), { source: "listenbrainz", name: "Mo B" });
+	// A song, a bare name and a broken escape.
+	assert.equal(parseProfileLink("stats.fm/track/12"), null);
+	assert.equal(parseProfileLink("mo-b"), null);
+	assert.deepEqual(parseProfileLink("listenbrainz.org/user/100%"), { source: "listenbrainz", name: "100%" });
+});
+
+test("a history opens with the shortest period that has plays", () => {
+	const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTime();
+	const now = at(2026, 12, 22);
+	assert.equal(firstPeriod(null, now, "monday"), "last-4-weeks");
+	assert.equal(firstPeriod(at(2026, 11, 25), now, "monday"), "last-4-weeks");
+	assert.equal(firstPeriod(at(2026, 11, 24), now, "monday"), "last-6-months");
+	assert.equal(firstPeriod(at(2026, 6, 22), now, "monday"), "this-year");
+	assert.equal(firstPeriod(at(2025, 12, 31), now, "monday"), "all-time");
+	// In March the year is shorter than six months; in January four weeks reach further back than the year.
+	assert.equal(firstPeriod(at(2026, 1, 5), at(2026, 3, 20), "monday"), "this-year");
+	assert.equal(firstPeriod(at(2025, 11, 5), at(2026, 3, 20), "monday"), "last-6-months");
+	assert.equal(firstPeriod(at(2025, 12, 30), at(2026, 1, 10), "monday"), "last-4-weeks");
 });
