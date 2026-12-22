@@ -51,8 +51,15 @@
 .tl-value.is-on {
 	fill: var(--text);
 }
-.tl-hit {
-	fill: transparent;
+/* The point being read. Paper, so it stands out on the Mint line. */
+.tl-read {
+	fill: var(--text);
+	stroke: var(--elev);
+	stroke-width: 2;
+	paint-order: stroke;
+}
+.is-reading .tl-value {
+	visibility: hidden;
 }
 .tl-ring {
 	fill: var(--accent);
