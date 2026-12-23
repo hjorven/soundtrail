@@ -75,6 +75,19 @@ test("two editions with 80 and 30 plays are one album with 110, in the list, its
 	assert.deepEqual([itemKey(recent), recent.count], [itemKey(albums[0]), 5]);
 });
 
+test("the export's plays came first: the album still gets the id of its real edition", async () => {
+	await importFile(
+		file("a.json", [
+			entry(NOW - 300 * DAY, "Island", "Weezer", 200_000, { master_metadata_album_album_name: "Weezer" }),
+		]),
+	);
+	await importFile(backup(plays(3, 100, "Weezer", "w", "Weezer", "g")));
+	assert.deepEqual(
+		(await topAlbums(args())).map((x) => [x.uri, x.count]),
+		[[id("album", "g"), 4]],
+	);
+});
+
 test("an old link with an id opens the album, and nothing is said about a second one", async () => {
 	await importFile(
 		backup([...plays(80, 200, "Weezer", "w", "Weezer", "b"), ...plays(30, 100, "Weezer", "w", "Weezer", "g")]),
