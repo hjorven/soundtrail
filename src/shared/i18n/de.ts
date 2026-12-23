@@ -5,9 +5,9 @@ export const DE: Record<string, string> = {
 	" From {n} artists.": " Von {n} Künstlern.",
 	" of plays": " der Plays",
 	" of listening time": " der Hörzeit",
-	" of plays. Show its artists": " der Plays. Künstler anzeigen",
-	" of listening time. Show its artists": " der Hörzeit. Künstler anzeigen",
-	"Show its artists": "Künstler anzeigen",
+	" of plays. Show its songs and artists": " der Plays. Songs und Künstler anzeigen",
+	" of listening time. Show its songs and artists": " der Hörzeit. Songs und Künstler anzeigen",
+	"Show its songs and artists": "Songs und Künstler anzeigen",
 	" plays": " Plays",
 	" slide": " zur nächsten Folie",
 	" sources": " Quellen",
@@ -287,8 +287,8 @@ export const DE: Record<string, string> = {
 	"Rank among your genres": "Platz unter deinen Genres",
 	"Rank {n} of {total} genres": "Platz {n} von {total} Genres",
 	"Often together with": "Oft zusammen mit",
-	"The other genres of these artists, and how much of this one is them too.":
-		"Die anderen Genres dieser Künstler und wie viel von diesem Genre auch dazu gehört.",
+	"Other genres of these artists. The number says how much of this genre is also that one.":
+		"Andere Genres dieser Künstler. Die Zahl sagt, wie viel von diesem Genre auch das andere ist.",
 	"{plays}, {share} of all": "{plays}, {share} von allen",
 	"{source} doesn't say when you heard a genre. A Spotify export shows it month by month.":
 		"{source} sagt nicht, wann du ein Genre gehört hast. Ein Spotify-Export zeigt es Monat für Monat.",
@@ -557,8 +557,8 @@ export const DE: Record<string, string> = {
 		"Diese Karte zeigt den {date}, egal welcher Zeitraum oben gewählt ist.",
 	"My top artist, month by month": "Mein Top-Künstler, Monat für Monat",
 	"No plays": "Keine Plays",
-	"The tour always covers a calendar year, here {year}. For another one, pick days from it above.":
-		"Die Tour zeigt immer ein Kalenderjahr, hier {year}. Für ein anderes wähl oben Tage daraus.",
+	"The tour always covers a calendar year, here {year}. For another year, pick days in that year above.":
+		"Die Tour zeigt immer ein Kalenderjahr, hier {year}. Für ein anderes Jahr wähl oben Tage, die darin liegen.",
 	"Voided (skips)": "Storno (Skips)",
 	"My listening type": "Mein Hörstil",
 	"Each small dot is 1% of your plays.": "Jeder kleine Punkt ist 1\u00a0% deiner Plays.",
@@ -570,7 +570,7 @@ export const DE: Record<string, string> = {
 		"100\u00a0Plays: große Punkte sind verschiedene Songs, kleine sind Wiederholungen.",
 	"100 artists: the ones you knew inside the ring, the new ones outside.":
 		"100 Künstler: im Ring die bekannten, außerhalb die neuen.",
-	"24 hours, each dot as large as its plays.": "24 Stunden, jeder Punkt so groß wie ihre Plays.",
+	"One dot per hour, as large as its plays.": "Ein Punkt je Stunde, so groß wie ihre Plays.",
 	"My top albums": "Meine Top-Alben",
 	"My top artists": "Meine Top-Künstler",
 	"My top tracks": "Meine Top-Songs",
@@ -1545,13 +1545,13 @@ export const DE: Record<string, string> = {
 	"You're looking at sample data. The link says so to whoever opens it.":
 		"Du siehst gerade Beispieldaten. Wer den Link öffnet, erfährt das.",
 	"The link holds your top 50 artists for {period} in their order, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.":
-		"Der Link enthält deine Top 50 Künstler aus {period} in ihrer Reihenfolge, deine Top-Genres, die Daten des Zeitraums und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
+		"Der Link enthält deine Top-50-Künstler aus dem Zeitraum {period} in ihrer Reihenfolge, deine Top-Genres, den ersten und letzten Tag und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
 	"stats.fm without Plus only tells the order of your artists, not how often you played them. That's why the place in the list counts here, for both sides.":
 		"stats.fm ohne Plus nennt nur die Reihenfolge deiner Künstler, nicht, wie oft du sie gehört hast. Deshalb zählt hier auf beiden Seiten der Platz in der Liste.",
 	"This link only holds the order of the artists, not how often each was played. That's why the place in the list counts here, for both sides.":
 		"Dieser Link enthält nur die Reihenfolge der Künstler, nicht, wie oft sie gehört wurden. Deshalb zählt hier auf beiden Seiten der Platz in der Liste.",
 	"The link holds your top 50 artists for {period} and how much you played each, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.":
-		"Der Link enthält deine Top 50 Künstler aus {period} und wie viel du sie gehört hast, deine Top-Genres, die Daten des Zeitraums und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
+		"Der Link enthält deine Top-50-Künstler aus dem Zeitraum {period} und wie viel du sie gehört hast, deine Top-Genres, den ersten und letzten Tag und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
 	"Switch to {period}": "Zu {period} wechseln",
 	"Not in this list in the period before": "Im Zeitraum davor nicht in dieser Liste",
 	" in this list, not in the period before": " in dieser Liste, im Zeitraum davor nicht",

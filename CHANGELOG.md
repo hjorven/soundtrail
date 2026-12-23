@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### New
+- **A page for every genre:** its share, songs, artists and, with a Spotify export, its months as one line ([#118](https://github.com/hjorven/soundtrail/pull/118)).
+- **The time before:** a button on Listening times shows how you listened in the period before, held or tapped (Spotify export and sample data) ([#117](https://github.com/hjorven/soundtrail/pull/117)).
+- **All, New, Moved up:** Tracks can be narrowed to what is new or climbed. The rank stays ([#120](https://github.com/hjorven/soundtrail/pull/120)).
+- **Compare draws a line for every artist you share,** up to 20, with your place on the left and theirs on the right ([#115](https://github.com/hjorven/soundtrail/pull/115)).
+- **On this day can be shared** as a card with the day's top song, hours and total ([#119](https://github.com/hjorven/soundtrail/pull/119)).
+- **Listening style:** each type has its own figure on the share card, drawn from your numbers ([#114](https://github.com/hjorven/soundtrail/pull/114)), and Your year shows how the style changed from month to month ([#113](https://github.com/hjorven/soundtrail/pull/113)).
+- **Device lanes** in the data trail show the months you used each device, and gaps stay gaps ([#112](https://github.com/hjorven/soundtrail/pull/112)).
 - **Time ruler:** your whole history as one line on top of every page with a period. Drag along it to look at any days, not only the eight fixed periods (Spotify export, Last.fm and sample data) ([#81](https://github.com/hjorven/soundtrail/pull/81)).
 - **Every play a dot** on Home: order the dots by date, time of day or artist and follow one artist through all three. The top artist and the tiles open their pages, and an empty account gets first steps ([#80](https://github.com/hjorven/soundtrail/pull/80)).
 - **Pages for songs and albums.** Names lead there from everywhere, and the cover flies along and back ([#78](https://github.com/hjorven/soundtrail/pull/78)).
@@ -34,6 +41,15 @@
 - **Your year for last year:** when last year has plays you can switch to it (Spotify export, Last.fm and sample data), and in January the page opens on the year that just ended, with its banner and share cards ([#31](https://github.com/hjorven/soundtrail/pull/31)).
 
 ### Changed
+- **Short periods:** under two weeks, Listening times and the listening style no longer borrow days from today. Patterns are measured over the 28 days that end with the period you picked, and the text names them. Top artist, shares and hours of the style come from the period itself ([#94](https://github.com/hjorven/soundtrail/pull/94), [#88](https://github.com/hjorven/soundtrail/pull/88)).
+- **Saved numbers keep their date:** without a network or during an outage, copies stand under the days they are about, on share cards too. A new day, week, month or year begins empty, and a page left open over midnight moves on ([#97](https://github.com/hjorven/soundtrail/pull/97)).
+- **Compare never guesses:** where a source only gives the order, the place in the list counts on both sides, and nothing empty or equal is offered ([#92](https://github.com/hjorven/soundtrail/pull/92)).
+- **Backups** also hold animations, sound and who you compare with, and ask before they change when an entry counts as a play. The CSV marks private sessions ([#107](https://github.com/hjorven/soundtrail/pull/107)).
+- **The orbit** shows equal plays equally close, and Back finds it as you left it ([#116](https://github.com/hjorven/soundtrail/pull/116)).
+- **Your year** counts from the day your data begins and names both days when two share the top ([#105](https://github.com/hjorven/soundtrail/pull/105)).
+- **On this day** opens songs in the app and shows the fullest year ([#110](https://github.com/hjorven/soundtrail/pull/110)).
+- **Periods, dates and times** are written the same way everywhere ([#122](https://github.com/hjorven/soundtrail/pull/122)).
+- **Large folders:** a folder with more than 5,000 files is refused as a whole and says so, instead of importing a part of it ([#102](https://github.com/hjorven/soundtrail/pull/102)).
 - **To do once:** import Spotify's zip again. Moves and stays abroad in the data trail are then counted right, and the app knows which plays were private. No play is counted twice ([#44](https://github.com/hjorven/soundtrail/pull/44), [#79](https://github.com/hjorven/soundtrail/pull/79)).
 - **Songs** count by title and artist in an export, so single and album version are one row. The number of songs can get smaller ([#55](https://github.com/hjorven/soundtrail/pull/55)).
 - **Genre shares** are parts of all plays. Mixing two genres shows how many plays are both ([#53](https://github.com/hjorven/soundtrail/pull/53)).
@@ -57,6 +73,17 @@
 - Every sample artist's picture has its dot trail pointing the same way ([#21](https://github.com/hjorven/soundtrail/pull/21)).
 
 ### Fixed
+- Numbers: plays that Last.fm or ListenBrainz list late are counted while the page stays open ([#86](https://github.com/hjorven/soundtrail/pull/86)). Songs a service lists twice count once, and ListenBrainz hours are right in summer and winter, up to 10,000 plays in the period ([#89](https://github.com/hjorven/soundtrail/pull/89)). Genres without play counts show their rank instead of "0%", and lists over 50 genres say where they end ([#93](https://github.com/hjorven/soundtrail/pull/93)).
+- Share cards name a busiest hour only when all plays are known, and show time when ranked by time ([#90](https://github.com/hjorven/soundtrail/pull/90)). Videos keep the card's colours in Firefox, and the tour shows the year you picked ([#104](https://github.com/hjorven/soundtrail/pull/104)).
+- Backups are always whole, also when "Delete" follows at once, and IP addresses count once after a restore ([#85](https://github.com/hjorven/soundtrail/pull/85)).
+- The app opens with cookies blocked, says so when it can't start, and shows an import in every open tab ([#91](https://github.com/hjorven/soundtrail/pull/91)).
+- Artist photos from Wikimedia load again and name their author. Names that differ only in vowel signs (Hindi, Thai, Japanese) no longer share a photo ([#87](https://github.com/hjorven/soundtrail/pull/87)).
+- "What leaves this device" says what really runs ([#95](https://github.com/hjorven/soundtrail/pull/95)).
+- The import report names the right reason for every file, reads Zip64, and a short song on repeat keeps every play ([#107](https://github.com/hjorven/soundtrail/pull/107)). A second file on the result screen no longer loses its message ([#102](https://github.com/hjorven/soundtrail/pull/102)). The data trail leaves out impossible values and reports what it couldn't read ([#100](https://github.com/hjorven/soundtrail/pull/100)).
+- "New" and big climbs also show for people with more than 200 songs, artists or albums in a period ([#108](https://github.com/hjorven/soundtrail/pull/108)). Song, album and artist pages name an hour only from 20 plays on and say when a period lies outside the data ([#101](https://github.com/hjorven/soundtrail/pull/101)).
+- Home no longer jumps while it loads ([#111](https://github.com/hjorven/soundtrail/pull/111)), and the time ruler stands still between pages and can move a whole month up to today ([#103](https://github.com/hjorven/soundtrail/pull/103)).
+- Back works at once after a reload with an open menu ([#109](https://github.com/hjorven/soundtrail/pull/109)), and a page opened while the one before still changes is no longer lost ([#121](https://github.com/hjorven/soundtrail/pull/121)).
+- Text up to 200%, contrast themes and form errors: nothing is cut, hidden or left unsaid ([#106](https://github.com/hjorven/soundtrail/pull/106)).
 - Page changes no longer swallow a click, and Back leads exactly to where you were ([#46](https://github.com/hjorven/soundtrail/pull/46), [#62](https://github.com/hjorven/soundtrail/pull/62)).
 - Last.fm and ListenBrainz no longer show a part of the plays as the whole; a private Last.fm profile gets its own message ([#43](https://github.com/hjorven/soundtrail/pull/43)). Outages and pauses are said once, in one line, and the last state can be read offline ([#56](https://github.com/hjorven/soundtrail/pull/56)).
 - Comparisons only appear where the history covers both periods, and they end where the data ends ([#41](https://github.com/hjorven/soundtrail/pull/41)). Charts name no winner on a tie or under 5 plays ([#51](https://github.com/hjorven/soundtrail/pull/51)).
@@ -74,6 +101,7 @@
 - soundtrail.jorven.de could not reach any source: its Content-Security-Policy blocked requests to stats.fm, Last.fm and ListenBrainz and hid every cover ([#5](https://github.com/hjorven/soundtrail/pull/5)).
 
 ### Docs and hosting
+- `node scripts/check-mutations.mjs` breaks the app's rules one at a time to check the core tests ([#98](https://github.com/hjorven/soundtrail/pull/98)). Browser tests run in Playwright's image ([#84](https://github.com/hjorven/soundtrail/pull/84), [#99](https://github.com/hjorven/soundtrail/pull/99)).
 - Core tests run in CI, in four time zones and both languages, and a size check keeps the first visit small ([#36](https://github.com/hjorven/soundtrail/pull/36), [#60](https://github.com/hjorven/soundtrail/pull/60), [#82](https://github.com/hjorven/soundtrail/pull/82)).
 - READMEs, developer notes and brand book describe the app as it is now, and `pnpm check:i18n` also watches the German wording.
 - The GitHub Pages copy is published after CI has passed ([#60](https://github.com/hjorven/soundtrail/pull/60)).

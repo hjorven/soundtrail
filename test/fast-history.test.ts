@@ -110,7 +110,14 @@ test("fast history: a saved copy is only used for exactly the stored rows", asyn
 	const copy = await settled();
 	assert.equal(copy.start.length, 2);
 	// Another state, another shape, or a row that came in without a trace: made again from the rows.
-	for (const wrong of [{ stamp: "1|" }, { version: 0 }, { start: new Float64Array(1) }]) {
+	const { shared } = copy as typeof copy & { shared: unknown[] };
+	for (const wrong of [
+		{ stamp: "1|" },
+		{ version: 0 },
+		{},
+		{ shared, start: copy.start.slice(0, 1) },
+		{ shared, start: copy.start.slice().reverse() },
+	]) {
 		await clearPlayEvents();
 		await bulkAddPlayEvents([row(1), row(2)]);
 		await v3Put("meta", { ...copy, stamp: `${lastWriteAt()}|`, shared: [], ...wrong }, "fast-history");

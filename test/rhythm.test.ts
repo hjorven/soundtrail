@@ -128,6 +128,9 @@ test("what is said about Mint is what the weeks show", () => {
 		}));
 	const all = periodWindow("all-time", NOW);
 	assert.deepEqual(mintWeeks(weeks(), all), { from: 0, to: 25, says: "all" });
+	// Every week lies in the period, but nothing before them does.
+	const exact = { start: weeks()[0].start, end: all.end };
+	assert.deepEqual(mintWeeks(weeks(), exact), { from: 0, to: 25, says: "some" });
 	assert.equal(mintWeeks(weeks(23), all).says, "some");
 	assert.equal(mintWeeks(weeks(25), all).says, "one");
 	// May to August reaches further back, but ends in the tenth week.

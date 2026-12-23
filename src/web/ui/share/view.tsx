@@ -792,9 +792,12 @@ export function ShareView() {
 					/>
 					{chosen === "tour" && !yearWin && (
 						<p className="note">
-							{t("The tour always covers a calendar year, here {year}. For another one, pick days from it above.", {
-								year: String(tour.data?.year ?? tourOfYear ?? usualYear()),
-							})}
+							{t(
+								"The tour always covers a calendar year, here {year}. For another year, pick days in that year above.",
+								{
+									year: String(tour.data?.year ?? tourOfYear ?? usualYear()),
+								},
+							)}
 						</p>
 					)}
 					{ofDay && (

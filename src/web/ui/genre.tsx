@@ -250,7 +250,7 @@ function Artists({ genre }: { genre: string }) {
 						{related.length > 0 && (
 							<Shelf title={t("Often together with")}>
 								<p className="note gone-note">
-									{t("The other genres of these artists, and how much of this one is them too.")}
+									{t("Other genres of these artists. The number says how much of this genre is also that one.")}
 								</p>
 								<ul className="genre-with">
 									{related.map((g) => (
