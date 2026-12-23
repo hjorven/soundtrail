@@ -125,7 +125,7 @@ export interface Summary {
 		/** 0..1 of all plays whose artist has a known genre. Undefined when the source can't tell. */
 		tagged?: number;
 	};
-	/** All time only: no play is older than this (ms). Last.fm: the day the account was made. */
+	/** All time only: no play is older than this (ms). Last.fm: the oldest scrobble. */
 	firstPlayAt?: number;
 	/**
 	 * Set when the numbers and top lists are the service's own statistics instead of counted from the plays:

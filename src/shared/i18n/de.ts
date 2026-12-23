@@ -1613,6 +1613,7 @@ export const DE: Record<string, string> = {
 	"time that year.": "Mal in dem Jahr.",
 	"times that year.": "Mal in dem Jahr.",
 	"Your busiest hour": "Deine stärkste Stunde",
+	"around {hour}": "gegen {hour} Uhr",
 	"Your year so far": "Dein Jahr bis jetzt",
 	"{year} from your Spotify export. Tap or swipe to go through it.":
 		"{year} aus deinem Spotify-Export. Tippe oder wische, um weiterzublättern.",
