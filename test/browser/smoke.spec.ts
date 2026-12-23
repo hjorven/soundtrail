@@ -44,12 +44,16 @@ test("a share card downloads as a picture", async ({ open }) => {
 });
 
 test.describe("with its service worker", () => {
-	/** The app has stored itself and answers for this tab. */
+	/** The app has stored itself and answers for this tab. waitForFunction takes the promise of an async check for a yes. */
 	const stored = (page: Page) =>
-		page.waitForFunction(async () => {
-			const reg = await navigator.serviceWorker.getRegistration();
-			return !!navigator.serviceWorker.controller && reg?.active?.state === "activated" && !reg.installing;
-		});
+		expect
+			.poll(() =>
+				page.evaluate(async () => {
+					const reg = await navigator.serviceWorker.getRegistration();
+					return !!navigator.serviceWorker.controller && reg?.active?.state === "activated" && !reg.installing;
+				}),
+			)
+			.toBe(true);
 	// A server of its own: these tests break it.
 	let own: Site;
 	test.beforeEach(async () => {
