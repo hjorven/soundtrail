@@ -149,8 +149,10 @@ export function drawReceipt(
 			text(fit(ctx, upper(label), room), left, "left", 700);
 			text(value, right, "right", 700);
 		}
-		y += lh * 0.8;
-		rule();
+		if (r.totals.length) {
+			y += lh * 0.8;
+			rule();
+		}
 		// Where a barcode would be: the trail, dots of the same size at uneven steps.
 		y += lh * 0.8;
 		if (paint) {

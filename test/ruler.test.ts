@@ -90,10 +90,10 @@ test("a free period is called by its days", () => {
 	assert.equal(periodInside(periodLabel("2024-03-01..2024-03-31")), periodLabel("2024-03-01..2024-03-31"));
 	assert.equal(isOver("2026-12-01..2026-12-21", NOW), true);
 	assert.equal(isOver("2026-12-01..2026-12-22", NOW), false);
-	assert.equal(comparisonId("2026-12-01..2026-12-21"), "free");
+	assert.equal(comparisonId("2026-12-01..2026-12-21", undefined, NOW), "days-21");
 	assert.equal(comparisonId("2026-12-01..2026-12-21", NOW), "part");
-	assert.ok(formatDelta(9e7, 6e7, "free"));
-	assert.equal(comparisonId("2026-03-29..2026-03-29"), "day");
+	assert.ok(formatDelta(9e7, 6e7, "days-21"));
+	assert.equal(comparisonId("2026-03-29..2026-03-29", undefined, NOW), "day");
 	assert.equal(comparisonId("2026-03-29..2026-03-29", NOW), "part");
 	assert.equal(
 		plain(formatDelta(9e7, 6e7, "day")?.text ?? ""),
