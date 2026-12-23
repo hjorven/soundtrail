@@ -5,12 +5,12 @@ import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
 import type { Summary, TopTrack } from "../../../shared/providers/types";
 import { Choice, Loaded } from "../components/basics";
-import { type Columns, RowHeader, TrackRow } from "../components/cards";
+import { type Columns, RowHeader, TrackRow, tiedForFirst } from "../components/cards";
 import { num } from "../components/format";
 import { type HalfLine, halfLine } from "../components/half-line";
 import { rowKeys } from "../components/row-keys";
 import { SongShapes } from "../components/shapes";
-import { itemKey, tonesFor, useStat, useSupports } from "../data";
+import { itemKey, tonesFor, usePeriodBefore, useStat, useSupports } from "../data";
 import { Enter, useFlip } from "../fx/motion";
 import { setParams, useRoute } from "../route";
 import {
@@ -29,13 +29,13 @@ import {
 const LIMIT = 50;
 
 export function TrackList({ limit, compact }: { limit: number; compact?: boolean }) {
-	const { provider, rank, periodId, source, trying } = useApp();
+	const { provider, rank, periodId, source, trying, window: win } = useApp();
 	const q = useStat<TopTrack[]>("topTracks", { limit });
 	const prev = usePreviousRanks("topTracks", limit);
 	const period = `${source}|${periodId}`;
 	const shown = useShownKey(q, `${period}|${rank}`);
-	const { filter, view, filters, counts, cutAt, waiting } = useFilter({
-		now: { data: q.data, prev, shown },
+	const { filter, view, filters, counts, cutAt, waiting, held } = useFilter({
+		now: { data: q.data, prev, shown, of: win.id },
 		settled: prev !== undefined && !trying && shown === `${period}|${rank}`,
 		off: compact,
 	});
@@ -52,7 +52,13 @@ export function TrackList({ limit, compact }: { limit: number; compact?: boolean
 	const summary = useStat<Summary>("summary", { off: compact || !counted });
 	const fits = useShownKey(summary, period) === shown.slice(0, shown.lastIndexOf("|"));
 	const list = (
-		<Loaded q={q} empty={isEmpty} emptyText={<EmptyPeriod />} skeleton={<SongShapes n={limit} />}>
+		<Loaded
+			// The rows of the period before are still up, though the new list is there: they are old all the same.
+			q={held && !trying ? { ...q, refreshing: true, old: { of: held.of } } : q}
+			empty={isEmpty}
+			emptyText={<EmptyPeriod />}
+			skeleton={<SongShapes n={limit} />}
+		>
 			{(loaded) => {
 				// Which rows stay is only known with the period before.
 				if (waiting) return <SongShapes n={limit} />;
@@ -69,6 +75,7 @@ export function TrackList({ limit, compact }: { limit: number; compact?: boolean
 				const measure = (t: TopTrack) => (byTime ? (t.durationMs ?? 0) : (t.count ?? 0));
 				const top = Math.max(1, ...d.map(measure));
 				const hasMeasure = d.some((t) => measure(t) > 0);
+				const tied = tiedForFirst(d.map(measure));
 				const tones = tonesFor(rows.map((r) => r.track.name));
 				const total = !compact && !byTime && fits && filter === "all" ? summary.data?.plays : undefined;
 				const half = halfLine(
@@ -87,6 +94,7 @@ export function TrackList({ limit, compact }: { limit: number; compact?: boolean
 										tone={tones[i]}
 										move={move}
 										sayRank={filter !== "all"}
+										tied={tied}
 										// Without counts (stats.fm Free) the rank is all we know: bars step down by position.
 										share={hasMeasure ? measure(track) / top : 1 - (track.rank - 1) / Math.max(d.length, 1)}
 									/>
@@ -116,6 +124,8 @@ interface View {
 	prev: ReturnType<typeof usePreviousRanks>;
 	/** What `data` was asked for (`useShownKey`). */
 	shown: string;
+	/** The id of its period. */
+	of: string;
 }
 
 /**
@@ -139,7 +149,9 @@ function useFilter({ now, settled, off }: { now: View; settled: boolean; off?: b
 		return { new: count("new"), up: count("up") };
 	}, [data, prev, view.data]);
 	const cutAt = prev?.full ? prev.before?.length : undefined;
-	return { filter, view, filters, counts, cutAt, waiting: filter !== "all" && !marked };
+	// `held`: the last list, on screen in place of the new one.
+	const held = view === now ? undefined : view;
+	return { filter, view, filters, counts, cutAt, waiting: filter !== "all" && !marked, held };
 }
 
 /** All, only what is new, or only what climbed, and in one sentence what is left. */
@@ -157,17 +169,18 @@ function FilterBar({
 	/** How many songs of the period before the service hands out, when there were more. */
 	cutAt?: number;
 }) {
+	const before = usePeriodBefore();
 	const label = { all: t("All"), new: t("New"), up: t("Moved up") };
-	const left = filter !== "all" && counts ? { n: num(counts[filter]), of: num(of) } : undefined;
+	const left = filter !== "all" && counts ? { before, n: num(counts[filter]), of: num(of) } : undefined;
 	let says = "";
 	if (left && filter === "new")
 		says = counts?.new
-			? t("No plays in the period before: {n} of {of}.", left)
-			: t("None of these songs is new: you played all of them in the period before.");
+			? t("No plays {before}: {n} of {of}.", left)
+			: t("None of these songs is new: you played all of them {before}.", { before });
 	if (left && filter === "up")
 		says = counts?.up
-			? t("Higher than in the period before: {n} of {of}.", left)
-			: t("None of these songs is higher than in the period before.");
+			? t("Higher than {before}: {n} of {of}.", left)
+			: t("None of these songs is higher than {before}.", { before });
 	if (left && cutAt) says += ` ${t("Songs that were not in the top {n} then carry no mark.", { n: num(cutAt) })}`;
 	return (
 		<div className="list-filter">

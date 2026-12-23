@@ -32,11 +32,12 @@ export function useQuery<T>(
 	fetcher: (signal: AbortSignal) => Promise<T>,
 	opts: { persist?: boolean; keep?: string; of?: string; saveAs?: string; asked?: Asked } = {},
 ): QueryResult<T> {
-	// The latest fetcher without re-subscribing on every render.
-	const fetchRef = useRef(fetcher);
-	fetchRef.current = fetcher;
-	const askedRef = useRef(opts.asked);
-	askedRef.current = opts.asked;
+	// The latest request without subscribing again on every render. Set after drawing, when the key of the
+	// period before has been given up: until then that one still asks for its own numbers.
+	const latest = useRef({ fetcher, asked: opts.asked });
+	useEffect(() => {
+		latest.current = { fetcher, asked: opts.asked };
+	});
 
 	const sub = useCallback((fn: () => void) => (key ? subscribe(key, fn) : () => {}), [key]);
 	const snap = useCallback(() => (key ? getEntry<T>(key) : (IDLE as Entry<T>)), [key]);
@@ -50,12 +51,12 @@ export function useQuery<T>(
 
 	useEffect(() => {
 		if (!key) return;
-		ensure(
+		return ensure(
 			key,
-			(signal) => fetchRef.current(signal),
+			(signal) => latest.current.fetcher(signal),
 			opts.persist ?? true,
 			opts.saveAs,
-			() => askedRef.current,
+			() => latest.current.asked,
 		);
 	}, [key, opts.persist, opts.saveAs]);
 

@@ -128,6 +128,37 @@ export function lfmCount(s: string | undefined): number {
 	return n;
 }
 
+/** Audioscrobbler began in 2002. Scrobbles from before carry a broken date, most of them 1 January 1970. */
+const FIRST_DATE = Date.UTC(2002, 0, 1) / 1000;
+const OLDEST_PAGE = 200;
+const oldest = new Map<string, Promise<number | undefined>>();
+
+/**
+ * When the first play of an account was (ms). Scrobbles can be older than the account: they are added
+ * later, from an export or another service. Two requests, asked once per visit; undefined without scrobbles.
+ */
+export function oldestScrobble(cfg: LastFmConfig): Promise<number | undefined> {
+	const key = `${cfg.username}|${cfg.apiKey}`;
+	let p = oldest.get(key);
+	if (!p) {
+		// Up to a fixed moment, so plays that come in between don't move the pages.
+		const span = { from: FIRST_DATE, to: Math.floor(Date.now() / 1000) };
+		type Page = { recenttracks?: { track?: LfmTrack | LfmTrack[]; "@attr"?: { total?: string } } };
+		const page = (limit: number, n: number) => lfmCall<Page>("user.getrecenttracks", { ...span, limit, page: n }, cfg);
+		p = (async () => {
+			const total = lfmCount((await page(1, 1)).recenttracks?.["@attr"]?.total);
+			if (total === 0) return undefined;
+			// Newest first, so the last page has the oldest.
+			const tracks = asArray((await page(OLDEST_PAGE, Math.ceil(total / OLDEST_PAGE))).recenttracks?.track);
+			const at = tracks.map((x) => Number(x.date?.uts)).filter((s) => s >= FIRST_DATE);
+			return at.length ? Math.min(...at) * 1000 : undefined;
+		})();
+		p.catch(() => oldest.delete(key));
+		oldest.set(key, p);
+	}
+	return p;
+}
+
 // --- shapes ---------------------------------------------------------------
 
 export interface LfmImage {

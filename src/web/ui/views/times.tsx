@@ -7,8 +7,16 @@ import { useApp } from "../../../app/state";
 import { longDate, monthName, shortDate } from "../../../shared/i18n/dates";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { storedSpan } from "../../../shared/providers/local/stored-span";
-import { periodLabel, periodWindow, rhythmWindow, spanText } from "../../../shared/providers/periods";
+import {
+	dateKey,
+	periodLabel,
+	periodWindow,
+	rhythmWindow,
+	spanText,
+	windowDays,
+} from "../../../shared/providers/periods";
 import type { Buckets, DayCount } from "../../../shared/providers/types";
+import { announce } from "../a11y";
 import { Loaded } from "../components/basics";
 import { Bars, ChartFigure, HBars, TrailLine } from "../components/charts";
 import { duration, formatHour, num } from "../components/format";
@@ -28,9 +36,11 @@ import {
 	calendarAsk,
 	calendarOf,
 	dayLevels,
+	measuredDays,
 	mintWeeks,
 	onScaleOf,
 	perWeekday,
+	runningWeek,
 	type Span,
 	weekdayDays,
 	weekdayOrder,
@@ -80,6 +90,18 @@ function useFirstPlay(off: boolean): number | undefined {
 	return useQuery(summary ? `first-play:${source}` : null, ask, { persist: false }).data ?? undefined;
 }
 
+/** The days in words that a short period is measured over, and how many: only those there is data for. */
+function useMeasured(): { days: string; n: number } {
+	const { win, widened } = useRhythm();
+	const shown = useShownSpan(win);
+	const span = useSpan();
+	const since = useFirstPlay(!widened);
+	const { start, end } = measuredDays(shown, { first: span?.counts ?? span?.first ?? since, last: span?.last });
+	// Copies of different ages: no date fits them all.
+	if (shown.mixed) return { days: t("some numbers are older"), n: windowDays(win) };
+	return { days: spanText(start, end - 1), n: windowDays({ id: win.id, start, end }) };
+}
+
 /** The time before the measured one, on show while its button is held or on. */
 interface Before {
 	on: boolean;
@@ -126,9 +148,15 @@ function useBefore(): Before | undefined {
 /** The line above the charts with the button for the time before. Both texts keep their room, so nothing below moves. */
 function BeforeRow({ before }: { before: Before | undefined }) {
 	const { periodId } = useApp();
-	const { win, widened } = useRhythm();
+	const { widened } = useRhythm();
+	const measured = useMeasured();
 	if (!before) return <RhythmNote />;
-	const marks = widened ? spanText(win.start, win.end - 1) : periodLabel(periodId);
+	const marks = widened ? measured.days : periodLabel(periodId);
+	const show = (on: boolean) => {
+		before.show(on);
+		// The line above the button changes, and nobody hears that.
+		announce(on ? t("Before: {days}.", { days: before.text }) : marks);
+	};
 	return (
 		<div className="before-row">
 			<div className={`before-notes${before.on ? " is-before" : ""}`}>
@@ -140,7 +168,7 @@ function BeforeRow({ before }: { before: Before | undefined }) {
 					})}
 				</p>
 			</div>
-			<HoldButton on={before.on} onChange={before.show}>
+			<HoldButton on={before.on} onChange={show}>
 				{t("Show the time before")}
 			</HoldButton>
 		</div>
@@ -151,14 +179,13 @@ function BeforeRow({ before }: { before: Before | undefined }) {
 export function RhythmNote() {
 	const { periodId } = useApp();
 	const r = useRhythm();
-	const { start, end } = useShownSpan(r.win);
+	const { days, n } = useMeasured();
 	const note = (
 		<p className="note">
 			{r.widened
-				? t("{period} is too short for a pattern. Measured over 28 days: {days}.", {
-						period: periodLabel(periodId),
-						days: spanText(start, end - 1),
-					})
+				? `${t("{period} is too short for a pattern.", { period: periodLabel(periodId) })} ${
+						n === 1 ? t("Measured over 1 day: {days}.", { days }) : t("Measured over {n} days: {days}.", { n, days })
+					}`
 				: t("{period}, counted in plays.", { period: periodLabel(periodId) })}
 		</p>
 	);
@@ -258,6 +285,8 @@ export function WeekdayChart({ level = 3, before }: { level?: 2 | 3; before?: Be
 		chosen?.coverage?.since ?? 0,
 	);
 	const chosenDays = first > 0 ? weekdayDays(first, Math.min(end - 1, span?.last ?? end)) : undefined;
+	// A morning counts as a whole day here, so by noon today can still turn the order around.
+	const today = !!chosenDays && dateKey(Math.min(end - 1, span?.last ?? end - 1)) === dateKey(Date.now());
 	const b = before?.on ? before.weekdays : chosen;
 	const days = before?.on ? before.days : chosenDays;
 	const order = weekdayOrder(weekStart);
@@ -295,7 +324,12 @@ export function WeekdayChart({ level = 3, before }: { level?: 2 | 3; before?: Be
 							value={(k) => (days ? mean(order[k]) : num((b ?? d).counts[order[k]]))}
 							tip={(k) => `${WEEKDAYS_LONG[order[k]]}: ${cell(order[k])}`}
 						/>
-						{days && <p className="note">{t("Average plays per day.")}</p>}
+						{days && (
+							<p className="note">
+								{t("Average plays per day.")}
+								{today && ` ${t("Today is still running.")}`}
+							</p>
+						)}
 						<CoverageNote of={d} />
 					</>
 				)}
@@ -538,7 +572,14 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 								</dl>
 								{edge && <p className="note">{edge}</p>}
 								{notLoaded > 0 && (
-									<p className="note">{t("The oldest {n} days aren't loaded.", { n: num(notLoaded) })}</p>
+									<p className="note">
+										{tn(
+											notLoaded,
+											"The oldest day isn't loaded.",
+											"The oldest {n} days aren't loaded.",
+											num(notLoaded),
+										)}
+									</p>
 								)}
 							</div>
 						</div>
@@ -563,8 +604,9 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 				const days = show(data);
 				const edge = edges(days);
 				const weeks = weeksOf(days, weekStart);
+				const lastDay = days[days.length - 1];
 				// A week the data ends in isn't running: nothing more comes.
-				const running = old || days[days.length - 1].outside ? -1 : weeks.length - 1;
+				const running = old || lastDay.outside ? -1 : runningWeek(weeks);
 				const weekLabel = (i: number) =>
 					t("Week of {date}", { date: shortDate(dateOf(weeks[i].date), { year: "never" }) });
 				const cell = (i: number) => {
@@ -586,6 +628,8 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 					old ? t("The last 26 weeks with data.") : t("The last 26 weeks."),
 					says,
 					running >= 0 && t("The newest week is still running."),
+					// An older copy, shown while the source doesn't answer.
+					running < 0 && !edge && t("Counted up to {date}.", { date: longDate(dateOf(lastDay.date)) }),
 					edge,
 				];
 				const counts = weeks.map((w) => w.count ?? 0);
