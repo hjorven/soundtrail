@@ -65,6 +65,7 @@ test("copies from two days never share a card or a date", async ({ open }) => {
 	const { page } = app;
 	const visit = await december(app);
 	for (const other of ["artists", ""]) await visit(20, `${other}?period=this-month`);
+	await expect(page.locator(".hero-meta")).toContainText("10% of everything you played");
 	await visit(20, "share?what=glance&period=this-month");
 	await expect(card(page)).toHaveAttribute(
 		"aria-label",
@@ -88,6 +89,9 @@ test("copies from two days never share a card or a date", async ({ open }) => {
 	// The heading over both says so instead of naming one date.
 	await openPage(page, "?period=this-month");
 	await expect(page.locator("h1 .kicker").first()).toContainText("This month · some numbers are older");
+	// 200 plays from one day are no share of 2,200 from another.
+	await expect(page.locator(".hero-name")).toHaveText("Nova Hafen");
+	await expect(page.locator(".hero-meta")).not.toContainText("of everything you played");
 	await openPage(page, "artists?period=this-month");
 	await expect(page.locator("h1 .kicker").first()).toContainText("This month · Dec 1 to 20, 2026");
 });

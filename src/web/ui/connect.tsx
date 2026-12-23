@@ -12,6 +12,7 @@
  * the trail just shows its end state.
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
 import { longDate } from "../../shared/i18n/dates";
 import { t, tn } from "../../shared/i18n/i18n";
@@ -23,7 +24,8 @@ import {
 	parseProfileLink,
 } from "../../shared/providers/connections";
 import { firstPlayAt } from "../../shared/providers/local/import-summary";
-import type { ProviderId } from "../../shared/settings/registry";
+import { isConnected } from "../../shared/providers/registry";
+import { getSetting, onSettingChange, type ProviderId } from "../../shared/settings/registry";
 import { lastWriteAt } from "../../shared/storage/play-events";
 import { announce, focusHeading } from "./a11y";
 import { Busy, Choice, Lockup, SrOnly } from "./components/basics";
@@ -31,7 +33,16 @@ import { num } from "./components/format";
 import { Icon } from "./components/icons";
 import { holdDrops, useDragOver } from "./drop-zone";
 import { storageProblem, storageProblemText } from "./import-errors";
-import { type ImportOutcome, importState, markSeen, startImport, useCountError, useImportState } from "./import-store";
+import {
+	type ImportOutcome,
+	importState,
+	markSeen,
+	onImported,
+	privateText,
+	startImport,
+	useCountError,
+	useImportState,
+} from "./import-store";
 import { useRoute } from "./route";
 import { PAGES, type Page } from "./shell/routes";
 import { scrollPage } from "./shell/scroll";
@@ -185,18 +196,31 @@ function setAccount(next: Partial<Account>): void {
 	for (const fn of subs) fn();
 }
 
-const useAccount = (): Account =>
-	useSyncExternalStore(
-		(fn) => {
-			subs.add(fn);
-			return () => {
-				subs.delete(fn);
-				// Connected and on to the stats: the next account starts empty.
-				if (account.state === "done") account = EMPTY;
-			};
-		},
-		() => account,
-	);
+/** One function for good: with a new one at every render React would leave and enter each time. */
+function onAccount(fn: () => void): () => void {
+	subs.add(fn);
+	return () => {
+		subs.delete(fn);
+		// Connected and on to the stats: the next account starts empty.
+		if (account.state === "done") account = EMPTY;
+	};
+}
+
+const useAccount = (): Account => useSyncExternalStore(onAccount, () => account);
+
+// Another account was connected, or plays came in from a file: what failed here before that is
+// settled. A check under way says itself how it went.
+const settle = () => {
+	if (account.state === "idle") setAccount(EMPTY);
+};
+onSettingChange("activeProvider", (id) => {
+	if (id !== "local" && id !== "demo" && isConnected(id)) settle();
+});
+onImported(() => {
+	if (importState().outcome?.added) settle();
+});
+
+const accountFailed = (): boolean => !!account.errors.name || !!account.errors.key;
 
 /* ---------------- the screen ---------------- */
 
@@ -211,6 +235,7 @@ const hasProblems = (o: ImportOutcome) => o.tone !== "ok" || !!o.result?.setting
  */
 function Landed({ outcome, later, onGo }: { outcome: ImportOutcome; later: ImportOutcome | null; onGo: () => void }) {
 	const summary = useImportSummary(outcome);
+	const [countPrivate] = useSetting("countPrivate");
 	const [first, setFirst] = useState<number | null>(null);
 	const go = useRef<HTMLButtonElement>(null);
 	const back = useRef<HTMLAnchorElement>(null);
@@ -223,9 +248,14 @@ function Landed({ outcome, later, onGo }: { outcome: ImportOutcome; later: Impor
 		firstPlayAt().then(setFirst, () => {});
 	}, []);
 	useEffect(() => {
-		if (later) laterRef.current?.scrollIntoView({ block: "nearest" });
+		if (!later) return;
+		laterRef.current?.scrollIntoView({ block: "nearest" });
+		// Stopped with its own button, which is gone now.
+		if (document.activeElement === document.body) (back.current ?? go.current)?.focus({ preventScroll: true });
 	}, [later]);
-	const note = outcome.tone === "error" ? outcome.text : outcome.rest;
+	const note = [outcome.tone === "error" ? outcome.text : outcome.rest, privateText(outcome, countPrivate)]
+		.filter(Boolean)
+		.join(" ");
 	return (
 		<div className="connect-landed">
 			<ImportCount n={outcome.added} />
@@ -278,10 +308,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	const { name, key, errors, state, doneText } = useAccount();
 	const [source, setSource] = useState<SourceKey>(() =>
 		// Only the export fills the Data trail. An account that is being checked, or whose check failed, comes first.
-		state === "idle" &&
-		!errors.name &&
-		!errors.key &&
-		(importState().busy || importState().outcome || page === "datatrail")
+		state === "idle" && !accountFailed() && (importState().busy || importState().outcome || page === "datatrail")
 			? "import"
 			: account.source,
 	);
@@ -299,9 +326,10 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 	const [hadPlays] = useState(() => lastWriteAt() > 0);
 	// An import's outcome belongs to the import: gone once another source is picked. One that
 	// brought plays and was over before this screen opened is not shown: those plays are gone since.
+	// Neither is an error that was read before an account was tried.
 	const [hidden, setHidden] = useState(() => {
-		const o = importState().outcome;
-		return o && o.added > 0 ? o : null;
+		const { outcome: o, seen } = importState();
+		return o && (o.added > 0 || (seen && (account.state !== "idle" || accountFailed()))) ? o : null;
 	});
 	const landed = outcome === hidden ? null : outcome;
 	// Plays came in: the result stays until you go on, by its button or by opening another page.
@@ -350,7 +378,13 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 			announce(
 				landed.tone === "error"
 					? landed.text
-					: `${spotify ? t("Your Spotify export is in.") : t("Your plays are in.")} ${landed.text}`,
+					: [
+							spotify ? t("Your Spotify export is in.") : t("Your plays are in."),
+							landed.text,
+							privateText(landed, getSetting("countPrivate")),
+						]
+							.filter(Boolean)
+							.join(" "),
 			);
 			return;
 		}
@@ -478,7 +512,7 @@ export function Connect({ onBusy }: { onBusy: (holding: boolean) => void }) {
 			{arrived && (
 				<div className="connect-form">
 					<Landed
-						key={result.text}
+						key={result.id}
 						outcome={result}
 						later={landed !== result ? landed : null}
 						onGo={() => {

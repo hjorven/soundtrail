@@ -1595,12 +1595,20 @@ export const DE: Record<string, string> = {
 		"{file} enthält keine Musik-Plays, nur Podcasts, Hörbücher oder Videos. Wähl die Dateien Streaming_History_Audio oder die ganze Zip.",
 	"{n} skip under {s} s not counted": "{n} Skip unter {s} s nicht gezählt",
 	"{n} skips under {s} s not counted": "{n} Skips unter {s} s nicht gezählt",
+	"{n} skip not counted": "{n}\u00a0Skip nicht gezählt",
+	"{n} skips not counted": "{n}\u00a0Skips nicht gezählt",
+	"{n} of the new plays is from a private session and doesn't count.":
+		"{n}\u00a0der neuen Plays ist aus einer Private Session und zählt nicht mit.",
+	"{n} of the new plays are from private sessions and don't count.":
+		"{n}\u00a0der neuen Plays sind aus Private Sessions und zählen nicht mit.",
 	"Import the zip here. A Soundtrail backup (the JSON file from Settings) or one from the Listening Stats desktop app works too.":
 		"Importier die Zip hier. Ein Soundtrail-Backup (die JSON-Datei aus den Einstellungen) oder eins aus der Listening-Stats-Desktop-App geht auch.",
 	"Plus {n} skip under {s} s, counted as a skip, not a play.":
 		"Dazu {n} Skip unter {s} s, gezählt als Skip, nicht als Play.",
 	"Plus {n} skips under {s} s, counted as skips, not plays.":
 		"Dazu {n} Skips unter {s} s, gezählt als Skips, nicht als Plays.",
+	"Plus {n} skip, which doesn't count as a play.": "Dazu {n}\u00a0Skip, der nicht als Play zählt.",
+	"Plus {n} skips, which don't count as plays.": "Dazu {n}\u00a0Skips, die nicht als Plays zählen.",
 	"Want to look around with made-up listening again?": "Willst du dich wieder mit erfundener Musik umsehen?",
 	"Show sample data": "Beispieldaten zeigen",
 	"Nothing played today yet.": "Heute lief noch nichts.",
@@ -1625,6 +1633,8 @@ export const DE: Record<string, string> = {
 	"Use the period above instead": "Stattdessen den Zeitraum oben nutzen",
 	"{file} only has entries under {s} s. Those count as skips, so there are no plays to show.":
 		"{file} enthält nur Einträge unter {s} s. Die zählen als Skips, daher gibt es keine Plays zu zeigen.",
+	"{file} only has skips, so there are no plays to show.":
+		"{file} enthält nur Skips, daher gibt es keine Plays zu zeigen.",
 	"{n} entry was already there": "{n} Eintrag war schon da",
 	"{n} entries were already there": "{n} Einträge waren schon da",
 	"{n}% of your plays fell in that hour.": "{n}\u00a0% deiner Plays fielen in diese Stunde.",

@@ -4,7 +4,6 @@ import { genreTitle } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
-import { playThreshold } from "../../../shared/io/import";
 import { forgetAnswers } from "../../../shared/providers/once";
 import { isOver, type PeriodId, periodLabel } from "../../../shared/providers/periods";
 import { forgetPlays } from "../../../shared/providers/play-log";
@@ -15,12 +14,13 @@ import { Art, artistHref } from "../components/cards";
 import { duration, formatDelta, formatHour, MIN_PLAYS, num, upTo } from "../components/format";
 import { ShapeText, TileShapes } from "../components/shapes";
 import { softName } from "../components/soft-name";
-import { refreshAll, useShownDays, useStat, useSupports } from "../data";
+import { refreshAll, sameDays, useShownDays, useStat, useSupports } from "../data";
 import { EveryPlay } from "../dots";
 import { shareText } from "../fx/ink-genres";
 import { Roll, useMotion } from "../fx/motion";
 import { useKeepPlace } from "../keep-place";
 import { OnThisDay } from "../onthisday";
+import { usePlayLimit } from "../play-limit";
 import { Waits } from "../timeline";
 import { busiestHour, skipPercent } from "../winner";
 import { AlbumGrid } from "./albums";
@@ -93,7 +93,13 @@ function Hero({ slot, none }: { slot: ReactNode; none: boolean }) {
 	// The name changes together with the numbers below: a new one beside "Still showing: this year"
 	// would read as that year's.
 	const fits = together(artists, summary);
-	const now = { top: artists.data?.[0], plays: summary.data?.plays, of: artists.old?.of ?? periodId };
+	// Kept answers can be from different days: the plays of one are no share of the other.
+	const alike = !artists.span || !summary.span || sameDays(artists.span, summary.span);
+	const now = {
+		top: artists.data?.[0],
+		plays: alike ? summary.data?.plays : undefined,
+		of: artists.old?.of ?? periodId,
+	};
 	const held = useRef(now);
 	if (fits) held.current = now;
 	const { top, plays, of } = held.current;
@@ -239,6 +245,7 @@ function StatTiles() {
 	const { window: win, providerId, rank, periodId } = useApp();
 	const [h24] = useSetting("use24HourTime");
 	const { q: summary, comparedId } = useShownSummary();
+	const playLimit = usePlayLimit(providerId === "local");
 	const byTime = useShownKey(summary, rank) === "minutes";
 	// The page fills from the top: a long name coming in later would push the numbers down.
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
@@ -282,9 +289,7 @@ function StatTiles() {
 						main={s.durationMs === undefined}
 						sub={
 							pd.sub ??
-							(s.skipRate !== undefined && providerId !== "demo" && playThreshold() > 0
-								? t("each {s} s or longer", { s: String(Math.round(playThreshold() / 1000)) })
-								: undefined)
+							(s.skipRate !== undefined && playLimit ? t("each {s} s or longer", { s: playLimit }) : undefined)
 						}
 						tone={pd.tone}
 					/>,
