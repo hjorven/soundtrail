@@ -150,10 +150,12 @@ async function dateStats(a: { after: number; before: number }, signal?: AbortSig
 	return sfmItems<SfmDateStats>(username(), "/streams/stats/dates", { ...a, timeZone: timeZone() }, "object", signal);
 }
 
+const askedFor = (a: QueryArgs) => Math.max(a.limit, LIST_DEPTH);
+
 /** A top list, longer than asked for, so songs listed twice can be added up. */
 function topList<T>(kind: "tracks" | "artists" | "albums", a: QueryArgs): Promise<T[]> {
 	const u = username();
-	const r = { ...range(a), limit: Math.max(a.limit, LIST_DEPTH), orderBy: orderBy(a) };
+	const r = { ...range(a), limit: askedFor(a), orderBy: orderBy(a) };
 	const make = () => sfmItems<T[]>(u, `/top/${kind}`, r, "array");
 	return once(`statsfm:${u}:${kind}:${r.after}:${r.before}:${r.limit}:${r.orderBy}`, make, a.signal);
 }
@@ -213,7 +215,7 @@ export const statsFmProvider: Provider = {
 					const row = trackRow(it.track);
 					return { rank: i + 1, ...row, count: num(it.streams), durationMs: num(it.playedMs) };
 				}),
-				a,
+				{ ...a, asked: askedFor(a) },
 			),
 			firstArtist,
 		);
@@ -233,7 +235,7 @@ export const statsFmProvider: Provider = {
 					count: num(it.streams),
 					durationMs: num(it.playedMs),
 				})),
-				a,
+				{ ...a, asked: askedFor(a) },
 			),
 		);
 	},
@@ -252,7 +254,7 @@ export const statsFmProvider: Provider = {
 					count: num(it.streams),
 					durationMs: num(it.playedMs),
 				})),
-				a,
+				{ ...a, asked: askedFor(a) },
 			),
 			firstArtist,
 		);

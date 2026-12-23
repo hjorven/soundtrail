@@ -37,6 +37,14 @@ export interface StyleNumbers {
 	genre?: { name: string; share: number; known: number; tagged: number; of?: number; largest?: GenrePart[] };
 }
 
+interface Pause {
+	name: string;
+	from: number;
+	to: number;
+	plays: number;
+	open?: true;
+}
+
 export interface GenrePart {
 	name: string;
 	share: number;
@@ -56,8 +64,11 @@ export interface Habits {
 	song?: { name: string; artistName: string; count: number; onDay: number; day: string };
 	/** The middle first play of a day in minutes after midnight; a day begins at 5 am, so up to 29 hours. */
 	starts?: { week: number; weekend: number };
-	/** An artist who came back after months without a play; `plays` in the four weeks after. */
-	comeback?: { name: string; from: number; to: number; plays: number };
+	/**
+	 * An artist who came back after months without a play; `plays` in the four weeks after, also when
+	 * the period ends earlier. `open`: the data doesn't reach that far yet, so they are the plays since.
+	 */
+	comeback?: Pause;
 }
 
 /* ---------------- every play in a few numbers, kept from the one read of the whole history ---------------- */
@@ -126,12 +137,16 @@ interface Read {
 	records: Map<string, Pick<ArtistRecord, "genres">>;
 }
 
+/** The days of a period that the data can speak for: from the first play on, if that is later than its start. */
+export const knownDays = (w: PeriodWindow, firstPlayAt: number): number =>
+	windowDays({ ...w, start: Math.max(w.start, Math.min(firstPlayAt, w.end - 1)) }, firstPlayAt);
+
 export async function habitsOf(asked: PeriodWindow, rank: RankMode, idx: History, read: Read): Promise<Habits> {
 	const { window: w } = comparable(asked, idx);
 	const { firstPlayAt, log } = idx;
 	const agg = await read.aggregate(w.start, w.end);
 	if (firstPlayAt === undefined || agg.plays === 0) return {};
-	const days = windowDays(w, firstPlayAt);
+	const days = knownDays(w, firstPlayAt);
 	const after = dayStart(w.end - 1, 1);
 	const first = Math.max(w.start, dayStart(firstPlayAt));
 	const widened = days < BLOCK_DAYS;
@@ -161,7 +176,7 @@ export async function habitsOf(asked: PeriodWindow, rank: RankMode, idx: History
 		song: songOf(agg, log, w),
 		starts: startsOf(firstPlays(log, w)),
 		// "Back" in a view of everything could be years ago.
-		comeback: w.id === "all-time" ? undefined : comebackOf(pauses(log, agg, w), idx.daily),
+		comeback: w.id === "all-time" ? undefined : comebackOf(pauses(idx, agg, w), idx.daily),
 	};
 }
 
@@ -273,10 +288,14 @@ function songOf(agg: Aggregate, log: PlayLog, w: PeriodWindow): Habits["song"] {
 
 const DAY_FROM = 5;
 
-/** The first play of every day. Music after midnight still belongs to the evening before. */
+/**
+ * The first play of every day. Music after midnight still belongs to the evening before, so what is
+ * heard in the first night of a period is about a day outside of it.
+ */
 function firstPlays(log: PlayLog, w: PeriodWindow): { minute: number; weekend: boolean }[] {
 	const out = new Map<number, { minute: number; weekend: boolean }>();
-	for (let i = indexAt(log.at, w.start); i < log.at.length && log.at[i] < w.end; ) {
+	const from = new Date(w.start).setHours(DAY_FROM, 0, 0, 0);
+	for (let i = indexAt(log.at, from); i < log.at.length && log.at[i] < w.end; ) {
 		const d = new Date(log.at[i]);
 		const early = d.getHours() < DAY_FROM;
 		const own = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (early ? 1 : 0));
@@ -308,23 +327,32 @@ const PAUSE_MS = 90 * DAY;
 const BACK_PLAYS = 10;
 const BACK_DAYS = 30;
 
-function pauses(log: PlayLog, agg: Aggregate, w: PeriodWindow) {
-	const found: { name: string; from: number; to: number; plays: number }[] = [];
+/** The same time of day, four weeks later. */
+function fourWeeksAfter(ms: number): number {
+	const d = new Date(ms);
+	return d.setDate(d.getDate() + BLOCK_DAYS);
+}
+
+function pauses({ log, lastEntryAt = 0 }: History, agg: Aggregate, w: PeriodWindow): Pause[] {
+	const found: Pause[] = [];
 	const names = new Map([...agg.artists.values()].map((a) => [log.artists.get(artistNameKey(a.name)), a.name]));
 	const last: number[] = [];
 	const count: number[] = [];
-	const back = new Map<number, (typeof found)[number]>();
-	for (let i = 0; i < log.at.length && log.at[i] < w.end; i++) {
+	const back = new Map<number, { pause: Pause; until: number }>();
+	// A pause has to end in the period; the four weeks after it may go on longer.
+	const latest = fourWeeksAfter(w.end);
+	for (let i = 0; i < log.at.length && log.at[i] < latest; i++) {
 		const [at, a] = [log.at[i], log.artist[i]];
 		const n = count[a] ?? 0;
 		const name = names.get(a);
-		if (at >= w.start && n >= BACK_PLAYS && at - last[a] >= PAUSE_MS && name !== undefined) {
-			const pause = { name, from: last[a], to: at, plays: 0 };
+		if (at >= w.start && at < w.end && n >= BACK_PLAYS && at - last[a] >= PAUSE_MS && name !== undefined) {
+			const until = fourWeeksAfter(at);
+			const pause: Pause = { name, from: last[a], to: at, plays: 0, ...(lastEntryAt < until && { open: true }) };
 			found.push(pause);
-			back.set(a, pause);
+			back.set(a, { pause, until });
 		}
-		const pause = back.get(a);
-		if (pause && at < pause.to + BLOCK_DAYS * DAY) pause.plays++;
+		const since = back.get(a);
+		if (since && at < since.until) since.pause.plays++;
 		last[a] = at;
 		count[a] = n + 1;
 	}
@@ -332,18 +360,14 @@ function pauses(log: PlayLog, agg: Aggregate, w: PeriodWindow) {
 }
 
 /** The longest pause that ended in the period. Days without any music at all (a missing file) are no pause. */
-export function comebackOf(
-	back: { name: string; from: number; to: number; plays: number }[],
-	daily: Map<string, unknown>,
-): Habits["comeback"] {
+export function comebackOf(back: Pause[], daily: Map<string, unknown>): Habits["comeback"] {
 	const days = [...daily.keys()];
 	const listened = (a: number, b: number) => {
 		const [from, to] = [dateKey(a), dateKey(b)];
 		return days.filter((d) => d > from && d < to).length;
 	};
-	const found = back
+	return back
 		.filter((b) => b.plays >= BACK_PLAYS)
 		.sort((a, b) => b.to - b.from - (a.to - a.from))
 		.find((b) => listened(b.from, b.to) >= BACK_DAYS);
-	return found && { name: found.name, from: found.from, to: found.to, plays: found.plays };
 }

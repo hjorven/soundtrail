@@ -78,6 +78,18 @@ test("a tap, Enter and Escape switch, and another period starts with itself", as
 	await on(false);
 });
 
+test("a screen reader hears which days are on show, and the page says that today still runs", async ({ open }) => {
+	const { page } = await open({ with: "nothing" });
+	await start(page, [...CHANGED, { from: 0, to: 0, hours: [0] }]);
+	await expect(page.getByText("Average plays per day. Today is still running.")).toBeVisible();
+	const said = page.locator("#announcer");
+	await button(page).focus();
+	await page.keyboard.press("Enter");
+	await expect(said).toHaveText(/^Before: .+\d{4}\.$/);
+	await page.keyboard.press("Enter");
+	await expect(said).toHaveText("Last 4 weeks");
+});
+
 test("nothing below moves, and all of it is over within a second", async ({ open }) => {
 	const { page, go } = await open({ size: { width: 390, height: 844 } });
 	await go("times?period=last-4-weeks");

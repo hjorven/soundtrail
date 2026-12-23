@@ -9,7 +9,17 @@ import { useApp } from "../../app/state";
 import { monthName, monthRange, monthYear, shortDate } from "../../shared/i18n/dates";
 import { t } from "../../shared/i18n/i18n";
 import type { ArtistDetail } from "../../shared/providers/types";
-import { heightAt, inOrder, type Moment, pieceOf, stepStart, stretchOf, type Trail, trailOf } from "./artist-core";
+import {
+	heightAt,
+	inOrder,
+	lastMonthRuns,
+	type Moment,
+	pieceOf,
+	stepStart,
+	stretchOf,
+	type Trail,
+	trailOf,
+} from "./artist-core";
 import { ChartFigure } from "./components/charts";
 import { ago, num, plays, upTo } from "./components/format";
 import { useReadout } from "./components/readout";
@@ -22,6 +32,19 @@ export function stepName(trail: Trail, i: number): string {
 	const from = stepStart(trail, i);
 	return trail.size === 1 ? monthYear(from) : monthRange(from, new Date(from.getFullYear(), from.getMonth() + 2, 1));
 }
+
+/** The last step and the last month while they still run and have plays, else -1. In an export that ended, neither grows. */
+export function openEnd(d: Pick<ArtistDetail, "months" | "dataUntil">, trail: Trail): { step: number; month: number } {
+	const step = trail.counts.length - 1;
+	const month = d.months.length - 1;
+	const open = trail.running && d.dataUntil === undefined;
+	return {
+		step: open && trail.counts[step] > 0 ? step : -1,
+		month: open && lastMonthRuns(d) && d.months[month].count > 0 ? month : -1,
+	};
+}
+
+export const soFar = (text: string, open: boolean) => (open ? t("{plays} so far", { plays: text }) : text);
 
 interface Station extends Moment {
 	label: string;
@@ -119,14 +142,14 @@ export function Line({
 	stretch,
 	stations = [],
 	peak,
-	tip = (i) => `${stepName(trail, i)}: ${plays(trail.counts[i])}`,
+	tip,
 }: {
 	trail: Trail;
 	stretch: Stretch;
 	stations?: (Station & { place: number })[];
 	peak: number;
 	/** A step in words. */
-	tip?: (i: number) => string;
+	tip: (i: number) => string;
 }) {
 	const { counts, running } = trail;
 	const end = counts.length - 1;
@@ -234,6 +257,7 @@ export function YourTrail({ d }: { d: ArtistDetail }) {
 	const short = trail.counts.length === 1;
 	const peak = short ? -1 : soleWinner(trail.counts);
 	const stations = stationsOf(d, trail, peak);
+	const open = openEnd(d, trail);
 	const until = d.dataUntil ?? Date.now();
 	const stretch = useGlide(stretchOf(trail, win, d.firstPlayAt ?? 0, Math.max(until, d.lastPlayAt ?? 0)), motion);
 	const most =
@@ -249,10 +273,18 @@ export function YourTrail({ d }: { d: ArtistDetail }) {
 			title={t("Your trail together")}
 			summary={summary || undefined}
 			head={[t("Month"), t("Plays")]}
-			rows={d.months.map((m) => [monthYear(new Date(`${m.key}-01T00:00`)), num(m.count)])}
+			rows={d.months.map((m, i) => [monthYear(new Date(`${m.key}-01T00:00`)), soFar(num(m.count), i === open.month)])}
 		>
 			<Enter className="your-trail" hold={2000}>
-				{!short && <Line trail={trail} stretch={stretch} stations={stations} peak={peak} />}
+				{!short && (
+					<Line
+						trail={trail}
+						stretch={stretch}
+						stations={stations}
+						peak={peak}
+						tip={(i) => `${stepName(trail, i)}: ${soFar(plays(trail.counts[i]), i === open.step)}`}
+					/>
+				)}
 				<ol className={`ot-stations${short ? " is-alone" : ""}`}>
 					{stations.map((s, i) => (
 						<li key={s.label} style={{ "--i": i } as CSSProperties}>
