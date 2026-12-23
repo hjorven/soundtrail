@@ -92,7 +92,13 @@
 }
 /* Where the pages scroll, Sources and Settings stay in view at the lower edge, and the rest runs under them. */
 .sidebar .nav {
-	scroll-padding-bottom: 6.5rem;
+	--foot: 6.5rem;
+	scroll-padding-bottom: var(--foot);
+}
+@media (pointer: coarse) {
+	.sidebar .nav {
+		--foot: 7.5rem; /* the entries are taller (touch.css) */
+	}
 }
 .sidebar .nav-group:last-child {
 	position: sticky;
@@ -103,7 +109,7 @@
 }
 /* Always in view, so the focus on them moves nothing. */
 .sidebar .nav-group:last-child .nav-item {
-	scroll-margin-bottom: -6.5rem;
+	scroll-margin-bottom: calc(-1 * var(--foot));
 }
 /* "Manage" in the box below leads there. */
 .sidebar [data-page="sources"] {
@@ -149,7 +155,7 @@
    and the room goes to the page. Phones get the tab bar instead (phones-frame.css). */
 @media (max-width: 1199px) {
 	:root {
-		--side: clamp(96px, 6rem, 22vw);
+		--side: clamp(96px, 6rem, 28vw); /* 28vw: the longest name in twice the usual text size */
 	}
 	.sidebar .grow,
 	.sidebar .nav-title,
