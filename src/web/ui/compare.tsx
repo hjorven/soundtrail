@@ -78,6 +78,7 @@ import { dataBeside, errorText, fitOf, spotifyHref, useReportBusy, useStat } fro
 import { Roll, useMotion } from "./fx/motion";
 import { periodInside, periodQuoted } from "./period-words";
 import { PrivateNote } from "./private-note";
+import { OtherServiceNote } from "./service-note";
 import { Field } from "./sources/parts";
 import { useNow, useRunningWindow } from "./year-window";
 
@@ -190,6 +191,8 @@ interface Mine {
 	current: boolean;
 	/** Plays were imported or deleted and aren't counted yet: what was there before is wrong. */
 	superseded: boolean;
+	/** Set when the list is the service's own statistics. */
+	service?: Summary["service"];
 	error?: unknown;
 	retry(): void;
 }
@@ -216,6 +219,8 @@ function useMine({ window: own, days }: { window?: PeriodWindow; days?: string }
 	const { data: list } = artists;
 	const tags = dataBeside(genres, artists);
 	const until = summary.data && countedUntil(summary.data);
+	const service = summary.old ? undefined : summary.data?.service;
+	const incomplete = !!(service?.missing || service?.removed);
 	const sample = providerId === "demo";
 	// The end of a running window moves every minute; its date is what counts.
 	const { from, to } = days
@@ -230,10 +235,11 @@ function useMine({ window: own, days }: { window?: PeriodWindow; days?: string }
 			to,
 			...(sample && { sample }),
 			...(ranks && { ranks }),
+			...(incomplete && { incomplete }),
 			artists: list.map((a, i) => [a.name, ranks ? rankWeight(i) : weight(a)]),
 			genres: genreWeights(tags ?? []),
 		};
-	}, [ready, list, tags, win.id, from, to, sample]);
+	}, [ready, list, tags, win.id, from, to, sample, incomplete]);
 	if (superseded) held.current = undefined;
 	if (taste) held.current = { key, source, taste };
 	const last = held.current?.source === source ? held.current : undefined;
@@ -241,6 +247,7 @@ function useMine({ window: own, days }: { window?: PeriodWindow; days?: string }
 		taste: last?.taste,
 		current: ready && last?.key === key,
 		superseded,
+		service,
 		error: failed?.error,
 		retry: () => failed?.retry(),
 	};
@@ -686,6 +693,26 @@ function FriendResult({
 					{t("This link holds the top artists by listening time, not by plays, so the match is only roughly right.")}
 				</p>
 			)}
+			{partner.kind === "listenbrainz" && (
+				<p className="note">
+					{t(
+						"ListenBrainz counted {name}'s plays itself. Imports and deletions from the last two weeks may not be counted yet.",
+						{ name: them },
+					)}
+				</p>
+			)}
+			{friend.incomplete && (
+				<p className="note">
+					{friend.name
+						? t(
+								"ListenBrainz wasn't done counting when this link was made: some of {name}'s plays are missing, or deleted ones are still in there. The match and the places can be off.",
+								{ name: friend.name },
+							)
+						: t(
+								"ListenBrainz wasn't done counting when this link was made: some plays are missing, or deleted ones are still in there. The match and the places can be off.",
+							)}
+				</p>
+			)}
 			{friend.sample && (
 				<p className="note">{t("This link was made with sample data, so the artists in it are made up.")}</p>
 			)}
@@ -946,6 +973,13 @@ function OwnResult(props: {
 							{t("Your top artists: {a}, compared with {b}.", { a: spanDates(shown.one), b: spanDates(shown.two) })}
 						</p>
 					</Score>
+					<OtherServiceNote
+						page="compare"
+						sides={[
+							{ service: mineA.service, lists: a === "all-time" },
+							{ service: mineB.service, lists: b === "all-time" },
+						]}
+					/>
 					{result.byRank && <RankNote mine />}
 					{both !== undefined && both > 0 && (
 						<p className="note">{t("These two share some days, so part of the match is the same plays.")}</p>
@@ -1085,6 +1119,11 @@ function SendLink() {
 			</p>
 			{taste?.sample && (
 				<p className="note">{t("You're looking at sample data. The link says so to whoever opens it.")}</p>
+			)}
+			{taste?.incomplete && (
+				<p className="note">
+					{t("ListenBrainz isn't done counting your plays. The link says so to whoever opens it.")}
+				</p>
 			)}
 			{allGenres === false && !!taste?.genres.length && (
 				<p className="note">
