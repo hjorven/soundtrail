@@ -16,7 +16,14 @@ import { bulkAddPlayEvents, forEachPlayEventChunk } from "../storage/play-events
 import type { PlayEvent } from "../types/play-event";
 import { unknownArtist } from "../util/unknown-artist";
 import { DataTrailCollector, type TrailLedger } from "./data-trail";
-import { ImportFormatError, ImportLimitError, type LeftOut, type Parsed, parseImport } from "./formats";
+import {
+	ImportFormatError,
+	ImportLimitError,
+	type LeftOut,
+	NotHistoryError,
+	type Parsed,
+	parseImport,
+} from "./formats";
 import { pacer } from "./pause";
 import { uriMaker } from "./synthetic-uris";
 import { readTrail } from "./trail-backup";
@@ -39,9 +46,12 @@ const ROUNDING_MS = 1000;
 /** What became of one file: a picked file, or a history file inside the zip. */
 export interface FileResult {
 	name: string;
-	/** "skipped": not a kind of file that holds plays (Spotify's ReadMe PDF, a picture), so it wasn't opened. */
+	/**
+	 * "skipped": not a kind of file that holds plays (Spotify's ReadMe PDF, a picture), so it wasn't
+	 * opened. Or a .json beside the history that holds something else, then with a reason.
+	 */
 	status: "read" | "failed" | "skipped";
-	/** Why it failed, as a sentence in the page's language. */
+	/** Why it failed or was passed over, as a sentence in the page's language. */
 	reason?: string;
 	/** Rows stored from it, skips included. */
 	imported: number;
@@ -261,7 +271,7 @@ async function storeRows(
 	const clean: { e: PlayEvent; file: FileResult }[] = [];
 	let i = 0;
 	for (const f of parsed.files) {
-		const file = fileResult(f.name, f.error ? "failed" : "read", f.error);
+		const file = fileResult(f.name, f.error ? "failed" : f.passed ? "skipped" : "read", f.error ?? f.passed);
 		file.ignored = f.ignored;
 		file.leftOut = f.leftOut;
 		res.files.push(file);
@@ -510,6 +520,11 @@ export async function importFiles(files: FileLike[], options: ImportOptions = {}
 			firstError ??= err;
 			if (err instanceof ImportLimitError) trailComplete = false;
 			const reason = err instanceof Error ? err.message : String(err);
+			if (err instanceof NotHistoryError && files.length > 1) {
+				total.files.push(fileResult(file.name, "skipped", reason));
+				progress.done(file.size);
+				continue;
+			}
 			total.files.push(fileResult(file.name, "failed", reason));
 			total.errors++;
 			if (total.errorDetails.length < 5) total.errorDetails.push(`${file.name}: ${reason}`);

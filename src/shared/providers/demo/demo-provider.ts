@@ -2,7 +2,8 @@
  * The demo source: the same computations as an imported Spotify export,
  * run over the generated sample history in `demo-store.ts`. It is switched
  * on from the connect screen and only lives for this browser tab
- * (sessionStorage), so a real source always wins on the next visit.
+ * (sessionStorage), so a real source always wins on the next visit. A browser
+ * that stores nothing keeps it until the page is reloaded.
  */
 import { EVENTS, emit } from "../../constants/events";
 import { t } from "../../i18n/i18n";
@@ -14,7 +15,11 @@ export const DEMO_KEY = "soundtrail:demo";
 
 export const demoProvider = makeHistoryProvider(demoStore, "demo", t("Sample data"));
 
+/** On, but the browser wouldn't note it down. */
+let unsaved = false;
+
 export function isDemoOn(): boolean {
+	if (unsaved) return true;
 	try {
 		return sessionStorage.getItem(DEMO_KEY) === "1";
 	} catch {
@@ -23,11 +28,12 @@ export function isDemoOn(): boolean {
 }
 
 export function setDemo(on: boolean): void {
+	unsaved = false;
 	try {
 		if (on) sessionStorage.setItem(DEMO_KEY, "1");
 		else sessionStorage.removeItem(DEMO_KEY);
 	} catch {
-		// private mode without storage: the demo just won't stick
+		unsaved = on;
 	}
 	// Same shape as a settings write, so every listener (useSetting, app state) re-reads.
 	emit(EVENTS.SETTINGS_CHANGED, { name: "activeProvider", value: on ? "demo" : getSetting("activeProvider") });

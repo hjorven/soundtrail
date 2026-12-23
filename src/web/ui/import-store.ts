@@ -111,6 +111,9 @@ function outcomeOf(r: ImportResult, files: File[]): ImportOutcome {
 	const base = { added: plays, trail: r.trail, result: r };
 	if (plays === 0 && r.duplicates === 0) {
 		const file = fileNames(files);
+		if (r.trail && r.skips === 0 && r.ignored === 0)
+			// A backup of an export without music.
+			return { ...base, tone: "ok", text: t("{file} holds no plays. Its data trail is here now.", { file }) };
 		const left = leftOutOf(r);
 		const text =
 			r.skips > 0

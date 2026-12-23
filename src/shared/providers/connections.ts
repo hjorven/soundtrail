@@ -61,12 +61,33 @@ function usernameFrom(source: OnlineSource, input: string): string {
 	return link?.source === source ? link.name : input.trim().replace(/^@/, "");
 }
 
+/** An account that can't be saved is no account. Says what to do about it. */
+function storageText(err: unknown): string {
+	return err instanceof DOMException && /quota/i.test(`${err.name} ${err.message}`)
+		? t("This browser has no storage space left. Free up some space, then try again.")
+		: t(
+				"This browser doesn't let Soundtrail save anything. Allow cookies and site data for this page, then reload it.",
+			);
+}
+
+/** Asked before the name is sent anywhere: without storage the answer would be of no use. */
+function needStorage(): void {
+	const probe = "soundtrail:probe";
+	try {
+		localStorage.setItem(probe, "1");
+		localStorage.removeItem(probe);
+	} catch (err) {
+		throw new Error(storageText(err));
+	}
+}
+
 /**
  * What went wrong while connecting, for a form that is still open. The general
  * texts (errorText) speak about an account that is already connected: they
  * promise a retry and point to Sources, and neither is true here.
  */
 export function connectErrorText(err: unknown, source: string): string {
+	if (err instanceof DOMException && /quota|security/i.test(err.name)) return storageText(err);
 	if (!(err instanceof HttpError)) return err instanceof Error ? err.message : t("Something went wrong.");
 	switch (err.kind) {
 		case "not-found":
@@ -94,6 +115,7 @@ export async function connectStatsFm(input: string): Promise<string> {
 	const username = usernameFrom("statsfm", input);
 	if (!isValidUsername(username))
 		throw new Error(t("Use the username from your stats.fm profile link, like stats.fm/your-name."));
+	needStorage();
 	const user = await fetchSfmUser(username);
 	const privacy = (user as { privacySettings?: Record<string, boolean> }).privacySettings;
 	if (privacy && (privacy.streamStats === false || privacy.topArtists === false || privacy.topTracks === false))
@@ -119,6 +141,7 @@ export async function connectLastFm(usernameInput: string, keyInput: string): Pr
 	if (!isValidLfmUsername(username)) throw new Error(t("That doesn't look like a Last.fm username."));
 	if (!isValidApiKey(apiKey))
 		throw new Error(t("A Last.fm API key is 32 letters and numbers. You can create one at last.fm/api."));
+	needStorage();
 	const res = await lfmCall<{ user?: { name?: string } }>("user.getinfo", {}, { username, apiKey });
 	writeLastFmConfig({ apiKey, username: res.user?.name ?? username });
 	changed();
@@ -127,6 +150,7 @@ export async function connectLastFm(usernameInput: string, keyInput: string): Pr
 
 /** ListenBrainz: free, public reads, no key. Validates the name against the API first. */
 export async function connectListenBrainz(input: string): Promise<string> {
+	needStorage();
 	const who = await lbConnect(input);
 	changed();
 	return who;
