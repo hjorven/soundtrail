@@ -73,7 +73,7 @@ function Gone({ list }: { list: TopArtist[] }) {
 			<ul className="gone">
 				{apart(list).map((a, i) => (
 					<li key={keys[i]}>
-						<a className="gone-link" href={artistHref(a.name)}>
+						<a className="gone-link" href={artistHref(a.name, a.id)}>
 							<Art src={a.image} name={a.name} round tone={tones[i]} />
 							<span>
 								<span className="gone-name">{a.name}</span>

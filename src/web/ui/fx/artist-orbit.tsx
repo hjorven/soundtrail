@@ -5,6 +5,7 @@ import type { TopArtist } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
 import type { Tone } from "../../brand";
 import { announce } from "../a11y";
+import { artistHref } from "../components/cards";
 import { duration } from "../components/format";
 import { initial } from "../components/initial";
 import { itemKey } from "../data";
@@ -588,4 +589,4 @@ export const orbitHint = (byTime: boolean) =>
 		? t("Closer means more listening time. Drag to spin, pick an artist.")
 		: t("Closer means more plays. Drag to spin, pick an artist.");
 
-const hrefOf = (a: TopArtist) => `#/artist?name=${encodeURIComponent(a.name)}`;
+const hrefOf = (a: TopArtist) => artistHref(a.name, a.id);

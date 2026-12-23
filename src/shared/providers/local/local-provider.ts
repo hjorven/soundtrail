@@ -269,6 +269,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				const rec = records.get(r.uri);
 				return {
 					rank: i + 1,
+					key: r.key,
 					uri: r.uri,
 					name: r.name,
 					count: r.count,
@@ -282,6 +283,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		async topAlbums(a) {
 			return ranked((await forList(a)).albums.values(), a.rank, a.limit).map((r, i) => ({
 				rank: i + 1,
+				key: r.key,
 				uri: r.uri,
 				name: r.name,
 				artistName: r.artistName,

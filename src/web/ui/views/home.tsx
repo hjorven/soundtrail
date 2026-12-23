@@ -72,7 +72,7 @@ const nameSize = (name: string) => (name.length > 40 ? " is-longest" : name.leng
 function HeroArt({ top, gone }: { top: TopArtist; gone: TopArtist | null }) {
 	return (
 		<span className="hero-link" aria-hidden="true">
-			<a className="hero-art" href={artistHref(top.name)} tabIndex={-1} data-fly>
+			<a className="hero-art" href={artistHref(top.name, top.id)} tabIndex={-1} data-fly>
 				{gone && (
 					<span className="hero-gone">
 						<Art src={gone.image} name={gone.name} round />
@@ -117,7 +117,7 @@ function Hero({ slot, none }: { slot: ReactNode; none: boolean }) {
 						{note}
 					</span>
 					{top ? (
-						<a key={top.name} className="hero-name" href={artistHref(top.name)}>
+						<a key={top.name} className="hero-name" href={artistHref(top.name, top.id)}>
 							{softName(top.name)}
 						</a>
 					) : loading ? (

@@ -98,12 +98,15 @@ export function useMeasure(shown?: RankMode): (x: { count?: number; durationMs?:
 }
 
 /** Links into the app. With `data-fly` on such a link the picture beside it flies into the page (shell/page-change.ts). */
-export const artistHref = (name: string): string => `#/artist?name=${encodeURIComponent(name)}`;
+const withId = (id: string | undefined) => (id ? `&id=${encodeURIComponent(id)}` : "");
+/** `id` is the one of the list's entry: the name alone can also be another artist's or album's. */
+export const artistHref = (name: string, id?: string): string =>
+	`#/artist?name=${encodeURIComponent(name)}${withId(id)}`;
 export const genreHref = (name: string): string => `#/genre?name=${encodeURIComponent(name)}`;
 export const trackHref = (x: { name: string; artistName: string }): string =>
 	`#/track?name=${encodeURIComponent(x.name)}&artist=${encodeURIComponent(x.artistName)}`;
-export const albumHref = (name: string, artistName: string): string =>
-	`#/album?name=${encodeURIComponent(name)}&artist=${encodeURIComponent(artistName)}`;
+export const albumHref = (name: string, artistName: string, id?: string): string =>
+	`#/album?name=${encodeURIComponent(name)}&artist=${encodeURIComponent(artistName)}${withId(id)}`;
 
 /**
  * The artist a song's or album's credit leads to. An export names one artist; elsewhere guests can
@@ -117,10 +120,10 @@ export function useCredited(credit: string): string | undefined {
 }
 
 /** The artist under a title. A link of its own, above the one that covers the whole card or row. */
-export function ArtistName({ of: name, className = "row-sub" }: { of: string; className?: string }) {
+export function ArtistName({ of: name, id, className = "row-sub" }: { of: string; id?: string; className?: string }) {
 	const artist = useCredited(name);
 	return artist ? (
-		<a className={`${className} name-link`} href={artistHref(artist)} title={name}>
+		<a className={`${className} name-link`} href={artistHref(artist, id)} title={name}>
 			{name}
 		</a>
 	) : (
@@ -165,7 +168,7 @@ export function ArtistCard({
 				</span>
 				<a
 					className="card-link"
-					href={artistHref(a.name)}
+					href={artistHref(a.name, a.id)}
 					data-fly=""
 					// Spoken without the places where it may break.
 					aria-label={name === a.name ? undefined : a.name}
@@ -235,7 +238,7 @@ export function AlbumCard({
 				</span>
 				<a
 					className="card-link"
-					href={albumHref(a.name, a.artistName)}
+					href={albumHref(a.name, a.artistName, a.id)}
 					data-fly=""
 					title={a.name}
 					// Spoken without the places where it may break.
@@ -413,14 +416,14 @@ export function TrackRow({
 				<a className="row-title row-link" href={trackHref(track)} data-fly="" title={track.name}>
 					{track.name}
 				</a>
-				<ArtistName of={track.artistName} />
+				<ArtistName of={track.artistName} id={track.artistId} />
 				<RowBar share={share} rank={track.rank} />
 			</span>
 			{cols.album && (
 				<span className="row-cell is-text" title={track.albumName}>
 					<SrOnly>{t("Album: ")}</SrOnly>
 					{track.albumName && albums ? (
-						<a className="name-link" href={albumHref(track.albumName, artist)}>
+						<a className="name-link" href={albumHref(track.albumName, artist, track.albumId)}>
 							{track.albumName}
 						</a>
 					) : (

@@ -6,7 +6,7 @@ import { IS_WEB } from "../../constants/env";
 import type { PlayEvent } from "../../types/play-event";
 import { dateKey } from "../periods";
 import { type ArtistDetail, isPlayableUri } from "../types";
-import { isPlay } from "./aggregate";
+import { creditKey, isPlay, nameKey } from "./aggregate";
 import { leavesOutPrivate } from "./private-plays";
 
 const DAY = 86_400_000;
@@ -33,7 +33,6 @@ export interface ArtistPlays {
 	totalMs: number;
 }
 
-export const nameKey = (name: string) => name.trim().toLowerCase();
 const listened = (e: PlayEvent) => Math.max(0, e.playedMs || 0);
 
 /** One pass over the history, keeping the plays that count and that `isTheirs` picks. `read` gives every row. */
@@ -60,8 +59,8 @@ export async function readPlays(read: ReadAll, isTheirs: (e: PlayEvent) => boole
 
 /** Case and spaces around the name don't matter. */
 export function readArtist(read: ReadAll, name: string): Promise<ArtistPlays> {
-	const want = nameKey(name);
-	return readPlays(read, (e) => nameKey(e.artistName) === want);
+	const want = creditKey(name);
+	return readPlays(read, (e) => creditKey(e.artistName) === want);
 }
 
 /** Every month from one moment to another, so quiet months show as gaps. */
@@ -105,27 +104,29 @@ export function artistDetailOf(h: ArtistPlays, now = Date.now()): ArtistDetail |
 			day.durationMs += ms;
 		} else days.set(date, { date, count: 1, durationMs: ms });
 
-		const track = tracks.get(e.trackName.toLowerCase());
+		const song = nameKey(e.trackName);
+		const track = tracks.get(song);
 		if (track) track.count++;
 		else
-			tracks.set(e.trackName.toLowerCase(), {
+			tracks.set(song, {
 				uri: e.trackUri,
-				name: e.trackName,
+				name: e.trackName.trim(),
 				count: 1,
 				image: e.albumArt,
-				albumName: e.albumName || undefined,
+				albumName: e.albumName.trim() || undefined,
 			});
 
-		if (!e.albumName) continue;
-		const album = albums.get(e.albumName.toLowerCase());
+		const title = nameKey(e.albumName);
+		if (!title) continue;
+		const album = albums.get(title);
 		if (album) {
 			album.count++;
 			album.image ??= e.albumArt;
 		} else
-			albums.set(e.albumName.toLowerCase(), {
+			albums.set(title, {
 				uri: e.albumUri,
 				trackUri: isPlayableUri(e.trackUri) ? e.trackUri : undefined,
-				name: e.albumName,
+				name: e.albumName.trim(),
 				count: 1,
 				image: e.albumArt,
 			});

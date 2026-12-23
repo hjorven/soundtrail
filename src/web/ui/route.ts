@@ -85,7 +85,7 @@ export function addressOf(page: Page, params: URLSearchParams): string {
 }
 
 /** Parameters that make it another page (another artist, song, genre or friend) rather than another look at the same one. */
-const CONTENT = ["name", "artist", "t"];
+const CONTENT = ["name", "artist", "id", "t"];
 
 /** Whether a link leads to what is already open: it asks for nothing that isn't there. */
 export function isSameView(link: string, here: Pick<Address, "page" | "params">): boolean {
