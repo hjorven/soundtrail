@@ -23,7 +23,7 @@ import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import { Choice, SrOnly } from "../components/basics";
 import { duration, formatClock, formatHour, num } from "../components/format";
-import { errorText, type Query, sourceInSentence, spanOf, useReportBusy, useShownDays, useStat } from "../data";
+import { dataFor, daysText, errorText, type Query, sourceInSentence, useReportBusy, useStat } from "../data";
 import { useLite, useMotion } from "../fx/motion";
 import { listenerPersona, noStyle, type StyleInput } from "../insights";
 import { periodInside, periodText } from "../period-words";
@@ -31,6 +31,7 @@ import { PrivateNote } from "../private-note";
 import { leaveLink, setParams, shareDay, shareYear, useRoute } from "../route";
 import { bandFrame, canMakeVideo, makeCardVideo, printFrame, VideoError } from "../video";
 import { busiestHour, skipPercent } from "../winner";
+import { useYearWindow } from "../year-window";
 import { amount, receiptItems } from "./amount";
 import { loadPictures, within } from "./canvas";
 import { type Card, type CardBox, describe, draw, type Format, pictureUrls, SIZES, type Theme } from "./card";
@@ -77,11 +78,12 @@ const cardKey = (s: Shown | null, art = true) =>
 
 /**
  * Which source and period each result was first seen under. While a new period loads, `useStat`
- * keeps handing out the old numbers; those must not end up on a card that names the new period.
+ * keeps handing out the old numbers; those must not end up on a card that names the new period. Neither
+ * must numbers from before an import: a picture stays wrong after the page has put itself right.
  */
 const seenUnder = new WeakMap<object, string>();
 function isCurrent(q: Query<object>, scope: string): boolean {
-	if (q.data === undefined) return false;
+	if (q.data === undefined || q.superseded) return false;
 	const first = seenUnder.get(q.data);
 	if (first === undefined) seenUnder.set(q.data, scope);
 	return first === undefined || first === scope || !q.refreshing;
@@ -162,9 +164,7 @@ export function ShareView() {
 	// #/share?year=2025 (from "Your year" on a finished year): the cards cover that whole year
 	// until a period is picked above.
 	const year = shareYear(route, providerId);
-	const today = new Date().toDateString();
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a running year is a day longer after midnight
-	const yearWin = useMemo(() => (year !== null ? yearWindow(year) : undefined), [year, today]);
+	const yearWin = useYearWindow(year ?? undefined);
 	const artists = useStat<TopArtist[]>("topArtists", { limit: 16, window: yearWin });
 	const tracks = useStat<TopTrack[]>("topTracks", { limit: 10, window: yearWin });
 	const albums = useStat<TopAlbum[]>("topAlbums", { limit: 10, window: yearWin });
@@ -183,7 +183,7 @@ export function ShareView() {
 		{ persist: false },
 	);
 	// The tour has a year of its own.
-	const tourWin = useMemo(() => (tourQuery.data ? yearWindow(tourQuery.data.year) : undefined), [tourQuery.data]);
+	const tourWin = useYearWindow(tourQuery.data?.year);
 	const tourSummary = useStat<Summary>("summary", { window: tourWin, off: !tourWin || content !== "tour" });
 	const tour: Query<TourData> = { ...tourQuery, supported: canTour };
 
@@ -214,13 +214,7 @@ export function ShareView() {
 	).filter((c) => c[2]);
 	const chosen = contents.some((c) => c[0] === content) ? content : (contents[0]?.[0] ?? "numbers");
 
-	const days = useShownDays();
 	const ofDay = chosen === "memory" ? dayWin : undefined;
-	const period = ofDay
-		? periodText(ofDay)
-		: yearWin && year !== null
-			? String(year)
-			: `${periodLabel(periodId)}${days}`;
 	const who = showName ? accountName(providerId) : undefined;
 	const n = format === "wide" ? Math.min(Number(count), 5) : Number(count);
 
@@ -247,12 +241,30 @@ export function ShareView() {
 		!ofDay && (providerId === "local" || win.id === "all-time")
 			? [...inputs[chosen].uses, summary]
 			: inputs[chosen].uses;
-	const settled = isCurrent(needs, scope) && uses.every((q) => !q.supported || isCurrent(q, scope) || failedWithout(q));
+	// The card is about the days of its main numbers: a copy from yesterday says yesterday. What else is on
+	// it has to be about the same days, or it stays away.
+	const { start, end } = needs.data !== undefined && needs.span ? needs.span : win;
+	const cardWin = useMemo(() => ({ ...win, start, end }), [win, start, end]);
+	const mixed = uses.some((q) => q.data !== undefined && dataFor(q, cardWin) === undefined);
+	// After midnight some answers come before others: that is no reason to leave anything out yet.
+	const catchingUp = mixed && [needs, ...uses].some((q) => q.old);
+	const settled =
+		!catchingUp &&
+		isCurrent(needs, scope) &&
+		uses.every((q) => !q.supported || isCurrent(q, scope) || failedWithout(q));
 	const failed = failedWithout(needs);
 	useReportBusy(!settled && !failed);
-	// The dates on the card are those of its numbers: a copy from yesterday says yesterday.
-	const { start, end } = spanOf(win, [needs, ...uses]);
-	const cardWin = useMemo(() => ({ ...win, start, end }), [win, start, end]);
+	const period = ofDay
+		? periodText(ofDay)
+		: yearWin && year !== null
+			? String(year)
+			: `${periodLabel(periodId)}${daysText(win, cardWin)}`;
+	const sum = dataFor(summary, cardWin);
+	const topArtists = dataFor(artists, cardWin);
+	const topTracks = dataFor(tracks, cardWin);
+	const topGenres = dataFor(genres, cardWin);
+	const hours = dataFor(hourly, cardWin);
+	const style = dataFor(habits, cardWin);
 
 	// Changes at midnight, while the page is open.
 	const dayTitle = ofDay ? memoryTitle(ofDay.start) : "";
@@ -267,43 +279,54 @@ export function ShareView() {
 		const line = parts.filter(Boolean).join(" · ");
 		// The line starts like a sentence: "Über Spotify-Export · …", not "über".
 		const footer = line.charAt(0).toLocaleUpperCase(LOCALE) + line.slice(1);
-		const base = { kicker: periodText(cardWin, summary.data), footer };
-		if (chosen === "glance" && summary.data) {
-			const glance = glanceOf(summary.data, artists.data, tracks.data, hourly.data, h24, rank);
+		const base = {
+			kicker: periodText(cardWin, { firstPlayAt: summary.data?.firstPlayAt, dataUntil: sum?.dataUntil }),
+			footer,
+		};
+		const ofDifferentDays = t(
+			"The numbers for this card are from different days right now. The card is back once {source} has sent them all.",
+			{ source: provider.name },
+		);
+		if (chosen === "glance" && sum) {
+			if (mixed && (!topArtists || !topTracks)) return { ...base, title: "", rows: [], why: ofDifferentDays };
+			const glance = glanceOf(sum, topArtists, topTracks, hours, h24, rank);
 			return glance
 				? { ...base, title: t("At a glance"), glance, colourOf: glance.artist.name }
 				: { ...base, title: "", rows: [] };
 		}
-		if (chosen === "artists" && artists.data)
+		if (chosen === "artists" && topArtists)
 			return {
 				...base,
 				title: t("My top artists"),
-				rows: artists.data
+				rows: topArtists
 					.slice(0, n)
 					.map((a) => ({ rank: a.rank, name: a.name, value: amount(a, rank), image: a.image, round: true })),
 			};
-		if (chosen === "persona" && summary.data) {
+		if (chosen === "persona" && sum) {
 			const input: StyleInput = {
-				summary: summary.data,
-				top: artists.data?.[0],
-				hourly: hourly.data,
-				genreCount: genres.data?.length,
-				genres: genres.data,
-				habits: habits.data,
+				summary: sum,
+				top: topArtists?.[0],
+				hourly: hours,
+				genreCount: topGenres?.length,
+				genres: topGenres,
+				habits: style,
 			};
 			const per = listenerPersona(input, h24);
-			if (per) return { ...base, title: t("My listening type"), persona: per, colourOf: artists.data?.[0]?.name };
+			if (per) return { ...base, title: t("My listening type"), persona: per, colourOf: topArtists?.[0]?.name };
 			// Without a single play the empty card says "pick a longer period".
-			const why =
-				summary.data.plays > 0 ? (noStyle(input, cardWin, via) ?? t("Nothing to share here yet.")) : undefined;
+			const why = mixed
+				? ofDifferentDays
+				: sum.plays > 0
+					? (noStyle(input, cardWin, via) ?? t("Nothing to share here yet."))
+					: undefined;
 			return { ...base, title: "", rows: [], why };
 		}
-		if (chosen === "lineup" && artists.data)
+		if (chosen === "lineup" && topArtists)
 			return {
 				...base,
 				title: t("My lineup"),
-				lineup: artists.data.map((a) => a.name),
-				colourOf: artists.data[0]?.name,
+				lineup: topArtists.map((a) => a.name),
+				colourOf: topArtists[0]?.name,
 			};
 		if (chosen === "memory" && ofDay) {
 			const memory = memoryOf(dayTracks.data, dayHours.data, h24, rank);
@@ -325,8 +348,8 @@ export function ShareView() {
 					}
 				: { ...base, title: "", rows: [] };
 		}
-		if (chosen === "receipt" && tracks.data) {
-			const s = summary.data;
+		if (chosen === "receipt" && topTracks) {
+			const s = sum;
 			const totals: [string, string][] = [];
 			if (s) totals.push([t("Plays"), num(s.plays)]);
 			const skips = skipPercent(s?.skipRate ?? 0, s?.plays ?? 0);
@@ -337,19 +360,19 @@ export function ShareView() {
 			return {
 				...base,
 				title: t("My listening receipt"),
-				colourOf: tracks.data[0]?.name,
+				colourOf: topTracks[0]?.name,
 				receipt: {
-					...receiptItems(tracks.data.slice(0, n), rank),
+					...receiptItems(topTracks.slice(0, n), rank),
 					totals,
 					stamp: `${now.toLocaleDateString(LOCALE)} ${formatClock(now, h24)}`,
 				},
 			};
 		}
-		if (chosen === "tracks" && tracks.data)
+		if (chosen === "tracks" && topTracks)
 			return {
 				...base,
 				title: t("My top tracks"),
-				rows: tracks.data
+				rows: topTracks
 					.slice(0, n)
 					.map((x) => ({ rank: x.rank, name: x.name, sub: x.artistName, value: amount(x, rank), image: x.image })),
 			};
@@ -361,28 +384,28 @@ export function ShareView() {
 					.slice(0, n)
 					.map((a) => ({ rank: a.rank, name: a.name, sub: a.artistName, value: amount(a, rank), image: a.image })),
 			};
-		if (chosen === "genres" && genres.data)
+		if (chosen === "genres" && topGenres)
 			return {
 				...base,
 				title: t("My genres"),
-				genres: genres.data.slice(0, n).map((g) => ({ name: g.name, share: g.share })),
+				genres: topGenres.slice(0, n).map((g) => ({ name: g.name, share: g.share })),
 			};
-		if (chosen === "numbers" && summary.data) {
-			const s = summary.data;
+		if (chosen === "numbers" && sum) {
+			const s = sum;
 			// "0 min of music" is nothing to share, as on every other card.
 			if (s.plays === 0) return { ...base, title: "", rows: [] };
-			const peak = busiestHour(hourly.data);
+			const peak = busiestHour(hours);
 			const facts: [string, string][] = [];
 			if (s.durationMs !== undefined) facts.push([t("Plays"), num(s.plays)]);
 			if (s.uniqueArtists !== undefined) facts.push([t("Artists"), num(s.uniqueArtists)]);
 			if (s.uniqueTracks !== undefined) facts.push([t("Tracks"), num(s.uniqueTracks)]);
-			if (artists.data?.[0]) facts.push([t("Top artist"), artists.data[0].name]);
+			if (topArtists?.[0]) facts.push([t("Top artist"), topArtists[0].name]);
 			if (s.topGenre) facts.push([t("Top genre"), genreTitle(s.topGenre.name)]);
 			if (peak >= 0) facts.push([t("Busiest hour"), formatHour(peak, h24)]);
 			return {
 				...base,
 				title: t("My listening"),
-				colourOf: artists.data?.[0]?.name,
+				colourOf: topArtists?.[0]?.name,
 				numbers: {
 					big: s.durationMs !== undefined ? duration(s.durationMs) : num(s.plays),
 					bigLabel: s.durationMs !== undefined ? t("of music") : tn(s.plays, "play", "plays"),
@@ -398,13 +421,16 @@ export function ShareView() {
 		who,
 		via,
 		providerId,
-		artists.data,
-		tracks.data,
+		topArtists,
+		topTracks,
 		albums.data,
-		genres.data,
-		summary.data,
-		hourly.data,
-		habits.data,
+		topGenres,
+		sum,
+		summary.data?.firstPlayAt,
+		mixed,
+		provider,
+		hours,
+		style,
 		tour.data,
 		ofDay,
 		dayTracks.data,

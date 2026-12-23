@@ -6,6 +6,7 @@ import {
 	periodWindow,
 	type TimeSpan,
 	type WeekStart,
+	wholeDays,
 } from "../../shared/providers/periods";
 import type { DayCount } from "../../shared/providers/types";
 
@@ -72,13 +73,32 @@ export function onScaleOf(avg: readonly number[], to: { avg: number[]; bars: num
 /**
  * The time before a measured window, when the data reaches back over all of it: up to where the data
  * ends, like everywhere else (coverage.ts). The four weeks a short period is widened to have four before them.
+ * "12% more" stops at this time of day on the last day before; here that day is named and counts as one
+ * in the averages, so it is there from midnight to midnight.
  */
 export function beforeOf(
 	win: PeriodWindow,
 	data: { firstPlayAt: number | undefined; lastEntryAt: number | undefined },
 ): TimeSpan | undefined {
 	const previous = win.previous ?? periodWindow(win.id, win.end - 1).previous;
-	return comparable({ ...win, previous }, data).previous;
+	const before = comparable({ ...win, previous }, data).previous;
+	return before && wholeDays(before);
+}
+
+/**
+ * The days of a window there is data for: from the first play, up to the last entry when the data ends
+ * more than a day before the window does. The window itself when it lies outside the data.
+ */
+export function measuredDays(win: TimeSpan, data: { first?: number; last?: number }): TimeSpan {
+	const start = Math.max(win.start, data.first ?? 0);
+	const end = data.last !== undefined && win.end - data.last > DAY ? data.last + 1 : win.end;
+	return start < end ? { start, end } : win;
+}
+
+/** The week the calendar ends with, while it is still running; -1 when it is over (an older copy, or an export that ended). */
+export function runningWeek(weeks: readonly Week[], now = Date.now()): number {
+	const last = weeks.length - 1;
+	return last >= 0 && now < weeks[last].end ? last : -1;
 }
 
 /** Whole weeks ending today: the calendar's last column is the current week. */

@@ -188,11 +188,15 @@ test("comparisons in words", () => {
 	);
 	assert.equal(
 		text(2.5 * HOUR, HOUR, "last-4-weeks"),
-		de ? "150\u00a0% mehr als in den 4 Wochen davor" : "150% more than the 4 weeks before",
+		de
+			? "150\u00a0% mehr als in den 4 Wochen davor bis zu dieser Uhrzeit"
+			: "150% more than the 4 weeks before, up to this time of day",
 	);
 	assert.equal(
 		text(HOUR, 0, "last-4-weeks"),
-		de ? "Keine Plays in den 4 Wochen davor" : "nothing in the 4 weeks before",
+		de
+			? "Keine Plays in den 4 Wochen davor bis zu dieser Uhrzeit"
+			: "nothing in the 4 weeks before, up to this time of day",
 	);
 	assert.equal(text(50, 9, "today", 10), undefined);
 	assert.equal(percentFits(HOUR, 3 * 60_000), false);

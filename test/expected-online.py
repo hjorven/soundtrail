@@ -1,11 +1,14 @@
 """
-Expected hours and weekdays for test/online-lists.test.ts, worked out without any app code.
-Run: python3 test/expected-online.py > test/expected-online.json
+Expected hours and weekdays for test/online-lists.test.ts, and totals and lists for
+test/listenbrainz-count.test.ts, worked out without any app code.
+Run: python3 test/expected-online.py > test/expected-online.json && pnpm exec biome format --write test/expected-online.json
 
 The account: moment i is i * 29 min after 30 December 2025, 00:00 UTC, up to 22 December 2026, 12:00 UTC.
 It is a play when (i * 7) % 24 is below its hour in UTC, so evenings have more plays than mornings.
+Play number n (0 is the oldest) is song n * n % 97, by artist song % 13, on album song % 26.
 """
 import json
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -38,4 +41,31 @@ def expected(zone: str) -> dict:
     return out
 
 
-print(json.dumps({"plays": len(plays), "zones": {z: expected(z) for z in ZONES}}))
+# Tuesday, 22 December 2026, 12:30 UTC is the 22nd in all four zones, and the week began on Monday the 21st.
+TOTALS = {
+    "today": lambda d: str(d.date()) == "2026-12-22",
+    "this-week": lambda d: str(d.date()) >= "2026-12-21",
+    "this-month": lambda d: (d.year, d.month) == (2026, 12),
+    "last-4-weeks": lambda d: str(d.date()) >= "2026-11-25",
+    **PERIODS,
+}
+
+
+def totals(zone: str) -> dict:
+    local = [(p.astimezone(ZoneInfo(zone)), n * n % 97) for n, p in enumerate(plays)]
+    out = {}
+    for name, inside in TOTALS.items():
+        mine = [(d, song) for d, song in local if inside(d)]
+        songs = Counter(song for _, song in mine)
+        out[name] = {
+            "plays": len(mine),
+            "days": len({d.date() for d, _ in mine}),
+            "songs": len(songs),
+            "topSongs": sorted(songs.values(), reverse=True)[:5],
+            "artists": {f"Artist {a}": n for a, n in sorted(Counter(song % 13 for _, song in mine).items())},
+            "topAlbums": sorted(Counter(song % 26 for _, song in mine).values(), reverse=True)[:5],
+        }
+    return out
+
+
+print(json.dumps({"plays": len(plays), "zones": {z: expected(z) for z in ZONES}, "totals": {z: totals(z) for z in ZONES}}))

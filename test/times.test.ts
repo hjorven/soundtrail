@@ -206,14 +206,14 @@ test("the time before is there only when the data reaches back over all of it", 
 	const now = at(2026, 12, 22, 12);
 	const four = rhythmWindow(periodWindow("last-4-weeks", now), now).win;
 	// 25 November to 22 December; the 28 days before begin on 28 October.
-	const before = { start: at(2026, 10, 28), end: at(2026, 11, 24, 12) + 1 };
+	const before = { start: at(2026, 10, 28), end: at(2026, 11, 25) };
 	assert.deepEqual(beforeOf(four, { firstPlayAt: at(2026, 1, 1), lastEntryAt: now }), before);
 	assert.equal(beforeOf(four, { firstPlayAt: at(2026, 11, 5), lastEntryAt: now }), undefined);
 	assert.equal(beforeOf(four, { firstPlayAt: undefined, lastEntryAt: undefined }), undefined);
-	// The data ends on 10 December: the same stretch before ends on 12 November.
+	// The data ends on 10 December: the same days before end with 12 November.
 	assert.deepEqual(beforeOf(four, { firstPlayAt: at(2026, 1, 1), lastEntryAt: at(2026, 12, 10, 9) }), {
 		start: at(2026, 10, 28),
-		end: at(2026, 11, 12, 9) + 1,
+		end: at(2026, 11, 13),
 	});
 	const all = rhythmWindow(periodWindow("all-time", now), now).win;
 	assert.equal(beforeOf(all, { firstPlayAt: at(2020, 1, 1), lastEntryAt: now }), undefined);
@@ -223,7 +223,7 @@ test("a short period, measured over four weeks, has the four weeks before those"
 	const now = at(2026, 12, 22, 12);
 	const data = { firstPlayAt: at(2023, 1, 1), lastEntryAt: now };
 	const today = rhythmWindow(periodWindow("today", now), now).win;
-	assert.deepEqual(beforeOf(today, data), { start: at(2026, 10, 28), end: at(2026, 11, 24, 12) + 1 });
+	assert.deepEqual(beforeOf(today, data), { start: at(2026, 10, 28), end: at(2026, 11, 25) });
 	// 13 to 15 May 2024 is measured from 18 April on; the 28 days before are 21 March to 17 April.
 	const may = periodWindow(freePeriod(at(2024, 5, 13), at(2024, 5, 15)), now);
 	assert.deepEqual(beforeOf(rhythmWindow(may, now).win, data), { start: at(2024, 3, 21), end: at(2024, 4, 18) });
