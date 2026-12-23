@@ -351,3 +351,11 @@ test("numbers last counted two days ago name that day, though their range goes o
 	// Counted at midnight UTC, so the 19th is the last whole day.
 	assert.equal((await listenBrainzProvider.summary?.(args("this-year")))?.dataUntil, at(2026, 12, 19, 12));
 });
+
+test("a year that holds a third of the plays isn't shown, though all time is complete", async () => {
+	account(steady(30, utc(2026, 0)));
+	change("this_year", (a) => ({
+		listening_activity: a.listening_activity.map((b) => ({ ...b, listen_count: Math.floor(b.listen_count / 3) })),
+	}));
+	await assert.rejects(async () => listenBrainzProvider.summary?.(args("this-year")), /still counting|zählt/);
+});
