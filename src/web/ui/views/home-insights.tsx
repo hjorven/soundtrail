@@ -4,6 +4,7 @@ import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
 import type { Habits } from "../../../shared/providers/local/habits";
+import { type PeriodWindow, type TimeSpan, windowUpTo } from "../../../shared/providers/periods";
 import type { Buckets, Summary, TopArtist, TopGenre } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
 import { useUpdateNote } from "../components/basics";
@@ -40,18 +41,31 @@ function useBefore(): Query<TopArtist[]> {
 	});
 }
 
+/** The days `before` is about: up to the time it was asked for, or to where the data ends. */
+function spanBefore(win: PeriodWindow, before: Query<TopArtist[]>, dataUntil: number | undefined) {
+	return dataUntil === undefined ? (before.span ?? win.previous) : windowUpTo(win, dataUntil + 1).previous;
+}
+
 /** Level in what the list is ranked by, plays or listening time. */
 const level = (a: TopArtist, b: TopArtist | undefined, rank: RankMode) =>
 	!!b && (rank === "minutes" ? a.durationMs === b.durationMs : a.count === b.count);
 
-function topChange([top, second]: TopArtist[], before: TopArtist[] | undefined, rank: RankMode): TopChange | undefined {
+function topChange(
+	[top, second]: TopArtist[],
+	before: TopArtist[] | undefined,
+	rank: RankMode,
+	span: TimeSpan | undefined,
+	yesterday: boolean,
+): TopChange | undefined {
 	// Nothing before, or a handful of plays, is nothing to compare with.
-	if (!top || !before?.length || before.reduce((n, a) => n + (a.count ?? MIN_PLAYS), 0) < MIN_PLAYS) return undefined;
+	if (!top || !span || !before?.length || before.reduce((n, a) => n + (a.count ?? MIN_PLAYS), 0) < MIN_PLAYS)
+		return undefined;
 	// A number 1 is only news with a few plays and nobody level with it, now and back then.
 	if ((top.count ?? 0) < MIN_FOR_WINNER || level(top, second, rank) || level(before[0], before[1], rank))
 		return undefined;
 	const at = before.findIndex((a) => itemKey(a) === itemKey(top));
-	return { before: at < 0 ? undefined : at + 1, other: before[0].name, complete: before.length < BEFORE };
+	const complete = before.length < BEFORE;
+	return { before: at < 0 ? undefined : at + 1, other: before[0].name, complete, span, yesterday };
 }
 
 interface Said {
@@ -82,9 +96,11 @@ export function Insights() {
 		habits: habits.data,
 	};
 	// Only once every input is in, so nothing flips while the page loads.
+	const span = spanBefore(win, before, summary.data?.dataUntil);
+	const change = topChange(artists.data ?? [], before.data, rank, span, win.id === "today");
 	const fresh: Said | undefined = ready
 		? {
-				said: statement(habits.data, topChange(artists.data ?? [], before.data, rank), summary.data?.plays ?? 0, h24),
+				said: statement(habits.data, change, summary.data?.plays ?? 0, h24),
 				style: listenerPersona(input, h24),
 				why: noStyle(input, win, sourceInSentence(provider)),
 			}

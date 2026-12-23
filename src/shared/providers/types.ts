@@ -109,6 +109,8 @@ export interface Summary {
 	activeDays?: number;
 	/** Days in the window so far (for "6 of 7 days"). */
 	windowDays: number;
+	/** Those of them the data can speak for: fewer when it begins inside the window. Undefined when unknown. */
+	knownDays?: number;
 	/** Days in a row with plays, up to today or, while today has none yet, up to yesterday. */
 	streak?: number;
 	/** The streak includes today. */
