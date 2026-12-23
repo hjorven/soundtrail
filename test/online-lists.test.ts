@@ -150,7 +150,13 @@ test("ListenBrainz: the same recording and the same title count as one, also ove
 		rec("Title", "m2", 15),
 		rec("Other name", "m2", 5),
 	];
-	answer = (u) => (u.pathname.endsWith("/recordings") ? { payload: { from_ts: 0, recordings } } : null);
+	// Above 10,000 plays, where the list is ListenBrainz's own.
+	answer = (u) =>
+		u.pathname.endsWith("/listen-count")
+			? { payload: { count: 10_001 } }
+			: u.pathname.endsWith("/recordings")
+				? { payload: { from_ts: 0, recordings } }
+				: null;
 	const top = await listenBrainzProvider.topTracks?.(args("all-time"));
 	assert.deepEqual(short(top), ["1 Other name 40", "2 Lead 30"]);
 	noTwins(top);
@@ -192,6 +198,7 @@ const listenBrainz = (list: number[], opts: { listens?: boolean } = {}) => {
 			}
 			return { payload: { from_ts: from / 1000, daily_activity } };
 		}
+		if (u.pathname.endsWith("/listen-count")) return { payload: { count: list.length } };
 		if (!u.pathname.endsWith("/listens")) return null;
 		if (opts.listens === false) return 404;
 		const hit = list.filter((s) => s < Number(q.get("max_ts"))).slice(0, Number(q.get("count")));
@@ -233,7 +240,11 @@ test("ListenBrainz: 10,000 plays are counted one by one, whatever was asked firs
 	]);
 	assert.deepEqual([sum(hourly?.counts), hourly?.approx, hourly?.partial], [10_001, true, undefined]);
 	assert.equal(weekday?.approx, true);
-	assert.equal(urls.length, 1, "no page is loaded for nothing");
+	assert.deepEqual(
+		urls.filter((u) => u.pathname.endsWith("/listens")),
+		[],
+		"no page is loaded for nothing",
+	);
 });
 
 test("ListenBrainz: without the single plays the hours are still there, marked approximate", async () => {

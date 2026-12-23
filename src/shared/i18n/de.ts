@@ -495,6 +495,10 @@ export const DE: Record<string, string> = {
 		"ListenBrainz antwortet gerade nicht richtig. Versuch es später nochmal.",
 	"ListenBrainz is still counting your plays for this period. Shorter periods already work.":
 		"ListenBrainz zählt deine Plays für diesen Zeitraum noch. Kürzere Zeiträume klappen schon.",
+	"You have so many plays that {source} counts artists, tracks and albums itself, last on {date}.":
+		"Du hast so viele Plays, dass {source} Künstler, Songs und Alben selbst zählt, zuletzt am {date}.",
+	"You have so many plays here that {source} counts them itself, last on {date}. Its days begin at midnight UTC.":
+		"Hier sind es so viele Plays, dass {source} sie selbst zählt, zuletzt am {date}. Die Tage beginnen dort um Mitternacht UTC.",
 	"ListenBrainz isn't connected": "ListenBrainz ist nicht verbunden",
 	"ListenBrainz refused access": "ListenBrainz hat den Zugriff verweigert",
 	"ListenBrainz sent something unreadable": "ListenBrainz hat etwas Unlesbares geschickt",
@@ -728,6 +732,8 @@ export const DE: Record<string, string> = {
 	"Nothing imported yet.": "Noch nichts importiert.",
 	"Nothing played yet.": "Noch nichts gehört.",
 	"Nothing to share here yet.": "Hier gibt es noch nichts zu teilen.",
+	"The numbers for this card are from different days right now. The card is back once {source} has sent them all.":
+		"Die Zahlen für diese Karte sind gerade von verschiedenen Tagen. Sobald {source} alle geschickt hat, ist die Karte wieder da.",
 	"Your listening style needs the hours of all your plays. From {source}, only the newest {n} of this period are loaded.":
 		"Dein Hörstil braucht die Uhrzeiten aller Plays. Von {source} werden nur die neuesten {n} aus diesem Zeitraum geladen.",
 	"Your listening style needs the exact hours of your plays. For this many, {source} only gives rough ones. Pick a shorter period above.":
@@ -1160,6 +1166,7 @@ export const DE: Record<string, string> = {
 	"Unexpected exits": "Unerwartet beendet",
 	"Unsupported compression in {file}.": "Nicht unterstützte Komprimierung in {file}.",
 	Updating: "Wird aktualisiert",
+	"some numbers are older": "manche Zahlen sind älter",
 	"Still showing: {period}": "Noch zu sehen: {period}",
 	"Use my own listening": "Meine eigene Musik nutzen",
 	"Use the username from your stats.fm profile link, like stats.fm/your-name.":
