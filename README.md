@@ -21,7 +21,7 @@ Soundtrail is a beta (v0.1.0-beta.1). It is built on [Listening Stats](https://g
 ## Sources
 
 - **Spotify export:** Spotify's "Extended streaming history", read inside the browser, as the zip or as its JSON files (Safari unpacks the zip by itself). Drop the files or the unpacked folder anywhere in the window. It has your whole history, so it is the most complete source.
-- **ListenBrainz:** just a username, free. Connect Spotify to ListenBrainz once and it records every play from then on.
+- **ListenBrainz:** just a username, free. Connect Spotify to ListenBrainz once and it records every play from then on. Up to 10,000 plays in a period are counted one by one, up to now and in your time zone. Above that Soundtrail shows ListenBrainz's own statistics and says how old they are; their days begin at midnight UTC.
 - **stats.fm:** a public profile.
 - **Last.fm:** username and API key. Last.fm now only gives API keys to Last.fm Pro accounts.
 - **Sample data:** a made-up history to look around before connecting anything. It stays one click away later.
@@ -37,7 +37,7 @@ Soundtrail's own backup (JSON) and spreadsheet (CSV) can be imported again, and 
 - **Listening times:** the day as a dial of 24 hours, an average per weekday, a calendar of 26 weeks and the same weeks as a trail line, each with a table of the exact numbers. A period under two weeks is too short for a pattern, so the dial and the weekdays then measure the 28 days that end with it and name them. With a Spotify export or the sample data, one button shows the time before.
 - **History:** your latest plays, up to 500, as a trail that shows the pauses in between.
 - **Your year:** the year as a story: listening time and how it compares with last year, top artist, top five, who was new, top track, genres, your busiest hour, the Year Trail with twelve months on one line, your biggest days and, with a Spotify export or the sample data, your listening style month by month. Tap, swipe or use the arrow keys. A slide is left out when the source has nothing for it. You can switch to every year with plays (Spotify export, Last.fm and sample data), and in January the page opens on the year that just ended.
-- **Compare:** how close your listening is to a friend's, through a link or a ListenBrainz username, or to your own in another period. A line for every artist you share shows both places. When the two periods differ, it says so.
+- **Compare:** how close your listening is to a friend's, through a link or a ListenBrainz username, or to your own in another period. It always counts plays, not listening time. A line for every artist you share shows both places. When the two periods differ, it says so.
 - **Data trail:** what else Spotify's export keeps with every play. One play field by field, the months you used each device, the countries you played from on a map, stays away from home, IP addresses (shown cut off), why plays started and stopped, shuffle, offline and private sessions.
 - **Share:** cards for your artists, everything at a glance, a festival lineup, a till receipt of your top tracks that prints line by line, a tour through the months of a year (Spotify export, Last.fm and sample data), your listening style as a figure drawn from your numbers, a day from an earlier year, tracks, albums, genres or numbers. Three formats (1080x1920, 1080x1080, 1600x900) and three colour themes, as a picture or as a 5-second video (MP4 where the browser can encode it, otherwise what it can record). The picture and the caption can be copied too.
 
@@ -79,7 +79,7 @@ The data trail keeps every entry of your Spotify export in short form in the bro
   <img src="docs/hero.webp" alt="Drawing of four sources sending dots along lines into a record, ringed by 24 bars for the hours of the day" width="100%">
 </p>
 
-Getting four APIs to fill the same dashboard. Each one fails differently. Last.fm reports rate limits as HTTP 200 with error code 29, so they used to count as successes while the hour, weekday and calendar widgets fired about 45 calls at once. Now at most 4 Last.fm calls run at a time and the hour and weekday widgets share one walk through the scrobbles ([`lastfm/client.ts`](src/shared/providers/lastfm/client.ts)). ListenBrainz answers 204 while it hasn't computed someone's stats yet, and its "this week" stats can still describe last week for about a day. So [`listenbrainz-provider.ts`](src/shared/providers/listenbrainz/listenbrainz-provider.ts) checks where each stats range starts and, if it doesn't match the chosen period, counts the plays from raw listens instead (up to 10 pages of 1,000; beyond that it says which part it counted). Every source implements the same small interface in [`types.ts`](src/shared/providers/types.ts), one method per widget. A source that can't answer a question leaves the method out, and the page shows a different widget in that slot.
+Getting four APIs to fill the same dashboard. Each one fails differently. Last.fm reports rate limits as HTTP 200 with error code 29, so they used to count as successes while the hour, weekday and calendar widgets fired about 45 calls at once. Now at most 4 Last.fm calls run at a time and the hour and weekday widgets share one walk through the scrobbles ([`lastfm/client.ts`](src/shared/providers/lastfm/client.ts)). ListenBrainz answers 204 while it hasn't computed someone's stats yet, and its "this week" stats can still describe last week for about a day. So [`listenbrainz-provider.ts`](src/shared/providers/listenbrainz/listenbrainz-provider.ts) counts the raw listens itself, up to 10 pages of 1,000. Only above that does it take the stats, after checking that their range starts where the chosen period starts, and the page says how old they are. Every source implements the same small interface in [`types.ts`](src/shared/providers/types.ts), one method per widget. A source that can't answer a question leaves the method out, and the page shows a different widget in that slot.
 
 ## Tech stack
 
@@ -121,7 +121,7 @@ soundtrail/
 ├── src/app/             The Listening Stats desktop dashboard; the web UI reuses its state and query cache
 ├── src/extension/       Spicetify play tracker from Listening Stats, not part of the web build
 ├── test/                Core tests, run in four time zones and both languages
-├── scripts/             German text check, size check and the generator for the world map data
+├── scripts/             German text check, size check, a check of the core tests (check-mutations.mjs) and the generator for the world map data
 ├── docs/                Developer notes, brand book, README images
 ├── build.mjs            esbuild script; --web writes the site to dist-web/
 └── install.sh, .ps1     Left over from Listening Stats: they install the Listening Stats Spicetify app, not Soundtrail

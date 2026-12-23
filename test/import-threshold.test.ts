@@ -68,7 +68,7 @@ test("a Spotify export is counted from 30 s on, and says so", async () => {
 			entry(START + 2 * DAY, "Short", "A", 4000),
 		]),
 	);
-	assert.match(o.text, DE ? /2 Skips unter 30 s nicht gezählt/ : /2 skips under 30 s not counted/);
+	assert.match(o.text, DE ? /2 Skips unter 30\u00a0s nicht gezählt/ : /2 skips under 30 s not counted/);
 	assert.equal(await named(), "30");
 });
 

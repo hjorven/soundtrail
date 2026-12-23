@@ -5,9 +5,9 @@ export const DE: Record<string, string> = {
 	" From {n} artists.": " Von {n} Künstlern.",
 	" of plays": " der Plays",
 	" of listening time": " der Hörzeit",
-	" of plays. Show its songs and artists": " der Plays. Songs und Künstler anzeigen",
-	" of listening time. Show its songs and artists": " der Hörzeit. Songs und Künstler anzeigen",
-	"Show its songs and artists": "Songs und Künstler anzeigen",
+	" of plays. Show its songs and artists": " der Plays. Songs und Künstler zeigen",
+	" of listening time. Show its songs and artists": " der Hörzeit. Songs und Künstler zeigen",
+	"Show its songs and artists": "Songs und Künstler zeigen",
 	" play": " Play",
 	" plays": " Plays",
 	" slide": " zur nächsten Folie",
@@ -104,7 +104,7 @@ export const DE: Record<string, string> = {
 	broad: "breit",
 	"Busiest at {hour}": "Am meisten um {hour} Uhr",
 	"Busiest around {hour}": "Am meisten gegen {hour} Uhr",
-	"Busiest hour": "Aktivste Stunde",
+	"Busiest hour": "Stärkste Stunde",
 	"Busiest on {day}": "Am meisten am {day}",
 	"{n} a day": "{n} am Tag",
 	"Average plays per day.": "Plays am Tag im Durchschnitt.",
@@ -124,7 +124,7 @@ export const DE: Record<string, string> = {
 	"Choose the zip from Spotify": "Zip-Datei von Spotify wählen",
 	Close: "Schließen",
 	"Closer means more plays. Drag to spin, pick an artist.":
-		"Näher heißt mehr Plays. Zum Drehen ziehen, Künstler antippen.",
+		"Näher heißt mehr Plays. Zum Drehen ziehen, einen Künstler wählen.",
 	"Code on GitHub": "Code auf GitHub",
 	Colour: "Farbe",
 	Compare: "Vergleichen",
@@ -489,7 +489,7 @@ export const DE: Record<string, string> = {
 	"Latest first": "Neueste zuerst",
 	Yesterday: "Gestern",
 	"{time} in between": "{time} dazwischen",
-	"Show more": "Mehr anzeigen",
+	"Show more": "Mehr zeigen",
 	Less: "Weniger",
 	Lineup: "Lineup",
 	"Link copied. Send it to a friend.": "Link kopiert. Schick ihn an jemanden.",
@@ -969,7 +969,7 @@ export const DE: Record<string, string> = {
 	"{n} requests this visit": "{n} Anfragen bei diesem Besuch",
 	"Search again": "Nochmal suchen",
 	"{service} needs a break. The search goes on in {n} s.":
-		"{service} braucht eine Pause. Die Suche geht in {n} s weiter.",
+		"{service} braucht eine Pause. Die Suche geht in {n}\u00a0s weiter.",
 	"They are searched for again as soon as a page shows them.":
 		"Sie werden wieder gesucht, sobald eine Seite sie zeigt.",
 	"{found} of {n} picture found.": "{found} von {n} Bild gefunden.",
@@ -1036,10 +1036,10 @@ export const DE: Record<string, string> = {
 		"Spotifys Export verrät mehr als das, was du gehört hast. In jedem Eintrag stehen auch dein Gerät, dein Land und deine IP-Adresse, dazu der Grund, warum der Play begann und endete.",
 	"Spotify's file has the whole address. Soundtrail cut it before keeping anything.":
 		"In Spotifys Datei steht die ganze Adresse. Soundtrail hat sie gekürzt, bevor irgendetwas gespeichert wurde.",
-	"Spotify's id for the audiobook": "Spotifys Kennung für das Hörbuch",
-	"Spotify's id for the chapter": "Spotifys Kennung für das Kapitel",
-	"Spotify's id for the episode": "Spotifys Kennung für die Folge",
-	"Spotify's id for the track": "Spotifys Kennung für den Song",
+	"Spotify's id for the audiobook": "Spotifys ID für das Hörbuch",
+	"Spotify's id for the chapter": "Spotifys ID für das Kapitel",
+	"Spotify's id for the episode": "Spotifys ID für die Folge",
+	"Spotify's id for the track": "Spotifys ID für den Song",
 	"Spotify's privacy page": "Spotifys Datenschutzseite",
 	"Spreadsheet (CSV)": "Tabelle (CSV)",
 	Square: "Quadrat",
@@ -1473,7 +1473,7 @@ export const DE: Record<string, string> = {
 	"{label}: not loaded": "{label}: nicht geladen",
 	"{month} is done.": "Der {month} ist vorbei.",
 	"{m} min": "{m} Min.",
-	"{m} min {s} s": "{m} Min. {s} s",
+	"{m} min {s} s": "{m} Min. {s}\u00a0s",
 	"{name} came back after {n} months without a play.": "{name} kam nach {n} Monaten Pause zurück.",
 	"{name} is your constant.": "{name} ist deine Konstante.",
 	"{name} played on {a} of {b} days with music.": "{name} lief an {a} von {b} Tagen mit Musik.",
@@ -1552,7 +1552,7 @@ export const DE: Record<string, string> = {
 	"{source} refused access. Check that the profile is public, then try again.":
 		"{source} hat den Zugriff verweigert. Prüf, ob das Profil öffentlich ist, und versuch es dann nochmal.",
 	"{source} username": "{source}-Name",
-	"{s} s": "{s} s",
+	"{s} s": "{s}\u00a0s",
 	"{year} from {source}. Tap or use the arrow keys.": "{year} aus {source}. Tippen oder Pfeiltasten nutzen.",
 	"{year} from {source}. Tap or swipe to go through it.":
 		"{year} aus {source}. Tippe oder wische, um weiterzublättern.",
@@ -1568,7 +1568,7 @@ export const DE: Record<string, string> = {
 	"Several albums in your top 50 have this name. This is the one that ranks highest. Also there:":
 		"Mehrere Alben in deinen Top 50 heißen so. Das hier steht am weitesten oben. Außerdem:",
 	"Several artists in your top 50 have this name. This is the one that ranks highest. Also there:":
-		"Mehrere Künstler in deinen Top 50 heißen so. Das hier ist der am weitesten oben. Außerdem:",
+		"Mehrere Künstler in deinen Top 50 heißen so. Dieser steht am weitesten oben. Außerdem:",
 	"In your top 50 there is an album with the same name, maybe another edition:":
 		"In deinen Top 50 steht ein Album mit demselben Namen, vielleicht eine andere Ausgabe:",
 	"In your top 50 there is another artist with the same name:":
@@ -1625,8 +1625,8 @@ export const DE: Record<string, string> = {
 		"{file} enthält nichts, das als Play zählt: {list}. Wähl alle Dateien Streaming_History_Audio oder die ganze Zip.",
 	"{file} has no music plays, only podcasts, audiobooks or videos. Pick the Streaming_History_Audio files or the whole zip.":
 		"{file} enthält keine Musik-Plays, nur Podcasts, Hörbücher oder Videos. Wähl die Dateien Streaming_History_Audio oder die ganze Zip.",
-	"{n} skip under {s} s not counted": "{n} Skip unter {s} s nicht gezählt",
-	"{n} skips under {s} s not counted": "{n} Skips unter {s} s nicht gezählt",
+	"{n} skip under {s} s not counted": "{n} Skip unter {s}\u00a0s nicht gezählt",
+	"{n} skips under {s} s not counted": "{n} Skips unter {s}\u00a0s nicht gezählt",
 	"{n} skip not counted": "{n}\u00a0Skip nicht gezählt",
 	"{n} skips not counted": "{n}\u00a0Skips nicht gezählt",
 	"{n} of the new plays is from a private session and doesn't count.":
@@ -1645,7 +1645,7 @@ export const DE: Record<string, string> = {
 	"Show sample data": "Beispieldaten zeigen",
 	"Nothing played today yet.": "Heute lief noch nichts.",
 	"Show this week": "Diese Woche zeigen",
-	"each {s} s or longer": "je {s} s oder länger",
+	"each {s} s or longer": "je {s}\u00a0s oder länger",
 	"{n} heard for the first time": "{n} zum ersten Mal gehört",
 	"Current streak": "Aktuelle Serie",
 	"in a row, up to yesterday": "am Stück, bis gestern",
@@ -1664,7 +1664,7 @@ export const DE: Record<string, string> = {
 	"Cards for all of {year}.": "Karten für das ganze Jahr {year}.",
 	"Use the period above instead": "Stattdessen den Zeitraum oben nutzen",
 	"{file} only has entries under {s} s. Those count as skips, so there are no plays to show.":
-		"{file} enthält nur Einträge unter {s} s. Die zählen als Skips, daher gibt es keine Plays zu zeigen.",
+		"{file} enthält nur Einträge unter {s}\u00a0s. Die zählen als Skips, daher gibt es keine Plays zu zeigen.",
 	"{file} only has skips, so there are no plays to show.":
 		"{file} enthält nur Skips, daher gibt es keine Plays zu zeigen.",
 	"{n} entry was already there": "{n} Eintrag war schon da",
@@ -1673,5 +1673,5 @@ export const DE: Record<string, string> = {
 	"Show the {n} most used": "Die {n} meistgenutzten zeigen",
 	"Only the {n} most used of {total} devices are listed here and in the table.":
 		"Hier und in der Tabelle stehen nur die {n} meistgenutzten von {total} Geräten.",
-	"Show the latest {n}": "Die letzten {n} zeigen",
+	"Show the latest {n}": "Die neuesten {n} zeigen",
 };

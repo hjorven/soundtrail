@@ -249,7 +249,8 @@ a { color: var(--mint); }
 .btn { padding: 10px 22px; border-radius: 999px; font-weight: 700; font-size: 0.875rem; border: 0; font-family: inherit; }
 .btn.primary { background: var(--mint); color: var(--night); }
 .btn.outline { background: none; border: 1px solid #6d766f; color: var(--paper); }
-.badge { padding: 3px 10px; border-radius: 999px; background: var(--mint); color: var(--night); font-size: 0.75rem; font-weight: 800; }
+.active { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875rem; }
+.active::before { content: ""; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid var(--mint); padding: 3px; border-radius: 50%; background: var(--mint) content-box; }
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .card { padding: 10px; border-radius: 8px; min-width: 0; }
 .card:first-child { background: var(--raised); }
@@ -265,17 +266,6 @@ a { color: var(--mint); }
 	margin-bottom: 10px;
 }
 .art.round { border-radius: 50%; }
-.play {
-	position: absolute;
-	right: 6px;
-	top: 6px;
-	width: 32px;
-	height: 32px;
-	border-radius: 50%;
-	background: var(--night);
-	display: grid;
-	place-items: center;
-}
 .card b { display: block; font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card span { font-size: 0.8125rem; color: var(--mist); }
 .rows { display: grid; }
@@ -555,7 +545,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 					</div>
 					<div>
 						<span class="t-label" style="color:var(--mist)">Buttons</span>
-						<div class="btns" style="margin-top:10px"><button class="btn primary" type="button">Import zip or JSON</button><button class="btn outline" type="button">Backup (JSON)</button><span class="badge">Active</span></div>
+						<div class="btns" style="margin-top:10px"><button class="btn primary" type="button">Import zip or JSON</button><button class="btn outline" type="button">Backup (JSON)</button><span class="active">Active</span></div>
 					</div>
 					<div>
 						<span class="t-label" style="color:var(--mist)">Stat tiles</span>
@@ -570,7 +560,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 					<div>
 						<span class="t-label" style="color:var(--mist)">Cards</span>
 						<div class="cards" style="margin-top:10px">
-							<div class="card"><div class="art round" style="background:var(--sky);color:var(--night)">C<span class="play" aria-label="Opens in Spotify"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="#f3f5f2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><b>1 Christian Gates</b><span>390 plays · pop</span></div>
+							<div class="card"><div class="art round" style="background:var(--sky);color:var(--night)">C</div><b>1 Christian Gates</b><span>390 plays · pop</span></div>
 							<div class="card"><div class="art round" style="background:var(--ember);color:var(--night)">M</div><b>2 mgk</b><span>237 plays · hip-hop</span></div>
 							<div class="card"><div class="art" style="background:var(--lilac);color:var(--night)">O</div><b>OutRun</b><span>Kavinsky</span></div>
 							<div class="card"><div class="art" style="background:var(--moss);color:var(--night)">C</div><b>Cross</b><span>Justice</span></div>
@@ -716,7 +706,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 						<tr><td>Empty states</td><td>"No plays in this period. Show all time"</td><td>Every dead end offers the next step.</td></tr>
 						<tr><td>Forms</td><td>Visible labels above fields, the hint on its own line under the label, no placeholder.</td><td>Placeholders vanish while typing and read as a filled-in value. A hint that stays visible helps while you type.</td></tr>
 						<tr><td>Notices</td><td>A notice is one Raised panel with a sentence and at most one action: sample data, the beta note, the year recap. No stripe down one side, no tinted background, no icon badge. A form error is said in words above the field, and the field's border turns Ember and thickens.</td><td>A coloured stripe on the edge of a box is a stock template look and says nothing the words don't. Mint stays for "this one". For an error, the words and the thicker border carry it, so it doesn't hang on colour alone.</td></tr>
-						<tr><td>Focus</td><td>Every control shows a 2 px ring when reached by keyboard: Mint, or Paper on Mint surfaces.</td><td>If you can't see where you are, you can't use the page without a mouse.</td></tr>
+						<tr><td>Focus</td><td>Every control shows a 2 px ring when reached by keyboard: Mint, or Paper on Mint surfaces. Where the ring itself lies on Mint, it is Night.</td><td>If you can't see where you are, you can't use the page without a mouse.</td></tr>
 						<tr><td>Numbers</td><td>Formatted in the UI language: 1,660 and 3 hr 12 min in English, 1.660 and 3 Std. 12 Min. in German.</td><td>The UI is English or German (browser language, or the Language option). A German 1.660 inside English text reads as one point six six, so numbers always follow the text around them.</td></tr>
 						<tr><td>Connect screen</td><td>Pick the source first (radio chips: ListenBrainz, stats.fm, Spotify export, Last.fm), then only that source's fields appear. Each typed letter lights a dot of the logo's trail; connecting draws the line home to the ring.</td><td>Four forms stacked down a page make you read all of them to find yours. The order puts free sources that keep up on their own first and Last.fm, which now needs Pro, last. The trail explains the logo while you wait.</td></tr>
 						<tr><td>Play</td><td>Every page has at most one showpiece; the table in chapter 05 lists them. Around it, stat numbers roll when the period changes, bars rise once and answer when you read them, the calendar soaks in from your biggest day.</td><td>Each one says something about the data, so it isn't decoration. One per page keeps it from becoming noise; the trail cursor from the concept page was left out for that reason.</td></tr>
@@ -762,7 +752,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 						<tr><td>Charts</td><td>A one-line summary, values you can read with mouse, finger or arrow keys, plus "Show as table" with the exact numbers</td><td>Listening times, Home, Data trail</td><td><a href="https://www.w3.org/WAI/tutorials/images/complex/">W3C complex images</a></td></tr>
 						<tr><td>Messages</td><td>Announced from a status area that's always there</td><td>Errors, import results</td><td><a href="https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22">WCAG ARIA22</a></td></tr>
 						<tr><td>Touch targets</td><td>At least 44 px where fingers are the pointer</td><td>Chips, buttons, icon buttons</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html">WCAG 2.5.8</a>, Apple 44 pt</td></tr>
-						<tr><td>Focus</td><td>2 px ring; Paper on Mint surfaces so it never disappears; never hidden under sticky bars</td><td>Everywhere</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance.html">WCAG 2.4.13</a>, <a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html">2.4.11</a></td></tr>
+						<tr><td>Focus</td><td>2 px ring; Paper on Mint surfaces, and Night where the ring itself lies on Mint, so it never disappears; never hidden under sticky bars</td><td>Everywhere</td><td><a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance.html">WCAG 2.4.13</a>, <a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html">2.4.11</a></td></tr>
 					</tbody>
 				</table>
 			</div>
