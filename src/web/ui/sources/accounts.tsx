@@ -210,7 +210,7 @@ export function ListenBrainzCard({ focus }: { focus?: boolean }) {
 			}
 			sent={
 				<>
-					{t("ListenBrainz only gets your username.")}
+					{t("ListenBrainz gets your username and the period you look at.")}
 					<PicturesNote />
 				</>
 			}
@@ -245,7 +245,7 @@ export function StatsFmCard({ focus }: { focus?: boolean }) {
 				"Reads your public stats.fm profile. Plus accounts also get play counts per track and ranking by time.",
 			)}
 			sent={t(
-				"stats.fm gets your username. While it is connected, it also gets artist names from your other sources, to look up genres and photos.",
+				"stats.fm gets your username, the period you look at and your time zone. While it is connected, it also gets artist names from your other sources, to look up genres and photos.",
 			)}
 			head={cfg && <UseButton id="statsfm" />}
 		>
@@ -311,7 +311,7 @@ export function LastFmCard({ focus }: { focus?: boolean }) {
 			}
 			sent={
 				<>
-					{t("Last.fm gets your username and your API key.")}
+					{t("Last.fm gets your username, your API key and the period you look at.")}
 					<PicturesNote />
 				</>
 			}

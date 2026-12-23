@@ -5,9 +5,10 @@
 import { useMemo } from "react";
 import { useApp } from "../../app/state";
 import { longDate } from "../../shared/i18n/dates";
-import { t } from "../../shared/i18n/i18n";
+import { t, tn } from "../../shared/i18n/i18n";
 import { yearWindow } from "../../shared/providers/periods";
 import type { Summary } from "../../shared/providers/types";
+import { num } from "./components/format";
 import { useStat } from "./data";
 
 const PAGES = new Set(["", "year", "artists", "tracks", "albums", "times", "share", "compare"]);
@@ -24,6 +25,7 @@ export function ServiceNote({ page }: { page: string }) {
 	});
 	const at = q.old ? undefined : q.data?.service?.countedAt;
 	if (at === undefined) return null;
+	const missing = q.data?.service?.missing;
 	const says = { source: provider.name, date: longDate(at) };
 	return (
 		<p className="status-line">
@@ -34,6 +36,13 @@ export function ServiceNote({ page }: { page: string }) {
 							"You have so many plays here that {source} counts them itself, last on {date}. Its days begin at midnight UTC.",
 							says,
 						)}
+				{missing !== undefined &&
+					` ${tn(
+						missing,
+						"At least {n} of your plays isn't in there yet. After an import that can take up to two weeks.",
+						"At least {n} of your plays aren't in there yet. After an import that can take up to two weeks.",
+						num(missing),
+					)}`}
 			</span>
 		</p>
 	);

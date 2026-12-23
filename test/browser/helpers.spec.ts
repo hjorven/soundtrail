@@ -60,6 +60,13 @@ test("the helpers wait for the numbers of a new period", async ({ open }) => {
 	await context.route(/\/user\/someone\/listen-count/, (route) =>
 		route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { payload: { count: 20_000 } } }),
 	);
+	// They hold all of them, so nothing is missing from the lists.
+	await context.route(/\/stats\/user\/someone\/listening-activity\?.*range=all_time/, (route) =>
+		route.fulfill({
+			headers: { "access-control-allow-origin": "*" },
+			json: { payload: { from_ts: 0, listening_activity: [{ from_ts: 0, listen_count: 20_000 }] } },
+		}),
+	);
 	await settled(page);
 	const cards = page.locator("#main .card-link");
 	await openPage(page, "artists?period=last-4-weeks");
