@@ -28,7 +28,7 @@
 
 ## Checklist
 
-- [ ] `pnpm check` passes (lint, type check, German texts, Spicetify build)
+- [ ] `pnpm check` passes (lint, type check, German texts, core tests, Spicetify build)
 - [ ] `pnpm build:web` builds without errors
 - [ ] Checked with every source the change touches (ListenBrainz / stats.fm / Last.fm / Spotify export)
 - [ ] No API keys, tokens or personal listening data in the code or screenshots
