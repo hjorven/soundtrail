@@ -4,13 +4,13 @@ import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
 import type { TopArtist } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
-import { Loaded, Shelf } from "../components/basics";
+import { Loaded, Shelf, useUpdateNote } from "../components/basics";
 import { Art, ArtistCard, artistHref } from "../components/cards";
 import { num } from "../components/format";
 import { GONE_FROM, gone, type Movement, movement } from "../components/moves";
 import { rowKeys } from "../components/row-keys";
 import { CardShapes, StageShapes } from "../components/shapes";
-import { itemKey, tonesFor, useStat } from "../data";
+import { itemKey, tonesFor, usePeriodBefore, useStat } from "../data";
 import { ArtistOrbit, orbitHint } from "../fx/artist-orbit";
 import { useFlip, useMotion } from "../fx/motion";
 import { apart, RankedCards } from "./ranked-artists";
@@ -65,15 +65,16 @@ function MovesLine({
 function Gone({ list }: { list: TopArtist[] }) {
 	const tones = tonesFor(list.map((a) => a.name));
 	const keys = rowKeys(list);
+	const before = usePeriodBefore();
 	return (
 		<Shelf title={t("Not in the list anymore")}>
 			<p className="note gone-note">
-				{t("In the top {n} the period before, not in the top {m} now.", { n: GONE_FROM, m: LIMIT })}
+				{t("In the top {n} {before}, not in the top {m} now.", { n: GONE_FROM, m: LIMIT, before })}
 			</p>
 			<ul className="gone">
 				{apart(list).map((a, i) => (
 					<li key={keys[i]}>
-						<a className="gone-link" href={artistHref(a.name)}>
+						<a className="gone-link" href={artistHref(a.name, a.id)}>
 							<Art src={a.image} name={a.name} round tone={tones[i]} />
 							<span>
 								<span className="gone-name">{a.name}</span>
@@ -183,6 +184,7 @@ function OrbitPanel() {
 	const q = useStat<TopArtist[]>("topArtists", { limit: LIMIT });
 	// Until the new order is there, the list and its numbers both stay the ones before.
 	const rank = useShownKey(q, useApp().rank) as RankMode;
+	const { dim } = useUpdateNote(q);
 	const list = q.data?.slice(0, 10) ?? [];
 	if (q.data === undefined && q.status === "loading")
 		return (
@@ -195,7 +197,12 @@ function OrbitPanel() {
 			/>
 		);
 	if (list.length < 3) return null;
-	return <ArtistOrbit artists={apart(list)} tones={tonesFor(list.map((a) => a.name))} rank={rank} />;
+	// As old as the grid below, and as pale; the grid says the rest.
+	return (
+		<div className={dim ? "loaded is-old" : "loaded"} aria-busy={q.refreshing}>
+			<ArtistOrbit artists={apart(list)} tones={tonesFor(list.map((a) => a.name))} rank={rank} />
+		</div>
+	);
 }
 
 export function ArtistsView() {

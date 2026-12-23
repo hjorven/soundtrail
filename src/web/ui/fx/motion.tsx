@@ -12,24 +12,17 @@
  *   big staggered grids and the page's own entrance don't. See docs/README.md#motion.
  */
 import { type CSSProperties, Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { readChoiceAt, writeChoiceAt } from "../../../shared/storage/choice";
 import { DATA_CHANGED } from "../data";
 import { tabBarHeight } from "../shell/scroll";
 
 const KEY = "soundtrail:motion";
 const EVENT = "soundtrail:motion";
 
-function readPref(): boolean {
-	try {
-		return localStorage.getItem(KEY) !== "off";
-	} catch {
-		return true;
-	}
-}
+const readPref = () => readChoiceAt(KEY) !== "off";
 
 export function setMotionPref(on: boolean): void {
-	try {
-		localStorage.setItem(KEY, on ? "on" : "off");
-	} catch {}
+	writeChoiceAt(KEY, on ? "on" : "off");
 	window.dispatchEvent(new Event(EVENT));
 }
 

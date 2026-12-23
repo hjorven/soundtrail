@@ -155,7 +155,8 @@ export class MemoryLog {
 			best && {
 				kind: "anniversary",
 				n: best.years,
-				today: best.at === dayStart(now),
+				// Not on 28 February for a 29th: that day is only the nearest one.
+				today: dateKey(best.heard.first.startedAt).slice(5) === dateKey(now).slice(5),
 				play: asPlay(best.heard.first),
 			}
 		);

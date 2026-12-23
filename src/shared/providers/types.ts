@@ -27,6 +27,8 @@ interface Ranked {
 	rank: number;
 	count?: number;
 	durationMs?: number;
+	/** The list ends here because there is no more, not because the service hands out no more. Unset: not known. */
+	whole?: boolean;
 }
 
 export interface TopTrack extends Ranked {
@@ -40,10 +42,20 @@ export interface TopTrack extends Ranked {
 	artistUris?: string[];
 	albumName?: string;
 	albumUri?: string;
+	/** `TopArtist.id` of the first artist and `TopAlbum.id`, where the source names them. */
+	artistId?: string;
+	albumId?: string;
 	image?: string;
 }
 
+/**
+ * Two artists or two albums can share a name. `id` tells them apart: the source's own id, with the
+ * source in front ("statsfm-12"). Links carry it; sources that count by name have none.
+ */
 export interface TopArtist extends Ranked {
+	id?: string;
+	/** As in `TopTrack`. */
+	key?: string;
 	uri: string;
 	name: string;
 	image?: string;
@@ -51,6 +63,8 @@ export interface TopArtist extends Ranked {
 }
 
 export interface TopAlbum extends Ranked {
+	id?: string;
+	key?: string;
 	uri: string;
 	name: string;
 	artistName: string;
@@ -107,6 +121,8 @@ export interface Summary {
 	activeDays?: number;
 	/** Days in the window so far (for "6 of 7 days"). */
 	windowDays: number;
+	/** Those of them the data can speak for: fewer when it begins inside the window. Undefined when unknown. */
+	knownDays?: number;
 	/** Days in a row with plays, up to today or, while today has none yet, up to yesterday. */
 	streak?: number;
 	/** The streak includes today. */
@@ -121,8 +137,13 @@ export interface Summary {
 		/** 0..1 of all plays whose artist has a known genre. Undefined when the source can't tell. */
 		tagged?: number;
 	};
-	/** All time only: no play is older than this (ms). Last.fm: the day the account was made. */
+	/** All time only: no play is older than this (ms). Last.fm: the oldest scrobble. */
 	firstPlayAt?: number;
+	/**
+	 * Set when the numbers and top lists are the service's own statistics instead of counted from the plays:
+	 * they are from this time (ms), with days in UTC. All time: only what is unique and the lists, the plays are live.
+	 */
+	service?: { countedAt: number };
 }
 
 /** Plays and minutes per bucket. hour: 24 buckets; weekday: 7, Monday first. */
@@ -232,6 +253,8 @@ export interface GenreDetail {
 	dataUntil?: number;
 	/** Every month from the first play to now: plays of this genre, and `of` all plays. */
 	months: { key: string; count: number; of: number }[];
+	/** All plays of the same quarter from before its first month, so that a quarter is a whole one. */
+	before?: number;
 }
 
 export interface Provider {

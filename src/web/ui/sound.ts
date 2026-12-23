@@ -8,22 +8,15 @@
  * bar you enter; nothing repeats on its own.
  */
 import { useEffect, useState } from "react";
+import { readChoiceAt, writeChoiceAt } from "../../shared/storage/choice";
 
 const KEY = "soundtrail:sound";
 const EVENT = "soundtrail:sound";
 
-function readPref(): boolean {
-	try {
-		return localStorage.getItem(KEY) === "on";
-	} catch {
-		return false;
-	}
-}
+const readPref = () => readChoiceAt(KEY) === "on";
 
 export function setSoundPref(on: boolean): void {
-	try {
-		localStorage.setItem(KEY, on ? "on" : "off");
-	} catch {}
+	writeChoiceAt(KEY, on ? "on" : "off");
 	window.dispatchEvent(new Event(EVENT));
 	if (!canPlaySound) return;
 	// Switching it on is a click, so the browser lets audio start now; play a note as the answer.

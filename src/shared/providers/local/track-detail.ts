@@ -1,7 +1,7 @@
 /** Everything one song's page shows, from the plays themselves. Counted like the song lists: every release together. */
 import type { ArtistDetail } from "../types";
-import { addRows, emptyAggregate, ranked } from "./aggregate";
-import { artistDetailOf, nameKey, type ReadAll, readPlays } from "./artist-detail";
+import { addRows, creditKey, emptyAggregate, nameKey, ranked } from "./aggregate";
+import { artistDetailOf, type ReadAll, readPlays } from "./artist-detail";
 
 export interface TrackDetail extends Omit<ArtistDetail, "tracks" | "genres"> {
 	name: string;
@@ -19,8 +19,8 @@ export async function readTrack(
 	now?: number,
 ): Promise<TrackDetail | null> {
 	const title = nameKey(name);
-	const by = nameKey(artist);
-	const h = await readPlays(read, (e) => nameKey(e.trackName) === title && nameKey(e.artistName) === by);
+	const by = creditKey(artist);
+	const h = await readPlays(read, (e) => nameKey(e.trackName) === title && creditKey(e.artistName) === by);
 	const detail = artistDetailOf(h, now);
 	if (!detail) return null;
 	const { tracks: _, ...rest } = detail;

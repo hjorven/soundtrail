@@ -85,12 +85,16 @@ async function statsFmIdsFor(
 /** stats.fm joins artists with ", "; Spotify search matches on the main one. */
 const firstArtist = (r: { artistName?: string }) => r.artistName?.split(", ")[0] ?? "";
 
+const ownId = (x: { id?: number } | undefined) => (x?.id === undefined ? undefined : `statsfm-${x.id}`);
+
 function trackRow(t: SfmTrack) {
 	return {
 		uri: spotifyUri("track", t.externalIds?.spotify),
 		name: t.name,
 		artistName: t.artists.map((a) => a.name).join(", "),
 		albumName: t.albums[0]?.name,
+		artistId: ownId(t.artists[0]),
+		albumId: ownId(t.albums[0]),
 		image: t.albums[0]?.image ?? undefined,
 	};
 }
@@ -150,10 +154,12 @@ async function dateStats(a: { after: number; before: number }, signal?: AbortSig
 	return sfmItems<SfmDateStats>(username(), "/streams/stats/dates", { ...a, timeZone: timeZone() }, "object", signal);
 }
 
+const askedFor = (a: QueryArgs) => Math.max(a.limit, LIST_DEPTH);
+
 /** A top list, longer than asked for, so songs listed twice can be added up. */
 function topList<T>(kind: "tracks" | "artists" | "albums", a: QueryArgs): Promise<T[]> {
 	const u = username();
-	const r = { ...range(a), limit: Math.max(a.limit, LIST_DEPTH), orderBy: orderBy(a) };
+	const r = { ...range(a), limit: askedFor(a), orderBy: orderBy(a) };
 	const make = () => sfmItems<T[]>(u, `/top/${kind}`, r, "array");
 	return once(`statsfm:${u}:${kind}:${r.after}:${r.before}:${r.limit}:${r.orderBy}`, make, a.signal);
 }
@@ -213,7 +219,7 @@ export const statsFmProvider: Provider = {
 					const row = trackRow(it.track);
 					return { rank: i + 1, ...row, count: num(it.streams), durationMs: num(it.playedMs) };
 				}),
-				a,
+				{ ...a, asked: askedFor(a) },
 			),
 			firstArtist,
 		);
@@ -226,6 +232,7 @@ export const statsFmProvider: Provider = {
 			mergeSame(
 				items.map((it, i) => ({
 					rank: i + 1,
+					id: ownId(it.artist),
 					uri: spotifyUri("artist", it.artist.externalIds?.spotify),
 					name: it.artist.name,
 					image: it.artist.image ?? undefined,
@@ -233,7 +240,7 @@ export const statsFmProvider: Provider = {
 					count: num(it.streams),
 					durationMs: num(it.playedMs),
 				})),
-				a,
+				{ ...a, asked: askedFor(a) },
 			),
 		);
 	},
@@ -245,6 +252,7 @@ export const statsFmProvider: Provider = {
 			mergeSame(
 				items.map((it, i) => ({
 					rank: i + 1,
+					id: ownId(it.album),
 					uri: spotifyUri("album", it.album.externalIds?.spotify),
 					name: it.album.name,
 					artistName: it.album.artists?.map((x) => x.name).join(", ") ?? "",
@@ -252,7 +260,7 @@ export const statsFmProvider: Provider = {
 					count: num(it.streams),
 					durationMs: num(it.playedMs),
 				})),
-				a,
+				{ ...a, asked: askedFor(a) },
 			),
 			firstArtist,
 		);

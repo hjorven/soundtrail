@@ -2,7 +2,7 @@
 import { IS_WEB } from "../shared/constants/env";
 import { weekdayName } from "../shared/i18n/dates";
 import { LANG, LOCALE, t } from "../shared/i18n/i18n";
-import { freeDays } from "../shared/providers/periods";
+import { endsMidDay, freeDays, isOver, type PeriodWindow, windowDays } from "../shared/providers/periods";
 
 // The desktop app keeps the system locale; the web app follows its own language setting.
 const FORMAT_LOCALE = IS_WEB ? LOCALE : undefined;
@@ -86,17 +86,17 @@ export function formatAgo(ms: number, now = Date.now()): string {
 }
 
 /** What the previous window is called in "12% more than ___". Keys: see `comparisonId`. */
-export const PREVIOUS_LABEL: Record<string, string> = {
+const PREVIOUS_LABEL: Record<string, string> = {
 	today: t("this time yesterday"),
 	"this-week": t("this point last week"),
 	"this-month": t("this point last month"),
 	"last-month": t("the month before"),
-	"last-4-weeks": t("the 4 weeks before"),
+	"last-4-weeks": t("the 4 weeks before, up to this time of day"),
 	"last-6-months": t("the 6 months before"),
 	"this-year": t("this point last year"),
 	part: t("the matching days before"),
-	free: t("as many days before"),
 	day: t("the day before"),
+	"day-so-far": t("the day before, up to this time of day"),
 };
 
 /** Instead of a comparison, when nothing was played back then. */
@@ -105,23 +105,55 @@ const NOTHING_BEFORE: Record<string, string> = {
 	"this-week": t("nothing by this point last week"),
 	"this-month": t("nothing by this point last month"),
 	"last-month": t("nothing the month before"),
-	"last-4-weeks": t("nothing in the 4 weeks before"),
+	"last-4-weeks": t("nothing in the 4 weeks before, up to this time of day"),
 	"last-6-months": t("nothing in the 6 months before"),
 	"this-year": t("nothing by this point last year"),
 	part: t("nothing on the matching days before"),
-	free: t("nothing in as many days before"),
 	day: t("nothing the day before"),
+	"day-so-far": t("nothing the day before, up to this time of day"),
 };
+
+/** A free period of several days carries their number in its key: "days-7", "days-7-so-far". */
+const FREE_KEY = /^days-(\d+)(-so-far)?$/;
+
+function previousLabel(key: string): string | undefined {
+	const free = FREE_KEY.exec(key);
+	if (!free) return PREVIOUS_LABEL[key];
+	const n = formatNumber(Number(free[1]));
+	return free[2] ? t("the {n} days before, up to this time of day", { n }) : t("the {n} days before", { n });
+}
+
+function nothingBefore(key: string): string {
+	const free = FREE_KEY.exec(key);
+	if (!free) return NOTHING_BEFORE[key];
+	const n = formatNumber(Number(free[1]));
+	return free[2]
+		? t("nothing in the {n} days before, up to this time of day", { n })
+		: t("nothing in the {n} days before", { n });
+}
 
 /**
  * How the comparison of a period is named. When the data ends inside a period with a
  * fixed length, only that part is compared, so it can't be called "the 4 weeks before".
+ * Days that were still running at `now` are compared up to the same time of day, and that is said.
  */
-export function comparisonId(periodId: string, dataUntil?: number): string {
+export function comparisonId(periodId: string, dataUntil?: number, now = Date.now()): string {
 	const days = freeDays(periodId);
 	if (dataUntil !== undefined && (days || periodId.startsWith("last-"))) return "part";
 	if (!days) return periodId;
-	return days.first.getTime() === days.last.getTime() ? "day" : "free";
+	const n = windowDays({ id: "today", start: days.first.getTime(), end: days.last.getTime() + 1 });
+	return (n === 1 ? "day" : `days-${n}`) + (isOver(periodId, now) ? "" : "-so-far");
+}
+
+/**
+ * Where the ranks before come from, as part of a sentence: "in the period before". A period that is
+ * still running is compared up to the same point: November up to the 22nd, not all of it.
+ */
+export function periodBefore(w: PeriodWindow, dataUntil?: number): string {
+	if (dataUntil !== undefined) return t("on the matching days before");
+	return w.previous && endsMidDay(w.previous)
+		? t("in the period before, up to the same point")
+		: t("in the period before");
 }
 
 /** Less than this before is too little for a comparison: listening time in ms, and plays. */
@@ -144,9 +176,9 @@ export function formatDelta(
 	periodId: string,
 	min = MIN_TIME,
 ): { text: string; up: boolean; flat?: boolean } | null {
-	const than = PREVIOUS_LABEL[periodId];
+	const than = previousLabel(periodId);
 	if (previous === undefined || !than) return null;
-	if (previous <= 0) return current > 0 ? { text: NOTHING_BEFORE[periodId], up: true, flat: true } : null;
+	if (previous <= 0) return current > 0 ? { text: nothingBefore(periodId), up: true, flat: true } : null;
 	if (previous < min) return null;
 	const change = (current - previous) / previous;
 	if (Math.abs(change) < 0.01) return { text: t("about the same as {than}", { than }), up: true, flat: true };

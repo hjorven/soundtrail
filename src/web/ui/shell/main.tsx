@@ -11,6 +11,7 @@ import { SrOnly } from "../components/basics";
 import { Icon } from "../components/icons";
 import { useAnyBusy } from "../data";
 import { type LinkNote, navigate, openedLink, type Route, useWaiting } from "../route";
+import { ServiceNote } from "../service-note";
 import { ImportNotice } from "../sources/import-report";
 import { StatusLine } from "../status-line";
 import { TimeRuler } from "../timeline";
@@ -238,6 +239,7 @@ export function Main({ route, count, dataEnd, trailOnly }: MainProps) {
 				<LinkNotice note={route.note} />
 			)}
 			{!welcome && <StatusLine page={route.page} />}
+			{!welcome && <ServiceNote page={route.page} />}
 			{!welcome && !NO_PERIOD.has(route.page) && <TimeRuler />}
 			<PageView
 				key={welcome ? "welcome" : "page"}
