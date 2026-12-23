@@ -58,11 +58,15 @@ test("a lookup stopped halfway is said wherever genres are counted, and goes on 
 		with: "export",
 		localStorage: { "listening-stats:v3:cover-lookup": "false" },
 	});
-	// Slow enough to be stopped on the way.
+	// Slow enough to be stopped on the way, and with two genres: Your year has no slide for a single one.
 	let wait = 900;
 	await page.route("https://api.stats.fm/**", async (route) => {
 		await new Promise((done) => setTimeout(done, wait));
-		await route.fallback();
+		const name = new URL(route.request().url()).searchParams.get("query");
+		await route.fulfill({
+			headers: { "access-control-allow-origin": "*" },
+			json: { items: { artists: [{ name, genres: ["pop", "indie"], image: null }] } },
+		});
 	});
 	// The page of the genre is open before its first artist is found, and fills while the lookup runs.
 	await go("genre?name=pop&period=all-time");
@@ -78,6 +82,11 @@ test("a lookup stopped halfway is said wherever genres are counted, and goes on 
 
 	await go("?period=all-time");
 	await expect(page.locator(".stat", { hasText: "Top genre" })).toContainText(some);
+	await go("year");
+	const slide = main.locator(".st-list", { hasText: "What it sounded like" });
+	for (let i = 0; i < 15 && !(await slide.isVisible()); i++)
+		await main.getByRole("button", { name: "Next slide" }).click();
+	await expect(slide).toContainText(some);
 	await go("share?what=genres&period=all-time");
 	await expect(main).toContainText(some);
 	await main.getByRole("link", { name: "Look up the rest" }).click();

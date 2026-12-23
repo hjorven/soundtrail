@@ -18,7 +18,7 @@ import type { RankMode } from "../../shared/settings/registry";
 import { isBy, stretchOf, trailOf } from "./artist-core";
 import { Line, openEnd, soFar, stepName, useGlide } from "./artist-trail";
 import { Loaded, Shelf } from "./components/basics";
-import { type Columns, genreHref, RowHeader, TrackRow } from "./components/cards";
+import { type Columns, genreHref, RowHeader, TrackRow, tiedForFirst } from "./components/cards";
 import { ChartFigure } from "./components/charts";
 import { duration, num, plays, upTo } from "./components/format";
 import { ALL_GENRES, hasGenre, relatedGenres, useGenreArtists } from "./components/genre-artists";
@@ -213,6 +213,7 @@ function Songs({ genre, artists }: { genre: string; artists?: TopArtist[] }) {
 					};
 					const measure = (x: TopTrack) => (byTime ? x.durationMs : x.count) ?? 0;
 					const top = Math.max(...list.map(measure));
+					const tied = tiedForFirst(list.map(measure));
 					const tones = tonesFor(list.map((x) => x.name));
 					const keys = rowKeys(list);
 					return (
@@ -225,6 +226,7 @@ function Songs({ genre, artists }: { genre: string; artists?: TopArtist[] }) {
 										t={{ ...x, rank: i + 1 }}
 										cols={cols}
 										tone={tones[i]}
+										tied={tied}
 										// Without counts (stats.fm Free) the bars step down by position.
 										share={top > 0 ? measure(x) / top : 1 - i / list.length}
 									/>

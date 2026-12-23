@@ -50,6 +50,7 @@ import { focusHeading } from "./a11y";
 import { Choice, NoteSlot, SrOnly, useNoteSlot, useUpdateNote } from "./components/basics";
 import { Art } from "./components/cards";
 import { duration, formatClock, formatHour, num, shortDuration } from "./components/format";
+import { LookupNote, useLookupGap } from "./components/genre-lookup";
 import { Icon } from "./components/icons";
 import {
 	errorText,
@@ -299,6 +300,7 @@ export function YearView() {
 	const artists = useStat<TopArtist[]>("topArtists", { window: win, limit: 5, off });
 	const tracks = useStat<TopTrack[]>("topTracks", { window: win, limit: 5, off });
 	const genres = useStat<TopGenre[]>("topGenres", { window: win, limit: 5, off });
+	const lookupGap = useLookupGap();
 	const artistsByTime = useShownKey(artists, rank) === "minutes" && allTimed(artists.data ?? []);
 	const tracksByTime = useShownKey(tracks, rank) === "minutes" && allTimed(tracks.data ?? []);
 	const hourly = useStat<Buckets>("hourly", { window: win, off });
@@ -794,7 +796,7 @@ export function YearView() {
 				id: "genres",
 				label: t("Genres"),
 				tone: "night",
-				say: `${g.map((x, i) => (x.share === undefined ? `${i + 1}. ${genreTitle(x.name)}` : `${genreTitle(x.name)} ${formatShare(x.share)}`)).join(", ")}.`,
+				say: `${g.map((x, i) => (x.share === undefined ? `${i + 1}. ${genreTitle(x.name)}` : `${genreTitle(x.name)} ${formatShare(x.share)}`)).join(", ")}.${lookupGap ? ` ${lookupGap}` : ""}`,
 				body: (
 					<div className="st-list">
 						<p className="st-kicker st-in">{t("What it sounded like")}</p>
@@ -821,6 +823,7 @@ export function YearView() {
 								</div>
 							))}
 						</div>
+						<LookupNote />
 					</div>
 				),
 			});
@@ -1074,6 +1077,7 @@ export function YearView() {
 		tracks.data,
 		tracksByTime,
 		genres.data,
+		lookupGap,
 		hourly.data,
 		begunAt,
 		firstPlayAt,
