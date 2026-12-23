@@ -15,7 +15,7 @@ import {
 	STYLE_PLAYS,
 	type StyleNumbers,
 } from "../../shared/providers/local/habits";
-import { freePeriod, spanText, type TimeSpan, windowDays } from "../../shared/providers/periods";
+import { endsMidDay, freePeriod, spanText, type TimeSpan, windowDays } from "../../shared/providers/periods";
 import type { Buckets, Summary, TopArtist, TopGenre } from "../../shared/providers/types";
 import { formatClock, num } from "./components/format";
 import { periodWhen } from "./period-words";
@@ -496,7 +496,7 @@ function daysFromTo({ start, end }: TimeSpan): { from: string; to: string } {
 /** The days compared with: "in October 2026", "from Nov 1 to 10, 2026, up to 11:00 am", "yesterday up to 11:00 am". */
 export function comparedWhen({ span, yesterday }: Pick<TopChange, "span" | "yesterday">, h24: boolean): string {
 	const [first, last] = [new Date(span.start), new Date(span.end - 1)];
-	if (new Date(span.end).setHours(0, 0, 0, 0) === span.end) return periodWhen(freePeriod(span.start, span.end - 1));
+	if (!endsMidDay(span)) return periodWhen(freePeriod(span.start, span.end - 1));
 	const time = formatClock(last, h24);
 	if (yesterday) return t("yesterday up to {time}", { time });
 	const days = dateRange(first, last);
