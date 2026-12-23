@@ -25,6 +25,7 @@ import {
 	useShownPeriod,
 } from "./detail";
 import { DetailTiles, ListTiles } from "./detail-tiles";
+import { sameCredit } from "./same-name";
 
 export function TrackView({ name, artist }: { name: string; artist: string }) {
 	if (!name.trim())
@@ -42,7 +43,7 @@ function TrackPage({ name, artist }: { name: string; artist: string }) {
 	const { period } = useShownPeriod(list);
 	const d = detail.data;
 	const missing = useMissing(list, d, detail.supported);
-	const top = list.data?.find((x) => sameArtist(x.name, name) && sameArtist(x.artistName, artist));
+	const top = list.data?.find((x) => sameArtist(x.name, name) && sameCredit(x.artistName, artist));
 	const title = d?.name ?? top?.name ?? name;
 	const by = d?.artistName ?? top?.artistName ?? artist;
 	const mainBy = useCredited(by) ?? by;
@@ -65,11 +66,11 @@ function TrackPage({ name, artist }: { name: string; artist: string }) {
 				spotify={{ uri: d?.uri ?? top?.uri, query: `${title} ${by}` }}
 			>
 				<p className="detail-by">
-					<ArtistName of={by} className="detail-artist" />
+					<ArtistName of={by} id={top?.artistId} className="detail-artist" />
 					{album && (
 						<>
 							{" · "}
-							{albums ? <a href={albumHref(album, mainBy)}>{album}</a> : album}
+							{albums ? <a href={albumHref(album, mainBy, top?.albumId)}>{album}</a> : album}
 						</>
 					)}
 				</p>

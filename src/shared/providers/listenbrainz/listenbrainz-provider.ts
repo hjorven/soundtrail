@@ -248,6 +248,9 @@ async function statsList<T extends { payload: { from_ts: number } }>(
 const lbUri = (kind: string, mbid: string | null | undefined, ...names: string[]) =>
 	mbid ? `listenbrainz:${kind}:${mbid}` : `listenbrainz:${kind}:${names.map((n) => encodeURIComponent(n)).join(":")}`;
 
+/** Names an artist or an album (a release group) in links. */
+const ownId = (mbid: string | null | undefined) => (mbid ? `mbid-${mbid}` : undefined);
+
 const norm = (s: string | undefined) => (s ?? "").trim().toLowerCase();
 
 function listenTrack(l: LbListen) {
@@ -264,6 +267,8 @@ function listenTrack(l: LbListen) {
 		artistUris: map.artists?.flatMap((a) => (a.artist_mbid ? lbUri("artist", a.artist_mbid) : [])),
 		albumName: m.release_name || undefined,
 		albumUri: spotifyUri("album", info.spotify_album_id),
+		artistId: ownId(map.artists?.[0]?.artist_mbid),
+		albumId: ownId(groupOf(m)),
 		image: caaImage(map.caa_release_mbid, map.caa_id),
 	};
 }
@@ -281,13 +286,17 @@ function listenArtists(l: LbListen): Array<{ key: string; name: string; mbid?: s
 	return [{ key: norm(name), name }];
 }
 
+const groupOf = (m: LbListen["track_metadata"]) =>
+	m.mbid_mapping?.release_group_mbid ?? m.additional_info?.release_group_mbid;
+
 function listenAlbum(l: LbListen) {
 	const m = l.track_metadata;
 	const map = m.mbid_mapping ?? {};
 	if (!m.release_name) return null;
-	const group = map.release_group_mbid ?? m.additional_info?.release_group_mbid;
+	const group = groupOf(m);
 	return {
 		key: group ?? `${norm(m.artist_name)}|${norm(m.release_name)}`,
+		id: ownId(group),
 		uri:
 			spotifyUri("album", m.additional_info?.spotify_album_id) ??
 			lbUri("release-group", group, m.artist_name, m.release_name),
@@ -456,6 +465,7 @@ export const listenBrainzProvider: Provider = {
 				artistUri: t.artist_mbids?.[0] ? lbUri("artist", t.artist_mbids[0]) : undefined,
 				artistUris: t.artist_mbids?.map((id) => lbUri("artist", id)),
 				albumName: t.release_name || undefined,
+				artistId: ownId(t.artist_mbids?.[0]),
 				albumUri: t.release_mbid ? lbUri("release", t.release_mbid) : undefined,
 				image: caaImage(t.caa_release_mbid, t.caa_id),
 				count: t.listen_count,
@@ -470,6 +480,7 @@ export const listenBrainzProvider: Provider = {
 			return mergeSame(
 				tally(plays.flatMap((l) => l.artists)).map((ar) => ({
 					rank: ar.rank,
+					id: ownId(ar.mbid),
 					uri: lbUri("artist", ar.mbid, ar.name),
 					name: ar.name,
 					count: ar.count,
@@ -480,6 +491,7 @@ export const listenBrainzProvider: Provider = {
 		return mergeSame(
 			(artists ?? []).map((ar, i) => ({
 				rank: i + 1,
+				id: ownId(ar.artist_mbid),
 				uri: lbUri("artist", ar.artist_mbid, ar.artist_name),
 				name: ar.artist_name,
 				count: ar.listen_count,
@@ -496,6 +508,7 @@ export const listenBrainzProvider: Provider = {
 		return mergeSame(
 			(release_groups ?? []).map((g, i) => ({
 				rank: i + 1,
+				id: ownId(g.release_group_mbid),
 				uri: lbUri("release-group", g.release_group_mbid, g.artist_name, g.release_group_name),
 				name: g.release_group_name,
 				artistName: g.artist_name,

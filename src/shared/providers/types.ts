@@ -42,10 +42,20 @@ export interface TopTrack extends Ranked {
 	artistUris?: string[];
 	albumName?: string;
 	albumUri?: string;
+	/** `TopArtist.id` of the first artist and `TopAlbum.id`, where the source names them. */
+	artistId?: string;
+	albumId?: string;
 	image?: string;
 }
 
+/**
+ * Two artists or two albums can share a name. `id` tells them apart: the source's own id, with the
+ * source in front ("statsfm-12"). Links carry it; sources that count by name have none.
+ */
 export interface TopArtist extends Ranked {
+	id?: string;
+	/** As in `TopTrack`. */
+	key?: string;
 	uri: string;
 	name: string;
 	image?: string;
@@ -53,6 +63,8 @@ export interface TopArtist extends Ranked {
 }
 
 export interface TopAlbum extends Ranked {
+	id?: string;
+	key?: string;
 	uri: string;
 	name: string;
 	artistName: string;

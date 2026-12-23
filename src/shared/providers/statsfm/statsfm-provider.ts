@@ -85,12 +85,16 @@ async function statsFmIdsFor(
 /** stats.fm joins artists with ", "; Spotify search matches on the main one. */
 const firstArtist = (r: { artistName?: string }) => r.artistName?.split(", ")[0] ?? "";
 
+const ownId = (x: { id?: number } | undefined) => (x?.id === undefined ? undefined : `statsfm-${x.id}`);
+
 function trackRow(t: SfmTrack) {
 	return {
 		uri: spotifyUri("track", t.externalIds?.spotify),
 		name: t.name,
 		artistName: t.artists.map((a) => a.name).join(", "),
 		albumName: t.albums[0]?.name,
+		artistId: ownId(t.artists[0]),
+		albumId: ownId(t.albums[0]),
 		image: t.albums[0]?.image ?? undefined,
 	};
 }
@@ -228,6 +232,7 @@ export const statsFmProvider: Provider = {
 			mergeSame(
 				items.map((it, i) => ({
 					rank: i + 1,
+					id: ownId(it.artist),
 					uri: spotifyUri("artist", it.artist.externalIds?.spotify),
 					name: it.artist.name,
 					image: it.artist.image ?? undefined,
@@ -247,6 +252,7 @@ export const statsFmProvider: Provider = {
 			mergeSame(
 				items.map((it, i) => ({
 					rank: i + 1,
+					id: ownId(it.album),
 					uri: spotifyUri("album", it.album.externalIds?.spotify),
 					name: it.album.name,
 					artistName: it.album.artists?.map((x) => x.name).join(", ") ?? "",

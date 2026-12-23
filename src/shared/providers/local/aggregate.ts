@@ -7,6 +7,7 @@
  */
 import type { RankMode } from "../../settings/registry";
 import type { PlayEvent } from "../../types/play-event";
+import { isUnknownArtist, unknownArtist } from "../../util/unknown-artist";
 import { dateKey } from "../periods";
 
 export interface Counter {
@@ -33,6 +34,7 @@ export interface ArtistRow extends Counter {
 }
 
 export interface AlbumRow extends Counter {
+	key: string;
 	uri: string;
 	name: string;
 	artistName: string;
@@ -92,8 +94,17 @@ export const isPlay = (e: PlayEvent) => e.type !== "skip";
  */
 const isStandIn = (uri: string) => !uri || uri.startsWith("listening-stats:");
 
-export const artistNameKey = (name: string) => `name:${name.toLowerCase()}`;
-const albumNameKey = (e: PlayEvent) => `name:${e.albumName.toLowerCase()}|${e.artistName.toLowerCase()}`;
+/** Case and spaces around a name don't matter, in lists as on the pages of one song, album or artist. */
+export const nameKey = (name: string) => name.trim().toLowerCase();
+
+/** Songs without an artist got a name in the language of their import: in every language it is the same nobody. */
+export const creditKey = (artistName: string) => (isUnknownArtist(artistName) ? "unknown artist" : nameKey(artistName));
+
+/** An artist's name as it is shown. */
+const creditOf = (artistName: string) => (isUnknownArtist(artistName) ? unknownArtist() : artistName.trim());
+
+export const artistNameKey = (name: string) => `name:${creditKey(name)}`;
+const albumNameKey = (e: PlayEvent) => `name:${nameKey(e.albumName)}|${creditKey(e.artistName)}`;
 
 export const artistKey = (e: Pick<PlayEvent, "artistUri" | "artistName">) =>
 	isStandIn(e.artistUri) ? artistNameKey(e.artistName) : e.artistUri;
@@ -103,14 +114,14 @@ export const artistKey = (e: Pick<PlayEvent, "artistUri" | "artistName">) =>
  * and artist, as on the artist page. "Live" or "Remix" is part of the title and stays its own song.
  */
 export const songKey = (e: Pick<PlayEvent, "trackName" | "artistName">) =>
-	`song:${e.trackName.toLowerCase()}|${e.artistName.toLowerCase()}`;
+	`song:${nameKey(e.trackName)}|${creditKey(e.artistName)}`;
 
 /**
  * The key a row is counted under. Rows with a stand-in uri go to the real
  * entry of the same name if one exists; when the first real one shows up
  * after them, their counts move over to it.
  */
-function slot<T extends Counter & { uri: string }>(
+function slot<T extends Counter & { key: string; uri: string }>(
 	map: Map<string, T>,
 	names: Map<string, string>,
 	uri: string,
@@ -129,7 +140,7 @@ function slot<T extends Counter & { uri: string }>(
 			if (real) {
 				real.count += old.count;
 				real.ms += old.ms;
-			} else map.set(uri, { ...old, uri, ...("key" in old ? { key: uri } : {}) });
+			} else map.set(uri, { ...old, uri, key: uri });
 		}
 	}
 	if (known === undefined || known === nameKey) names.set(nameKey, uri);
@@ -171,8 +182,8 @@ export function addRows(agg: Aggregate, rows: PlayEvent[], leaveOutPrivate = fal
 			t = {
 				key,
 				uri: e.trackUri,
-				name: e.trackName,
-				artistName: e.artistName,
+				name: e.trackName.trim(),
+				artistName: creditOf(e.artistName),
 				artistUri: e.artistUri,
 				albumName: e.albumName,
 				albumUri: e.albumUri,
@@ -191,10 +202,10 @@ export function addRows(agg: Aggregate, rows: PlayEvent[], leaveOutPrivate = fal
 		if (a) {
 			a.count++;
 			a.ms += ms;
-		} else agg.artists.set(ak, { key: ak, uri: e.artistUri, name: e.artistName, count: 1, ms });
+		} else agg.artists.set(ak, { key: ak, uri: e.artistUri, name: creditOf(e.artistName), count: 1, ms });
 
 		// Imports give every row a stand-in album uri, so only the name tells if the album is known.
-		if (e.albumName) {
+		if (e.albumName.trim()) {
 			const bk = slot(agg.albums, agg.albumNames, e.albumUri, albumNameKey(e));
 			const b = agg.albums.get(bk);
 			if (b) {
@@ -204,9 +215,10 @@ export function addRows(agg: Aggregate, rows: PlayEvent[], leaveOutPrivate = fal
 				if (!b.trackUri && e.trackUri.startsWith("spotify:track:")) b.trackUri = e.trackUri;
 			} else {
 				agg.albums.set(bk, {
+					key: bk,
 					uri: e.albumUri,
-					name: e.albumName,
-					artistName: e.artistName,
+					name: e.albumName.trim(),
+					artistName: creditOf(e.artistName),
 					image: e.albumArt,
 					trackUri: e.trackUri.startsWith("spotify:track:") ? e.trackUri : undefined,
 					count: 1,
