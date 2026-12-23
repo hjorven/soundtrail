@@ -123,6 +123,11 @@ export interface Summary {
 	};
 	/** All time only: no play is older than this (ms). Last.fm: the day the account was made. */
 	firstPlayAt?: number;
+	/**
+	 * Set when the numbers and top lists are the service's own statistics instead of counted from the plays:
+	 * they are from this time (ms), with days in UTC. All time: only what is unique and the lists, the plays are live.
+	 */
+	service?: { countedAt: number };
 }
 
 /** Plays and minutes per bucket. hour: 24 buckets; weekday: 7, Monday first. */

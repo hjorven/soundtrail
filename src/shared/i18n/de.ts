@@ -494,6 +494,10 @@ export const DE: Record<string, string> = {
 		"ListenBrainz antwortet gerade nicht richtig. Versuch es später nochmal.",
 	"ListenBrainz is still counting your plays for this period. Shorter periods already work.":
 		"ListenBrainz zählt deine Plays für diesen Zeitraum noch. Kürzere Zeiträume klappen schon.",
+	"You have so many plays that {source} counts artists, tracks and albums itself, last on {date}.":
+		"Du hast so viele Plays, dass {source} Künstler, Songs und Alben selbst zählt, zuletzt am {date}.",
+	"You have so many plays here that {source} counts them itself, last on {date}. Its days begin at midnight UTC.":
+		"Hier sind es so viele Plays, dass {source} sie selbst zählt, zuletzt am {date}. Die Tage beginnen dort um Mitternacht UTC.",
 	"ListenBrainz isn't connected": "ListenBrainz ist nicht verbunden",
 	"ListenBrainz refused access": "ListenBrainz hat den Zugriff verweigert",
 	"ListenBrainz sent something unreadable": "ListenBrainz hat etwas Unlesbares geschickt",
