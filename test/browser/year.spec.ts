@@ -62,9 +62,9 @@ const NOW = new Date(2026, 11, 22, 9).getTime();
 for (const where of ["year", "share?year=2026&what=numbers"])
 	test(`a running year counts on while the page stays open: ${where}`, async ({ open }) => {
 		let now = NOW;
-		// One play an hour until the page opens, then one every five minutes.
+		// One play an hour until the page opens, then four more, one every five minutes.
 		const old = Array.from({ length: 400 }, (_, i) => sec(NOW - (i + 1) * HOUR));
-		const fresh = Array.from({ length: 12 }, (_, i) => sec(NOW + (i + 1) * 5 * 60_000));
+		const fresh = Array.from({ length: 4 }, (_, i) => sec(NOW + (i + 1) * 5 * 60_000));
 		const list = () => [...fresh.filter((s) => s * 1000 <= now).reverse(), ...old];
 		const app = await open({ with: "nothing", localStorage: connected });
 		await account(app, NOW, lastFm(list, sec(new Date(2020, 0, 1).getTime())));
@@ -73,11 +73,12 @@ for (const where of ["year", "share?year=2026&what=numbers"])
 			where === "year" ? app.page.locator(".st-intro .st-lead") : app.page.locator("#main [role=img]").first();
 		const text = async () => (await plays.textContent()) + ((await plays.getAttribute("aria-label")) ?? "");
 		await expect.poll(text).toContain("400");
-		for (let i = 0; i < 22; i++) {
+		// The page's clock can outrun an answer that is still on its way, so it ticks on until the plays are in.
+		await expect(async () => {
 			now += 60_000;
 			await app.page.clock.runFor(60_000);
-		}
-		await expect.poll(text).toContain("404");
+			expect(await text()).toContain("404");
+		}).toPass({ intervals: [50], timeout: 20_000 });
 	});
 
 test("an account with scrobbles from before it was made: every year, and no false beginning", async ({ open }) => {
