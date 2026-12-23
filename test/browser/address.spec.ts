@@ -50,13 +50,20 @@ test("the period menu stays open when it is opened again at once", async ({ open
 	await go("tracks?period=last-4-weeks");
 	const menu = page.locator("dialog[open]");
 	const held = () => page.evaluate(() => (window.history.state as { held?: boolean } | null)?.held ?? false);
-	// Whether the second Enter meets the step back is a matter of milliseconds: about every other time.
 	for (let i = 0; i < 12; i++) {
 		await page.locator(".period-btn").focus();
 		await page.keyboard.press("Enter");
 		await expect.poll(held).toBe(true);
+		// Pressed as soon as the button knows that its menu is closed: the step back is still on its way then.
+		// Earlier the press would be lost, and a key sent from here comes too late in some browsers.
+		await page.locator(".period-btn").evaluate((button) => {
+			new MutationObserver((_, watch) => {
+				if (button.getAttribute("aria-expanded") !== "false") return;
+				watch.disconnect();
+				(button as HTMLElement).click();
+			}).observe(button, { attributes: true });
+		});
 		await page.keyboard.press(i % 2 ? "ArrowUp" : "ArrowDown");
-		await page.keyboard.press("Enter");
 		await page.keyboard.press("Enter");
 		await page.waitForTimeout(200);
 		await expect(menu).toBeVisible();
