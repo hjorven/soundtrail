@@ -9,7 +9,15 @@
  *   every 5 minutes while the page is open.
  */
 import { useEffect, useSyncExternalStore } from "react";
-import { type Asked, type Entry, invalidate, onHealth, retryFailed, shownSpan, tidySaved } from "../../app/query/cache";
+import {
+	type Asked,
+	type Entry,
+	invalidate,
+	onHealth,
+	retryFailed,
+	shownSpans,
+	tidySaved,
+} from "../../app/query/cache";
 import { type QueryResult, useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
 import { listen } from "../../shared/constants/events";
@@ -33,7 +41,9 @@ import {
 	type PlayTimeline,
 	type Provider,
 	type QueryArgs,
+	type Summary,
 	supports,
+	type TopGenre,
 } from "../../shared/providers/types";
 import { getSetting } from "../../shared/settings/registry";
 import { TONES, type Tone } from "../brand";
@@ -84,6 +94,18 @@ export function copySpan(
 	return ROLLING.has(w.id) || start === w.start ? { start, end } : null;
 }
 
+/**
+ * Copies from before stats.fm's missing numbers were left out say 0 for them. A listed genre was
+ * played, so 0 is never its share: without one the rank is shown instead of "0%".
+ */
+export function mendCopy(name: string, data: unknown): unknown {
+	const known = <T extends { share?: number }>(g: T): T => (g.share === 0 ? { ...g, share: undefined } : g);
+	if (name === "topGenres") return (data as TopGenre[]).map(known);
+	const genre = name === "summary" && (data as Summary).topGenre;
+	if (!genre) return data;
+	return { ...(data as Summary), topGenre: { ...known(genre), playShare: genre.playShare || undefined } };
+}
+
 const never = () => new Promise<never>(() => {});
 
 function useSourceQuery<T>(
@@ -102,35 +124,55 @@ function useSourceQuery<T>(
 /** The part of a query's key that says which days it is about. */
 const dayOf = (w: PeriodWindow) => `${w.id}:${w.start}:${dateKey(w.end - 1)}:`;
 
-/** Of several queries on one picture, the time the oldest numbers are about; `win` while none says. */
-export function spanOf(win: PeriodWindow, queries: Query<unknown>[]): TimeSpan {
-	const spans = queries.flatMap((q) => (q.data !== undefined && q.span ? [q.span] : []));
-	return spans.reduce<TimeSpan>((a, b) => (b.end < a.end ? b : a), win);
+/** From the same first day to the same last day. The time of day may differ: no text or picture names it. */
+export const sameDays = (a: TimeSpan, b: TimeSpan): boolean =>
+	a.start === b.start && dateKey(a.end - 1) === dateKey(b.end - 1);
+
+/**
+ * What a query has to say about exactly the days of `span`. Numbers from a copy that ends on another
+ * day are left out: under one date they would be wrong.
+ */
+export const dataFor = <T>(q: Pick<Query<T>, "data" | "span">, span: TimeSpan): T | undefined =>
+	!q.span || sameDays(q.span, span) ? q.data : undefined;
+
+/** The time several numbers under one heading are about: that of the oldest. `mixed`: others end on another day. */
+export function commonSpan(win: TimeSpan, spans: TimeSpan[]): TimeSpan & { mixed: boolean } {
+	const { start, end } = spans.reduce((a, b) => (b.end < a.end ? b : a), spans[0] ?? win);
+	return { start, end, mixed: spans.some((s) => !sameDays(s, { start, end })) };
 }
 
-/** The time the numbers on screen for a window are about: that of the oldest copy among them, or the window itself. */
-export function useShownSpan(win: PeriodWindow): TimeSpan {
+/** The time the numbers on screen for a window are about, or the window itself while there are none. */
+export function useShownSpan(win: PeriodWindow): TimeSpan & { mixed: boolean } {
 	const { source } = useApp();
 	const days = dayOf(win);
 	// As text, so nothing is drawn again while it stays the same.
 	const text = useSyncExternalStore(onHealth, () => {
-		const s = shownSpan((key) => key.startsWith(`web:${source}:`) && key.includes(`:${days}`)) ?? win;
-		return `${s.start}:${s.end}`;
+		const spans = shownSpans((key) => key.startsWith(`web:${source}:`) && key.includes(`:${days}`));
+		const s = commonSpan(win, spans);
+		return `${s.start}:${s.end}:${Number(s.mixed)}`;
 	});
-	const [start, end] = text.split(":").map(Number);
-	return { start, end };
+	const [start, end, mixed] = text.split(":").map(Number);
+	return { start, end, mixed: mixed === 1 };
 }
 
 /**
  * The days a heading has to name because the numbers below are an older copy: " · Dec 1 to 22, 2026".
- * Empty while they reach up to today, unless `always`.
+ * Empty while they reach up to today, unless `always`. When only some are older no date fits them all.
  */
+export function daysText(
+	win: PeriodWindow,
+	{ start, end, mixed }: TimeSpan & { mixed?: boolean },
+	always = false,
+): string {
+	// All time has no first day; the line at the top says how old the numbers are.
+	if (win.id === "all-time") return "";
+	if (mixed) return ` · ${t("some numbers are older")}`;
+	return dateKey(end - 1) === dateKey(win.end - 1) && !always ? "" : ` · ${spanText(start, end - 1)}`;
+}
+
 export function useShownDays(always = false): string {
 	const { window: win } = useApp();
-	const { start, end } = useShownSpan(win);
-	const same = dateKey(end - 1) === dateKey(win.end - 1);
-	// All time has no first day; the line at the top says how old the numbers are.
-	return (same && !always) || win.id === "all-time" ? "" : ` · ${spanText(start, end - 1)}`;
+	return daysText(win, useShownSpan(win), always);
 }
 
 /** One provider query for the current source and period (or a given window). */
@@ -153,6 +195,7 @@ export function useStat<T>(
 			span === "latest"
 				? copySpan(win, saved, at, getSetting("weekStart"))
 				: (saved ?? { start: win.start, end: win.end }),
+		mend: (data) => mendCopy(name, data),
 	};
 	const tail = `${rank}:${limit}${savedAs(source)}${opts.part ? `:${opts.part}` : ""}${opts.genre ? `:${opts.genre}` : ""}`;
 	return useSourceQuery<T>(
@@ -290,7 +333,11 @@ export function useAnyBusy(): boolean {
 export const DATA_CHANGED = "soundtrail:data-changed";
 
 export function refreshAll(): void {
-	invalidate((k) => k.startsWith("web:"));
+	// Online numbers only got older. Those counted here are wrong once the plays have changed.
+	invalidate(
+		(k) => k.startsWith("web:"),
+		(k) => OWN_KEYS.test(k),
+	);
 	window.dispatchEvent(new Event(DATA_CHANGED));
 }
 
