@@ -25,6 +25,7 @@ import {
 } from "../../shared/providers/periods";
 import type { Buckets, Summary, TopArtist, TopGenre } from "../../shared/providers/types";
 import { formatClock, num } from "./components/format";
+import { dataBeside, type Query } from "./data";
 import { periodWhen } from "./period-words";
 import { busiestHour } from "./winner";
 
@@ -83,6 +84,9 @@ export interface Persona {
 	figure?: Figure;
 }
 
+/** Its text names the top genre, which can become another one while artists are still looked up. */
+export const namesGenre = (p: Persona): boolean => p.facts.some(([label]) => label === t("Top genre"));
+
 /** Everything a style can be read from; sources that don't keep plays have no `habits`. */
 export interface StyleInput {
 	summary: Summary | undefined;
@@ -93,6 +97,60 @@ export interface StyleInput {
 	genres?: TopGenre[];
 	habits: Habits | undefined;
 }
+
+/** The answers a style can be read from, as the page has them right now. */
+export interface StyleAnswers {
+	summary: Query<Summary>;
+	artists: Query<TopArtist[]>;
+	hourly: Query<Buckets>;
+	genres: Query<TopGenre[]>;
+	habits: Query<Habits>;
+}
+
+/** What the answers say, as far as it is from the time of the summary. */
+export function styleInput({ summary, artists, hourly, genres, habits }: StyleAnswers): StyleInput {
+	const list = dataBeside(genres, summary);
+	return {
+		summary: summary.data,
+		top: dataBeside(artists, summary)?.[0],
+		hourly: dataBeside(hourly, summary),
+		genreCount: list?.length,
+		genres: list,
+		habits: dataBeside(habits, summary),
+	};
+}
+
+/** What the style is made of: a source that works it out itself needs nothing else. What a source can't tell isn't missing. */
+export const styleParts = ({ summary, artists, hourly, genres, habits }: StyleAnswers): Query<object>[] =>
+	habits.supported ? [summary, habits] : [summary, artists, hourly, genres].filter((q) => q.supported);
+
+/**
+ * What keeps the answers from telling the style. The rules are passed over one by one, so with an answer
+ * missing the next rule would win and name another style: not received is not the same as nothing there.
+ * - `lost`: it failed, and there is no older one.
+ * - `apart`: they are from different times, or from before and after an import.
+ */
+export function styleGaps(answers: StyleAnswers): { lost?: Query<object>; apart: boolean } {
+	const { summary } = answers;
+	const s = summary.data;
+	const parts = styleParts(answers);
+	const failed = (q: Query<object>) => q.status === "error" && q.data === undefined;
+	if (!s) return { lost: failed(summary) ? summary : undefined, apart: false };
+	// Too few plays or days are no style, whatever the other answers say.
+	if (s.plays === 0 || tooLittle({ summary: s })) return { apart: false };
+	const lost = parts.find(failed);
+	if (lost) return { lost, apart: false };
+	const there = parts.filter((q) => q.data !== undefined);
+	return {
+		apart:
+			there.some((q) => dataBeside(q, summary) === undefined || !!q.superseded !== !!summary.superseded) ||
+			// The service's own statistics come in several answers, too: this one lacks the number of songs.
+			(!answers.habits.supported && !!s.service && isMonth(s) && s.uniqueTracks === undefined),
+	};
+}
+
+/** About four weeks: what depends on the length of the period can be told. */
+const isMonth = (s: Summary) => s.windowDays >= 28 && s.windowDays <= 31;
 
 /** Between fixed points: values on the left, places on the axis on the right. */
 function place(v: number, points: [value: number, at: number][]): number {
@@ -145,8 +203,10 @@ function partsOf(genres: TopGenre[] | undefined, plays: number): GenrePart[] | u
 /** The numbers from a source that only has totals. What depends on the length of the period needs about four weeks. */
 function fromTotals({ summary: s, top, hourly, genreCount, genres }: StyleInput): StyleNumbers | undefined {
 	if (!s || s.plays < STYLE_PLAYS || s.windowDays < STYLE_DAYS) return undefined;
-	const month = s.windowDays >= 28 && s.windowDays <= 31;
-	const g = s.topGenre;
+	const month = isMonth(s);
+	// The summary goes without its top genre when only that part of it failed; the list begins with the same one.
+	const first = genres?.[0];
+	const g = s.topGenre ?? (first && { ...first, playShare: first.count && first.count / s.plays, tagged: undefined });
 	const share = g && (g.playShare ?? g.share);
 	const tagged = g?.tagged ?? 1;
 	return {
@@ -166,7 +226,10 @@ function fromTotals({ summary: s, top, hourly, genreCount, genres }: StyleInput)
  * few plays, that is all the data there is (`allTime`), or the data covers too little of it
  * (`part`). Null when there is enough.
  */
-export function tooLittle({ summary: s }: StyleInput, allTime = false): "days" | "plays" | "data" | "part" | null {
+export function tooLittle(
+	{ summary: s }: Pick<StyleInput, "summary"> & Partial<StyleInput>,
+	allTime = false,
+): "days" | "plays" | "data" | "part" | null {
 	if (!s || s.plays === 0) return null;
 	const days = s.windowDays < STYLE_DAYS;
 	if (!days && s.knownDays !== undefined && s.knownDays < STYLE_DAYS) return "part";

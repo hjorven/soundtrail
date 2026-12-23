@@ -188,6 +188,17 @@ export function footerLine(ctx: CanvasRenderingContext2D, footer: string, max: n
 	return room > 0 ? fit(ctx, first, room) + rest : fit(ctx, footer, max);
 }
 
+/** The footer on several lines, broken between its parts; `each`: every part begins a line. */
+function footerLines(ctx: CanvasRenderingContext2D, footer: string, max: number, each: boolean): string[] {
+	const lines: string[] = [];
+	for (const part of footer.split(" · ")) {
+		const joined = `${lines.at(-1)} · ${part}`;
+		if (!each && lines.length && ctx.measureText(joined).width <= max) lines[lines.length - 1] = joined;
+		else lines.push(...wrap(ctx, part, max));
+	}
+	return lines;
+}
+
 /** Pictures that aren't here yet show as letter tiles; `loadPictures` fetches them. */
 export async function draw(
 	canvas: HTMLCanvasElement,
@@ -264,12 +275,12 @@ export async function draw(
 	ctx.fillStyle = p.sub;
 	// In the narrow column its parts stand below each other, and where a gap would be cut.
 	const split = (beside && !wide) || (!!card.gap && ctx.measureText(card.footer).width > colW);
-	const foot = split
-		? card.footer.split(" · ").flatMap((part) => wrap(ctx, part, colW))
-		: [footerLine(ctx, card.footer, colW)];
+	const foot = split ? footerLines(ctx, card.footer, colW, beside && !wide) : [footerLine(ctx, card.footer, colW)];
 	foot.forEach((part, i) => {
 		ctx.fillText(part, P, H - P - (foot.length - 1 - i) * 42 * u);
 	});
+	// What stands above it moves up for its other lines.
+	const footH = (foot.length - 1) * 42 * u;
 
 	// Above it who took the photos: part of the picture, so it stays with it wherever it is posted.
 	const credits = setCredits(ctx, pictures ? photoLine(card) : "", colW, u);
@@ -277,14 +288,14 @@ export async function draw(
 	// They fill part of the gap above the footer.
 	const creditH = credits.lines.length ? credits.lines.length * creditLead - 24 * u : 0;
 	credits.lines.forEach((part, i) => {
-		ctx.fillText(part, P, H - P - 44 * u - (credits.lines.length - 1 - i) * creditLead);
+		ctx.fillText(part, P, H - P - footH - 44 * u - (credits.lines.length - 1 - i) * creditLead);
 	});
 
 	// Content box.
 	const bx = beside ? P + colW + (wide ? 64 : 36) * u : P;
 	const by = beside ? P : y + (tight ? 44 : 64) * u;
 	const bw = W - bx - P;
-	const bh = (beside ? H - P : H - P - 72 * u - creditH) - by;
+	const bh = (beside ? H - P : H - P - 72 * u - footH - creditH) - by;
 	// The tall story format has room: rows and type grow to use it instead of leaving the lower half empty.
 	const k = format === "story" ? 1.55 : 1;
 	const box: CardBox = {
@@ -311,7 +322,7 @@ export async function draw(
 		box.bands = drawGenres(ctx, card.genres, theme, format, bx, by, bw, bh, u, p);
 	} else if (card.persona) {
 		const free: Box | undefined = wide
-			? [P, y + 56 * u, colW, H - P - 84 * u - (y + 56 * u)]
+			? [P, y + 56 * u, colW, H - P - 84 * u - footH - (y + 56 * u)]
 			: tight
 				? [P + titleW + 36 * u, P, bw - titleW - 36 * u, 0]
 				: undefined;

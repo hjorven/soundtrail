@@ -11,16 +11,20 @@ import { useUpdateNote } from "../components/basics";
 import { MIN_PLAYS } from "../components/format";
 import { Icon } from "../components/icons";
 import { ShapeText } from "../components/shapes";
-import { itemKey, type Query, sourceInSentence, useStat } from "../data";
+import { fitOf, itemKey, type Query, sourceInSentence, useStat } from "../data";
 import {
 	type Axis,
 	listenerPersona,
 	noStyle,
 	type Persona,
 	type Statement,
-	type StyleInput,
+	type StyleAnswers,
 	statement,
+	styleGaps,
+	styleInput,
+	styleParts,
 	type TopChange,
+	tooLittle,
 } from "../insights";
 import { MIN_FOR_WINNER } from "../winner";
 import { MOVE_SOURCES, SHELF } from "./shared";
@@ -77,7 +81,7 @@ interface Said {
 }
 
 export function Insights() {
-	const { window: win, rank, provider } = useApp();
+	const { window: win, rank, provider, source } = useApp();
 	const [h24] = useSetting("use24HourTime");
 	const summary = useStat<Summary>("summary");
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
@@ -89,34 +93,41 @@ export function Insights() {
 
 	const inputs = [summary, artists, hourly, genres, habits, before].filter((q) => q.supported);
 	const ready = inputs.every((q) => q.data !== undefined || q.status === "error");
-	const input: StyleInput = {
-		summary: summary.data,
-		top: artists.data?.[0],
-		hourly: hourly.data,
-		genreCount: genres.data?.length,
-		habits: habits.data,
+	const answers: StyleAnswers = { summary, artists, hourly, genres, habits };
+	const input = styleInput(answers);
+	const gaps = styleGaps(answers);
+	const whole = !gaps.lost && !gaps.apart;
+	const style: Pick<Said, "style" | "why"> = {
+		style: whole ? listenerPersona(input, h24) : null,
+		// With an answer missing nobody knows whether there is a style, unless there are too few plays for any.
+		why: whole || tooLittle(input) ? noStyle(input, win, sourceInSentence(provider)) : undefined,
 	};
+	// After a sleep the answers come in one by one: until all are from now, the style from before stays.
+	const about = `${source}:${win.id}:${win.start}:${rank}`;
+	const lastStyle = useRef({ about, style });
+	const parts = styleParts(answers);
+	const between = parts.some((q) => q.old) || (gaps.apart && fitOf(parts) === "waiting");
+	if (!between) lastStyle.current = { about, style };
 	// Only once every input is in, so nothing flips while the page loads.
 	const span = spanBefore(win, before, summary.data?.dataUntil);
 	const change = topChange(artists.data ?? [], before.data, rank, span, win.id === "today");
 	const fresh: Said | undefined = ready
 		? {
 				said: statement(habits.data, change, summary.data?.plays ?? 0, h24),
-				style: listenerPersona(input, h24),
-				why: noStyle(input, win, sourceInSentence(provider)),
+				...(lastStyle.current.about === about ? lastStyle.current.style : style),
 			}
 		: undefined;
 	// The answers for a new period come in one by one. A sentence made of both periods would be
 	// wrong for either, so the old ones stay, dimmed, until all are in.
 	const late = inputs.find((q) => q.old);
-	const whole = useRef(fresh);
-	if (!late) whole.current = fresh;
+	const shown = useRef(fresh);
+	if (!late) shown.current = fresh;
 	const { note, dim } = useUpdateNote({ refreshing: !!late, error: undefined, old: late?.old });
 	return (
 		<>
 			{note}
-			{whole.current ? (
-				<Sentences {...whole.current} dim={dim} />
+			{shown.current ? (
+				<Sentences {...shown.current} dim={dim} />
 			) : (
 				<div className="insights is-waiting" aria-hidden="true">
 					<ShapeText width="min(100%, 24rem)" />
