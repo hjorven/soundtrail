@@ -10,6 +10,7 @@
 
 import type { RankMode } from "../../settings/registry";
 import type { ArtistRecord, PlayEvent } from "../../types/play-event";
+import { canLookUp } from "../../util/unknown-artist";
 import { dateKey, fourWeeksTo, type PeriodWindow, type TimeSpan, windowDays } from "../periods";
 import { type Aggregate, artistNameKey, ranked, songKey } from "./aggregate";
 import { type Coverage, canTellNew, comparable } from "./coverage";
@@ -33,8 +34,21 @@ export interface StyleNumbers {
 	perSong?: number;
 	/** 0..1 of the artists in 28 days that were never heard before. */
 	newShare?: number;
-	/** `known`: share of the plays whose genre is known. `of`: how many genres there are. `largest`: the first of them. */
-	genre?: { name: string; share: number; known: number; tagged: number; of?: number; largest?: GenrePart[] };
+	genre?: {
+		name: string;
+		/** Of all plays. */
+		share: number;
+		/** Of the plays whose genre is known. */
+		known: number;
+		/** Share of the plays whose genre is known. */
+		tagged: number;
+		/** Share of the plays whose artist hasn't been looked up yet. */
+		pending?: number;
+		/** How many genres there are. */
+		of?: number;
+		/** The first of them. */
+		largest?: GenrePart[];
+	};
 }
 
 interface Pause {
@@ -227,9 +241,18 @@ function genreOf(agg: Aggregate, records: Read["records"]): StyleNumbers["genre"
 	const { list, tagged } = genreStats(agg, records, "streams");
 	const first = list[0];
 	const largest = list.slice(0, GENRE_DOTS).map(({ name, share }) => ({ name, share }));
-	return (
-		first && { name: first.name, share: first.share, known: first.share / tagged, tagged, of: list.length, largest }
-	);
+	if (!first) return undefined;
+	let open = 0;
+	for (const a of agg.artists.values()) if (!records.has(a.uri) && canLookUp(a.uri, a.name)) open += a.count;
+	return {
+		name: first.name,
+		share: first.share,
+		known: first.share / tagged,
+		tagged,
+		pending: open / agg.plays,
+		of: list.length,
+		largest,
+	};
 }
 
 /* ---------------- what a sentence can be about ---------------- */
