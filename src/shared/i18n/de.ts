@@ -268,6 +268,7 @@ export const DE: Record<string, string> = {
 	"The genres of the others don't count yet.": "Die Genres der übrigen zählen noch nicht mit.",
 	"{done} of {total} artist looked up.": "{done} von {total} Künstler nachgeschlagen.",
 	"{done} of {total} artists looked up.": "{done} von {total} Künstlern nachgeschlagen.",
+	"Only {done} of {total} artists looked up so far": "Erst {done} von {total} Künstlern nachgeschlagen",
 	"Found genres for {n} artist.": "Genres für {n} Künstler gefunden.",
 	"Found genres for {n} artists.": "Genres für {n} Künstler gefunden.",
 	"Four sources, one place": "Vier Quellen, ein Ort",
@@ -747,8 +748,8 @@ export const DE: Record<string, string> = {
 	"Nothing imported yet.": "Noch nichts importiert.",
 	"Nothing played yet.": "Noch nichts gehört.",
 	"Nothing to share here yet.": "Hier gibt es noch nichts zu teilen.",
-	"The numbers for this card are from different days right now. The card is back once {source} has sent them all.":
-		"Die Zahlen für diese Karte sind gerade von verschiedenen Tagen. Sobald {source} alle geschickt hat, ist die Karte wieder da.",
+	"The numbers for this card are from different times right now. The card is back once {source} has sent them all.":
+		"Die Zahlen für diese Karte sind gerade von verschiedenen Zeitpunkten. Sobald {source} alle geschickt hat, ist die Karte wieder da.",
 	"Your listening style needs the hours of all your plays. From {source}, only the newest {n} of this period are loaded.":
 		"Dein Hörstil braucht die Uhrzeiten aller Plays. Von {source} werden nur die neuesten {n} aus diesem Zeitraum geladen.",
 	"Your listening style needs the exact hours of your plays. For this many, {source} only gives rough ones. Pick a shorter period above.":

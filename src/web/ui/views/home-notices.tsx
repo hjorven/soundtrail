@@ -3,11 +3,12 @@ import { type ReactNode, useMemo, useState } from "react";
 import { useApp } from "../../../app/state";
 import { monthName } from "../../../shared/i18n/dates";
 import { t } from "../../../shared/i18n/i18n";
-import { ANY_WINDOW_SOURCES, periodWindow, yearWindow } from "../../../shared/providers/periods";
+import { ANY_WINDOW_SOURCES, periodWindow } from "../../../shared/providers/periods";
 import type { Summary } from "../../../shared/providers/types";
 import { focusHeading } from "../a11y";
 import { Icon } from "../components/icons";
 import { useStat } from "../data";
+import { useYearWindow } from "../year-window";
 
 const RECAP_KEY = "soundtrail:recap-dismissed";
 
@@ -20,7 +21,7 @@ export function YearNotice({ fallback = null }: { fallback?: ReactNode }) {
 	const year = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
 	// In January "Your year" opens on the year just finished, where the source can show it.
 	const season = now.getMonth() === 11 || (now.getMonth() === 0 && ANY_WINDOW_SOURCES.includes(providerId));
-	const win = useMemo(() => yearWindow(year), [year]);
+	const win = useYearWindow(year);
 	// Only when there is a year to show: not while the source fails or has no plays for it.
 	const summary = useStat<Summary>("summary", { window: win, off: !season });
 	const [dismissed, setDismissed] = useState(() => {

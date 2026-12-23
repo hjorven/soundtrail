@@ -73,7 +73,7 @@ test("copies from two days never share a card or a date", async ({ open }) => {
 	);
 	// Two days later only the totals come through.
 	await visit(22, "share?what=glance&period=this-month", /top\//);
-	await expect(page.locator(".share-empty")).toContainText("from different days");
+	await expect(page.locator(".share-empty")).toContainText("from different times");
 	await expect(page.getByRole("button", { name: "Download" })).toHaveCount(0);
 
 	// Without a network there are copies from both days.
