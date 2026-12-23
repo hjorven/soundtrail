@@ -98,6 +98,12 @@ test("the same listening gives the same style for four weeks, six months, a year
 	assert.deepEqual([...names], [LANG === "de" ? "Dauerschleife" : "The Repeater"]);
 });
 
+test("a style takes 20 plays: 19 on 19 days have none, 20 on 20 days have one", async () => {
+	const daily = (days: number) => history(days - 1, 0, () => [[12, "Artist", "Song"]]);
+	assert.equal((await ask(daily(19), "last-4-weeks")).habits?.style, undefined);
+	assert.ok((await ask(daily(20), "last-4-weeks")).habits?.style);
+});
+
 test("a short period borrows four weeks for repeats and new artists, and says which", async () => {
 	// Tuesday, 22 December: the month has 22 days so far, the week two.
 	const rows = history(500, 0, (ago) =>

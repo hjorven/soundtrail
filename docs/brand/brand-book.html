@@ -609,6 +609,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 						<tr><td>Artists</td><td>Your top ten in orbit around "you"</td><td>How close each one is</td></tr>
 						<tr><td>One artist</td><td>"Your trail together": one line from the first play to now (Spotify export, sample data)</td><td>How long you've known each other</td></tr>
 						<tr><td>Genres</td><td>Drops of ink you drag together</td><td>What two genres share</td></tr>
+						<tr><td>One genre</td><td>Its months as one line from the first play to now, the chosen period in Mint (Spotify export, sample data)</td><td>When this genre was yours</td></tr>
 						<tr><td>Listening times</td><td>The day as a dial, the ring on one hour</td><td>When you listen</td></tr>
 						<tr><td>History</td><td>The latest plays as a trail with its pauses</td><td>What belonged together</td></tr>
 						<tr><td>Compare</td><td>Two rings, you in Mint, them in Paper</td><td>How far apart your tastes are</td></tr>
@@ -634,7 +635,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 					<div class="no"><small>Not</small>Top Artist Analytics: Justice ranks #1 in your monthly listening metrics!</div>
 				</div>
 				<div class="say">
-					<div><small>Say</small>This week is too short for a pattern. Showing the last 4 weeks instead.</div>
+					<div><small>Say</small>This week is too short for a pattern. Measured over 28 days: Nov 25 to Dec 22, 2026.</div>
 					<div class="no"><small>Not</small>Insufficient data for the selected range.</div>
 				</div>
 				<div class="say">
@@ -702,10 +703,13 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 						<tr><td>Columns and tiles</td><td>A column or tile only exists when the source has the value.</td><td>A made-up zero is wrong, not empty. stats.fm Free has no per-track counts; Last.fm has no time.</td></tr>
 						<tr><td>Rank by Plays / Time</td><td>Next to every list it changes. Disabled with the reason when the source can't do it.</td><td>A switch buried in settings, or one that silently does nothing, hides cause and effect.</td></tr>
 						<tr><td>List bars</td><td>A thin bar under each title shows the distance to #1; #1's bar is Mint. On Artists the bars stay neutral, because Mint marks the biggest climb there.</td><td>Ranks alone don't say whether #1 is far ahead or barely ahead. One Mint mark per list.</td></tr>
-						<tr><td>Short periods in charts</td><td>Under two weeks, hour and weekday charts show the last 4 weeks and say so once, above both charts.</td><td>One day gives one bar, which reads as broken. Saying it once is enough.</td></tr>
+						<tr><td>Short periods in charts</td><td>Under two weeks, hour and weekday charts measure the 28 days that end with the period and name those days once, above both charts.</td><td>One day gives one bar, which reads as broken. Days from today would answer for a time nobody picked.</td></tr>
 						<tr><td>Calendar</td><td>Four solid green steps and a neutral one for no plays, Mon/Wed/Fri and month labels, a Less–More legend.</td><td>A heatmap without a scale can't be read. Steps instead of opacity keep colours clean, and even the first step stands out at 3:1.</td></tr>
-						<tr><td>Genre tiles</td><td>Links to the artists tagged with that genre. Pointing at a tile underlines its name; the outline is for keyboard focus.</td><td>Tiles look clickable, so they do something useful. Two signs for two things.</td></tr>
+						<tr><td>Genre tiles</td><td>Links to the genre's own page. Without play counts a tile shows its rank, never 0%. Pointing at a tile underlines its name; the outline is for keyboard focus.</td><td>Tiles look clickable, so they do something useful. Two signs for two things.</td></tr>
 						<tr><td>Reading a chart</td><td>Point, draw a finger across or use the arrow keys: a Paper ring jumps to the nearest mark with its value above.</td><td>Mint stays on the chart's own "this one", the peak. A tie, or fewer than 5 plays, has no peak and no Mint.</td></tr>
+						<tr><td>The time before</td><td>A button above the dial and the weekdays: hold it or tap it. Paper marks keep showing the chosen period while the dots show the one before.</td><td>Two times in one picture need two signs. Mint stays the peak of what is drawn.</td></tr>
+						<tr><td>Shared artists on Compare</td><td>Your places left, theirs right, one line per artist on the same scale. Only the one that adds most to the match is Mint.</td><td>A level line means the same place, so agreement is seen before a number is read.</td></tr>
+						<tr><td>Listening style card</td><td>Each type has a figure drawn from your own numbers. On Night one thing in it is Mint, so the type's name is Paper.</td><td>The picture is the proof of the type, not an emblem. One Mint mark per card.</td></tr>
 						<tr><td>Rank changes</td><td>Small marks with ↑, ↓ or "New". Only the biggest climb is Mint, the others are neutral.</td><td>If every climb were Mint, none would be "this one".</td></tr>
 						<tr><td>Changing period</td><td>The old numbers stay until the new ones arrive, marked as old, with a quiet "Updating".</td><td>Flashing empty boxes on every click makes the page feel broken. Old numbers under a new period must not pass for the new ones.</td></tr>
 						<tr><td>Destructive actions</td><td>"Disconnect", "Delete", "Reset" are outlined in Ember, below a line, and ask in place what will be lost ("Delete 41,203 plays (2016 to 2026)?") with the same word again and Cancel. A backup is offered beside the question.</td><td>They look like actions, sit apart from safe ones, and the question appears where you're looking. "Delete" on the button says more than "Confirm".</td></tr>
@@ -722,7 +726,7 @@ footer { padding-block: 40px 56px; color: var(--mist); font-size: 0.875rem; }
 						<tr><td>Data trail: addresses</td><td>IP addresses are cut before anything is saved and shown cut: the first two numbers or groups, dots over the rest. Never looked up, never shown whole.</td><td>Enough to recognise your own networks, too little to find you. A page about what is kept on you must not keep it too.</td></tr>
 						<tr><td>Data trail: private</td><td>Plays from private sessions are counted. Their titles appear only after "Show what you played most in them".</td><td>That they were logged is the point. What they were was private on purpose, so you decide when it is on the screen.</td></tr>
 						<tr><td>Data trail: codes</td><td>Charts say why a play started or ended in our words ("You pressed next"). "Show as table" adds Spotify's code (<code>fwdbtn</code>).</td><td>A code means nothing to most people, but the wording is our reading of it. The original stays one click away.</td></tr>
-						<tr><td>Data trail: devices</td><td>One lane per device on a shared time axis, rounded at both ends, #1 by plays in Mint.</td><td>A new phone shows as one lane ending and the next beginning. Both ends of a lane are values, so both are free ends. Mint is #1, as in every list.</td></tr>
+						<tr><td>Data trail: devices</td><td>One lane per device on a shared time axis, filled in every month with plays, #1 by plays in Mint. No Mint on a tie.</td><td>A new phone shows as one lane ending and the next beginning, and a gap is a gap: a bar across it would claim years of use that never were. Mint is #1, as in every list.</td></tr>
 						<tr><td>Data trail: left out</td><td>No period chips and no share card.</td><td>The point is the whole file, not a period. And it isn't something to post.</td></tr>
 					</tbody>
 				</table>

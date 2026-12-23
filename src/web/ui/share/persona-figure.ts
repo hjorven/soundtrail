@@ -207,7 +207,7 @@ export function figureKey(f: Figure): string {
 		case "explore":
 			return t("100 artists: the ones you knew inside the ring, the new ones outside.");
 		case "hours":
-			return t("24 hours, each dot as large as its plays.");
+			return t("One dot per hour, as large as its plays.");
 	}
 }
 

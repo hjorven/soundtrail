@@ -6,9 +6,6 @@
 	border-radius: var(--radius-tile);
 	background: var(--elev);
 }
-.skeleton.tall {
-	min-height: 260px;
-}
 .skeleton.chart {
 	min-height: 168px;
 }

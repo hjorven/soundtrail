@@ -473,8 +473,8 @@ export function GenreTile({ g, tone, byTime }: { g: TopGenre; tone: Tone; byTime
 	const share = g.share === undefined ? undefined : formatShare(g.share);
 	const ofWhat = linked
 		? byTime
-			? t(" of listening time. Show its artists")
-			: t(" of plays. Show its artists")
+			? t(" of listening time. Show its songs and artists")
+			: t(" of plays. Show its songs and artists")
 		: byTime
 			? t(" of listening time")
 			: t(" of plays");
@@ -484,7 +484,7 @@ export function GenreTile({ g, tone, byTime }: { g: TopGenre; tone: Tone; byTime
 			<span className={`genre-share${share && share.length > 5 ? " is-long" : ""}`}>
 				{share ?? <span aria-hidden="true">{g.rank}</span>}
 				<SrOnly>
-					{share ? ofWhat : `${t("Rank {n}", { n: g.rank })}${linked ? `. ${t("Show its artists")}` : ""}`}
+					{share ? ofWhat : `${t("Rank {n}", { n: g.rank })}${linked ? `. ${t("Show its songs and artists")}` : ""}`}
 				</SrOnly>
 			</span>
 		</>
