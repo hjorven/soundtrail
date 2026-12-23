@@ -31,6 +31,7 @@ import { PrivateNote } from "../private-note";
 import { leaveLink, setParams, shareDay, shareYear, useRoute } from "../route";
 import { bandFrame, canMakeVideo, makeCardVideo, printFrame, VideoError } from "../video";
 import { busiestHour, skipPercent } from "../winner";
+import { useYearWindow } from "../year-window";
 import { amount, receiptItems } from "./amount";
 import { loadPictures, within } from "./canvas";
 import { type Card, type CardBox, describe, draw, type Format, pictureUrls, SIZES, type Theme } from "./card";
@@ -162,9 +163,7 @@ export function ShareView() {
 	// #/share?year=2025 (from "Your year" on a finished year): the cards cover that whole year
 	// until a period is picked above.
 	const year = shareYear(route, providerId);
-	const today = new Date().toDateString();
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a running year is a day longer after midnight
-	const yearWin = useMemo(() => (year !== null ? yearWindow(year) : undefined), [year, today]);
+	const yearWin = useYearWindow(year ?? undefined);
 	const artists = useStat<TopArtist[]>("topArtists", { limit: 16, window: yearWin });
 	const tracks = useStat<TopTrack[]>("topTracks", { limit: 10, window: yearWin });
 	const albums = useStat<TopAlbum[]>("topAlbums", { limit: 10, window: yearWin });
@@ -183,7 +182,7 @@ export function ShareView() {
 		{ persist: false },
 	);
 	// The tour has a year of its own.
-	const tourWin = useMemo(() => (tourQuery.data ? yearWindow(tourQuery.data.year) : undefined), [tourQuery.data]);
+	const tourWin = useYearWindow(tourQuery.data?.year);
 	const tourSummary = useStat<Summary>("summary", { window: tourWin, off: !tourWin || content !== "tour" });
 	const tour: Query<TourData> = { ...tourQuery, supported: canTour };
 

@@ -28,6 +28,7 @@ import {
 	lfmCall,
 	lfmCount,
 	lfmImage,
+	oldestScrobble,
 	readLastFmConfig,
 } from "./client";
 
@@ -153,9 +154,10 @@ export const lastFmProvider: Provider = {
 		const [plays, info] = await Promise.all([
 			totalIn(w.from, w.to, a.signal),
 			isAllTime(a)
-				? userInfo(a.signal).then(({ user }) => ({
+				? Promise.all([userInfo(a.signal), oldestScrobble(c).catch(() => undefined)]).then(([{ user }, first]) => ({
 						artists: count(user?.artist_count) || undefined,
-						since: count(user?.registered?.unixtime) * 1000 || undefined,
+						// The day the account was made stands in when the oldest scrobble can't be asked for.
+						since: first ?? (count(user?.registered?.unixtime) * 1000 || undefined),
 					}))
 				: shared<{ weeklyartistchart: { artist: LfmArtist[] } }>("user.getweeklyartistchart", w, c, a.signal).then(
 						(r) => ({ artists: asArray(r.weeklyartistchart.artist).length, since: undefined }),
