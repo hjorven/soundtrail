@@ -156,7 +156,9 @@ test("ListenBrainz: the same recording and the same title count as one, also ove
 			? { payload: { count: 10_001 } }
 			: u.pathname.endsWith("/recordings")
 				? { payload: { from_ts: 0, recordings } }
-				: null;
+				: u.pathname.endsWith("/listening-activity")
+					? { payload: { from_ts: 0, listening_activity: [{ from_ts: 0, listen_count: 10_001 }] } }
+					: null;
 	const top = await listenBrainzProvider.topTracks?.(args("all-time"));
 	assert.deepEqual(short(top), ["1 Other name 40", "2 Lead 30"]);
 	noTwins(top);
@@ -199,6 +201,8 @@ const listenBrainz = (list: number[], opts: { listens?: boolean } = {}) => {
 			return { payload: { from_ts: from / 1000, daily_activity } };
 		}
 		if (u.pathname.endsWith("/listen-count")) return { payload: { count: list.length } };
+		if (u.pathname.endsWith("/listening-activity") && q.get("range") === "all_time")
+			return { payload: { from_ts: 0, listening_activity: [{ from_ts: 0, listen_count: list.length }] } };
 		if (!u.pathname.endsWith("/listens")) return null;
 		if (opts.listens === false) return 404;
 		const hit = list.filter((s) => s < Number(q.get("max_ts"))).slice(0, Number(q.get("count")));

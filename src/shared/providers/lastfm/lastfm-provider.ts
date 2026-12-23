@@ -11,10 +11,11 @@
 
 import { t } from "../../i18n/i18n";
 import { withSpotify } from "../../spotify/resolve";
+import { knownDays, STYLE_DAYS } from "../local/habits";
 import { dayInYear } from "../local/memories";
 import { mergeSame, mergeTracks } from "../merge-same";
 import { once } from "../once";
-import { PERIOD_IDS } from "../periods";
+import { PERIOD_IDS, windowDays } from "../periods";
 import { bucketCounts, dayCounts, monthsOf } from "../play-days";
 import { PlayLog, type PlaySource, type PlaySpan } from "../play-log";
 import type { Buckets, DayCount, MonthCount, Provider, QueryArgs, RecentPlay } from "../types";
@@ -151,13 +152,15 @@ export const lastFmProvider: Provider = {
 	async summary(a) {
 		const c = cfg();
 		const w = win(a);
-		const [plays, info] = await Promise.all([
+		// A period too short for a listening style doesn't need to know where the scrobbles begin.
+		const long = isAllTime(a) || windowDays(a.window) >= STYLE_DAYS;
+		const [plays, first, info] = await Promise.all([
 			totalIn(w.from, w.to, a.signal),
+			long ? oldestScrobble(c).catch(() => undefined) : undefined,
 			isAllTime(a)
-				? Promise.all([userInfo(a.signal), oldestScrobble(c).catch(() => undefined)]).then(([{ user }, first]) => ({
+				? userInfo(a.signal).then(({ user }) => ({
 						artists: count(user?.artist_count) || undefined,
-						// The day the account was made stands in when the oldest scrobble can't be asked for.
-						since: first ?? (count(user?.registered?.unixtime) * 1000 || undefined),
+						since: count(user?.registered?.unixtime) * 1000 || undefined,
 					}))
 				: shared<{ weeklyartistchart: { artist: LfmArtist[] } }>("user.getweeklyartistchart", w, c, a.signal).then(
 						(r) => ({ artists: asArray(r.weeklyartistchart.artist).length, since: undefined }),
@@ -166,8 +169,10 @@ export const lastFmProvider: Provider = {
 		return {
 			plays,
 			uniqueArtists: info.artists,
-			windowDays: Math.max(1, Math.ceil((a.window.end - Math.max(0, a.window.start)) / 86_400_000)),
-			firstPlayAt: info.since,
+			windowDays: windowDays(a.window, first ?? 0),
+			knownDays: first && !isAllTime(a) ? knownDays(a.window, first) : undefined,
+			// The day the account was made stands in when the oldest scrobble can't be asked for.
+			firstPlayAt: isAllTime(a) ? (first ?? info.since) : undefined,
 		};
 	},
 
@@ -328,11 +333,14 @@ export const lastFmProvider: Provider = {
 	daily: ({ days, end, signal }): Promise<DayCount[]> =>
 		dayCounts(days, end, (from, to) => scrobbles(sec(from), Math.ceil(to / 1000), signal)),
 
-	/** One small request per year since the account was made. */
+	/** One small request per year since the oldest scrobble, which can be older than the account. */
 	async memories({ signal }) {
 		const now = Date.now();
 		const thisYear = new Date(now).getFullYear();
-		const since = count((await userInfo(signal)).user?.registered?.unixtime) * 1000;
+		const since = await oldestScrobble(cfg()).catch(
+			async () => count((await userInfo(signal)).user?.registered?.unixtime) * 1000,
+		);
+		signal?.throwIfAborted();
 		const first = since ? new Date(since).getFullYear() : thisYear - 1;
 		const years = Array.from({ length: Math.max(0, thisYear - first) }, (_, i) => thisYear - 1 - i);
 		const days = await Promise.all(

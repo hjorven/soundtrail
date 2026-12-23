@@ -19,7 +19,7 @@ import {
 	periodWindow,
 	type WeekStart,
 } from "../shared/providers/periods";
-import { activeProviderId, PROVIDERS } from "../shared/providers/registry";
+import { activeProviderId, isConnected, PROVIDERS } from "../shared/providers/registry";
 import { readStatsFmConfig } from "../shared/providers/statsfm/client";
 import type { Provider } from "../shared/providers/types";
 import type { ProviderId, RankMode } from "../shared/settings/registry";
@@ -33,6 +33,8 @@ interface AppState {
 	setProvider(id: ProviderId): void;
 	periodId: PeriodId;
 	window: PeriodWindow;
+	/** The end of this minute: what every period that still runs reaches up to. */
+	now: number;
 	setPeriod(id: PeriodId): void;
 	/** Shows a period without choosing it, while the time ruler is dragged; null goes back to the chosen one. */
 	tryPeriod(id: PeriodId | null): void;
@@ -53,8 +55,11 @@ interface AppState {
 
 const Ctx = createContext<AppState | null>(null);
 
-function sourceKey(): string {
-	const id = activeProviderId();
+/** How often the clock is looked at. Timers stand still while a device sleeps, so not just once a minute. */
+const TICK_MS = 5000;
+const thisMinute = () => Math.floor(Date.now() / 60_000);
+
+function sourceKey(id: ProviderId): string {
 	const account =
 		id === "statsfm"
 			? readStatsFmConfig()?.username
@@ -127,12 +132,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 	const [providerId, setProviderId] = useState<ProviderId>(activeProviderId);
 	// Switching accounts must not show the previous account's cached results,
 	// so the account name is part of every query key.
-	const [source, setSource] = useState(sourceKey);
+	const [source, setSource] = useState(() => sourceKey(providerId));
+	const shown = useRef(providerId);
 	useEffect(
 		() =>
-			listen(EVENTS.SETTINGS_CHANGED, () => {
-				setProviderId(activeProviderId());
-				setSource(sourceKey());
+			listen(EVENTS.SETTINGS_CHANGED, ({ name, value }: { name: string; value: unknown }) => {
+				// The saved choice is shared with the other tabs, what is looked at is not: another setting is no
+				// reason to take over theirs. Neither is an account, unless it is the one shown here that has gone.
+				if (name !== "activeProvider" && name !== "connections") return;
+				if (name === "activeProvider" || value === shown.current || !isConnected(shown.current))
+					shown.current = activeProviderId();
+				setProviderId(shown.current);
+				setSource(sourceKey(shown.current));
 			}),
 		[],
 	);
@@ -147,10 +158,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
 	// The window is recomputed once a minute so "today" rolls over at midnight
 	// without a reload, but stays stable between renders.
-	const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
+	const [minute, setMinute] = useState(thisMinute);
 	useEffect(() => {
-		const t = setInterval(() => setMinute(Math.floor(Date.now() / 60_000)), 60_000);
-		return () => clearInterval(t);
+		const look = () => setMinute(thisMinute());
+		const t = setInterval(look, TICK_MS);
+		// Back in a tab that was asleep, the time comes first and then the numbers (useLiveRefresh).
+		const wakes = ["focus", "pageshow", "online"] as const;
+		for (const w of wakes) window.addEventListener(w, look);
+		document.addEventListener("visibilitychange", look);
+		return () => {
+			clearInterval(t);
+			for (const w of wakes) window.removeEventListener(w, look);
+			document.removeEventListener("visibilitychange", look);
+		};
 	}, []);
 	const now = minute * 60_000 + 59_999;
 	const win = useMemo(() => periodWindow(periodId, now, weekStart), [periodId, now, weekStart]);
@@ -192,6 +212,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 			setProvider,
 			periodId,
 			window: win,
+			now,
 			setPeriod,
 			tryPeriod,
 			trying: tried !== null,
@@ -210,6 +231,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 			setProvider,
 			periodId,
 			win,
+			now,
 			setPeriod,
 			tried,
 			rank,

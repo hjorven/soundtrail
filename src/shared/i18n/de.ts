@@ -268,6 +268,7 @@ export const DE: Record<string, string> = {
 	"The genres of the others don't count yet.": "Die Genres der übrigen zählen noch nicht mit.",
 	"{done} of {total} artist looked up.": "{done} von {total} Künstler nachgeschlagen.",
 	"{done} of {total} artists looked up.": "{done} von {total} Künstlern nachgeschlagen.",
+	"Only {done} of {total} artists looked up so far": "Erst {done} von {total} Künstlern nachgeschlagen",
 	"Found genres for {n} artist.": "Genres für {n} Künstler gefunden.",
 	"Found genres for {n} artists.": "Genres für {n} Künstler gefunden.",
 	"Four sources, one place": "Vier Quellen, ein Ort",
@@ -276,8 +277,10 @@ export const DE: Record<string, string> = {
 		"Kostenlos und offen. Verbinde Spotify einmal mit ListenBrainz, dann zeichnet es ab da jeden Play auf.",
 	"Free and open. Reads your public ListenBrainz profile.":
 		"Kostenlos und offen. Liest dein öffentliches ListenBrainz-Profil.",
-	"ListenBrainz only gets your username.": "ListenBrainz bekommt nur deinen Namen.",
-	"Last.fm gets your username and your API key.": "Last.fm bekommt deinen Namen und deinen API-Key.",
+	"ListenBrainz gets your username and the period you look at.":
+		"ListenBrainz bekommt deinen Namen und den Zeitraum, den du ansiehst.",
+	"Last.fm gets your username, your API key and the period you look at.":
+		"Last.fm bekommt deinen Namen, deinen API-Key und den Zeitraum, den du ansiehst.",
 	"For covers and photos, song, album and artist names go to MusicBrainz and Wikimedia and song ids to Spotify, never your account. You can switch that off in Settings.":
 		"Für Cover und Fotos gehen Song-, Album- und Künstlernamen an MusicBrainz und Wikimedia und Song-IDs an Spotify, nie dein Konto. Das kannst du in den Einstellungen ausschalten.",
 	"For covers and photos, song, album and artist names go to MusicBrainz, Wikimedia and stats.fm and song ids to Spotify, never your account. You can switch that off in Settings.":
@@ -506,6 +509,10 @@ export const DE: Record<string, string> = {
 		"Du hast so viele Plays, dass {source} Künstler, Songs und Alben selbst zählt, zuletzt am {date}.",
 	"You have so many plays here that {source} counts them itself, last on {date}. Its days begin at midnight UTC.":
 		"Hier sind es so viele Plays, dass {source} sie selbst zählt, zuletzt am {date}. Die Tage beginnen dort um Mitternacht UTC.",
+	"At least {n} of your plays isn't in there yet. After an import that can take up to two weeks.":
+		"Mindestens {n} deiner Plays fehlt dort noch. Nach einem Import kann das bis zu zwei Wochen dauern.",
+	"At least {n} of your plays aren't in there yet. After an import that can take up to two weeks.":
+		"Mindestens {n} deiner Plays fehlen dort noch. Nach einem Import kann das bis zu zwei Wochen dauern.",
 	"ListenBrainz isn't connected": "ListenBrainz ist nicht verbunden",
 	"ListenBrainz refused access": "ListenBrainz hat den Zugriff verweigert",
 	"ListenBrainz sent something unreadable": "ListenBrainz hat etwas Unlesbares geschickt",
@@ -747,8 +754,8 @@ export const DE: Record<string, string> = {
 	"Nothing imported yet.": "Noch nichts importiert.",
 	"Nothing played yet.": "Noch nichts gehört.",
 	"Nothing to share here yet.": "Hier gibt es noch nichts zu teilen.",
-	"The numbers for this card are from different days right now. The card is back once {source} has sent them all.":
-		"Die Zahlen für diese Karte sind gerade von verschiedenen Tagen. Sobald {source} alle geschickt hat, ist die Karte wieder da.",
+	"The numbers for this card are from different times right now. The card is back once {source} has sent them all.":
+		"Die Zahlen für diese Karte sind gerade von verschiedenen Zeitpunkten. Sobald {source} alle geschickt hat, ist die Karte wieder da.",
 	"Your listening style needs the hours of all your plays. From {source}, only the newest {n} of this period are loaded.":
 		"Dein Hörstil braucht die Uhrzeiten aller Plays. Von {source} werden nur die neuesten {n} aus diesem Zeitraum geladen.",
 	"Your listening style needs the exact hours of your plays. For this many, {source} only gives rough ones. Pick a shorter period above.":
@@ -869,8 +876,8 @@ export const DE: Record<string, string> = {
 	"Rarely the same song twice.": "Selten zweimal derselbe Song.",
 	"Reads your public stats.fm profile. Plus accounts also get play counts per track and ranking by time.":
 		"Liest dein öffentliches stats.fm-Profil. Mit Plus gibt es auch Plays pro Song und Sortierung nach Zeit.",
-	"stats.fm gets your username. While it is connected, it also gets artist names from your other sources, to look up genres and photos.":
-		"stats.fm bekommt deinen Namen. Solange es verbunden ist, gehen auch Künstlernamen aus deinen anderen Quellen dorthin, um Genres und Fotos nachzuschlagen.",
+	"stats.fm gets your username, the period you look at and your time zone. While it is connected, it also gets artist names from your other sources, to look up genres and photos.":
+		"stats.fm bekommt deinen Namen, den Zeitraum, den du ansiehst, und deine Zeitzone. Solange es verbunden ist, gehen auch Künstlernamen aus deinen anderen Quellen dorthin, um Genres und Fotos nachzuschlagen.",
 	Receipt: "Kassenbon",
 	"Making your 5-second video…": "Dein 5-Sekunden-Video wird erstellt…",
 	"Video cancelled.": "Video abgebrochen.",
@@ -1599,6 +1606,8 @@ export const DE: Record<string, string> = {
 		"Dieser Link stammt aus Beispieldaten, die Künstler darin sind erfunden.",
 	"You're looking at sample data. The link says so to whoever opens it.":
 		"Du siehst gerade Beispieldaten. Wer den Link öffnet, erfährt das.",
+	"Your top genres stay out of the link until all your artists have been looked up.":
+		"Deine Top-Genres fehlen im Link, bis alle deine Künstler nachgeschlagen sind.",
 	"The link holds your top 50 artists for {period} in their order, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.":
 		"Der Link enthält deine Top-50-Künstler aus dem Zeitraum {period} in ihrer Reihenfolge, deine Top-Genres, den ersten und letzten Tag und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
 	"stats.fm without Plus only tells the order of your artists, not how often you played them. That's why the place in the list counts here, for both sides.":

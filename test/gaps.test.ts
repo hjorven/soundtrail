@@ -72,12 +72,15 @@ test("an artist with and without a Spotify id is one artist, whichever comes fir
 			[["Nova", 4, 240_000]],
 		);
 	}
-	// The known id first under another spelling, so its row is there when the name moves over to it.
+	// Counted by name like the artist's own page, so one id under two names is two.
 	const agg = emptyAggregate();
 	addRows(agg, [{ ...known, artistName: "NOVA & Friends" }, unknown, known]);
 	assert.deepEqual(
-		[...agg.artists.values()].map((a) => a.count),
-		[3],
+		[...agg.artists.values()].map((a) => [a.name, a.count]),
+		[
+			["NOVA & Friends", 1],
+			["Nova", 2],
+		],
 	);
 });
 

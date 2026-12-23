@@ -255,7 +255,6 @@ function build(): { rows: PlayEvent[]; artists: Map<string, ArtistRecord> } {
 				rand(),
 			);
 			const at = dayStart + hour * 3_600_000 + Math.floor(rand() * 3_600_000);
-			if (at > Date.now()) continue;
 			const artist = pick(pool, weights, rand());
 			const album = artist.albums[Math.floor(rand() * artist.albums.length)];
 			// The first track of an album is played most.
@@ -287,6 +286,12 @@ function build(): { rows: PlayEvent[]; artists: Map<string, ArtistRecord> } {
 	return cache;
 }
 
+/** What has been played by now: the day goes on while the page is open, as with a real source. */
+function played(): PlayEvent[] {
+	const { rows } = build();
+	return rows.slice(0, lowerBound(rows, Date.now() + 1));
+}
+
 /** First index with startedAt >= t (rows are sorted). */
 function lowerBound(rows: PlayEvent[], t: number): number {
 	let lo = 0;
@@ -301,21 +306,20 @@ function lowerBound(rows: PlayEvent[], t: number): number {
 
 export const demoStore: HistoryStore = {
 	lastWriteAt: () => {
-		build();
-		return cache?.builtFor ?? 0;
+		return played().at(-1)?.startedAt ?? 0;
 	},
 	async forEachPlayEventChunk(start, end, onChunk) {
-		const { rows } = build();
+		const rows = played();
 		const from = lowerBound(rows, start);
 		const to = lowerBound(rows, end);
 		if (to > from) await onChunk(rows.slice(from, to));
 	},
 	async recentPlayEvents(limit) {
-		const { rows } = build();
+		const rows = played();
 		return rows.slice(-limit).reverse();
 	},
 	async countTrackPlays(trackUri, start = 0, end = Number.MAX_SAFE_INTEGER) {
-		const { rows } = build();
+		const rows = played();
 		return rows.filter((r) => r.trackUri === trackUri && r.type !== "skip" && r.startedAt >= start && r.startedAt < end)
 			.length;
 	},

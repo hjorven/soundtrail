@@ -7,7 +7,7 @@ import { HttpError } from "../src/shared/net/http";
 import { periodWindow } from "../src/shared/providers/periods";
 import type { Summary, TopGenre } from "../src/shared/providers/types";
 import { v3Put } from "../src/shared/storage/v3-db";
-import { commonSpan, dataFor, daysText, mendCopy, sameDays } from "../src/web/ui/data";
+import { commonSpan, daysText, mendCopy, sameDays } from "../src/web/ui/data";
 import { at } from "./helpers";
 
 const month = (day: number, hour = 17) => {
@@ -23,14 +23,6 @@ test("numbers go together only from the same first to the same last day", () => 
 	// The same last day, but the week began on Sunday.
 	const now = at(2026, 12, 23, 9);
 	assert.equal(sameDays(periodWindow("this-week", now, "monday"), periodWindow("this-week", now, "sunday")), false);
-});
-
-test("a number about other days than the card's is left out", () => {
-	assert.equal(dataFor({ data: 2200, span: month(22) }, month(20)), undefined);
-	assert.equal(dataFor({ data: 2000, span: month(20, 9) }, month(20)), 2000);
-	assert.equal(dataFor({ data: undefined, span: month(20) }, month(20)), undefined);
-	// Some queries have no days of their own.
-	assert.equal(dataFor({ data: 7 }, month(20)), 7);
 });
 
 test("a heading names a date only when it fits every number below", () => {

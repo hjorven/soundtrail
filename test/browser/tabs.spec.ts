@@ -230,3 +230,46 @@ test("stats.fm: the list names all that is sent about you", async ({ open }) => 
 		"Your stats.fm username, the period you look at and your time zone.",
 	);
 });
+
+test("a choice in one tab doesn't bring the source another tab has picked", async ({ open }) => {
+	const app = await open({ with: "export", localStorage: OFF });
+	const { page } = app;
+	await app.go("artists?period=this-week");
+	const other = await tab(app, "sources");
+	const source = (p: Page) => p.locator(".sidebar label", { has: p.locator("input[name=active-source]:checked") });
+	await expect(source(page)).toContainText("Spotify export");
+	// As if ListenBrainz had been connected and chosen there.
+	await other.evaluate(() => {
+		localStorage.setItem("listening-stats:listenbrainz", JSON.stringify({ username: "some_listener" }));
+		localStorage.setItem("listening-stats:active-provider", "listenbrainz");
+	});
+	await other.reload();
+	await settled(other);
+	await expect(source(other)).toContainText("ListenBrainz");
+
+	const mine = async () => {
+		await settled(page);
+		await expect(source(page)).toContainText("Spotify export");
+		await expect(page.locator("#main")).toContainText("AC/DC");
+	};
+	await page.getByRole("radio", { name: "Time", exact: true }).check();
+	await mine();
+	await app.go("settings");
+	await page.locator(".choice-opt", { hasText: "Sunday" }).click();
+	await row(page, COVERS).click();
+	await app.go("artists?period=this-year");
+	await mine();
+
+	// The account goes in the other tab: this one never showed it.
+	await openPage(other, "sources");
+	await other
+		.getByRole("button", { name: /^Disconnect/ })
+		.first()
+		.click();
+	await other
+		.getByRole("button", { name: /^Disconnect/ })
+		.last()
+		.click();
+	await expect.poll(() => other.evaluate(() => localStorage.getItem("listening-stats:listenbrainz"))).toBeNull();
+	await mine();
+});

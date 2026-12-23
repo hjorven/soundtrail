@@ -27,12 +27,14 @@ export interface TrackRow extends Counter {
 	image?: string;
 }
 
+/** One artist by name, as on the artist's page, whichever ids the plays have. Uri is the first real one. */
 export interface ArtistRow extends Counter {
 	key: string;
 	uri: string;
 	name: string;
 }
 
+/** One album by its name and artist's, whichever edition was played. Uri is the first real one. */
 export interface AlbumRow extends Counter {
 	key: string;
 	uri: string;
@@ -55,9 +57,6 @@ export interface Aggregate {
 	versions: Map<string, number>;
 	artists: Map<string, ArtistRow>;
 	albums: Map<string, AlbumRow>;
-	/** Name key -> the key that name's rows are counted under (see `slot`). */
-	artistNames: Map<string, string>;
-	albumNames: Map<string, string>;
 	hourCounts: number[];
 	hourMs: number[];
 	weekdayCounts: number[];
@@ -75,8 +74,6 @@ export function emptyAggregate(): Aggregate {
 		versions: new Map(),
 		artists: new Map(),
 		albums: new Map(),
-		artistNames: new Map(),
-		albumNames: new Map(),
 		hourCounts: Array(24).fill(0),
 		hourMs: Array(24).fill(0),
 		weekdayCounts: Array(7).fill(0),
@@ -87,12 +84,8 @@ export function emptyAggregate(): Aggregate {
 
 export const isPlay = (e: PlayEvent) => e.type !== "skip";
 
-/**
- * Imported rows have no Spotify artist or album id (Spotify's history only
- * has names), just a stand-in uri or none. They are keyed by name, and join
- * the real artist or album of the same name when one is in the data.
- */
-const isStandIn = (uri: string) => !uri || uri.startsWith("listening-stats:");
+/** Imported rows have no Spotify artist or album id (Spotify's history only has names), just a stand-in uri or none. */
+export const isStandIn = (uri: string) => !uri || uri.startsWith("listening-stats:");
 
 /** Case and spaces around a name don't matter, in lists as on the pages of one song, album or artist. */
 export const nameKey = (name: string) => name.trim().toLowerCase();
@@ -106,46 +99,12 @@ const creditOf = (artistName: string) => (isUnknownArtist(artistName) ? unknownA
 export const artistNameKey = (name: string) => `name:${creditKey(name)}`;
 const albumNameKey = (e: PlayEvent) => `name:${nameKey(e.albumName)}|${creditKey(e.artistName)}`;
 
-export const artistKey = (e: Pick<PlayEvent, "artistUri" | "artistName">) =>
-	isStandIn(e.artistUri) ? artistNameKey(e.artistName) : e.artistUri;
-
 /**
  * One song has a Spotify id per release (single, album, sampler), so songs are counted by title
  * and artist, as on the artist page. "Live" or "Remix" is part of the title and stays its own song.
  */
 export const songKey = (e: Pick<PlayEvent, "trackName" | "artistName">) =>
 	`song:${nameKey(e.trackName)}|${creditKey(e.artistName)}`;
-
-/**
- * The key a row is counted under. Rows with a stand-in uri go to the real
- * entry of the same name if one exists; when the first real one shows up
- * after them, their counts move over to it.
- */
-function slot<T extends Counter & { key: string; uri: string }>(
-	map: Map<string, T>,
-	names: Map<string, string>,
-	uri: string,
-	nameKey: string,
-): string {
-	const known = names.get(nameKey);
-	if (isStandIn(uri)) {
-		if (known === undefined) names.set(nameKey, nameKey);
-		return known ?? nameKey;
-	}
-	if (known === nameKey) {
-		const old = map.get(nameKey);
-		map.delete(nameKey);
-		if (old) {
-			const real = map.get(uri);
-			if (real) {
-				real.count += old.count;
-				real.ms += old.ms;
-			} else map.set(uri, { ...old, uri, key: uri });
-		}
-	}
-	if (known === undefined || known === nameKey) names.set(nameKey, uri);
-	return uri;
-}
 
 /** `leaveOutPrivate`: plays from private sessions are only counted as such, nowhere else. */
 export function addRows(agg: Aggregate, rows: PlayEvent[], leaveOutPrivate = false): void {
@@ -197,20 +156,22 @@ export function addRows(agg: Aggregate, rows: PlayEvent[], leaveOutPrivate = fal
 		t.ms += ms;
 		if (!t.image && t.uri === e.trackUri) t.image = e.albumArt;
 
-		const ak = slot(agg.artists, agg.artistNames, e.artistUri, artistNameKey(e.artistName));
+		const ak = artistNameKey(e.artistName);
 		const a = agg.artists.get(ak);
 		if (a) {
 			a.count++;
 			a.ms += ms;
+			if (isStandIn(a.uri) && !isStandIn(e.artistUri)) a.uri = e.artistUri;
 		} else agg.artists.set(ak, { key: ak, uri: e.artistUri, name: creditOf(e.artistName), count: 1, ms });
 
 		// Imports give every row a stand-in album uri, so only the name tells if the album is known.
 		if (e.albumName.trim()) {
-			const bk = slot(agg.albums, agg.albumNames, e.albumUri, albumNameKey(e));
+			const bk = albumNameKey(e);
 			const b = agg.albums.get(bk);
 			if (b) {
 				b.count++;
 				b.ms += ms;
+				if (isStandIn(b.uri) && !isStandIn(e.albumUri)) b.uri = e.albumUri;
 				if (!b.image && e.albumArt) b.image = e.albumArt;
 				if (!b.trackUri && e.trackUri.startsWith("spotify:track:")) b.trackUri = e.trackUri;
 			} else {
