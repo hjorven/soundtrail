@@ -29,27 +29,37 @@ export interface Entry<T = unknown> {
 	span?: TimeSpan;
 	/** There is a saved copy, but from before this period began. */
 	outdated?: boolean;
+	/** What `data` was counted from has changed since (an import, a deletion), so it is wrong until the new answer is in. */
+	superseded?: boolean;
 	/** A request is running while older data is shown. */
 	refreshing: boolean;
 }
 
-/** What a query knows about its time. */
+/** What a query knows about its time and about its copies. */
 export interface Asked {
 	/** What is asked for right now. */
 	span: TimeSpan;
 	/** What a saved copy is about (older ones don't say); null when it doesn't answer this question any more. */
 	copySpan(saved: TimeSpan | undefined, at: number): TimeSpan | null;
+	/** Puts right what an earlier version saved differently. */
+	mend?(data: unknown): unknown;
+}
+
+/** How one widget on screen asks for a key: its own request, up to its own end. */
+interface Asker {
+	fetcher: (signal: AbortSignal) => Promise<unknown>;
+	asked?: () => Asked | undefined;
 }
 
 interface Slot {
 	entry: Entry;
 	listeners: Set<() => void>;
 	inflight?: Promise<void>;
-	fetcher?: (signal: AbortSignal) => Promise<unknown>;
+	/** Everyone who asks for this key right now. The last one's request is used; when it goes, the one before takes over. */
+	askers: Asker[];
 	persist: boolean;
 	/** Name of the saved copy. */
 	saveAs?: string;
-	asked?: () => Asked | undefined;
 	stale: boolean;
 	/** Bumped by every invalidation; a fetch that started before a bump is outdated. */
 	gen: number;
@@ -65,7 +75,7 @@ const MAX_SLOTS = 120;
 function slot(key: string): Slot {
 	let s = slots.get(key);
 	if (!s) {
-		s = { entry: LOADING, listeners: new Set(), persist: false, stale: true, gen: 0 };
+		s = { entry: LOADING, listeners: new Set(), askers: [], persist: false, stale: true, gen: 0 };
 		slots.set(key, s);
 	}
 	return s;
@@ -94,26 +104,35 @@ export function subscribe(key: string, fn: () => void): () => void {
 
 async function run(key: string): Promise<void> {
 	const s = slot(key);
-	if (s.inflight || !s.fetcher) return s.inflight;
-	const fetcher = s.fetcher;
+	const asker = s.askers.at(-1);
+	if (s.inflight || !asker) return s.inflight;
 	const startGen = s.gen;
 	const startDrops = drops;
 	/** Pictures were deleted while this ran: what it brings may still name them. */
 	const clean = <T>(data: T): T => (drops === startDrops ? data : withoutPictures(data));
-	const span = s.asked?.()?.span;
+	// Kept for the whole request: the widget can be gone when the answer comes.
+	const asked = asker.asked?.();
+	const span = asked?.span;
 	const prev = s.entry;
 	if (prev.status === "success") set(key, { ...prev, refreshing: true });
 	const ctrl = new AbortController();
 	s.inflight = (async () => {
 		try {
-			const data = clean(await fetcher(ctrl.signal));
+			const data = clean(await asker.fetcher(ctrl.signal));
 			if (slots.get(key) !== s) return; // forgotten meanwhile
 			// Invalidated while this request ran (e.g. a play was recorded): the
 			// result is already outdated, so keep it stale and fetch again below.
 			s.stale = s.gen !== startGen;
-			const failedBefore = s.entry.error !== undefined;
-			set(key, { status: "success", data, fetchedAt: Date.now(), span, refreshing: s.stale });
-			if (failedBefore) recoveredAt = Date.now();
+			const { error: failedBefore, superseded } = s.entry;
+			set(key, {
+				status: "success",
+				data,
+				fetchedAt: Date.now(),
+				span,
+				superseded: s.stale && superseded,
+				refreshing: s.stale,
+			});
+			if (failedBefore !== undefined) recoveredAt = Date.now();
 			if (s.persist && !closed) void save(s.saveAs ?? key, data, span);
 		} catch (error) {
 			// Keep showing the last good data, or fall back to the saved copy; the
@@ -124,12 +143,11 @@ async function run(key: string): Promise<void> {
 					: undefined;
 			if (slots.get(key) !== s) return;
 			const cur = slot(key).entry;
-			const asked = s.asked?.();
 			const of = saved && asked?.copySpan(saved.span, saved.at);
 			if (saved && of !== null && cur.data === undefined)
 				set(key, {
 					status: "success",
-					data: clean(saved.data),
+					data: clean(asked?.mend ? asked.mend(saved.data) : saved.data),
 					fetchedAt: saved.at,
 					span: of,
 					error,
@@ -153,27 +171,32 @@ async function run(key: string): Promise<void> {
 	return s.inflight;
 }
 
-/** Registers the fetcher for `key` and starts it if needed. */
+/**
+ * Registers a widget's request for `key` and starts it if needed. Returns how to take it back when
+ * the widget goes, so nothing is asked for in its name any more.
+ */
 export function ensure(
 	key: string,
 	fetcher: (signal: AbortSignal) => Promise<unknown>,
 	persist: boolean,
 	saveAs?: string,
 	asked?: () => Asked | undefined,
-): void {
+): () => void {
 	const s = slot(key);
-	s.fetcher = fetcher;
+	const asker: Asker = { fetcher, asked };
+	s.askers.push(asker);
 	s.persist = persist;
 	s.saveAs = saveAs;
-	s.asked = asked;
 	// Last in the map = used last, so the first ones are the ones to drop.
 	slots.delete(key);
 	slots.set(key, s);
 	dropOldSlots();
 	const e = s.entry;
 	const fresh = e.status === "success" && !s.stale && Date.now() - (e.fetchedAt ?? 0) < FRESH_MS;
-	if (fresh || s.inflight) return;
-	void run(key);
+	if (!fresh && !s.inflight) void run(key);
+	return () => {
+		s.askers = s.askers.filter((a) => a !== asker);
+	};
 }
 
 export function refetch(key: string): Promise<void> {
@@ -186,12 +209,16 @@ export function refetch(key: string): Promise<void> {
 	return run(key);
 }
 
-/** Marks matching keys stale; ones on screen refetch right away. */
-export function invalidate(match: (key: string, entry: Entry) => boolean): void {
+/** Marks matching keys stale; ones on screen refetch right away. `superseded`: those whose data is wrong from now on. */
+export function invalidate(
+	match: (key: string, entry: Entry) => boolean,
+	superseded: (key: string) => boolean = () => false,
+): void {
 	for (const [key, s] of slots) {
 		if (!match(key, s.entry)) continue;
 		s.stale = true;
 		s.gen++;
+		if (s.entry.data !== undefined && superseded(key)) set(key, { ...s.entry, superseded: true });
 		if (s.listeners.size > 0) void run(key);
 	}
 }
@@ -370,15 +397,11 @@ export interface Health {
 	recoveredAt: number;
 }
 
-/** The time the numbers on screen are about: of those that match, the ones that end first. */
-export function shownSpan(match: (key: string) => boolean): TimeSpan | undefined {
-	let first: TimeSpan | undefined;
-	for (const [key, s] of slots) {
-		const { data, span } = s.entry;
-		if (s.listeners.size === 0 || data === undefined || !span || !match(key)) continue;
-		if (!first || span.end < first.end) first = span;
-	}
-	return first;
+/** The times the numbers on screen are about, of those that match; the one that ends first comes first. */
+export function shownSpans(match: (key: string) => boolean): TimeSpan[] {
+	return onScreen()
+		.flatMap(([key, { entry }]) => (entry.data !== undefined && entry.span && match(key) ? [entry.span] : []))
+		.sort((a, b) => a.end - b.end);
 }
 
 export function health(match: (key: string) => boolean): Health {

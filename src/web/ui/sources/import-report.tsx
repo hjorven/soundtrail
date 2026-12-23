@@ -184,7 +184,7 @@ export function ImportReport({ outcome }: { outcome: ImportOutcome }) {
 				) : (
 					<ul>{good.map(line)}</ul>
 				))}
-			<BackupSettings key={outcome.text} result={r} />
+			<BackupSettings key={outcome.id} result={r} />
 		</div>
 	);
 }

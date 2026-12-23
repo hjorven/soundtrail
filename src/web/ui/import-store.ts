@@ -14,7 +14,6 @@ import {
 	ImportStoppedError,
 	importFiles,
 	NothingImportedError,
-	playThreshold,
 } from "../../shared/io/import";
 import { isDemoOn, setDemo } from "../../shared/providers/demo/demo-provider";
 import { markPrivatePlays } from "../../shared/providers/local/private-plays";
@@ -26,9 +25,12 @@ import { num } from "./components/format";
 import { refreshAll } from "./data";
 import { importErrorText, leftOutText, StopRequest } from "./import-errors";
 import { followYears, NO_YEARS, type YearsRead } from "./import-years";
+import { limitText } from "./play-limit";
 import { holdUpdate } from "./shell/hold-update";
 
 export interface ImportOutcome {
+	/** Two imports can end with the same words; this tells them apart. */
+	id: number;
 	/** "part": plays came in, but not everything that was in the files. */
 	tone: "ok" | "part" | "error";
 	text: string;
@@ -40,6 +42,22 @@ export interface ImportOutcome {
 	trail: boolean;
 	/** What became of each file. Null when the import ended early. */
 	result: ImportResult | null;
+}
+
+type Ending = Omit<ImportOutcome, "id">;
+let endings = 0;
+const ended = (how: Ending): ImportOutcome => ({ id: ++endings, ...how });
+
+/** Plays this import added that don't count, because private sessions are left out; "" when all do. */
+export function privateText(o: ImportOutcome | null, counts: boolean): string {
+	const n = o?.result?.privatePlays ?? 0;
+	if (counts || n === 0) return "";
+	return tn(
+		n,
+		"{n} of the new plays is from a private session and doesn't count.",
+		"{n} of the new plays are from private sessions and don't count.",
+		num(n),
+	);
 }
 
 export interface ImportState {
@@ -105,9 +123,9 @@ function leftOutOf(r: ImportResult): LeftOut {
 	return sum;
 }
 
-function outcomeOf(r: ImportResult, files: File[]): ImportOutcome {
+function outcomeOf(r: ImportResult, files: File[]): Ending {
 	const plays = r.imported - r.skips;
-	const secs = String(Math.round(playThreshold() / 1000));
+	const secs = limitText(r.limits);
 	const base = { added: plays, trail: r.trail, result: r };
 	if (plays === 0 && r.duplicates === 0) {
 		const file = fileNames(files);
@@ -115,10 +133,12 @@ function outcomeOf(r: ImportResult, files: File[]): ImportOutcome {
 		const text =
 			r.skips > 0
 				? // Only very short entries: stored as skips, but there is nothing to show.
-					t("{file} only has entries under {s} s. Those count as skips, so there are no plays to show.", {
-						file,
-						s: secs,
-					})
+					secs
+					? t("{file} only has entries under {s} s. Those count as skips, so there are no plays to show.", {
+							file,
+							s: secs,
+						})
+					: t("{file} only has skips, so there are no plays to show.", { file })
 				: r.ignored > 0
 					? // The file was read, but there is nothing to count.
 						left.silent || left.untitled
@@ -139,9 +159,11 @@ function outcomeOf(r: ImportResult, files: File[]): ImportOutcome {
 	const parts = [tn(plays, "Added {n} play", "Added {n} plays", num(plays))];
 	if (r.skips)
 		parts.push(
-			r.skips === 1
-				? t("{n} skip under {s} s not counted", { n: num(r.skips), s: secs })
-				: t("{n} skips under {s} s not counted", { n: num(r.skips), s: secs }),
+			!secs
+				? tn(r.skips, "{n} skip not counted", "{n} skips not counted", num(r.skips))
+				: r.skips === 1
+					? t("{n} skip under {s} s not counted", { n: num(r.skips), s: secs })
+					: t("{n} skips under {s} s not counted", { n: num(r.skips), s: secs }),
 		);
 	if (r.duplicates)
 		parts.push(tn(r.duplicates, "{n} entry was already there", "{n} entries were already there", num(r.duplicates)));
@@ -178,7 +200,7 @@ function showPlays(before: string): void {
 	setSetting("activeProvider", "local");
 }
 
-async function run(files: File[], signal: AbortSignal): Promise<ImportOutcome> {
+async function run(files: File[], signal: AbortSignal): Promise<Ending> {
 	const before = activeProviderId();
 	try {
 		const r = await importFiles(files, {
@@ -215,20 +237,21 @@ export async function startImport(input: File | FileList | File[] | null | undef
 	if (files.length === 0) return;
 	if (state.busy) return set({ refused: true });
 	set({ busy: true, progress: null, years: NO_YEARS, outcome: null, seen: false, refused: false });
-	const failed = (text: string): ImportOutcome => ({ tone: "error", text, added: 0, trail: false, result: null });
+	const failed = (text: string): Ending => ({ tone: "error", text, added: 0, trail: false, result: null });
 	const release = holdUpdate();
 	const mine = new AbortController();
 	running = mine;
 	// Deleting the plays in another tab stops this import too.
 	const others = channel();
 	others?.addEventListener("message", () => mine.abort(new StopRequest("delete")));
-	const outcome = await withImportLock(async (free) =>
+	const how = await withImportLock(async (free) =>
 		free
 			? run(files, mine.signal)
 			: failed(t("Another Soundtrail tab is importing right now. Wait until it's done, then pick the file again.")),
 	).catch((err) => failed(importErrorText(err)));
 	others?.close();
 	running = null;
+	const outcome = ended(how);
 	set({ busy: false, progress: null, outcome, refused: false });
 	release();
 	refreshAll();
@@ -237,8 +260,12 @@ export async function startImport(input: File | FileList | File[] | null | undef
 
 /** What was dropped holds nothing to import. */
 export function refuseImport(text: string): void {
-	if (state.busy) return;
-	set({ outcome: { tone: "error", text, added: 0, trail: false, result: null }, seen: false, refused: false });
+	if (state.busy) {
+		set({ refused: true });
+		return;
+	}
+	const outcome = ended({ tone: "error", text, added: 0, trail: false, result: null });
+	set({ outcome, seen: false, refused: false });
 }
 
 export function stopImport(): void {
