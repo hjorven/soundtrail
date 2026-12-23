@@ -143,7 +143,11 @@ export interface Summary {
 	 * Set when the numbers and top lists are the service's own statistics instead of counted from the plays:
 	 * they are from this time (ms), with days in UTC. All time: only what is unique and the lists, the plays are live.
 	 */
-	service?: { countedAt: number };
+	service?: {
+		countedAt: number;
+		/** Older plays that aren't in them, at least: an import takes the service up to two weeks. Of all time, whatever the period. */
+		missing?: number;
+	};
 }
 
 /** Plays and minutes per bucket. hour: 24 buckets; weekday: 7, Monday first. */

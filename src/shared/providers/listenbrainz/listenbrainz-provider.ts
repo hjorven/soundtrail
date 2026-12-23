@@ -10,7 +10,9 @@
  * say (`service`):
  * - They lag behind. The ranges are recomputed roughly daily, from the days
  *   before; after an import of older plays that can take up to two weeks.
- *   Stats that hold far fewer plays than are known to exist aren't used.
+ *   Neither their date nor their size shows it, so they are held against the
+ *   live number of plays: with a twentieth missing they aren't used, with
+ *   less missing the summary says how many.
  * - Their days are UTC days, so a listen near midnight can land on the
  *   neighbouring day.
  * Without fitting stats the summary and the top lists say that ListenBrainz
@@ -40,9 +42,11 @@
  */
 
 import { t } from "../../i18n/i18n";
+import { HttpError } from "../../net/http";
+import { knownDays, STYLE_DAYS } from "../local/habits";
 import { LIST_DEPTH, mergeSame, mergeTracks } from "../merge-same";
 import { once } from "../once";
-import { dateKey, type PeriodId, type PeriodWindow, windowDays } from "../periods";
+import { dateKey, type PeriodId, type PeriodWindow, periodWindow, windowDays } from "../periods";
 import { bucketCounts, dayCounts, monthsOf } from "../play-days";
 import { PlayLog, type PlaySource, type PlaySpan } from "../play-log";
 import type {
@@ -83,6 +87,8 @@ export const MAX_PAGES = 10;
 const MAX_PLAYS = PAGE_SIZE * MAX_PAGES;
 /** Stats a day old miss a few plays; with less than this part of them, whole years can be missing. */
 const NEARLY_ALL = 0.9;
+/** With more than this part missing beyond the newest days, an import, the wrong artist can be at the top. */
+const MAY_MISS = 0.05;
 
 type LbRange = "this_week" | "this_month" | "month" | "this_year" | "all_time";
 
@@ -101,6 +107,7 @@ function user(): string {
 	return c.username;
 }
 
+const DAY_S = 86_400;
 const sec = (ms: number) => Math.floor(ms / 1000);
 /** Calendar date of a UTC timestamp (seconds), as stats buckets are UTC days. */
 const utcKey = (s: number) => new Date(s * 1000).toISOString().slice(0, 10);
@@ -160,31 +167,51 @@ function listens(fromMs: number, toMs: number, signal?: AbortSignal): Promise<Pl
 
 const listensIn = (w: PeriodWindow, signal?: AbortSignal) => listens(w.start, w.end, signal);
 
-const listenCount = (signal?: AbortSignal): Promise<number | undefined> => {
+const stillCounting = () =>
+	new Error(t("ListenBrainz is still counting your plays for this period. Shorter periods already work."));
+
+/** How many listens there are, live. A missing answer is an error, never a guess. */
+async function listenCount(signal?: AbortSignal): Promise<number> {
 	const u = user();
-	return once(
+	const r = await once(
 		`${u}|listen-count`,
-		() => lbGet<{ payload: { count: number } }>(`${userPath(u)}/listen-count`),
+		() => lbGet<{ payload: { count?: number } }>(`${userPath(u)}/listen-count`),
 		signal,
-	).then((r) => r?.payload.count);
-};
+	);
+	const count = r?.payload.count;
+	if (typeof count !== "number") throw new HttpError("bad-response", t("ListenBrainz sent something unreadable"));
+	return count;
+}
+
+/** When the oldest listen was (ms); undefined without any. */
+async function oldestListen(signal?: AbortSignal): Promise<number | undefined> {
+	const u = user();
+	const r = await once(`${u}|oldest`, () => lbGet<LbListensPayload>(`${userPath(u)}/listens`, { count: 1 }), signal);
+	const at = r?.payload.oldest_listen_ts;
+	return at ? at * 1000 : undefined;
+}
 
 /**
- * Every listen of a window when there are few enough to load, and how many there are at least.
- * The stats can only say that there are too many: they lag behind, so a small number proves nothing.
+ * Every listen of a window when there are few enough to load. Otherwise how many there are: exactly for
+ * all time, else at least. The stats can only say that there are too many: they lag behind, so a small
+ * number proves nothing.
  */
 async function everyListen(w: PeriodWindow, signal?: AbortSignal): Promise<{ plays?: Listen[]; atLeast: number }> {
-	const known =
-		w.id === "all-time"
-			? await listenCount(signal).catch(() => undefined)
-			: w.id === "this-year"
-				? (await activityOf(w, signal).catch(() => null))?.plays
-				: undefined;
+	const allTime = w.id === "all-time";
+	const known = allTime
+		? await listenCount(signal).catch(() => undefined)
+		: w.id === "this-year"
+			? (await activityOf(w, signal).catch(() => null))?.plays
+			: undefined;
 	signal?.throwIfAborted();
-	const atLeast = known ?? 0;
-	if (atLeast > MAX_PLAYS) return { atLeast };
+	if (known !== undefined && known > MAX_PLAYS) return { atLeast: known };
 	const span = await listensIn(w, signal);
-	return span.partial ? { atLeast: Math.max(atLeast, span.plays.length) } : { plays: span.plays, atLeast };
+	if (!span.partial) return { plays: span.plays, atLeast: span.plays.length };
+	if (!allTime) return { atLeast: Math.max(known ?? 0, span.plays.length) };
+	// What was loaded ends at the limit, so it must never pass for the total: ask again, or fail.
+	const total = known ?? (await listenCount(signal));
+	if (total < span.plays.length) throw stillCounting();
+	return { atLeast: total };
 }
 
 // --- stats --------------------------------------------------------------------
@@ -195,6 +222,8 @@ interface Activity {
 	buckets: LbListeningActivityPayload["payload"]["listening_activity"];
 	/** The last UTC day counted, as noon of that date here. */
 	lastDay?: number;
+	/** Where the counting ended at the latest (seconds). */
+	end: number;
 	countedAt?: number;
 }
 
@@ -218,14 +247,32 @@ async function activityOf(w: PeriodWindow, signal?: AbortSignal): Promise<Activi
 		lastDay: Number.isFinite(end)
 			? new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 12).getTime()
 			: undefined,
+		end: Math.min(end, sec(Date.now())),
 		countedAt: last_updated ? last_updated * 1000 : undefined,
 	};
 }
 
-const isBehind = (a: Activity | null, atLeast: number) => !!a && a.plays < atLeast * NEARLY_ALL;
+/**
+ * How many listens the stats don't hold although they are older than them, at least: an import can take two
+ * weeks to get in, while the stats go on being renewed. Only all time has a live number to compare with, so
+ * for a shorter period this is how many can be missing. The newest days are left out, as stats are a day or
+ * two old.
+ */
+async function missingFromStats(signal?: AbortSignal): Promise<number> {
+	const [total, counted] = await Promise.all([listenCount(signal), activityOf(periodWindow("all-time"), signal)]);
+	if (!counted || counted.plays >= total) return counted ? 0 : total;
+	const newest = (Math.floor((counted.end - 1) / DAY_S) - 1) * DAY_S;
+	const { plays } = await listens(newest * 1000, Date.now() + 1, signal);
+	return Math.max(0, total - counted.plays - plays.length);
+}
 
-const stillCounting = () =>
-	new Error(t("ListenBrainz is still counting your plays for this period. Shorter periods already work."));
+/** ListenBrainz's own counts for a window with at least `atLeast` listens, and whether too much is missing from them. */
+async function checkedActivity(w: PeriodWindow, atLeast: number, signal?: AbortSignal) {
+	const [activity, missing] = await Promise.all([activityOf(w, signal), missingFromStats(signal)]);
+	const plays = activity?.plays ?? 0;
+	const behind = !activity || plays < atLeast * NEARLY_ALL || missing > (plays + missing) * MAY_MISS;
+	return { activity, missing, behind };
+}
 
 /** A top list as ListenBrainz counted it, for a window with at least `atLeast` plays. */
 async function statsList<T extends { payload: { from_ts: number } }>(
@@ -235,11 +282,11 @@ async function statsList<T extends { payload: { from_ts: number } }>(
 ): Promise<T["payload"]> {
 	const range = STATS_RANGE[a.window.id];
 	if (!range) throw stillCounting();
-	const [r, activity] = await Promise.all([
+	const [r, { behind }] = await Promise.all([
 		stats<T>(what, range, { count: Math.max(a.limit, LIST_DEPTH) }, a.signal),
-		activityOf(a.window, a.signal),
+		checkedActivity(a.window, atLeast, a.signal),
 	]);
-	if (!r || !statsFit(a.window, r.payload.from_ts) || isBehind(activity, atLeast)) throw stillCounting();
+	if (!r || !statsFit(a.window, r.payload.from_ts) || behind) throw stillCounting();
 	return r.payload;
 }
 
@@ -354,22 +401,20 @@ async function activityBuckets(
 	a: QueryArgs,
 ): Promise<Pick<Buckets, "partial" | "coverage" | "approx"> & { hours: number[]; weekdays: number[] }> {
 	const w = a.window;
-	const counted = await everyListen(w, a.signal).catch((err) => {
-		a.signal?.throwIfAborted();
-		return { plays: undefined, atLeast: 0, err };
-	});
-	if (counted.plays) return inLocalTime(counted.plays);
+	const unknown = () => a.signal?.throwIfAborted();
+	const counted = await everyListen(w, a.signal).catch(unknown);
+	if (counted?.plays) return inLocalTime(counted.plays);
 	const range = STATS_RANGE[w.id];
 	if (range) {
-		const [r, activity] = await Promise.all([
+		const [r, checked] = await Promise.all([
 			stats<LbDailyActivityPayload>("daily-activity", range, {}, a.signal),
-			activityOf(w, a.signal).catch(() => null),
+			checkedActivity(w, counted?.atLeast ?? 0, a.signal).catch(unknown),
 		]);
-		if (r && statsFit(w, r.payload.from_ts) && !isBehind(activity, counted.atLeast))
+		if (r && statsFit(w, r.payload.from_ts) && checked && !checked.behind)
 			return { ...localBuckets(r.payload.daily_activity ?? {}, w), approx: true };
 	}
-	if ("err" in counted) throw counted.err;
 	const span = await listensIn(w, a.signal);
+	if (!span.partial) return inLocalTime(span.plays);
 	const total = w.id === "all-time" ? await listenCount(a.signal).catch(() => undefined) : undefined;
 	return {
 		...inLocalTime(span.plays),
@@ -383,23 +428,19 @@ async function activityBuckets(
 /** What ListenBrainz counted, for a window with more listens than are loaded. */
 async function statsSummary(a: QueryArgs, atLeast: number): Promise<Summary> {
 	const w = a.window;
-	const u = user();
 	const range = STATS_RANGE[w.id];
 	const allTime = w.id === "all-time";
-	const activity = await activityOf(w, a.signal);
-	const behind = isBehind(activity, atLeast);
+	if (!range) throw stillCounting();
+	const { activity, missing, behind } = await checkedActivity(w, atLeast, a.signal);
 	// All time has a live total, so the plays are right whatever the stats say.
-	if (!range || (!allTime && (!activity || behind))) throw stillCounting();
+	if (behind && !allTime) throw stillCounting();
 
-	const [artists, recordings, first] = await Promise.all([
+	const [artists, recordings, firstPlayAt] = await Promise.all([
 		behind ? null : stats<LbArtistsPayload>("artists", range, { count: 1 }, a.signal),
 		behind ? null : stats<LbRecordingsPayload>("recordings", range, { count: 1 }, a.signal),
-		allTime
-			? once(`${u}|oldest`, () => lbGet<LbListensPayload>(`${userPath(u)}/listens`, { count: 1 }), a.signal)
-			: null,
+		allTime ? oldestListen(a.signal) : undefined,
 	]);
 	const fits = (p: { payload: { from_ts: number } } | null) => !!p && statsFit(w, p.payload.from_ts);
-	const oldest = first?.payload.oldest_listen_ts;
 	const until =
 		!allTime && activity?.lastDay && dateKey(activity.lastDay) < lastDayKey(w) ? activity.lastDay : undefined;
 	const ages = [
@@ -412,17 +453,26 @@ async function statsSummary(a: QueryArgs, atLeast: number): Promise<Summary> {
 		uniqueArtists: fits(artists) ? artists?.payload.total_artist_count : undefined,
 		uniqueTracks: fits(recordings) ? recordings?.payload.total_recording_count : undefined,
 		activeDays: days?.filter((b) => b.listen_count > 0).length,
-		windowDays: windowDays(until ? { ...w, end: until } : w, oldest ? oldest * 1000 : undefined),
-		firstPlayAt: oldest ? oldest * 1000 : undefined,
+		windowDays: windowDays(until ? { ...w, end: until } : w, firstPlayAt),
+		firstPlayAt,
 		dataUntil: until,
-		service: ages.length ? { countedAt: Math.min(...ages) } : undefined,
+		service: ages.length ? { countedAt: Math.min(...ages), missing: missing || undefined } : undefined,
 	};
 }
 
 const trackRows = (plays: Listen[], a: Pick<QueryArgs, "rank" | "limit">): TopTrack[] =>
 	mergeTracks(tally(plays.map((l) => l.track)).map(strip), a);
 
-function listensSummary(plays: Listen[], w: PeriodWindow): Summary {
+/** The days of a window since the account's first listen, asked for only when it isn't clear from those in it. */
+async function daysKnown(w: PeriodWindow, first: number, signal?: AbortSignal): Promise<number | undefined> {
+	const days = windowDays(w);
+	if (days < STYLE_DAYS || dateKey(first) === dateKey(w.start)) return days;
+	const oldest = await oldestListen(signal).catch(() => undefined);
+	signal?.throwIfAborted();
+	return oldest && knownDays(w, oldest);
+}
+
+async function listensSummary(plays: Listen[], w: PeriodWindow, signal?: AbortSignal): Promise<Summary> {
 	const first = plays.at(-1)?.at;
 	const firstPlayAt = first && w.id === "all-time" ? first * 1000 : undefined;
 	return {
@@ -432,6 +482,7 @@ function listensSummary(plays: Listen[], w: PeriodWindow): Summary {
 		uniqueTracks: trackRows(plays, { rank: "streams", limit: Number.POSITIVE_INFINITY }).length,
 		activeDays: new Set(plays.map((l) => dateKey(l.at * 1000))).size,
 		windowDays: windowDays(w, firstPlayAt),
+		knownDays: first && w.id !== "all-time" ? await daysKnown(w, first * 1000, signal) : undefined,
 		firstPlayAt,
 	};
 }
@@ -449,7 +500,7 @@ export const listenBrainzProvider: Provider = {
 
 	async summary(a) {
 		const { plays, atLeast } = await everyListen(a.window, a.signal);
-		return plays ? listensSummary(plays, a.window) : statsSummary(a, atLeast);
+		return plays ? listensSummary(plays, a.window, a.signal) : statsSummary(a, atLeast);
 	},
 
 	async topTracks(a): Promise<TopTrack[]> {
@@ -566,9 +617,12 @@ export const listenBrainzProvider: Provider = {
 			by.set(k, (by.get(k) ?? 0) + 1);
 		}
 		const cut = span.partial ? dateKey(span.since * 1000).slice(0, 7) : "";
-		const activity = cut && w.id === "this-year" ? await activityOf(w, signal).catch(() => null) : null;
+		const checked =
+			cut && w.id === "this-year"
+				? await checkedActivity(w, span.plays.length, signal).catch(() => signal?.throwIfAborted())
+				: undefined;
 		const older = new Map(
-			(isBehind(activity, span.plays.length) ? [] : (activity?.buckets ?? [])).map((b) => [
+			(checked?.behind ? [] : (checked?.activity?.buckets ?? [])).map((b) => [
 				utcKey(b.from_ts).slice(0, 7),
 				b.listen_count,
 			]),
