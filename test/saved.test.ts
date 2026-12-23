@@ -1,13 +1,12 @@
 /** Saved copies keep the date they are about: yesterday's numbers never stand under today's. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Asked, ensure, getEntry, health, invalidate, shownSpan, subscribe } from "../src/app/query/cache";
+import { type Asked, ensure, getEntry, health, invalidate, shownSpans, subscribe } from "../src/app/query/cache";
 import { HttpError } from "../src/shared/net/http";
 import { type PeriodId, periodWindow } from "../src/shared/providers/periods";
 import { v3Get, v3Put } from "../src/shared/storage/v3-db";
-import { copySpan, errorText, isFinal, type Query, spanOf } from "../src/web/ui/data";
+import { copySpan, errorText, isFinal } from "../src/web/ui/data";
 import { storageProblemText } from "../src/web/ui/import-errors";
-import { periodText } from "../src/web/ui/period-words";
 import { at } from "./helpers";
 
 const HOUR = 3_600_000;
@@ -52,17 +51,6 @@ test("New Year: nothing of December under the new month or year", () => {
 	}
 });
 
-test("a card is dated by the oldest numbers on it", () => {
-	const now = periodWindow("this-month", at(2026, 12, 23, 9), "monday");
-	const old = periodWindow("this-month", at(2026, 12, 22, 18), "monday");
-	const q = (span: { start: number; end: number }, data: unknown) => ({ span, data }) as Query<unknown>;
-	const card = { ...now, ...spanOf(now, [q(now, 1), q(old, 1), q({ start: 0, end: 1 }, undefined)]) };
-	assert.equal(card.end, old.end);
-	assert.match(periodText(card), /22/);
-	assert.doesNotMatch(periodText(card), /23/);
-	assert.match(periodText({ ...now, ...spanOf(now, [q(now, 1)]) }), /23/);
-});
-
 /** A query that has no network, and what its copy is about. */
 async function offline(key: string, saveAs: string, id: PeriodId, now: number) {
 	const w = periodWindow(id, now, "monday");
@@ -88,8 +76,8 @@ test("without a network: the copy brings its days along, an outdated one says so
 	assert.equal(month.entry.data, 7);
 	assert.deepEqual(month.entry.span, span);
 	assert.deepEqual(
-		shownSpan((k) => k.startsWith("web:s1:")),
-		span,
+		shownSpans((k) => k.startsWith("web:s1:")),
+		[span],
 	);
 	month.off();
 

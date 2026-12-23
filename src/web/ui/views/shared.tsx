@@ -21,9 +21,9 @@ export const isEmpty = (d: unknown[]) => d.length === 0;
  * key, not by what is already selected.
  */
 export function useShownKey(q: Query<unknown>, key: string): string {
-	const shown = useRef({ data: q.data, key });
-	if (q.data !== shown.current.data || !q.refreshing) shown.current = { data: q.data, key };
-	return shown.current.key;
+	const shown = useRef(key);
+	if (!q.old) shown.current = key;
+	return shown.current;
 }
 
 /** The summary on screen, and the name of what it is compared with (see `comparisonId`). */
@@ -43,6 +43,8 @@ export function useShownSummary(): { q: Query<Summary>; comparedId: string } {
  */
 export const MOVE_SOURCES = new Set(["local", "demo", "statsfm"]);
 const WHOLE_LISTS = new Set(["local", "demo"]);
+type Listed = Parameters<typeof itemKey>[0] & { rank: number; count?: number; whole?: boolean };
+
 export function usePreviousRanks(
 	kind: "topTracks" | "topArtists" | "topAlbums",
 	limit: number,
@@ -57,7 +59,7 @@ export function usePreviousRanks(
 	// Deep enough that "New" really means new, not "was 51st". Where the plays are on this device the
 	// whole list is there anyway; a service hands out a part of it.
 	const depth = WHOLE_LISTS.has(providerId) ? Number.POSITIVE_INFINITY : Math.max(limit * 4, 200);
-	const q = useStat<(Parameters<typeof itemKey>[0] & { rank: number; count?: number })[]>(kind, {
+	const q = useStat<Listed[]>(kind, {
 		limit: depth,
 		window: prevWin,
 		off: !ok,
@@ -69,20 +71,26 @@ export function usePreviousRanks(
 	const listKey = useShownKey(list, key);
 	const prevKey = useShownKey(q, key);
 	const fits = listKey === key && prevKey === key;
+	// Marks from the list of another period would be wrong ones: none until the right one is there.
 	const waiting = !fits || (!q.data && q.status !== "error");
 	return useMemo(() => {
 		if (ok && waiting) return undefined;
-		// Nothing before, or a handful of plays, is nothing to compare with: everything would be "New".
-		if (!ok || !q.data || q.data.reduce((sum, x) => sum + (x.count ?? MIN_PLAYS), 0) < MIN_PLAYS) return null;
-		const m: Ranks = new Map<string, number>();
-		for (const x of q.data) m.set(itemKey(x), x.rank);
-		m.full = q.data.length >= depth;
-		m.before = q.data;
-		return m;
-	}, [ok, waiting, q.data, depth]);
+		return ok && q.data ? ranksOf(q.data, WHOLE_LISTS.has(providerId)) : null;
+	}, [ok, waiting, q.data, providerId]);
 }
 
-/** full: the previous list hit its limit, so a missing item may just have ranked lower. */
+/** The ranks of the period before; null when there is too little to compare with. `complete`: the source holds every play. */
+export function ranksOf(before: Listed[], complete: boolean): Ranks | null {
+	// Nothing before, or a handful of plays, is nothing to compare with: everything would be "New".
+	if (before.reduce((sum, x) => sum + (x.count ?? MIN_PLAYS), 0) < MIN_PLAYS) return null;
+	const m: Ranks = new Map<string, number>();
+	for (const x of before) m.set(itemKey(x), x.rank);
+	m.full = !complete && !before.every((x) => x.whole);
+	m.before = before;
+	return m;
+}
+
+/** full: the previous list may be cut off, so a missing item may just have ranked lower. */
 export type Ranks = Map<string, number> & {
 	full?: boolean;
 	/** That list itself, for what is missing from the new one. */
