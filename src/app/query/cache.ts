@@ -15,6 +15,7 @@ import { HttpError, liftPauses } from "../../shared/net/http";
 import type { TimeSpan } from "../../shared/providers/periods";
 import { req, txDone } from "../../shared/storage/idb";
 import { getV3Db, v3Get, v3Put } from "../../shared/storage/v3-db";
+import { withoutPictures } from "./pictures";
 
 export type Status = "loading" | "success" | "error";
 
@@ -96,13 +97,16 @@ async function run(key: string): Promise<void> {
 	if (s.inflight || !s.fetcher) return s.inflight;
 	const fetcher = s.fetcher;
 	const startGen = s.gen;
+	const startDrops = drops;
+	/** Pictures were deleted while this ran: what it brings may still name them. */
+	const clean = <T>(data: T): T => (drops === startDrops ? data : withoutPictures(data));
 	const span = s.asked?.()?.span;
 	const prev = s.entry;
 	if (prev.status === "success") set(key, { ...prev, refreshing: true });
 	const ctrl = new AbortController();
 	s.inflight = (async () => {
 		try {
-			const data = await fetcher(ctrl.signal);
+			const data = clean(await fetcher(ctrl.signal));
 			if (slots.get(key) !== s) return; // forgotten meanwhile
 			// Invalidated while this request ran (e.g. a play was recorded): the
 			// result is already outdated, so keep it stale and fetch again below.
@@ -123,7 +127,14 @@ async function run(key: string): Promise<void> {
 			const asked = s.asked?.();
 			const of = saved && asked?.copySpan(saved.span, saved.at);
 			if (saved && of !== null && cur.data === undefined)
-				set(key, { status: "success", data: saved.data, fetchedAt: saved.at, span: of, error, refreshing: false });
+				set(key, {
+					status: "success",
+					data: clean(saved.data),
+					fetchedAt: saved.at,
+					span: of,
+					error,
+					refreshing: false,
+				});
 			else
 				set(key, {
 					...cur,
@@ -239,6 +250,28 @@ export async function forgetSource(id: string): Promise<void> {
 	const done = txDone(tx);
 	// "@" and ":" both come before "A".
 	tx.objectStore("cache").delete(IDBKeyRange.bound(`web:${id}:`, `web:${id}A`, false, true));
+	await done;
+}
+
+let drops = 0;
+
+/** Takes every picture address out of the results of all sources, in memory and saved. Their numbers stay, for when there is no network. */
+export async function forgetPictures(): Promise<void> {
+	drops++;
+	for (const [key, s] of slots) {
+		const data = withoutPictures(s.entry.data);
+		if (data !== s.entry.data) set(key, { ...s.entry, data });
+	}
+	const db = await getV3Db();
+	const tx = db.transaction("cache", "readwrite");
+	const done = txDone(tx);
+	const store = tx.objectStore("cache");
+	const range = IDBKeyRange.bound("web:", "web;", false, true);
+	const [keys, values] = await Promise.all([req(store.getAllKeys(range)), req(store.getAll(range))]);
+	keys.forEach((key, i) => {
+		const value = withoutPictures(values[i]);
+		if (value !== values[i]) store.put(value, key);
+	});
 	await done;
 }
 

@@ -924,7 +924,8 @@ export const DE: Record<string, string> = {
 	"Wikidata and Wikimedia Commons": "Wikidata und Wikimedia Commons",
 	"The id of an artist and the file name of the photo.": "Die ID eines Künstlers und der Dateiname des Fotos.",
 	"Names of your artists, for genres and photos.": "Namen deiner Künstler, für Genres und Fotos.",
-	"Your stats.fm username and the period you look at.": "Dein Name bei stats.fm und der Zeitraum, den du ansiehst.",
+	"Your stats.fm username, the period you look at and your time zone.":
+		"Dein Name bei stats.fm, der Zeitraum, den du ansiehst, und deine Zeitzone.",
 	"Your username there and the period you look at. On Compare, the username you enter.":
 		"Dein Name dort und der Zeitraum, den du ansiehst. Beim Vergleichen der Name, den du eingibst.",
 	"Your username there, your API key and the period you look at.":
