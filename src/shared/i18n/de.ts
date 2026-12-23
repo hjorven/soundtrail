@@ -1529,14 +1529,18 @@ export const DE: Record<string, string> = {
 	"a friend": "einer Freundin oder einem Freund",
 	"Two different periods, so the match says less. Compare the same period for a fair score.":
 		"Zwei verschiedene Zeiträume, daher sagt die Übereinstimmung weniger. Vergleich denselben Zeitraum für einen fairen Wert.",
-	"Your top artists and {name}'s, both from {period}.": "Deine Top-Künstler und die von {name}, beide aus {period}.",
+	"Your top artists and {name}'s, both from {period}.":
+		"Deine Top-Künstler und die von {name}, beide aus dem Zeitraum {period}.",
 	"Your top artists and theirs, both from {period}.":
-		"Deine Top-Künstler und die der anderen Person, beide aus {period}.",
+		"Deine Top-Künstler und die der anderen Person, beide aus dem Zeitraum {period}.",
 	"Your top artists: {mine}. {name}'s: {theirs}.": "Deine Top-Künstler: {mine}. Die von {name}: {theirs}.",
 	"Your top artists: {mine}. Theirs: {theirs}.": "Deine Top-Künstler: {mine}. Die der anderen Person: {theirs}.",
+	"Compared by plays, not by listening time.": "Verglichen wird nach Plays, nicht nach Hörzeit.",
+	"This link holds the top artists by listening time, not by plays, so the match is only roughly right.":
+		"Dieser Link enthält die Top-Künstler nach Hörzeit, nicht nach Plays. Die Übereinstimmung stimmt deshalb nur ungefähr.",
 	"This link is older and doesn't say which days it covers. They may not be the same as yours.":
 		"Dieser Link ist älter und sagt nicht, welche Tage er umfasst. Es sind vielleicht andere als bei dir.",
-	"Your side now covers the same days as the link.": "Deine Seite umfasst jetzt dieselben Tage wie der Link.",
+	"Your side now covers the same days.": "Deine Seite umfasst jetzt dieselben Tage.",
 	"Use my plays from {dates}": "Meine Plays aus dem Zeitraum {dates} nehmen",
 	"Back to {period}": "Zurück zu {period}",
 	"{period} up to {date}": "{period} bis {date}",
