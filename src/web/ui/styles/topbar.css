@@ -31,8 +31,15 @@
 }
 /* The bar sticks to the top and is always in view. Without this the browser scrolls the page up on
    every Tab and arrow key in it, to clear the scroll padding meant for the content below. */
-.topbar:not(.is-still) :is(a, button, input) {
-	scroll-margin-block: calc(-16px - var(--bar-room));
+.main:has(.topbar:not(.is-still) :focus) {
+	scroll-padding-top: 0;
+}
+/* On phones the window scrolls, and WebKit only follows a margin there; in .main it doubles the jump
+   with one. Not for the menus: they are inside the bar too and have to scroll to their entries. */
+@media (max-width: 600px) {
+	.topbar:not(.is-still) :is(a, button, input):not(.sheet *) {
+		scroll-margin-block: calc(-16px - var(--bar-room));
+	}
 }
 .topbar > * {
 	flex: none;
