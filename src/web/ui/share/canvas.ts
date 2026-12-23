@@ -1,4 +1,5 @@
 /** Drawing helpers and colours every share card uses. */
+import { type PhotoCredit, photoCredit } from "../../../shared/enrichment/art";
 import type { Tone } from "../../brand";
 import { initial } from "../components/initial";
 import type { Theme } from "./card";
@@ -31,6 +32,13 @@ const arrived = new Map<string, ImageBitmap>();
 /** The picture if it is already here. */
 export const pictureOf = (url: string | undefined): ImageBitmap | null => (url && arrived.get(url)) || null;
 
+/** Who took the photos that have arrived. A photo is never drawn before this is known. */
+const credits = new Map<string, PhotoCredit>();
+
+/** Who to name for a picture on a card; nothing while it isn't here, or when it needs no name. */
+export const creditOf = (url: string | undefined): PhotoCredit | undefined =>
+	url && arrived.has(url) ? credits.get(url) : undefined;
+
 /** Covers are fetched as data (the image hosts allow it), so the canvas can still be exported. */
 function loadImage(url: string): Promise<void> {
 	let p = images.get(url);
@@ -57,8 +65,11 @@ function loadImage(url: string): Promise<void> {
 		// tried again next time instead of staying blank for the visit.
 		p = fetch(url, { referrerPolicy: "no-referrer", signal: AbortSignal.timeout(8000) })
 			.then((r) => (r.ok ? r.blob() : Promise.reject()))
-			.then((b) => createImageBitmap(b))
-			.then(keep)
+			.then((b) => Promise.all([createImageBitmap(b), photoCredit(url).catch(() => null)]))
+			.then(([b, credit]) => {
+				if (credit) credits.set(url, credit);
+				keep(b);
+			})
 			.catch(() => void images.delete(url));
 	}
 	images.set(url, p);
@@ -137,6 +148,9 @@ const wordsOf = (text: string) =>
 		.split(" ")
 		.filter(Boolean);
 
+/** Ends a line inside a word: with a hyphen, unless the word has one there itself ("Wu-Tang"). */
+export const endLine = (part: string, hyphen: string) => (/[-‐–—]$/.test(part) ? part : part + hyphen);
+
 /** Where to divide a word of which `most` characters fit: between "AnnenMay" and "Kantereit" if it can, and never just before its end. */
 function divide(chars: string[], most: number): number {
 	if (most >= chars.length) return chars.length;
@@ -164,8 +178,13 @@ export function wrap(ctx: CanvasRenderingContext2D, text: string, max: number, l
 		const hyphen = HYPHENS.test(words[0]) ? "-" : "";
 		const chars = characters(words[0]);
 		const most = howMany(ctx, chars, max, hyphen);
-		const cut = hyphen ? divide(chars, most) : most;
-		lines.push(chars.slice(0, cut).join("") + (cut < chars.length ? hyphen : ""));
+		let cut = hyphen ? divide(chars, most) : most;
+		// After a hyphen of its own is the best place, unless the last line then can't hold the rest.
+		const own = chars.lastIndexOf("-", most - 1) + 1;
+		const rest = [chars.slice(own).join(""), ...words.slice(1)].join(" ");
+		if (own > most * 0.4 && own < chars.length && (lines.length < limit - 2 || width(rest) <= max)) cut = own;
+		const part = chars.slice(0, cut).join("");
+		lines.push(cut < chars.length ? endLine(part, hyphen) : part);
 		words = [chars.slice(cut).join(""), ...words.slice(1)].filter(Boolean);
 	}
 	return lines;
