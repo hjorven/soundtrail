@@ -510,10 +510,14 @@ export const DE: Record<string, string> = {
 		"Du hast so viele Plays, dass {source} Künstler, Songs und Alben selbst zählt, zuletzt am {date}.",
 	"You have so many plays here that {source} counts them itself, last on {date}. Its days begin at midnight UTC.":
 		"Hier sind es so viele Plays, dass {source} sie selbst zählt, zuletzt am {date}. Die Tage beginnen dort um Mitternacht UTC.",
-	"At least {n} of your plays isn't in there yet. After an import that can take up to two weeks.":
-		"Mindestens {n} deiner Plays fehlt dort noch. Nach einem Import kann das bis zu zwei Wochen dauern.",
-	"At least {n} of your plays aren't in there yet. After an import that can take up to two weeks.":
-		"Mindestens {n} deiner Plays fehlen dort noch. Nach einem Import kann das bis zu zwei Wochen dauern.",
+	"At least {n} of your plays isn't in there yet.": "Mindestens {n} deiner Plays fehlt dort noch.",
+	"At least {n} of your plays aren't in there yet.": "Mindestens {n} deiner Plays fehlen dort noch.",
+	"At least {n} deleted play is still in there.": "Mindestens {n} gelöschter Play zählt dort noch mit.",
+	"At least {n} deleted plays are still in there.": "Mindestens {n} gelöschte Plays zählen dort noch mit.",
+	"Imports and deletions from the last two weeks may not be counted yet.":
+		"Importe und Löschungen der letzten zwei Wochen sind vielleicht noch nicht berücksichtigt.",
+	"{source} hasn't counted all plays yet": "{source} hat noch nicht alle Plays gezählt",
+	"{source} still counts deleted plays": "{source} zählt gelöschte Plays noch mit",
 	"ListenBrainz isn't connected": "ListenBrainz ist nicht verbunden",
 	"ListenBrainz refused access": "ListenBrainz hat den Zugriff verweigert",
 	"ListenBrainz sent something unreadable": "ListenBrainz hat etwas Unlesbares geschickt",
@@ -1603,6 +1607,14 @@ export const DE: Record<string, string> = {
 	"Use my plays from {dates}": "Meine Plays aus dem Zeitraum {dates} nehmen",
 	"Back to {period}": "Zurück zu {period}",
 	"{period} up to {date}": "{period} bis {date}",
+	"ListenBrainz counted {name}'s plays itself. Imports and deletions from the last two weeks may not be counted yet.":
+		"Die Plays von {name} hat ListenBrainz selbst gezählt. Importe und Löschungen der letzten zwei Wochen sind vielleicht noch nicht berücksichtigt.",
+	"ListenBrainz wasn't done counting when this link was made: some of {name}'s plays are missing, or deleted ones are still in there. The match and the places can be off.":
+		"ListenBrainz war noch nicht fertig mit Zählen, als dieser Link entstand: Einige Plays von {name} fehlen, oder gelöschte zählen noch mit. Übereinstimmung und Plätze können deshalb abweichen.",
+	"ListenBrainz wasn't done counting when this link was made: some plays are missing, or deleted ones are still in there. The match and the places can be off.":
+		"ListenBrainz war noch nicht fertig mit Zählen, als dieser Link entstand: Einige Plays fehlen, oder gelöschte zählen noch mit. Übereinstimmung und Plätze können deshalb abweichen.",
+	"ListenBrainz isn't done counting your plays. The link says so to whoever opens it.":
+		"ListenBrainz ist noch nicht fertig mit dem Zählen deiner Plays. Wer den Link öffnet, erfährt das.",
 	"This link was made with sample data, so the artists in it are made up.":
 		"Dieser Link stammt aus Beispieldaten, die Künstler darin sind erfunden.",
 	"You're looking at sample data. The link says so to whoever opens it.":

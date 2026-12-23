@@ -38,6 +38,15 @@ function onNetwork(fn: () => void): () => void {
 	};
 }
 
+/**
+ * Asked for by a notice on Home that offers a year or a month (home-notices.tsx). Without an answer the
+ * notice stays away; here its failure would read as one of the period on screen.
+ */
+export const isNotice = (page: string, period: string, key: string): boolean => {
+	const of = /^web:[^:]+:summary:(this-year|last-month):/.exec(key)?.[1];
+	return page === "" && of !== undefined && of !== period;
+};
+
 type Trouble = { since?: number; outdated?: boolean } & (
 	| { kind: "offline" }
 	| { kind: "pause"; text: string }
@@ -109,12 +118,12 @@ export function StatusLine({ page }: { page: string }) {
 }
 
 function Line({ page }: { page: string }) {
-	const { source, provider, providerId } = useApp();
+	const { source, provider, providerId, periodId } = useApp();
 	const [h24] = useSetting("use24HourTime");
 	const remote = providerId !== "local" && providerId !== "demo";
 	useSyncExternalStore(onHealth, healthVersion);
 	const deviceOffline = useSyncExternalStore(onNetwork, () => navigator.onLine === false);
-	const all = health((k) => k.startsWith(`web:${source}:`));
+	const all = health((k) => k.startsWith(`web:${source}:`) && !isNotice(page, periodId, k));
 	const h = SPEAKS_FOR_ITSELF.has(page) ? { ...all, failed: all.failed.filter((e) => e.data !== undefined) } : all;
 	const now = troubleOf(h, provider.name, remote, deviceOffline);
 

@@ -56,6 +56,8 @@ export interface Taste {
 	ranks?: boolean;
 	/** From a link whose artists were picked by listening time, as links could be before `MEASURE`. */
 	byTime?: boolean;
+	/** ListenBrainz wasn't done counting: some plays are missing, or deleted ones are still in. */
+	incomplete?: boolean;
 	artists: [name: string, count: number][];
 	genres: [name: string, count: number][];
 }
@@ -98,6 +100,7 @@ export function encodeTaste(t: Taste): string {
 		u: t.to,
 		s: t.sample ? 1 : undefined,
 		r: t.ranks ? 1 : undefined,
+		i: t.incomplete ? 1 : undefined,
 		a: t.artists.slice(0, MAX_ARTISTS).map(([n, c]) => [n.slice(0, MAX_TEXT), Math.round(c)]),
 		g: t.genres.slice(0, MAX_GENRES).map(([n, c]) => [n.slice(0, MAX_TEXT), Math.round(c)]),
 	};
@@ -142,6 +145,7 @@ export function decodeTaste(text: string): Taste | null {
 			if (period !== "all-time") out.from = from;
 		}
 		if (body.s === 1) out.sample = true;
+		if (body.i === 1) out.incomplete = true;
 		if (body.r === 1 || looksRanked(artists)) out.ranks = true;
 		else if (looksByTime(artists)) {
 			out.byTime = true;
