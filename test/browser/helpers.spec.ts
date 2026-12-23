@@ -56,6 +56,10 @@ test("the helpers wait for the numbers of a new period", async ({ open }) => {
 		};
 		await route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { payload } });
 	});
+	// Above 10,000 plays all time comes from these statistics; fewer are counted one by one.
+	await context.route(/\/user\/someone\/listen-count/, (route) =>
+		route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { payload: { count: 20_000 } } }),
+	);
 	await settled(page);
 	const cards = page.locator("#main .card-link");
 	await openPage(page, "artists?period=last-4-weeks");
