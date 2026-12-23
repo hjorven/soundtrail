@@ -21,9 +21,6 @@ export function YearNotice({ fallback = null }: { fallback?: ReactNode }) {
 	const year = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
 	// In January "Your year" opens on the year just finished, where the source can show it.
 	const season = now.getMonth() === 11 || (now.getMonth() === 0 && ANY_WINDOW_SOURCES.includes(providerId));
-	const win = useYearWindow(year);
-	// Only when there is a year to show: not while the source fails or has no plays for it.
-	const summary = useStat<Summary>("summary", { window: win, off: !season });
 	const [dismissed, setDismissed] = useState(() => {
 		try {
 			return localStorage.getItem(YEAR_KEY);
@@ -31,7 +28,12 @@ export function YearNotice({ fallback = null }: { fallback?: ReactNode }) {
 			return null;
 		}
 	});
-	if (!season || dismissed === String(year) || !provider.periods.includes("this-year")) return fallback;
+	const off = !season || dismissed === String(year) || !provider.periods.includes("this-year");
+	const win = useYearWindow(year);
+	// Only when there is a year to show: not while the source fails or has no plays for it. The status line
+	// leaves such a failure out (`isNotice`), because the numbers of the page are there.
+	const summary = useStat<Summary>("summary", { window: win, off });
+	if (off) return fallback;
 	// Still asking: the notice keeps its place unread, so the page below doesn't jump when it comes.
 	const waiting = summary.data === undefined && summary.status !== "error";
 	if (!waiting && !summary.data?.plays) return fallback;

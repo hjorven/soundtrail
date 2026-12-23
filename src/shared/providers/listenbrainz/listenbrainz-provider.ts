@@ -13,6 +13,10 @@
  *   Neither their date nor their size shows it, so they are held against the
  *   live number of plays: with a twentieth missing they aren't used, with
  *   less missing the summary says how many.
+ * - Deleted plays leave them only with the full recount on the 2nd and the
+ *   16th of a month. The same comparison finds those, the other way round.
+ *   An import and a deletion at the same time cancel out and can't be seen,
+ *   so the pages always say that recent ones may not be counted yet.
  * - Their days are UTC days, so a listen near midnight can land on the
  *   neighbouring day.
  * Without fitting stats the summary and the top lists say that ListenBrainz
@@ -87,8 +91,10 @@ export const MAX_PAGES = 10;
 const MAX_PLAYS = PAGE_SIZE * MAX_PAGES;
 /** Stats a day old miss a few plays; with less than this part of them, whole years can be missing. */
 const NEARLY_ALL = 0.9;
-/** With more than this part missing beyond the newest days, an import, the wrong artist can be at the top. */
+/** With more than this part missing beyond the newest days (an import) or too much (deleted), the wrong artist can be at the top. */
 const MAY_MISS = 0.05;
+/** So few too many can be plays that came in between two answers. */
+const MAY_CROSS = 5;
 
 type LbRange = "this_week" | "this_month" | "month" | "this_year" | "all_time";
 
@@ -198,11 +204,12 @@ async function oldestListen(signal?: AbortSignal): Promise<number | undefined> {
  */
 async function everyListen(w: PeriodWindow, signal?: AbortSignal): Promise<{ plays?: Listen[]; atLeast: number }> {
 	const allTime = w.id === "all-time";
-	const known = allTime
-		? await listenCount(signal).catch(() => undefined)
-		: w.id === "this-year"
-			? (await activityOf(w, signal).catch(() => null))?.plays
-			: undefined;
+	const thisYear = w.id === "this-year";
+	const all = allTime || thisYear ? await listenCount(signal).catch(() => undefined) : undefined;
+	signal?.throwIfAborted();
+	// With few plays in all the year has few too, however many deleted ones its stats still hold.
+	const askStats = thisYear && !(all !== undefined && all <= MAX_PLAYS);
+	const known = askStats ? (await activityOf(w, signal).catch(() => null))?.plays : all;
 	signal?.throwIfAborted();
 	if (known !== undefined && known > MAX_PLAYS) return { atLeast: known };
 	const span = await listensIn(w, signal);
@@ -253,25 +260,37 @@ async function activityOf(w: PeriodWindow, signal?: AbortSignal): Promise<Activi
 }
 
 /**
- * How many listens the stats don't hold although they are older than them, at least: an import can take two
- * weeks to get in, while the stats go on being renewed. Only all time has a live number to compare with, so
- * for a shorter period this is how many can be missing. The newest days are left out, as stats are a day or
- * two old.
+ * How far the stats are from the plays there really are, each at least: `missing` are older than the stats
+ * and not in them, because an import can take two weeks to get in while the stats go on being renewed;
+ * `removed` are still in them although they were deleted. Only all time has a live number to compare with, so
+ * for a shorter period this is how many it can be. The newest days don't count as missing, as stats are a day
+ * or two old.
  */
-async function missingFromStats(signal?: AbortSignal): Promise<number> {
+async function gapsInStats(signal?: AbortSignal): Promise<{ missing: number; removed: number }> {
 	const [total, counted] = await Promise.all([listenCount(signal), activityOf(periodWindow("all-time"), signal)]);
-	if (!counted || counted.plays >= total) return counted ? 0 : total;
+	if (!counted) return { missing: total, removed: 0 };
 	const newest = (Math.floor((counted.end - 1) / DAY_S) - 1) * DAY_S;
-	const { plays } = await listens(newest * 1000, Date.now() + 1, signal);
-	return Math.max(0, total - counted.plays - plays.length);
+	const since = async () => (await listens(newest * 1000, Date.now() + 1, signal)).plays;
+	let recent: Listen[] = [];
+	if (counted.plays < total) recent = await since();
+	// Already too many: the newest plays only make the number more exact.
+	else if (counted.end < sec(Date.now())) recent = await since().catch(() => []);
+	signal?.throwIfAborted();
+	// Later than the stats, so they can't be in them.
+	const after = recent.filter((l) => l.at >= counted.end).length;
+	const removed = counted.plays + after - total;
+	return {
+		missing: Math.max(0, total - counted.plays - recent.length),
+		removed: removed > MAY_CROSS ? removed : 0,
+	};
 }
 
-/** ListenBrainz's own counts for a window with at least `atLeast` listens, and whether too much is missing from them. */
+/** ListenBrainz's own counts for a window with at least `atLeast` listens, and whether they are too far off. */
 async function checkedActivity(w: PeriodWindow, atLeast: number, signal?: AbortSignal) {
-	const [activity, missing] = await Promise.all([activityOf(w, signal), missingFromStats(signal)]);
+	const [activity, { missing, removed }] = await Promise.all([activityOf(w, signal), gapsInStats(signal)]);
 	const plays = activity?.plays ?? 0;
-	const behind = !activity || plays < atLeast * NEARLY_ALL || missing > (plays + missing) * MAY_MISS;
-	return { activity, missing, behind };
+	const behind = !activity || plays < atLeast * NEARLY_ALL || Math.max(missing, removed) > (plays + missing) * MAY_MISS;
+	return { activity, missing, removed, behind };
 }
 
 /** A top list as ListenBrainz counted it, for a window with at least `atLeast` plays. */
@@ -431,14 +450,28 @@ async function statsSummary(a: QueryArgs, atLeast: number): Promise<Summary> {
 	const range = STATS_RANGE[w.id];
 	const allTime = w.id === "all-time";
 	if (!range) throw stillCounting();
-	const { activity, missing, behind } = await checkedActivity(w, atLeast, a.signal);
+	const { activity, missing, removed, behind } = await checkedActivity(w, atLeast, a.signal);
 	// All time has a live total, so the plays are right whatever the stats say.
 	if (behind && !allTime) throw stillCounting();
 
+	// The lists come without these, so a failure only leaves out what it would have told: never the age of
+	// the numbers, or what is wrong with them.
+	const orNothing = () => {
+		a.signal?.throwIfAborted();
+		return null;
+	};
+	// Years are enough to go on with, should the first play not be known.
+	const firstYear = activity?.buckets.find((b) => b.listen_count > 0)?.from_ts;
 	const [artists, recordings, firstPlayAt] = await Promise.all([
-		behind ? null : stats<LbArtistsPayload>("artists", range, { count: 1 }, a.signal),
-		behind ? null : stats<LbRecordingsPayload>("recordings", range, { count: 1 }, a.signal),
-		allTime ? oldestListen(a.signal) : undefined,
+		behind ? null : stats<LbArtistsPayload>("artists", range, { count: 1 }, a.signal).catch(orNothing),
+		behind ? null : stats<LbRecordingsPayload>("recordings", range, { count: 1 }, a.signal).catch(orNothing),
+		allTime
+			? oldestListen(a.signal).catch((err) => {
+					a.signal?.throwIfAborted();
+					if (behind || firstYear === undefined) throw err;
+					return undefined;
+				})
+			: undefined,
 	]);
 	const fits = (p: { payload: { from_ts: number } } | null) => !!p && statsFit(w, p.payload.from_ts);
 	const until =
@@ -453,10 +486,12 @@ async function statsSummary(a: QueryArgs, atLeast: number): Promise<Summary> {
 		uniqueArtists: fits(artists) ? artists?.payload.total_artist_count : undefined,
 		uniqueTracks: fits(recordings) ? recordings?.payload.total_recording_count : undefined,
 		activeDays: days?.filter((b) => b.listen_count > 0).length,
-		windowDays: windowDays(until ? { ...w, end: until } : w, firstPlayAt),
+		windowDays: windowDays(until ? { ...w, end: until } : w, firstPlayAt ?? (firstYear && firstYear * 1000)),
 		firstPlayAt,
 		dataUntil: until,
-		service: ages.length ? { countedAt: Math.min(...ages), missing: missing || undefined } : undefined,
+		service: ages.length
+			? { countedAt: Math.min(...ages), missing: missing || undefined, removed: removed || undefined }
+			: undefined,
 	};
 }
 

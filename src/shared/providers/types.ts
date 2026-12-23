@@ -98,6 +98,11 @@ export interface RecentPlay {
 	albumName?: string;
 	image?: string;
 	playedAt: number;
+	/**
+	 * The longest silence since the play before this one, skips and private sessions counted as music. Only from
+	 * sources that know when a play ended.
+	 */
+	silence?: number;
 }
 
 export interface Summary {
@@ -147,6 +152,8 @@ export interface Summary {
 		countedAt: number;
 		/** Older plays that aren't in them, at least: an import takes the service up to two weeks. Of all time, whatever the period. */
 		missing?: number;
+		/** Deleted plays that are still in them, at least, for as long. Never together with `missing`. */
+		removed?: number;
 	};
 }
 
