@@ -67,6 +67,14 @@ test("zip with damaged compressed data in one file, and with nothing readable", 
 	await assert.rejects(importFile(file("my.zip", zip([[`${AUDIO}2023_1.json`, "[{"]]))), /Audio_2023_1\.json: /);
 });
 
+test("files picked together are compared like one file: where a file ends changes no count", async () => {
+	// Two entries that ran at the same time for a while, as from two devices: in one file both count.
+	const pair = [entry(at(2024, 3, 1, 10), "Twice"), entry(at(2024, 3, 1, 10) + 65_000, "Twice")];
+	assert.equal((await importFile(file("whole.json", pair))).imported, 2);
+	await clearPlayEvents();
+	assert.equal((await importFiles([file("a.json", pair.slice(0, 1)), file("b.json", pair.slice(1))])).imported, 2);
+});
+
 test("each file gets its own numbers", async () => {
 	await importFile(file("old.json", plays(2022, 2)));
 	const r = await importFiles([
