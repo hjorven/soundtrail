@@ -15,7 +15,14 @@ import {
 	STYLE_PLAYS,
 	type StyleNumbers,
 } from "../../shared/providers/local/habits";
-import { endsMidDay, freePeriod, spanText, type TimeSpan, windowDays } from "../../shared/providers/periods";
+import {
+	endsMidDay,
+	freePeriod,
+	type PeriodWindow,
+	spanText,
+	type TimeSpan,
+	windowDays,
+} from "../../shared/providers/periods";
 import type { Buckets, Summary, TopArtist, TopGenre } from "../../shared/providers/types";
 import { formatClock, num } from "./components/format";
 import { periodWhen } from "./period-words";
@@ -121,6 +128,11 @@ const partHours = (part: number, h24: boolean) => ({
 	to: formatHour((DAY_PARTS[part] + 6) % 24, h24),
 });
 
+/** How large the top genre can still get, of the plays with a known one: all artists not looked up yet could have it. */
+function mostKnown({ share, known, tagged, pending }: NonNullable<StyleNumbers["genre"]>): number {
+	return pending ? (share + pending) / (tagged + pending) : known;
+}
+
 /** Every genre with its share of the plays, whatever they are ranked by. Undefined when one has none. */
 function partsOf(genres: TopGenre[] | undefined, plays: number): GenrePart[] | undefined {
 	const parts = genres?.slice(0, GENRE_DOTS).map((g) => ({
@@ -177,8 +189,10 @@ export function hoursCut(input: StyleInput, end: number): { plays: number; days:
 }
 
 /** Why there is no style, and what helps. Undefined without plays, or when nothing is known to be missing. */
-export function noStyle(input: StyleInput, win: { id: string; end: number }, source: string): string | undefined {
-	switch (tooLittle(input, win.id === "all-time")) {
+export function noStyle(input: StyleInput, win: PeriodWindow, source: string): string | undefined {
+	const reason = tooLittle(input, win.id === "all-time");
+	// The days counted end with the data. Those of the period itself may well be enough.
+	switch (reason === "days" && windowDays(win) >= STYLE_DAYS ? "part" : reason) {
 		case "days":
 			return t("This period is too short for your listening style. It takes at least 7 days and 20 plays.");
 		case "plays":
@@ -186,7 +200,7 @@ export function noStyle(input: StyleInput, win: { id: string; end: number }, sou
 		case "data":
 			return t("There isn't enough data yet for your listening style. It takes at least 7 days and 20 plays.");
 		case "part": {
-			const n = input.summary?.knownDays ?? 0;
+			const n = input.summary?.knownDays ?? input.summary?.windowDays ?? 0;
 			const covered = tn(
 				n,
 				"Your data covers only one day of this period.",
@@ -236,7 +250,7 @@ export function listenerPersona(input: StyleInput, h24 = false): Persona | null 
 	const topShare = percent(top?.share ?? 0) / 100;
 	const span = n.measured && spanText(n.measured.start, n.measured.end - 1);
 	// Plays without a known genre say nothing: with half of them unknown there is no type.
-	const hops = !!genre && genre.tagged >= 0.5 && (genre.of ?? 8) >= 8 && genre.known <= HOPS;
+	const hops = !!genre && genre.tagged >= 0.5 && (genre.of ?? 8) >= 8 && mostKnown(genre) <= HOPS;
 	if (top || hops) {
 		const at = hops
 			? place(genre.known, [

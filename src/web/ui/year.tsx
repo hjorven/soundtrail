@@ -37,13 +37,7 @@ import { longDate, solid, weekdayName } from "../../shared/i18n/dates";
 import { t, tn } from "../../shared/i18n/i18n";
 import { distinctDemoArt } from "../../shared/providers/demo/demo-art";
 import type { Habits } from "../../shared/providers/local/habits";
-import {
-	ANY_WINDOW_SOURCES,
-	dateKey,
-	monthWindow,
-	type PeriodWindow,
-	periodWindow,
-} from "../../shared/providers/periods";
+import { ANY_WINDOW_SOURCES, dateKey, monthWindow, type PeriodWindow } from "../../shared/providers/periods";
 import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack, YearNews } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { focusHeading } from "./a11y";
@@ -54,6 +48,7 @@ import { LookupNote, useLookupGap } from "./components/genre-lookup";
 import { Icon } from "./components/icons";
 import {
 	errorText,
+	fitOf,
 	genreTones,
 	itemKey,
 	type Query,
@@ -88,7 +83,7 @@ import {
 import { StyleLanes } from "./year-lanes";
 import { MIN_STYLES, styleSentence, yearStyles } from "./year-style";
 import { biggestMonth, MONTHS_LONG, YearTrail } from "./year-trail";
-import { useYearWindow } from "./year-window";
+import { useRunningWindow, useYearWindow } from "./year-window";
 
 const playsText = (n: number) => tn(n, "1 play", "{n} plays", num(n));
 
@@ -106,8 +101,11 @@ function viewportOf(main: HTMLElement | null) {
 	return { top: 0, bottom: innerHeight - tabBarHeight(), scroll: window.scrollY, el: window as HTMLElement | Window };
 }
 
-/** Answered for this very request: data kept on screen from another year doesn't count. */
-const answered = (q: Query<unknown>) => !q.supported || q.status === "error" || (q.data !== undefined && !q.refreshing);
+/**
+ * Can be shown for this very request: data kept on screen from another year doesn't count. What an
+ * import has overtaken stays up, marked, until it is counted again; without it the story would jump to the start.
+ */
+const shown = (q: Query<unknown>) => fitOf([q]) !== "waiting" || (!!q.superseded && q.data !== undefined && !q.old);
 
 /**
  * Lowest slide height before the story may run past the screen; the slides scale their art down to
@@ -264,14 +262,15 @@ export function YearView() {
 	const ownHistory = providerId === "local" || providerId === "demo";
 	// ListenBrainz shows no earlier year, but its all time tells on which day the plays begin.
 	const fromAllTime = providerId === "listenbrainz";
-	const allTimeWin = useMemo<PeriodWindow>(() => periodWindow("all-time"), []);
+	const allTimeWin = useRunningWindow("all-time");
 	const allTime = useStat<Summary>("summary", { window: allTimeWin, off: !pastOk && !fromAllTime });
 	const lastWin = useYearWindow(thisYear - 1);
 	const lastSummary = useStat<Summary>("summary", { window: lastWin, off: !pastOk || ownHistory });
 	const firstPlayAt = pastOk ? allTime.data?.firstPlayAt : undefined;
 	const begunAt = fromAllTime && allTime.data?.plays ? daysAgo(allTime.data.windowDays - 1) : firstPlayAt;
 	const firstYear = firstPlayAt === undefined ? thisYear : new Date(firstPlayAt).getFullYear();
-	const history = useDaily<DayCount[]>(daysSince(firstYear), { off: !ownHistory || !answered(allTime) });
+	const beginAsked = allTime.data !== undefined || allTime.status === "error";
+	const history = useDaily<DayCount[]>(daysSince(firstYear), { off: !ownHistory || !beginAsked });
 
 	// Year and slide are in the address (#/year?year=2025&slide=genres): Back and a reload return to them.
 	const picked = params.has("year") ? Number(params.get("year")) : null;
@@ -283,7 +282,7 @@ export function YearView() {
 	}, [ownHistory, history.data, firstYear, lastHas, thisYear]);
 
 	// Once known, the years (and below the slides) stay up while a refresh runs in the background.
-	const yearsAnswered = (!pastOk || answered(allTime)) && answered(ownHistory ? history : lastSummary);
+	const yearsAnswered = (!pastOk || shown(allTime)) && shown(ownHistory ? history : lastSummary);
 	const [yearsFor, setYearsFor] = useState("");
 	const yearsKnown = yearsFor === source || yearsAnswered;
 	useEffect(() => {
@@ -358,28 +357,18 @@ export function YearView() {
 	const swiped = useRef(false);
 
 	// Wait for every query, so slides don't appear (and shift the index) one by one, and never
-	// show another year's data under this year's number. Covers that come in ask the lists again,
-	// so a list counts as soon as it differs from the one shown for the year before.
+	// show another year's data under this year's number.
 	const lists = [summary, artists, tracks, genres, hourly];
-	const shownBefore = useRef<unknown[]>([]);
 	const yearKey = `${source}:${year}`;
-	const allAnswered =
-		yearsKnown &&
-		answered(allTime) &&
-		answered(daily) &&
-		answered(monthly) &&
-		answered(news) &&
-		answered(habits) &&
-		lists.every((q, n) => answered(q) || (q.data !== undefined && q.data !== shownBefore.current[n]));
+	const allAnswered = yearsKnown && [...lists, allTime, daily, monthly, news, habits].every(shown);
 	const [readyFor, setReadyFor] = useState("");
 	const ready = readyFor === yearKey || allAnswered;
 	const loading = !ready;
 	useEffect(() => {
 		if (allAnswered) setReadyFor(yearKey);
 	}, [allAnswered, yearKey]);
-	useEffect(() => {
-		if (ready) shownBefore.current = [summary.data, artists.data, tracks.data, genres.data, hourly.data];
-	}, [ready, summary.data, artists.data, tracks.data, genres.data, hourly.data]);
+	// A share of the year only while the artists were counted up to the same time as the year.
+	const sameTime = fitOf([artists, summary]) === "together";
 
 	// After an import or a deletion the numbers on screen are the old ones until the new ones are counted.
 	// Accounts and genres that come in refresh without a word.
@@ -614,7 +603,7 @@ export function YearView() {
 			const tone = toneOf(top.name);
 			// What the list is ranked by: plays, or listening time.
 			const [part, whole] = artistsByTime ? [top.durationMs, s.durationMs] : [top.count, s.plays];
-			const share = part !== undefined && whole ? Math.round((part / whole) * 100) : undefined;
+			const share = sameTime && part !== undefined && whole ? Math.round((part / whole) * 100) : undefined;
 			const much =
 				(part === undefined ? t("Number one, all year") : artistsByTime ? duration(part) : playsText(part)) +
 				(share !== undefined && share > 0
@@ -1004,11 +993,13 @@ export function YearView() {
 			const note = styles.withoutNew
 				? t("New artists aren't counted here: your data doesn't reach back far enough for the first months.")
 				: "";
+			// Genres still missing could change the style of a month.
+			const open = !!lookupGap && !!habits.data?.some((h) => h?.style?.genre?.pending);
 			out.push({
 				id: "style",
 				label: t("Your style"),
 				tone: "night",
-				say: [sentence, note].filter(Boolean).join(" "),
+				say: [sentence, note, open && lookupGap].filter(Boolean).join(" "),
 				body: (
 					<div className="st-center">
 						<p className="st-kicker st-in">{t("Your listening style, month by month")}</p>
@@ -1021,6 +1012,7 @@ export function YearView() {
 								{note}
 							</p>
 						)}
+						{open && <LookupNote />}
 					</div>
 				),
 			});
@@ -1074,6 +1066,7 @@ export function YearView() {
 		summary.span?.end,
 		artists.data,
 		artistsByTime,
+		sameTime,
 		tracks.data,
 		tracksByTime,
 		genres.data,

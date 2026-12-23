@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LANG } from "../src/shared/i18n/i18n";
+import type { PeriodWindow } from "../src/shared/providers/periods";
 import type { Buckets, Summary, TopArtist, TopTrack } from "../src/shared/providers/types";
 import { hoursCut, noStyle, type StyleInput } from "../src/web/ui/insights";
 import { amount, receiptItems } from "../src/web/ui/share/amount";
@@ -105,7 +106,7 @@ test("no style because hours are missing: the advice is a period that fits", () 
 		hourly: hours({ 9: 3000 }, { partial: true, coverage: { since, plays: 3000, total: 8000 } }),
 		...more,
 	});
-	const win = { id: "last-4-weeks", end };
+	const win: PeriodWindow = { id: "last-month", start: at(1), end };
 	const cut = hoursCut(input(at(13, 15)), end);
 	assert.deepEqual(cut, { plays: 3000, days: 17 });
 	const text = plain(noStyle(input(at(13, 15)), win, "Last.fm")) ?? "";
@@ -122,7 +123,7 @@ test("no style because hours are missing: the advice is a period that fits", () 
 	assert.equal(noStyle(input(0, { hourly: hours({ 9: 8000 }) }), win, "Last.fm"), undefined);
 	// Too short is said as such, on Share as on Home.
 	const short = { summary: { plays: 8000, windowDays: 3 } };
-	assert.match(noStyle(input(at(13), short), win, "Last.fm") ?? "", de ? /zu kurz/ : /too short/);
+	assert.match(noStyle(input(at(13), short), { ...win, start: at(28) }, "Last.fm") ?? "", de ? /zu kurz/ : /too short/);
 	// Hours complete, or a period that is too short anyway: something else is missing.
 	assert.equal(hoursCut(input(0, { hourly: hours({ 9: 8000 }) }), end), null);
 	assert.equal(hoursCut(input(at(13), { summary: { plays: 8000, windowDays: 3 } }), end), null);
