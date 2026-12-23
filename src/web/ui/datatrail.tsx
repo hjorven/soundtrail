@@ -31,11 +31,12 @@ import { Busy, SrOnly } from "./components/basics";
 import { ChartFigure } from "./components/charts";
 import { duration, formatClock, num } from "./components/format";
 import { Icon } from "./components/icons";
-import { mouseMoved, useRowReadout } from "./components/readout";
+import { isEntering, mouseMoved, useRowReadout } from "./components/readout";
 import { TileShapes } from "./components/shapes";
 import { DATA_CHANGED } from "./data";
 import { deviceDetail, deviceName, plays, useWidth } from "./datatrail-parts";
 import { DeviceLanes } from "./device-lanes";
+import { namedDevices } from "./device-lanes-core";
 import { Enter, haptic, useMotion } from "./fx/motion";
 import { frameFor, needsTrip, onMap, viewsOf } from "./map-camera";
 import { freshStrike, pluck } from "./sound";
@@ -507,12 +508,16 @@ function Countries({
 	}, [open, onLeave, mapRef]);
 
 	// The country that sounded last: a mouse hears it on the way in, a finger or a key when it picks.
+	// Silent while the map is still being drawn, like every chart.
 	const heard = useRef<string | null>(null);
-	const note = (code: string) => {
-		if (heard.current === code) return;
+	const note = (code: string, chosen = false) => {
+		if (heard.current === code || (mapRef.current && isEntering(mapRef.current))) return;
 		heard.current = code;
 		const i = list.findIndex((c) => c.code === code);
-		if (i >= 0 && freshStrike(`country ${code}`)) pluck(list[i].plays / Math.max(1, list[0].plays), i === top);
+		if (i < 0 || !freshStrike(`country ${code}`)) return;
+		pluck(list[i].plays / Math.max(1, list[0].plays), i === top);
+		// As on the bars: a phone ticks at the highest one.
+		if (chosen && i === top) haptic();
 	};
 	// Put away, however: picking it again sounds again.
 	useEffect(() => {
@@ -534,7 +539,7 @@ function Countries({
 			setVisited(null);
 			return;
 		}
-		note(code);
+		note(code, true);
 		setPicked(code);
 		setVisited(needsTrip(base, code) ? code : null);
 		// Half of it will do: the list stays under the finger while the map is in sight.
@@ -593,7 +598,7 @@ function Countries({
 								lifted={hover ?? picked}
 								onHover={point}
 								onPick={(code) => {
-									if (code && code !== picked) note(code);
+									if (code && code !== picked) note(code, true);
 									setPicked(code === picked ? null : code);
 								}}
 							/>
@@ -1113,7 +1118,7 @@ export function DataTrailView() {
 		done.current?.focus({ preventScroll: true });
 		done.current?.scrollIntoView({ block: "nearest" });
 	}, [landed]);
-	const named = trail?.devices.filter((d) => d.model && d.family !== "other").length ?? 0;
+	const named = (trail && namedDevices(trail)) ?? 0;
 	const songFields = trail?.fields.filter((f) => /^(master_metadata_|spotify_track_uri$)/.test(f.name)).length ?? 0;
 	return (
 		<>
