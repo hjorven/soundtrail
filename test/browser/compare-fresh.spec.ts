@@ -221,7 +221,10 @@ for (const [name, size] of Object.entries({ desktop: DESKTOP, phone: PHONE }))
 		});
 		await expect(page.locator(".cmp-words")).toBeVisible();
 		await settled(page);
-		expect(await page.evaluate(() => (window as unknown as { tops: Set<number> }).tops.size)).toBe(1);
+		const places = () => page.evaluate(() => (window as unknown as { tops: Set<number> }).tops.size);
+		// The first place is noted one frame after it is there.
+		await expect.poll(places).toBeGreaterThan(0);
+		expect(await places()).toBe(1);
 	});
 
 test("the link leaves genres out until every artist has been looked up, and says so", async ({ open }) => {

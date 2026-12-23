@@ -106,7 +106,10 @@ test("a remembered comparison that loads slowly doesn't push the forms away", as
 	answer();
 	await expect(page.locator(".cmp-ways")).toBeVisible();
 	await settled(page);
-	expect(await page.evaluate(() => (window as unknown as { tops: Set<number> }).tops.size)).toBe(1);
+	const places = () => page.evaluate(() => (window as unknown as { tops: Set<number> }).tops.size);
+	// The first place is noted one frame after it is there.
+	await expect.poll(places).toBeGreaterThan(0);
+	expect(await places()).toBe(1);
 });
 
 test("a ListenBrainz name with older numbers: their days are named, and mine can be the same", async ({ open }) => {
