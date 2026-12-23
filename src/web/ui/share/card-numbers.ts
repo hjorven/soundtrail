@@ -30,7 +30,8 @@ export function drawTotal(
 		ctx.fillStyle = p.accent;
 		ctx.fillText(nb.big, x, y);
 		ctx.fillStyle = p.sub;
-		ctx.font = font(700, 40 * u * s);
+		// It may end in the busiest hour: smaller rather than cut.
+		ctx.font = font(700, sizeFor(ctx, [nb.bigLabel], 700, w, 1, 40 * u * s, 28 * u));
 		ctx.fillText(fit(ctx, nb.bigLabel, w), x, label);
 	}
 	return label;

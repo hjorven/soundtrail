@@ -856,6 +856,7 @@ export const DE: Record<string, string> = {
 	"Rank by": "Sortieren nach",
 	"Next in the ranking": "Weiter in der Rangliste",
 	"Photo:": "Foto:",
+	"Photos:": "Fotos:",
 	"Rank {n}": "Platz {n}",
 	"Half of your plays, up to here": "Bis hier: die Hälfte deiner Plays",
 	"{p}% of your plays come from just {n} artists.": "{p}\u00a0% deiner Plays kommen von nur {n} Künstlern.",
