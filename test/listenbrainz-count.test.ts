@@ -310,3 +310,44 @@ test("a month that ended minutes ago still takes in the plays that are listed la
 	mock.timers.setTime(at(2026, 12, 1, 0, 20));
 	assert.equal(await count(), 3);
 });
+
+// --- which of ListenBrainz's own days belong to a period ---------------------------
+
+/** The activity answer of one range, changed; all other answers stay. */
+function change(range: string, by: (a: { listening_activity: { from_ts: number; listen_count: number }[] }) => object) {
+	const usual = answer;
+	answer = (u) => {
+		const a = usual(u);
+		const hit = u.pathname.endsWith("/listening-activity") && u.searchParams.get("range") === range;
+		return hit && a ? { ...a, ...by(a as Parameters<typeof by>[0]) } : a;
+	};
+}
+
+test("statistics that begin after the first day of the period aren't its numbers", async () => {
+	// 17,000 plays this year, 1,488 of them in January: without it still more than nine in ten.
+	account(steady(30, utc(2026, 0)));
+	assert.ok(((await listenBrainzProvider.summary?.(args("this-year")))?.plays ?? 0) > 16_000);
+	account(steady(30, utc(2026, 0)));
+	change("this_year", (a) => ({ listening_activity: a.listening_activity.slice(1) }));
+	await assert.rejects(async () => listenBrainzProvider.summary?.(args("this-year")), /still counting|zählt/);
+});
+
+test("days after the end of the period don't count", async () => {
+	// One play every four minutes: 15 an hour, 30 days in November.
+	account(steady(4, utc(2026, 9, 20)));
+	change("month", (a) => ({
+		listening_activity: [...a.listening_activity, { from_ts: utc(2026, 11, 1), listen_count: 360 }],
+	}));
+	assert.equal((await listenBrainzProvider.summary?.(args("last-month")))?.plays, 30 * 24 * 15);
+});
+
+test("numbers last counted two days ago name that day, though their range goes on to the end of the year", async () => {
+	const plays = steady(30, utc(2026, 0));
+	account(
+		plays,
+		plays.filter((p) => p.at < utc(2026, 11, 20)),
+	);
+	change("this_year", () => ({ to_ts: utc(2027, 0), last_updated: utc(2026, 11, 20) }));
+	// Counted at midnight UTC, so the 19th is the last whole day.
+	assert.equal((await listenBrainzProvider.summary?.(args("this-year")))?.dataUntil, at(2026, 12, 19, 12));
+});

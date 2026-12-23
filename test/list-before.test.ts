@@ -5,8 +5,10 @@ import { mergeSame, mergeTracks } from "../src/shared/providers/merge-same";
 import { forgetAnswers } from "../src/shared/providers/once";
 import { periodWindow } from "../src/shared/providers/periods";
 import { statsFmProvider } from "../src/shared/providers/statsfm/statsfm-provider";
+import type { TopArtist } from "../src/shared/providers/types";
 import { tiedForFirst } from "../src/web/ui/components/cards";
 import { itemKey } from "../src/web/ui/data";
+import { topChange } from "../src/web/ui/views/home-insights";
 import { moveFilters, moveOf, ranksOf } from "../src/web/ui/views/shared";
 
 const realFetch = globalThis.fetch;
@@ -94,4 +96,14 @@ test("two songs with as many plays share the first place; without numbers the or
 	assert.equal(tiedForFirst([1]), false);
 	assert.equal(tiedForFirst([0, 0]), false);
 	assert.equal(tiedForFirst([]), false);
+});
+
+test("a new number 1 was without a play before only when the whole list before is there", () => {
+	const row = (n: number, count: number): TopArtist => ({ rank: n, uri: `a:${n}`, name: `No ${n}`, count });
+	const listed = (n: number) => Array.from({ length: n }, (_, i) => row(i + 1, 1000 - i));
+	const span = { start: 0, end: 1 };
+	const change = (n: number) => topChange([row(999, 50), row(1, 40)], listed(n), "streams", span, false);
+	assert.deepEqual([change(199)?.before, change(199)?.complete], [undefined, true]);
+	// 200 are asked for, so there may be more.
+	assert.deepEqual([change(200)?.before, change(200)?.complete], [undefined, false]);
 });

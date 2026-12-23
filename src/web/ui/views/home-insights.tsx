@@ -50,7 +50,8 @@ function spanBefore(win: PeriodWindow, before: Query<TopArtist[]>, dataUntil: nu
 const level = (a: TopArtist, b: TopArtist | undefined, rank: RankMode) =>
 	!!b && (rank === "minutes" ? a.durationMs === b.durationMs : a.count === b.count);
 
-function topChange(
+/** Exported for its test. */
+export function topChange(
 	[top, second]: TopArtist[],
 	before: TopArtist[] | undefined,
 	rank: RankMode,

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { buildJsonExport } from "../src/shared/io/export";
+import { MAX_ENTRIES } from "../src/shared/io/formats";
 import { type FileResult, importFile, importFiles } from "../src/shared/io/import";
 import { setDemo } from "../src/shared/providers/demo/demo-provider";
 import { activeProviderId } from "../src/shared/providers/registry";
@@ -175,4 +176,16 @@ test("the sample data opens where the browser stores nothing, and closes again",
 	} finally {
 		Object.defineProperty(globalThis, "sessionStorage", { value: real, configurable: true, writable: true });
 	}
+});
+
+test("a foreign list in the zip with more entries than are read costs only itself", async () => {
+	const r = await pack([
+		["endless.json", `[${"0,".repeat(MAX_ENTRIES)}0]`],
+		[`${AUDIO}2024.json`, plays(2024, 2)],
+	]);
+	assert.deepEqual(rows(r.files), [
+		[`${AUDIO}2024.json`, "read", 2],
+		["endless.json", "failed", 0],
+	]);
+	assert.match(r.files[1].reason ?? "", DE ? /2\D*Millionen/ : /2 million/);
 });
