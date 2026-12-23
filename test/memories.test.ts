@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { importFile } from "../src/shared/io/import";
-import { demoStore } from "../src/shared/providers/demo/demo-store";
+import { demoStore, restartDemo } from "../src/shared/providers/demo/demo-store";
 import { localProvider, makeHistoryProvider } from "../src/shared/providers/local/local-provider";
 import {
 	dayInYear,
@@ -94,6 +94,8 @@ test("sample data: a milestone at every hour, all year round", async () => {
 				[23, 59],
 			]) {
 				mock.timers.setTime(new Date(2026, 11, 24 + day, h, min).getTime());
+				// As after a reload: the sample history stays as it is while the page is open.
+				restartDemo();
 				const m = (await demo.memories?.({}))?.milestone;
 				const when = new Date().toString();
 				assert.ok(m, when);
@@ -105,6 +107,7 @@ test("sample data: a milestone at every hour, all year round", async () => {
 			}
 	} finally {
 		mock.timers.reset();
+		restartDemo();
 	}
 });
 

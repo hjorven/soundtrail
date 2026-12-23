@@ -98,6 +98,11 @@ export interface RecentPlay {
 	albumName?: string;
 	image?: string;
 	playedAt: number;
+	/**
+	 * The longest silence since the play before this one, skips and private sessions counted as music. Only from
+	 * sources that know when a play ended.
+	 */
+	silence?: number;
 }
 
 export interface Summary {

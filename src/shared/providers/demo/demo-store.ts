@@ -1,7 +1,9 @@
 /**
  * Sample history for the demo: about 14 months of made-up listening by
  * made-up artists, generated in memory from a fixed seed so every visitor
- * sees the same story. Nothing is written to IndexedDB.
+ * sees the same story. Nothing is written to IndexedDB. Like an import it
+ * stands still while it is looked at: every page counts the same plays, also
+ * hours later. It begins anew with a reload or when it is switched on again.
  *
  * The shape follows real listening: a few artists carry most plays, evenings
  * are busier than mornings, weekends start later, and newer artists show up
@@ -216,14 +218,19 @@ function fillHundredHours(rows: PlayEvent[], until: number): void {
 		}
 }
 
-let cache: { rows: PlayEvent[]; artists: Map<string, ArtistRecord>; builtFor: number } | null = null;
+let cache: { rows: PlayEvent[]; artists: Map<string, ArtistRecord> } | null = null;
+
+/** The next look at the sample history builds it up to that moment, so "today" has plays again. */
+export function restartDemo(): void {
+	cache = null;
+}
 
 function build(): { rows: PlayEvent[]; artists: Map<string, ArtistRecord> } {
-	// Rebuilt once a day, so "today" always has plays.
-	const today = new Date();
+	if (cache) return cache;
+	const now = Date.now();
+	const today = new Date(now);
 	today.setHours(0, 0, 0, 0);
 	const stamp = today.getTime();
-	if (cache && cache.builtFor === stamp) return cache;
 
 	const rand = rng(20261214);
 	const start = stamp - (SPAN_DAYS - 1) * DAY;
@@ -282,14 +289,9 @@ function build(): { rows: PlayEvent[]; artists: Map<string, ArtistRecord> } {
 	}
 	rows.sort((a, b) => a.startedAt - b.startedAt);
 	fillHundredHours(rows, stamp - HUNDRED_HOURS.daysAgo * DAY);
-	cache = { rows, artists, builtFor: stamp };
+	// What has been played by now.
+	cache = { rows: rows.slice(0, lowerBound(rows, now + 1)), artists };
 	return cache;
-}
-
-/** What has been played by now: the day goes on while the page is open, as with a real source. */
-function played(): PlayEvent[] {
-	const { rows } = build();
-	return rows.slice(0, lowerBound(rows, Date.now() + 1));
 }
 
 /** First index with startedAt >= t (rows are sorted). */
@@ -306,20 +308,20 @@ function lowerBound(rows: PlayEvent[], t: number): number {
 
 export const demoStore: HistoryStore = {
 	lastWriteAt: () => {
-		return played().at(-1)?.startedAt ?? 0;
+		return build().rows.at(-1)?.startedAt ?? 0;
 	},
 	async forEachPlayEventChunk(start, end, onChunk) {
-		const rows = played();
+		const { rows } = build();
 		const from = lowerBound(rows, start);
 		const to = lowerBound(rows, end);
 		if (to > from) await onChunk(rows.slice(from, to));
 	},
 	async recentPlayEvents(limit) {
-		const rows = played();
+		const { rows } = build();
 		return rows.slice(-limit).reverse();
 	},
 	async countTrackPlays(trackUri, start = 0, end = Number.MAX_SAFE_INTEGER) {
-		const rows = played();
+		const { rows } = build();
 		return rows.filter((r) => r.trackUri === trackUri && r.type !== "skip" && r.startedAt >= start && r.startedAt < end)
 			.length;
 	},

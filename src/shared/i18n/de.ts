@@ -492,6 +492,7 @@ export const DE: Record<string, string> = {
 	"Latest first": "Neueste zuerst",
 	Yesterday: "Gestern",
 	"{time} in between": "{time} dazwischen",
+	"{time} earlier": "{time} früher",
 	"Show more": "Mehr zeigen",
 	Less: "Weniger",
 	Lineup: "Lineup",
