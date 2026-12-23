@@ -313,7 +313,7 @@ function createOrbit(
 		const outside = Math.min(W, H) / 2 + 10;
 		const before = new Map([...leaving, ...nodes].map((n) => [n.item.key, { n, was: shown(n, now) }]));
 		const first = nodes.length === 0;
-		const focused = nodes.some((n) => n.link === document.activeElement);
+		const focused = nodes.find((n) => n.link === document.activeElement);
 		const old = [...nodes, ...leaving];
 		nodes = items.map((item, i) => {
 			const place = places[i];
@@ -346,12 +346,19 @@ function createOrbit(
 			n.opacity = 0;
 			n.off = { angle: 0, radius: was.radius - outside, size: 0, opacity: was.opacity };
 		}
-		// Only what is out of order moves: taking a focused element out of the page would drop the focus.
-		nodes.forEach((n, i) => {
-			if (links.children[i] !== n.link) links.insertBefore(n.link, links.children[i] ?? null);
-		});
+		// In rank order again. The focused one stays where it is and the others move around it: taking it
+		// out of the page would drop the focus.
+		if (nodes.some((n, i) => links.children[i] !== n.link)) {
+			const still = nodes.find((n) => n === focused);
+			let before = still?.link ?? null;
+			for (const n of nodes) {
+				if (n === still) before = null;
+				else links.insertBefore(n.link, before);
+			}
+		}
 		if (picked !== undefined && !nodes.some((n) => n.item.key === picked)) pick(undefined);
 		mark();
+		// Only when the focused artist is gone.
 		if (focused && !links.contains(document.activeElement)) nodes[0].link.focus({ preventScroll: true });
 		const moves = [...nodes, ...leaving].some(
 			(n) =>

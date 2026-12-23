@@ -156,10 +156,12 @@ export function keyMove(d: Days, part: Part, key: string, reach: Reach, months =
 		if (!page) return moveDays(d, sign, reach);
 		// By its own length: from November to October, from these 28 days to the 28 before.
 		if (!months) return moveBy(d, sign * long(d), reach);
-		// From the end of the ruler, where they aren't whole, to the first ones that are.
-		const [y, m, day] = parts(d.from);
-		const next = day === 1 ? m + sign * months : sign < 0 ? m : m + 1;
-		return moveBy(d, monthDay(y, next) - d.from, reach, months);
+		const [y, m] = parts(d.from);
+		if (wholeMonths(d)) return moveBy(d, monthDay(y, m + sign * months) - d.from, reach, months);
+		// From the end of the ruler, where they aren't whole, to the first ones that are. Not to the nearest
+		// ones: on 29 March that is the end itself, a day away from 1 March.
+		const ahead = monthStops(months, reach).filter((stop) => sign * (stop.from - d.from) > 0);
+		return ahead[sign < 0 ? ahead.length - 1 : 0] ?? d;
 	}
 	let to: number;
 	if (key === "Home") to = reach.from;
@@ -212,7 +214,8 @@ export function dotCounts(days: readonly { date: string; count: number }[], reac
 	const out: number[] = Array(n).fill(0);
 	for (const d of days) {
 		const [y, m, day] = d.date.split("-").map(Number);
-		const at = Math.floor(((monthDay(y, m - 1, day) - reach.from) / long(reach)) * n);
+		// Multiplied first: 29 / 45 * 45 is a little less than 29, and that day would slip into the dot before.
+		const at = Math.floor(((monthDay(y, m - 1, day) - reach.from) * n) / long(reach));
 		if (at >= 0 && at < n) out[at] += d.count;
 	}
 	return out;
