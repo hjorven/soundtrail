@@ -9,6 +9,7 @@
  *   every 5 minutes while the page is open.
  */
 import { useEffect, useSyncExternalStore } from "react";
+import { periodBefore } from "../../app/format";
 import {
 	type Asked,
 	type Entry,
@@ -173,6 +174,13 @@ export function daysText(
 export function useShownDays(always = false): string {
 	const { window: win } = useApp();
 	return daysText(win, useShownSpan(win), always);
+}
+
+/** Where the marks in a list come from, as part of a sentence: "in the period before". */
+export function usePeriodBefore(): string {
+	const { window: win, providerId } = useApp();
+	const { data } = useStat<Summary>("summary", { off: providerId !== "local" });
+	return periodBefore(win, data?.dataUntil);
 }
 
 /** One provider query for the current source and period (or a given window). */
