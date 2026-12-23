@@ -14,7 +14,7 @@ import { Art, artistHref } from "../components/cards";
 import { duration, formatDelta, formatHour, MIN_PLAYS, num, upTo } from "../components/format";
 import { ShapeText, TileShapes } from "../components/shapes";
 import { softName } from "../components/soft-name";
-import { refreshAll, useShownDays, useStat, useSupports } from "../data";
+import { refreshAll, sameDays, useShownDays, useStat, useSupports } from "../data";
 import { EveryPlay } from "../dots";
 import { shareText } from "../fx/ink-genres";
 import { Roll, useMotion } from "../fx/motion";
@@ -93,7 +93,13 @@ function Hero({ slot, none }: { slot: ReactNode; none: boolean }) {
 	// The name changes together with the numbers below: a new one beside "Still showing: this year"
 	// would read as that year's.
 	const fits = together(artists, summary);
-	const now = { top: artists.data?.[0], plays: summary.data?.plays, of: artists.old?.of ?? periodId };
+	// Kept answers can be from different days: the plays of one are no share of the other.
+	const alike = !artists.span || !summary.span || sameDays(artists.span, summary.span);
+	const now = {
+		top: artists.data?.[0],
+		plays: alike ? summary.data?.plays : undefined,
+		of: artists.old?.of ?? periodId,
+	};
 	const held = useRef(now);
 	if (fits) held.current = now;
 	const { top, plays, of } = held.current;
