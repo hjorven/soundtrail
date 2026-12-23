@@ -27,6 +27,8 @@ interface Ranked {
 	rank: number;
 	count?: number;
 	durationMs?: number;
+	/** The list ends here because there is no more, not because the service hands out no more. Unset: not known. */
+	whole?: boolean;
 }
 
 export interface TopTrack extends Ranked {

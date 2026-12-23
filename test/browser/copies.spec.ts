@@ -145,7 +145,9 @@ test("the card waits for the new numbers after an import", async ({ open }) => {
 		location.hash = "#/share?what=artists&period=all-time";
 	});
 	await expect(card(page)).toHaveAttribute("aria-label", /1\. New Name/);
-	const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
-	expect(seen.length).toBeGreaterThan(0);
+	const read = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+	// The new card is noted one frame after it is there.
+	await expect.poll(async () => (await read()).length).toBeGreaterThan(0);
+	const seen = await read();
 	for (const words of seen) expect(words).toContain("New Name");
 });

@@ -13,6 +13,14 @@ interface Row {
 	image?: string;
 	count?: number;
 	durationMs?: number;
+	whole?: boolean;
+}
+
+interface Cut {
+	rank: RankMode;
+	limit: number;
+	/** How many rows the service was asked for. With it the rows say whether they are the whole list. */
+	asked?: number;
 }
 
 /**
@@ -27,7 +35,7 @@ const add = (a: number | undefined, b: number | undefined) =>
 	a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0);
 
 /** Rows that share one of their `ids` become one, which looks like the first of them. Ranked again, then cut. */
-function merge<T extends Row>(rows: T[], a: { rank: RankMode; limit: number }, ids: (r: T) => string[]): T[] {
+function merge<T extends Row>(rows: T[], a: Cut, ids: (r: T) => string[]): T[] {
 	const groups = new Map<string, { row: T; ids: Set<string> }>();
 	for (const r of rows) {
 		const mine = { row: { ...r }, ids: new Set(ids(r)) };
@@ -42,18 +50,19 @@ function merge<T extends Row>(rows: T[], a: { rank: RankMode; limit: number }, i
 		}
 		for (const id of into.ids) groups.set(id, into);
 	}
+	const merged = [...new Set(groups.values())].map((g) => g.row);
+	// By what the service sent: a full answer with a double in it is one row short, and still cut off.
+	const whole = a.asked !== undefined && rows.length < a.asked && merged.length <= a.limit;
 	const by = (r: T) => (a.rank === "minutes" ? r.durationMs : r.count) ?? 0;
-	return [...new Set(groups.values())]
-		.map((g) => g.row)
+	return merged
 		.sort((x, y) => by(y) - by(x))
 		.slice(0, a.limit)
-		.map((r, i) => ({ ...r, rank: i + 1 }));
+		.map((r, i) => ({ ...r, rank: i + 1, ...(whole && { whole }) }));
 }
 
 /** Songs are the same by id, or by title and artist. */
-export const mergeTracks = (rows: TopTrack[], a: { rank: RankMode; limit: number }): TopTrack[] =>
+export const mergeTracks = (rows: TopTrack[], a: Cut): TopTrack[] =>
 	merge(rows, a, (r) => (r.uri ? [r.uri, nameOf(r)] : [nameOf(r)])).map((r) => ({ ...r, key: `song:${nameOf(r)}` }));
 
 /** Artists and albums can share a name, so it only counts where there is no id. */
-export const mergeSame = <T extends Row>(rows: T[], a: { rank: RankMode; limit: number }): T[] =>
-	merge(rows, a, (r) => [r.uri || nameOf(r)]);
+export const mergeSame = <T extends Row>(rows: T[], a: Cut): T[] => merge(rows, a, (r) => [r.uri || nameOf(r)]);

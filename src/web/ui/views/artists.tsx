@@ -4,7 +4,7 @@ import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
 import type { TopArtist } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
-import { Loaded, Shelf } from "../components/basics";
+import { Loaded, Shelf, useUpdateNote } from "../components/basics";
 import { Art, ArtistCard, artistHref } from "../components/cards";
 import { num } from "../components/format";
 import { GONE_FROM, gone, type Movement, movement } from "../components/moves";
@@ -183,6 +183,7 @@ function OrbitPanel() {
 	const q = useStat<TopArtist[]>("topArtists", { limit: LIMIT });
 	// Until the new order is there, the list and its numbers both stay the ones before.
 	const rank = useShownKey(q, useApp().rank) as RankMode;
+	const { dim } = useUpdateNote(q);
 	const list = q.data?.slice(0, 10) ?? [];
 	if (q.data === undefined && q.status === "loading")
 		return (
@@ -195,7 +196,12 @@ function OrbitPanel() {
 			/>
 		);
 	if (list.length < 3) return null;
-	return <ArtistOrbit artists={apart(list)} tones={tonesFor(list.map((a) => a.name))} rank={rank} />;
+	// As old as the grid below, and as pale; the grid says the rest.
+	return (
+		<div className={dim ? "loaded is-old" : "loaded"} aria-busy={q.refreshing}>
+			<ArtistOrbit artists={apart(list)} tones={tonesFor(list.map((a) => a.name))} rank={rank} />
+		</div>
+	);
 }
 
 export function ArtistsView() {

@@ -313,7 +313,7 @@ function RowBar({
 }: {
 	share: number;
 	rank: number;
-	/** No Mint for the first one, where the list marks something else with it. */
+	/** No Mint for the first one: the list marks something else with it, or the second is as high. */
 	plain?: boolean;
 }) {
 	const ref = useRef<HTMLSpanElement>(null);
@@ -353,6 +353,9 @@ function RowBar({
  * distance to #1 in the measure the list is ranked by. Each number carries
  * its unit for screen readers, since the column header is visual only.
  */
+/** Whether the first of a list, best first, shares its place. Without numbers only the order is known. */
+export const tiedForFirst = (values: readonly number[]): boolean => values[0] > 0 && values[0] === values[1];
+
 /** Rank movement against the period before: positive = climbed. */
 export type Move = number | "new" | undefined;
 
@@ -390,6 +393,7 @@ export function TrackRow({
 	tone,
 	move,
 	sayRank,
+	tied,
 }: {
 	t: TopTrack;
 	cols: Columns;
@@ -398,6 +402,8 @@ export function TrackRow({
 	move?: Move;
 	/** Where rows are left out, the place in the list isn't the rank: screen readers hear it too. */
 	sayRank?: boolean;
+	/** Two songs share the first place: none of them gets the Mint bar. */
+	tied?: boolean;
 }) {
 	const albums = useSupports("topAlbums");
 	const artist = useCredited(track.artistName) ?? track.artistName;
@@ -414,7 +420,7 @@ export function TrackRow({
 					{track.name}
 				</a>
 				<ArtistName of={track.artistName} />
-				<RowBar share={share} rank={track.rank} />
+				<RowBar share={share} rank={track.rank} plain={tied} />
 			</span>
 			{cols.album && (
 				<span className="row-cell is-text" title={track.albumName}>
@@ -433,7 +439,7 @@ export function TrackRow({
 					{track.count !== undefined && (
 						<>
 							{num(track.count)}
-							<SrOnly>{t(" plays")}</SrOnly>
+							<SrOnly>{tn(track.count, " play", " plays")}</SrOnly>
 						</>
 					)}
 				</span>
