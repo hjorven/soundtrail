@@ -37,7 +37,7 @@ import { canTellNew, comparable } from "./coverage";
 import { rowsInHand, timelineOf } from "./daily";
 import { genreDetailOf, readMonths, tracksOf } from "./genre-detail";
 import { genreStats } from "./genre-stats";
-import { emptyLog, habitsOf, logPlay, type PlayLog } from "./habits";
+import { emptyLog, habitsOf, knownDays, logPlay, type PlayLog } from "./habits";
 import { daysLikeToday, MemoryLog } from "./memories";
 import { playDots } from "./plays";
 import { counted, leavesOutPrivate, privateStamp } from "./private-plays";
@@ -230,6 +230,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				newArtists,
 				activeDays: agg.days.size,
 				windowDays: windowDays(win, idx.firstPlayAt),
+				knownDays: idx.firstPlayAt === undefined ? undefined : knownDays(win, idx.firstPlayAt),
 				firstPlayAt: a.window.id === "all-time" ? idx.firstPlayAt : undefined,
 				dataUntil,
 				streak: streakFrom(new Set(idx.daily.keys()), Date.now()),

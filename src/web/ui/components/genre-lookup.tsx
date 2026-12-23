@@ -28,8 +28,12 @@ export function startLookup(period?: PeriodWindow): void {
 }
 
 const REFRESH_MS = 2000;
+const COVERAGE = "web:local:lookup-coverage";
 
-/** Tiles appear while the lookup runs: the genres on screen are counted again every two seconds. */
+/** What is counted by genre, on the Genres page and on that of one genre. */
+const BY_GENRE = /^web:local:(topGenres|topArtists|topTracks|genre):/;
+
+/** The page fills while the lookup runs: what is on screen is counted again every two seconds. */
 export function useGenresDuringLookup(): void {
 	const { running } = useLookup();
 	useEffect(() => {
@@ -39,7 +43,7 @@ export function useGenresDuringLookup(): void {
 			const { found } = lookupState();
 			if (found === shown) return;
 			shown = found;
-			invalidate((k) => k.startsWith("web:local:topGenres:"));
+			invalidate((k) => BY_GENRE.test(k));
 		}, REFRESH_MS);
 		return () => clearInterval(timer);
 	}, [running]);
@@ -61,18 +65,44 @@ function progressText(done: number, total: number): string {
 		: t("{done} of {total} artists looked up.", { done: num(done), total: num(total) });
 }
 
+/** Said beside a genre's number on other pages: how many artists it is counted from, while some are missing. */
+export function useLookupGap(): string | undefined {
+	const { providerId } = useApp();
+	const { running } = useLookup();
+	const { data } = useQuery(providerId === "local" ? COVERAGE : null, lookupCoverage, { persist: false });
+	if (providerId !== "local") return undefined;
+	if (running) return t("Genres are being looked up right now.");
+	return data && data.done < data.total ? progressText(data.done, data.total) : undefined;
+}
+
+/** The same as a note, with the way to the page where the lookup goes on. */
+export function LookupNote() {
+	const { running } = useLookup();
+	const gap = useLookupGap();
+	if (!gap) return null;
+	return (
+		<p className="note">
+			{gap} {running ? t("The numbers can still change.") : t("The genres of the others don't count yet.")}{" "}
+			<a className="link" href="#/genres">
+				{running ? t("Open Genres") : t("Look up the rest")}
+			</a>
+		</p>
+	);
+}
+
 /**
  * Imported history has no genres until its artists are looked up. Shows how far that is, offers to
  * start or go on, and says how it ended. Nothing once every artist has been asked.
+ * `below`: it stands right under tiles, with a gap when there is something to see.
  * In Settings the switch above is the way in, so there it only shows up while that is on.
  */
-export function GenreLookup({ settings }: { settings?: boolean }) {
+export function GenreLookup({ settings, below }: { settings?: boolean; below?: boolean }) {
 	const { providerId, window: period } = useApp();
 	const lookup = useLookup();
 	useSetting("genresViaStatsFm");
 	const allowed = statsFmGenresAllowed();
 	const on = settings ? allowed : providerId === "local";
-	const coverage = useQuery(on ? "web:local:lookup-coverage" : null, lookupCoverage, { persist: false });
+	const coverage = useQuery(on ? COVERAGE : null, lookupCoverage, { persist: false });
 	// The button that was pressed goes away with the press; the one that replaces it takes the focus.
 	const button = useRef<HTMLButtonElement>(null);
 	const pressed = useRef(false);
@@ -83,10 +113,11 @@ export function GenreLookup({ settings }: { settings?: boolean }) {
 	}, [lookup.running]);
 	if (!on) return null;
 
+	const gap = below ? { marginTop: 12 } : undefined;
 	if (lookup.running) {
 		const { done, total } = lookup;
 		return (
-			<div className="progress-wrap">
+			<div className="progress-wrap" style={gap}>
 				<div
 					className="progress"
 					role="progressbar"
@@ -133,7 +164,7 @@ export function GenreLookup({ settings }: { settings?: boolean }) {
 					? t("No new genres found.")
 					: null;
 	return (
-		<div>
+		<div style={message || missing > 0 ? gap : undefined}>
 			<p className={message ? `note${outcome === "failed" ? " is-error" : ""}` : "sr-only"} role="status">
 				{message}
 			</p>

@@ -43,14 +43,14 @@ import {
 	monthWindow,
 	type PeriodWindow,
 	periodWindow,
-	yearWindow,
 } from "../../shared/providers/periods";
 import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack, YearNews } from "../../shared/providers/types";
 import type { Tone } from "../brand";
 import { focusHeading } from "./a11y";
-import { Choice, SrOnly } from "./components/basics";
+import { Choice, NoteSlot, SrOnly, useNoteSlot, useUpdateNote } from "./components/basics";
 import { Art } from "./components/cards";
 import { duration, formatClock, formatHour, num, shortDuration } from "./components/format";
+import { LookupNote, useLookupGap } from "./components/genre-lookup";
 import { Icon } from "./components/icons";
 import {
 	errorText,
@@ -62,28 +62,33 @@ import {
 	tonesFor,
 	useDaily,
 	useMonthly,
+	useReportBusy,
 	useStat,
 } from "./data";
 import { haptic, layoutPlace, Roll, useMotion } from "./fx/motion";
 import { navigate, setParams, useRoute } from "./route";
 import { tabBarHeight } from "./shell/scroll";
 import { useShownKey } from "./views/shared";
-import { MIN_FOR_WINNER, soleWinner } from "./winner";
+import { MIN_FOR_WINNER } from "./winner";
 import {
 	biggestDays,
+	countedFrom,
 	daysAgo,
 	daysIn,
 	daysSince,
 	firstMonth,
 	justBegun,
+	leadsAlone,
 	openingYear,
 	yearDays,
+	yearHour,
 	yearMonths,
 	yearsWithPlays,
 } from "./year-core";
 import { StyleLanes } from "./year-lanes";
 import { MIN_STYLES, styleSentence, yearStyles } from "./year-style";
 import { biggestMonth, MONTHS_LONG, YearTrail } from "./year-trail";
+import { useYearWindow } from "./year-window";
 
 const playsText = (n: number) => tn(n, "1 play", "{n} plays", num(n));
 
@@ -143,6 +148,9 @@ const dayMonth = (ms: number) => solid(longDate(ms, { year: "never" }));
 /** The end of a sentence: German "3 Std." already has its full stop. */
 const stop = (text: string) => (text.endsWith(".") ? text : `${text}.`);
 const dateOf = (day: string) => new Date(`${day}T00:00`);
+
+/** There are plays, all of them from private sessions that are left out. */
+const onlyPrivate = (s?: Summary) => s?.plays === 0 && !!s.privatePlays;
 
 /** Whether every entry has a listening time, so a list ranked by time can show what it is ranked by. */
 const allTimed = (list: { durationMs?: number }[]) => list.every((x) => x.durationMs !== undefined);
@@ -233,6 +241,9 @@ function LateRoll({ text, i }: { text: string; i: number }) {
 	);
 }
 
+/** "Updating" beside the heading, as on the other pages. */
+const Updating = ({ on }: { on: boolean }) => useUpdateNote({ refreshing: on, error: undefined }).note;
+
 /* ---------------- the page ---------------- */
 
 const toneVars = (s: Slide): Record<string, string | number> =>
@@ -255,7 +266,7 @@ export function YearView() {
 	const fromAllTime = providerId === "listenbrainz";
 	const allTimeWin = useMemo<PeriodWindow>(() => periodWindow("all-time"), []);
 	const allTime = useStat<Summary>("summary", { window: allTimeWin, off: !pastOk && !fromAllTime });
-	const lastWin = useMemo<PeriodWindow>(() => yearWindow(thisYear - 1), [thisYear]);
+	const lastWin = useYearWindow(thisYear - 1);
 	const lastSummary = useStat<Summary>("summary", { window: lastWin, off: !pastOk || ownHistory });
 	const firstPlayAt = pastOk ? allTime.data?.firstPlayAt : undefined;
 	const begunAt = fromAllTime && allTime.data?.plays ? daysAgo(allTime.data.windowDays - 1) : firstPlayAt;
@@ -282,14 +293,14 @@ export function YearView() {
 	const opening = ownHistory || lastHas ? openingYear(years) : thisYear;
 	const year = picked !== null && years.includes(picked) ? picked : opening;
 	const current = year === thisYear;
-	const today = new Date().toDateString();
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a running year is a day longer after midnight
-	const win = useMemo<PeriodWindow>(() => yearWindow(year), [year, today]);
+	const win = useYearWindow(year);
+	const allPrivate = onlyPrivate(allTime.data);
 	const off = !yearsKnown;
 	const summary = useStat<Summary>("summary", { window: win, off });
 	const artists = useStat<TopArtist[]>("topArtists", { window: win, limit: 5, off });
 	const tracks = useStat<TopTrack[]>("topTracks", { window: win, limit: 5, off });
 	const genres = useStat<TopGenre[]>("topGenres", { window: win, limit: 5, off });
+	const lookupGap = useLookupGap();
 	const artistsByTime = useShownKey(artists, rank) === "minutes" && allTimed(artists.data ?? []);
 	const tracksByTime = useShownKey(tracks, rank) === "minutes" && allTimed(tracks.data ?? []);
 	const hourly = useStat<Buckets>("hourly", { window: win, off });
@@ -370,7 +381,13 @@ export function YearView() {
 		if (ready) shownBefore.current = [summary.data, artists.data, tracks.data, genres.data, hourly.data];
 	}, [ready, summary.data, artists.data, tracks.data, genres.data, hourly.data]);
 
-	const failed = [...lists, daily, monthly, news, habits, ...(pastOk ? [allTime] : []), lastSummary].filter(
+	// After an import or a deletion the numbers on screen are the old ones until the new ones are counted.
+	// Accounts and genres that come in refresh without a word.
+	const updating = ready && [...lists, daily, monthly, news, habits, allTime].some((q) => q.superseded && q.refreshing);
+	useReportBusy(updating);
+	const [noteSlot, noteSlotEl] = useNoteSlot();
+
+	const failed = [...lists, daily, monthly, news, habits, allTime, lastSummary].filter(
 		(q) => q.supported && q.status === "error" && q.data === undefined,
 	);
 	const broken = ready && failed.includes(summary);
@@ -387,11 +404,16 @@ export function YearView() {
 		// The current year isn't over until 31 December, so it is "so far" all year.
 		const soFar = current;
 		const early = !!s && begun;
+		const hidden = allPrivate || onlyPrivate(s);
 		const lead = s
 			? noPlays
-				? soFar
-					? t("No plays in {year} yet.", { year })
-					: t("No plays in {year}.", { year })
+				? hidden
+					? allPrivate
+						? t("All plays in this account are from private sessions, and those are left out.")
+						: t("All plays in this period are from private sessions, and those are left out.")
+					: soFar
+						? t("No plays in {year} yet.", { year })
+						: t("No plays in {year}.", { year })
 				: early
 					? t("Your {year} has begun: {plays} so far.", { year, plays: playsText(s.plays) })
 					: soFar
@@ -437,8 +459,12 @@ export function YearView() {
 						{lead}
 					</p>
 					{noPlays && providerId === "local" && (
-						<a className="btn st-in" style={{ "--i": 5 } as CSSProperties} href="#/sources">
-							{t("Import your Spotify export")}
+						<a
+							className="btn st-in"
+							style={{ "--i": 5 } as CSSProperties}
+							href={hidden ? "#/settings?show=private" : "#/sources"}
+						>
+							{hidden ? t("Count private sessions") : t("Import your Spotify export")}
 						</a>
 					)}
 				</div>
@@ -625,6 +651,8 @@ export function YearView() {
 			const images = distinctDemoArt(five.map((a) => a.image));
 			const amounts = five.map((a) => (artistsByTime ? a.durationMs : a.count));
 			const most = Math.max(1, ...amounts.map((n) => n ?? 0));
+			// Mint is the one on top, so two that share it have none.
+			const alone = leadsAlone(amounts);
 			const short = artistsByTime ? shortDuration : num;
 			const long = artistsByTime ? duration : playsText;
 			out.push({
@@ -650,14 +678,21 @@ export function YearView() {
 							{five.map((a, i) => {
 								const n = amounts[i];
 								return (
-									<li key={itemKey(a)} className="st-row st-slide" style={{ "--i": i + 1 } as CSSProperties}>
+									<li
+										key={itemKey(a)}
+										className={`st-row st-slide${i === 0 && alone ? " is-first" : ""}`}
+										style={{ "--i": i + 1 } as CSSProperties}
+									>
 										<span className="st-rank">{i + 1}</span>
 										<Art src={images[i]} name={a.name} round tone={tones[i]} />
 										<span className="st-row-main">
 											<span className="st-row-name">{a.name}</span>
 											{n !== undefined && (
 												<span className="st-row-bar" aria-hidden="true">
-													<span className={i === 0 ? "is-peak" : undefined} style={{ width: `${(n / most) * 100}%` }} />
+													<span
+														className={i === 0 && alone ? "is-peak" : undefined}
+														style={{ width: `${(n / most) * 100}%` }}
+													/>
 												</span>
 											)}
 										</span>
@@ -740,7 +775,9 @@ export function YearView() {
 						</p>
 						{(tracks.data?.length ?? 0) > 1 && (
 							<p className="st-small is-list st-in" style={{ "--i": 5 } as CSSProperties}>
-								{t("Then:")}{" "}
+								{/* Never broken after the colon, or a name too long for the line leaves it alone there. */}
+								{t("Then:")}
+								{"\u00a0"}
 								{tracks.data
 									?.slice(1, 4)
 									.map((x) => x.name)
@@ -759,7 +796,7 @@ export function YearView() {
 				id: "genres",
 				label: t("Genres"),
 				tone: "night",
-				say: `${g.map((x, i) => (x.share === undefined ? `${i + 1}. ${genreTitle(x.name)}` : `${genreTitle(x.name)} ${formatShare(x.share)}`)).join(", ")}.`,
+				say: `${g.map((x, i) => (x.share === undefined ? `${i + 1}. ${genreTitle(x.name)}` : `${genreTitle(x.name)} ${formatShare(x.share)}`)).join(", ")}.${lookupGap ? ` ${lookupGap}` : ""}`,
 				body: (
 					<div className="st-list">
 						<p className="st-kicker st-in">{t("What it sounded like")}</p>
@@ -786,20 +823,23 @@ export function YearView() {
 								</div>
 							))}
 						</div>
+						<LookupNote />
 					</div>
 				),
 			});
 		}
 
 		const counts = hourly.data?.counts;
-		if (counts?.some((c) => c > 0)) {
+		if (hourly.data && counts?.some((c) => c > 0)) {
 			// -1: no hour stands out, so none is named.
-			const peak = soleWinner(counts);
+			const { peak, percent } = yearHour(hourly.data);
+			const hour = formatHour(peak, h24);
+			const busiest = hourly.data.approx ? t("around {hour}", { hour }) : hour;
 			const most = Math.max(1, ...counts);
-			const total = counts.reduce((a, b) => a + b, 0);
 			const inHour = [
-				peak >= 0 && t("{n}% of your plays fell in that hour.", { n: Math.round((counts[peak] / total) * 100) }),
-				hourly.data?.partial && t("Based on your most recent plays only."),
+				percent !== undefined && t("{n}% of your plays fell in that hour.", { n: percent }),
+				hourly.data.approx && t("These hours are approximate and can be off by one hour."),
+				hourly.data.partial && t("Based on your most recent plays only."),
 			]
 				.filter(Boolean)
 				.join(" ");
@@ -809,7 +849,7 @@ export function YearView() {
 				tone: "panel",
 				say:
 					peak >= 0
-						? `${t("Your busiest hour")}: ${formatHour(peak, h24)}. ${inHour}`
+						? `${t("Your busiest hour")}: ${busiest}. ${inHour}`
 						: `${t("No single hour stands out.")} ${inHour}`,
 				body: (
 					<div className="st-center">
@@ -818,7 +858,7 @@ export function YearView() {
 						<p className="st-kicker st-in">{peak < 0 ? t("Your hours") : t("Your busiest hour")}</p>
 						{peak >= 0 && (
 							<h2 className="st-name st-in" style={{ "--i": 1 } as CSSProperties}>
-								{formatHour(peak, h24)}
+								{busiest}
 							</h2>
 						)}
 						<div className="st-hours" aria-hidden="true">
@@ -843,10 +883,15 @@ export function YearView() {
 			days: dayList,
 			months: fromDays,
 			complete,
-			from: firstDay,
+			from: loadedFrom,
 		} = yearDays(daily.data ?? [], year, s.dataUntil, begunAt);
-		const since = firstDay && dayMonth(dateOf(firstDay).getTime());
 		const months = monthly.data ? yearMonths(monthly.data, year) : fromDays;
+		const firstDay = countedFrom(months, loadedFrom);
+		const since = firstDay && dayMonth(dateOf(firstDay).getTime());
+		// The source didn't say when the data begins. Plays on 1 January or the year before settle it.
+		const beginKnown =
+			begunAt !== undefined || (current && lastHas) || (dayList[0]?.date === `${year}-01-01` && dayList[0].count > 0);
+		const begins = firstMonth(months, firstDay, beginKnown);
 		const allMonths = months.every((m) => m !== undefined);
 		if (!complete || !allMonths || dayList.some((x) => x.count > 0)) {
 			// Too many plays for the source to hand over: say from when the trail is known. The next
@@ -877,7 +922,7 @@ export function YearView() {
 					<div className="st-center">
 						<p className="st-kicker st-in">{t("Your year as a trail")}</p>
 						{(allMonths || from >= 0) && (
-							<YearTrail months={months} year={year} dataUntil={s.dataUntil} begins={firstMonth(months, firstDay)} />
+							<YearTrail months={months} year={year} dataUntil={s.dataUntil} begins={begins} />
 						)}
 						{(missing || counted) && (
 							<p className="st-small st-in" style={{ "--i": 5 } as CSSProperties}>
@@ -909,9 +954,12 @@ export function YearView() {
 						: t("{a} and {b}", { a: dayMonth(dates[0].getTime()), b: dayMonth(dates[1].getTime()) });
 			const bestTitle = best.length === 1 ? t("Your biggest day") : t("Your biggest days");
 			const bestPlays = best.length === 1 ? most : t("{plays} each", { plays: most });
+			// Of how many days is only known where it is known when the data begins.
 			const ofDays = since
 				? t("of {n} since {date}", { n: num(dayList.length), date: since })
-				: t("of {n}", { n: num(dayList.length) });
+				: beginKnown
+					? t("of {n}", { n: num(dayList.length) })
+					: "";
 			out.push({
 				id: "days",
 				label: t("Days"),
@@ -919,7 +967,7 @@ export function YearView() {
 				say: [
 					`${bestTitle}: ${bestLabel}, ${bestPlays}.`,
 					`${t("Longest run")}: ${tn(longest, "1 day", "{n} days", num(longest))}.`,
-					`${t("Days with music")}: ${num(active)} ${ofDays}.`,
+					`${t("Days with music")}: ${[num(active), ofDays].filter(Boolean).join(" ")}.`,
 				].join(" "),
 				body: (
 					<div className="st-facts">
@@ -942,7 +990,7 @@ export function YearView() {
 								<dd>
 									<LateRoll text={num(active)} i={3} />
 								</dd>
-								<dd className="st-sub">{ofDays}</dd>
+								{ofDays && <dd className="st-sub">{ofDays}</dd>}
 							</div>
 						</dl>
 					</div>
@@ -967,12 +1015,7 @@ export function YearView() {
 						<p className="st-lead is-wide st-in" style={{ "--i": 1 } as CSSProperties}>
 							{sentence}
 						</p>
-						<StyleLanes
-							months={styles.months}
-							year={year}
-							dataUntil={s.dataUntil}
-							begins={firstMonth(months, firstDay)}
-						/>
+						<StyleLanes months={styles.months} year={year} dataUntil={s.dataUntil} begins={begins} />
 						{note && (
 							<p className="st-small st-in" style={{ "--i": 7 } as CSSProperties}>
 								{note}
@@ -1034,9 +1077,12 @@ export function YearView() {
 		tracks.data,
 		tracksByTime,
 		genres.data,
+		lookupGap,
 		hourly.data,
 		begunAt,
 		firstPlayAt,
+		lastHas,
+		allPrivate,
 		daily.data,
 		monthly.data,
 		news.data,
@@ -1261,7 +1307,13 @@ export function YearView() {
 	return (
 		<div className="year">
 			<div className="page-head year-head">
-				<h1>{t("Your year")}</h1>
+				<div className="shelf-title">
+					<h1>{t("Your year")}</h1>
+					{noteSlot}
+				</div>
+				<NoteSlot.Provider value={noteSlotEl}>
+					<Updating on={updating} />
+				</NoteSlot.Provider>
 				<p className="muted">
 					{/* "from your Spotify export": the import is yours, and needs its article. */}
 					{providerId === "local"
@@ -1321,6 +1373,7 @@ export function YearView() {
 				<section
 					ref={story}
 					className="story"
+					aria-busy={updating}
 					aria-roledescription={t("carousel")}
 					aria-label={t("Your {year}", { year })}
 				>

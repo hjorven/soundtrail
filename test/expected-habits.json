@@ -1,0 +1,358 @@
+{
+	"Europe/Berlin": {
+		"2026-12-22": {
+			"last-month": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 780.0
+				},
+				"comeback": {
+					"name": "Mira",
+					"to": 1795806000000.0,
+					"plays": 130,
+					"open": true
+				}
+			},
+			"this-year": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": {
+					"name": "Nils",
+					"to": 1792490400000.0,
+					"plays": 40,
+					"open": false
+				}
+			},
+			"2026-10-15..2026-10-31": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": {
+					"name": "Nils",
+					"to": 1792490400000.0,
+					"plays": 40,
+					"open": false
+				}
+			},
+			"2026-11-27..2026-11-29": {
+				"starts": null,
+				"comeback": {
+					"name": "Mira",
+					"to": 1795806000000.0,
+					"plays": 130,
+					"open": true
+				}
+			},
+			"2026-05-01..2026-05-31": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": null
+			},
+			"all-time": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": null
+			}
+		},
+		"2026-12-30": {
+			"last-month": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 780.0
+				},
+				"comeback": {
+					"name": "Mira",
+					"to": 1795806000000.0,
+					"plays": 140,
+					"open": false
+				}
+			},
+			"this-year": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": {
+					"name": "Nils",
+					"to": 1792490400000.0,
+					"plays": 40,
+					"open": false
+				}
+			}
+		}
+	},
+	"America/New_York": {
+		"2026-12-22": {
+			"last-month": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 780.0
+				},
+				"comeback": {
+					"name": "Mira",
+					"to": 1795827600000.0,
+					"plays": 130,
+					"open": true
+				}
+			},
+			"this-year": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": {
+					"name": "Nils",
+					"to": 1792512000000.0,
+					"plays": 40,
+					"open": false
+				}
+			},
+			"2026-10-15..2026-10-31": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": {
+					"name": "Nils",
+					"to": 1792512000000.0,
+					"plays": 40,
+					"open": false
+				}
+			},
+			"2026-11-27..2026-11-29": {
+				"starts": null,
+				"comeback": {
+					"name": "Mira",
+					"to": 1795827600000.0,
+					"plays": 130,
+					"open": true
+				}
+			},
+			"2026-05-01..2026-05-31": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": null
+			},
+			"all-time": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": null
+			}
+		},
+		"2026-12-30": {
+			"last-month": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 780.0
+				},
+				"comeback": {
+					"name": "Mira",
+					"to": 1795827600000.0,
+					"plays": 140,
+					"open": false
+				}
+			},
+			"this-year": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": {
+					"name": "Nils",
+					"to": 1792512000000.0,
+					"plays": 40,
+					"open": false
+				}
+			}
+		}
+	},
+	"UTC": {
+		"2026-12-22": {
+			"last-month": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 780.0
+				},
+				"comeback": {
+					"name": "Mira",
+					"to": 1795809600000.0,
+					"plays": 130,
+					"open": true
+				}
+			},
+			"this-year": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": {
+					"name": "Nils",
+					"to": 1792497600000.0,
+					"plays": 40,
+					"open": false
+				}
+			},
+			"2026-10-15..2026-10-31": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": {
+					"name": "Nils",
+					"to": 1792497600000.0,
+					"plays": 40,
+					"open": false
+				}
+			},
+			"2026-11-27..2026-11-29": {
+				"starts": null,
+				"comeback": {
+					"name": "Mira",
+					"to": 1795809600000.0,
+					"plays": 130,
+					"open": true
+				}
+			},
+			"2026-05-01..2026-05-31": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": null
+			},
+			"all-time": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": null
+			}
+		},
+		"2026-12-30": {
+			"last-month": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 780.0
+				},
+				"comeback": {
+					"name": "Mira",
+					"to": 1795809600000.0,
+					"plays": 140,
+					"open": false
+				}
+			},
+			"this-year": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": {
+					"name": "Nils",
+					"to": 1792497600000.0,
+					"plays": 40,
+					"open": false
+				}
+			}
+		}
+	},
+	"Asia/Kolkata": {
+		"2026-12-22": {
+			"last-month": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 780.0
+				},
+				"comeback": {
+					"name": "Mira",
+					"to": 1795789800000.0,
+					"plays": 130,
+					"open": true
+				}
+			},
+			"this-year": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": {
+					"name": "Nils",
+					"to": 1792477800000.0,
+					"plays": 40,
+					"open": false
+				}
+			},
+			"2026-10-15..2026-10-31": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": {
+					"name": "Nils",
+					"to": 1792477800000.0,
+					"plays": 40,
+					"open": false
+				}
+			},
+			"2026-11-27..2026-11-29": {
+				"starts": null,
+				"comeback": {
+					"name": "Mira",
+					"to": 1795789800000.0,
+					"plays": 130,
+					"open": true
+				}
+			},
+			"2026-05-01..2026-05-31": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": null
+			},
+			"all-time": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": null
+			}
+		},
+		"2026-12-30": {
+			"last-month": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 780.0
+				},
+				"comeback": {
+					"name": "Mira",
+					"to": 1795789800000.0,
+					"plays": 140,
+					"open": false
+				}
+			},
+			"this-year": {
+				"starts": {
+					"week": 540.0,
+					"weekend": 1140.0
+				},
+				"comeback": {
+					"name": "Nils",
+					"to": 1792477800000.0,
+					"plays": 40,
+					"open": false
+				}
+			}
+		}
+	}
+}
