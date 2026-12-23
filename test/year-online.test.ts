@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
+import { oldestScrobble } from "../src/shared/providers/lastfm/client";
 import { lastFmProvider } from "../src/shared/providers/lastfm/lastfm-provider";
 import { dateKey, periodWindow } from "../src/shared/providers/periods";
 import type { DayCount } from "../src/shared/providers/types";
@@ -123,4 +124,24 @@ test("Last.fm: without the oldest scrobble the day the account was made stands i
 	const s = await allTime();
 	assert.equal(s?.firstPlayAt, REGISTERED * 1000);
 	assert.equal(s?.plays, 1);
+});
+
+test("Last.fm: a broken date or a song that is playing now is not the oldest scrobble", async () => {
+	const first = at(2024, 2, 10, 8) / 1000;
+	// Sent although only plays from 2002 on were asked for.
+	const track = [{ "@attr": { nowplaying: "true" } }, { date: { uts: `${first}` } }, { date: { uts: "60" } }];
+	globalThis.fetch = (async () =>
+		Response.json({ recenttracks: { track, "@attr": { total: "2" } } })) as unknown as typeof fetch;
+	assert.equal(await oldestScrobble({ username: `first${++accounts}`, apiKey: "b".repeat(32) }), first * 1000);
+});
+
+test("Last.fm: when asking for the oldest scrobble fails, the next page asks again", async () => {
+	const first = at(2024, 2, 10, 8) / 1000;
+	account([NOW / 1000 - 60, first]);
+	const cfg = { username: `first${accounts}`, apiKey: "b".repeat(32) };
+	const works = globalThis.fetch;
+	globalThis.fetch = (async () => new Response("", { status: 502 })) as typeof fetch;
+	await assert.rejects(oldestScrobble(cfg));
+	globalThis.fetch = works;
+	assert.equal(await oldestScrobble(cfg), first * 1000);
 });

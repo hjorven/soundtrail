@@ -120,6 +120,15 @@ test("devices: the years over the lanes never overlap, and the only other year w
 	});
 	// With a font twice as large "2024" and "2025" would touch; the newest year keeps its place.
 	assert.deepEqual(yearTicks(axis, 340, 32), { first: true, ticks: [[2026, 220]] });
+	// January 2022 to January 2026, seven pixels a month: "2026" at 336 of 343 would stick out on the right.
+	assert.deepEqual(yearTicks({ from: M(2022, 1), count: 49 }, 343), {
+		first: true,
+		ticks: [
+			[2023, 84],
+			[2024, 168],
+			[2025, 252],
+		],
+	});
 	// One year has one label, also before the width is known.
 	assert.deepEqual(yearTicks({ from: M(2026, 1), count: 5 }, 300), { first: true, ticks: [] });
 	assert.deepEqual(yearTicks(axis, 0), { first: true, ticks: [] });

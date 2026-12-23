@@ -20,6 +20,8 @@ import { mainArtist, sameName, titleParts } from "../src/shared/enrichment/art-m
 import { withArt } from "../src/shared/enrichment/with-art";
 import type { Provider } from "../src/shared/providers/types";
 import { setSetting } from "../src/shared/settings/registry";
+import { loadPictures } from "../src/web/ui/share/canvas";
+import { photoLine } from "../src/web/ui/share/card";
 
 type Answer = object | number | "abort" | Promise<object>;
 let answer: (url: URL) => Answer | undefined;
@@ -497,6 +499,28 @@ test("a Commons photo names its author and licence, older finds are asked about 
 	assert.deepEqual(await photoCredit(url), credit);
 	assert.equal(sent.length, before);
 	assert.equal(await photoCredit("https://i.scdn.co/image/1"), null);
+});
+
+test("on a card, only a photographer's name of more than 80 characters is cut", async () => {
+	const url = (n: number) => `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/By_${n}.jpg/500px-By_${n}.jpg`;
+	answer = (u) => {
+		const n = Number(/By[ _+](\d+)/.exec(decodeURIComponent(u.href))?.[1]);
+		const extmetadata = { Artist: { value: "x".repeat(n) }, LicenseShortName: { value: "CC0" } };
+		return u.host === "commons.wikimedia.org"
+			? { query: { pages: { 1: { imageinfo: [{ thumburl: url(n), extmetadata }] } } } }
+			: {};
+	};
+	const real = globalThis.createImageBitmap;
+	globalThis.createImageBitmap = (async () => ({})) as unknown as typeof createImageBitmap;
+	try {
+		await loadPictures([url(80), url(81)]);
+	} finally {
+		globalThis.createImageBitmap = real;
+	}
+	const line = (n: number) =>
+		photoLine({ title: "", kicker: "", footer: "", rows: [{ rank: 1, name: "A", image: url(n) }] });
+	assert.ok(line(80).endsWith(` ${"x".repeat(80)} (CC0)`), line(80));
+	assert.ok(line(81).endsWith(` ${"x".repeat(80)}… (CC0)`), line(81));
 });
 
 test("a photo on Wikimedia's server for scaled pictures names its author too", async () => {

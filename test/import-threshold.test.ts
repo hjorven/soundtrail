@@ -4,8 +4,9 @@
  */
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { EVENTS, emit } from "../src/shared/constants/events";
 import { applySettings, importFile, importFiles } from "../src/shared/io/import";
-import { storedLimits } from "../src/shared/providers/local/stored-limits";
+import { knownLimits, storedLimits } from "../src/shared/providers/local/stored-limits";
 import { resetSetting, SETTINGS } from "../src/shared/settings/registry";
 import { clearDataTrail } from "../src/shared/storage/data-trail";
 import { allPlayEvents, clearPlayEvents, countPlaysAndSkips } from "../src/shared/storage/play-events";
@@ -107,6 +108,35 @@ test("another threshold taken over from a backup doesn't change what is said abo
 	await clearPlayEvents();
 	await importFile(backup([recorded(START, "New", 10), recorded(START + DAY, "Tap", 3, "skip")]));
 	assert.equal(await named(), "5");
+});
+
+test("several files: the shortest play and the longest skip of all of them decide what is named", async () => {
+	const files = {
+		short: backup([recorded(START, "Short", 10), recorded(START + DAY, "Tap", 3, "skip")]),
+		long: backup([recorded(START + 5 * DAY, "Long", 180), recorded(START + 6 * DAY, "Tap", 4, "skip")]),
+		half: backup([recorded(START + 9 * DAY, "Far", 180), recorded(START + 10 * DAY, "Half", 45, "skip")]),
+	};
+	for (const [first, second] of [
+		[files.short, files.long],
+		[files.long, files.short],
+		[files.half, files.long],
+		[files.long, files.half],
+	]) {
+		await clearPlayEvents();
+		assert.doesNotMatch((await outcomeOf(first, second)).text, /30/);
+	}
+	await clearPlayEvents();
+	assert.match((await outcomeOf(files.long)).text, /30/);
+});
+
+test("limits read while an import writes are not kept", async () => {
+	await importFile(file("a.json", [entry(START, "Long")]));
+	const reading = storedLimits();
+	emit(EVENTS.PLAY_RECORDED);
+	await reading;
+	assert.equal(knownLimits(), null);
+	const again = await storedLimits();
+	assert.equal(knownLimits(), again);
 });
 
 /* ---------------- plays that don't count ---------------- */
