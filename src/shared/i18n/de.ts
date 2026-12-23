@@ -727,6 +727,8 @@ export const DE: Record<string, string> = {
 	"Nothing imported yet.": "Noch nichts importiert.",
 	"Nothing played yet.": "Noch nichts gehört.",
 	"Nothing to share here yet.": "Hier gibt es noch nichts zu teilen.",
+	"The numbers for this card are from different days right now. The card is back once {source} has sent them all.":
+		"Die Zahlen für diese Karte sind gerade von verschiedenen Tagen. Sobald {source} alle geschickt hat, ist die Karte wieder da.",
 	"Your listening style needs the hours of all your plays. From {source}, only the newest {n} of this period are loaded.":
 		"Dein Hörstil braucht die Uhrzeiten aller Plays. Von {source} werden nur die neuesten {n} aus diesem Zeitraum geladen.",
 	"Your listening style needs the exact hours of your plays. For this many, {source} only gives rough ones. Pick a shorter period above.":
@@ -1159,6 +1161,7 @@ export const DE: Record<string, string> = {
 	"Unexpected exits": "Unerwartet beendet",
 	"Unsupported compression in {file}.": "Nicht unterstützte Komprimierung in {file}.",
 	Updating: "Wird aktualisiert",
+	"some numbers are older": "manche Zahlen sind älter",
 	"Still showing: {period}": "Noch zu sehen: {period}",
 	"Use my own listening": "Meine eigene Musik nutzen",
 	"Use the username from your stats.fm profile link, like stats.fm/your-name.":
