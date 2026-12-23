@@ -45,3 +45,49 @@ test("a source without genres says so on a genre's page", async ({ open }) => {
 	await go("genre?name=indie");
 	await expect(page.locator("#main")).toContainText("ListenBrainz doesn't share genres.");
 });
+
+test("an address with capitals opens the same genre", async ({ open }) => {
+	const { page, go } = await open();
+	await go("genre?name=ELECTRONIC&period=all-time");
+	await expect(page.locator(".genre-stats")).toBeVisible();
+	await expect(page.locator(".ot-line")).toBeVisible();
+});
+
+test("a lookup stopped halfway is said wherever genres are counted, and goes on from there", async ({ open }) => {
+	const { page, go } = await open({
+		with: "export",
+		localStorage: { "listening-stats:v3:cover-lookup": "false" },
+	});
+	// Slow enough to be stopped on the way.
+	let wait = 900;
+	await page.route("https://api.stats.fm/**", async (route) => {
+		await new Promise((done) => setTimeout(done, wait));
+		await route.fallback();
+	});
+	// The page of the genre is open before its first artist is found, and fills while the lookup runs.
+	await go("genre?name=pop&period=all-time");
+	const main = page.locator("#main");
+	await expect(main).toContainText("None of your artists are tagged Pop.");
+	await page.getByRole("button", { name: /^Look up/ }).click();
+	await expect(page.locator(".genre-stats")).toBeVisible();
+	await expect(page.locator(".ot-line")).toBeVisible();
+	await page.getByRole("button", { name: "Stop", exact: true }).click();
+	const some = /\d+ of \d+ artists looked up\./;
+	await expect(main).toContainText(some);
+	await expect(page.getByRole("button", { name: "Look up the rest" })).toBeVisible();
+
+	await go("?period=all-time");
+	await expect(page.locator(".stat", { hasText: "Top genre" })).toContainText(some);
+	await go("share?what=genres&period=all-time");
+	await expect(main).toContainText(some);
+	await main.getByRole("link", { name: "Look up the rest" }).click();
+	wait = 0;
+	await page.getByRole("button", { name: "Look up the rest" }).click();
+	await expect(main).toContainText(/Found genres for \d+ artists/);
+
+	await go("genre?name=pop&period=all-time");
+	await expect(page.locator(".genre-stats")).toBeVisible();
+	await expect(main).not.toContainText("looked up");
+	await go("share?what=genres&period=all-time");
+	await expect(main).not.toContainText("looked up");
+});
