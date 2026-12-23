@@ -379,10 +379,9 @@ export function YearView() {
 		if (ready) shownBefore.current = [summary.data, artists.data, tracks.data, genres.data, hourly.data];
 	}, [ready, summary.data, artists.data, tracks.data, genres.data, hourly.data]);
 
-	// History kept here only changes by an import (or genres that came in): until the new numbers are
-	// counted, the ones on screen are the old ones. Accounts refresh every few minutes without a word.
-	const updating =
-		ready && ownHistory && [summary, genres, hourly, daily, news, habits, allTime].some((q) => q.refreshing);
+	// After an import or a deletion the numbers on screen are the old ones until the new ones are counted.
+	// Accounts and genres that come in refresh without a word.
+	const updating = ready && [...lists, daily, monthly, news, habits, allTime].some((q) => q.superseded && q.refreshing);
 	useReportBusy(updating);
 	const [noteSlot, noteSlotEl] = useNoteSlot();
 
