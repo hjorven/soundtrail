@@ -8,6 +8,8 @@ const NOW = new Date(2026, 11, 28, 22).getTime();
 
 const start = async (page: Page, plays: unknown[]) => {
 	await page.clock.setFixedTime(NOW);
+	// The app looks at the clock every five seconds: loaded before, it would jump to another day in the middle.
+	await page.reload();
 	await importFile(page, "Streaming_History_Audio_2025-2026_0.json", JSON.stringify(plays));
 	await page.locator(".connect-landed .btn").click();
 };
