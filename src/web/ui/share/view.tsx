@@ -23,6 +23,7 @@ import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import { Choice, SrOnly } from "../components/basics";
 import { duration, formatClock, formatHour, num } from "../components/format";
+import { LookupNote } from "../components/genre-lookup";
 import { dataFor, daysText, errorText, type Query, sourceInSentence, useReportBusy, useStat } from "../data";
 import { useLite, useMotion } from "../fx/motion";
 import { listenerPersona, noStyle, type StyleInput } from "../insights";
@@ -910,6 +911,10 @@ export function ShareView() {
 						</fieldset>
 					)}
 					{!empty && <PrivateNote summary={(ofDay ? daySummary : chosen === "tour" ? tourSummary : summary).data} />}
+					{!empty &&
+						(chosen === "genres" || chosen === "persona" || (chosen === "numbers" && summary.data?.topGenre)) && (
+							<LookupNote />
+						)}
 					{/* Nothing to share: no buttons that can't do anything. */}
 					{!empty && !failed && (
 						<div className="share-actions">

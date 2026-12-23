@@ -241,6 +241,8 @@ export interface GenreDetail {
 	dataUntil?: number;
 	/** Every month from the first play to now: plays of this genre, and `of` all plays. */
 	months: { key: string; count: number; of: number }[];
+	/** All plays of the same quarter from before its first month, so that a quarter is a whole one. */
+	before?: number;
 }
 
 export interface Provider {

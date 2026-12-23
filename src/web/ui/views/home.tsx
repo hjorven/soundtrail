@@ -12,6 +12,7 @@ import { focusHeading } from "../a11y";
 import { Loaded, NoteSlot, Shelf, SrOnly, useNoteSlot, useUpdateNote } from "../components/basics";
 import { Art, artistHref } from "../components/cards";
 import { duration, formatDelta, formatHour, MIN_PLAYS, num, upTo } from "../components/format";
+import { LookupNote, useLookupGap } from "../components/genre-lookup";
 import { ShapeText, TileShapes } from "../components/shapes";
 import { softName } from "../components/soft-name";
 import { refreshAll, sameDays, useShownDays, useStat, useSupports } from "../data";
@@ -247,6 +248,7 @@ function StatTiles() {
 	const { q: summary, comparedId } = useShownSummary();
 	const playLimit = usePlayLimit(providerId === "local");
 	const byTime = useShownKey(summary, rank) === "minutes";
+	const lookupGap = useLookupGap();
 	// The page fills from the top: a long name coming in later would push the numbers down.
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
 	const early = artists.data === undefined && artists.status !== "error";
@@ -351,6 +353,7 @@ function StatTiles() {
 							href="#/genres"
 							value={genreTitle(s.topGenre.name)}
 							sub={s.topGenre.share === undefined ? undefined : shareText(s.topGenre.share, byTime)}
+							note={lookupGap}
 						/>,
 					);
 				if (s.skipRate !== undefined && s.plays > 0)
@@ -403,6 +406,7 @@ function HomeGenres() {
 	return (
 		<Shelf title={t("Genres")} more={moreIf(q.data, 8, "#/genres")}>
 			<GenreGrid limit={8} shelf />
+			{!!q.data?.length && <LookupNote />}
 		</Shelf>
 	);
 }

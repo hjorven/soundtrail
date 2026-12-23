@@ -262,6 +262,10 @@ export const DE: Record<string, string> = {
 	"Your trail together": "Eure Spur",
 	"For example your-name, or a link like stats.fm/your-name":
 		"Zum Beispiel dein-name oder ein Link wie stats.fm/dein-name",
+	"Genres are being looked up right now.": "Genres werden gerade nachgeschlagen.",
+	"The numbers can still change.": "Die Zahlen können sich noch ändern.",
+	"Open Genres": "Genres öffnen",
+	"The genres of the others don't count yet.": "Die Genres der übrigen zählen noch nicht mit.",
 	"{done} of {total} artist looked up.": "{done} von {total} Künstler nachgeschlagen.",
 	"{done} of {total} artists looked up.": "{done} von {total} Künstlern nachgeschlagen.",
 	"Found genres for {n} artist.": "Genres für {n} Künstler gefunden.",
