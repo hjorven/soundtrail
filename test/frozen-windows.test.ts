@@ -14,7 +14,7 @@ const FINE: [file: string, text: string, why: string][] = [
 	["views/home-notices.tsx", 'periodWindow("last-month")', "a month that is over, made anew when the month changes"],
 ];
 /** Still to be moved, each by the change that owns the file. */
-const LATER = new Set(["compare.tsx", "year.tsx"]);
+const LATER = new Set(["year.tsx"]);
 
 /** What stands between the brackets that open at `from`. */
 function inside(code: string, from: number): string {
