@@ -22,6 +22,7 @@ import { genreTitle } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
 import { type QueryResult, useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
+import { lookupCoverage } from "../../shared/enrichment/artists";
 import { t } from "../../shared/i18n/i18n";
 import { HttpError } from "../../shared/net/http";
 import { isValidLbUsername, type LbArtistsPayload, lbGet, statsPath } from "../../shared/providers/listenbrainz/client";
@@ -39,6 +40,7 @@ import { announce, focusHeading } from "./a11y";
 import {
 	type Comparison,
 	compareTastes,
+	countedUntil,
 	encodeTaste,
 	firstSides,
 	listenBrainzPartner,
@@ -70,12 +72,14 @@ import { CompareLines } from "./compare-lines";
 import { friendMet, friendWaits } from "./compare-return";
 import { Busy, NEW_TAB, SrOnly } from "./components/basics";
 import { num } from "./components/format";
+import { useLookup } from "./components/genre-lookup";
 import { Icon } from "./components/icons";
-import { errorText, spotifyHref, useReportBusy, useStat } from "./data";
+import { dataBeside, errorText, fitOf, spotifyHref, useReportBusy, useStat } from "./data";
 import { Roll, useMotion } from "./fx/motion";
 import { periodInside, periodQuoted } from "./period-words";
 import { PrivateNote } from "./private-note";
 import { Field } from "./sources/parts";
+import { useNow, useRunningWindow } from "./year-window";
 
 const COPY_FAILED = t("Couldn't copy. Select the link below and copy it yourself.");
 
@@ -87,6 +91,9 @@ const ONLINE_MOST = 1000;
 
 /** History kept in this browser (or made up for the demo): it knows every play. */
 const isOwnHistory = (id: string) => id === "local" || id === "demo";
+
+/** Their data can end before today, and only the summary says so. The other services count up to now. */
+const endsEarlier = (id: string) => isOwnHistory(id) || id === "listenbrainz";
 
 const LB_RANGE: Partial<Record<PeriodId, string>> = {
 	"this-week": "this_week",
@@ -176,14 +183,13 @@ const genreWeights = (tags: TopGenre[]): [string, number][] => {
 	return tags.map((g, i) => [g.name, known ? Math.max(1, Math.round((g.share ?? 0) * 1000)) : rankWeight(i)]);
 };
 
-const answered = (q: QueryResult<unknown> & { supported: boolean }) =>
-	!q.supported || q.status === "error" || (q.data !== undefined && !q.refreshing);
-
 interface Mine {
 	/** Your list; while another period loads, still the one before, with its own days. */
 	taste?: Taste;
-	/** False while `taste` belongs to another period than the one asked for. */
+	/** False while `taste` belongs to another period than the one asked for, or parts of it are still on their way. */
 	current: boolean;
+	/** Plays were imported or deleted and aren't counted yet: what was there before is wrong. */
+	superseded: boolean;
 	error?: unknown;
 	retry(): void;
 }
@@ -198,14 +204,18 @@ function useMine({ window: own, days }: { window?: PeriodWindow; days?: string }
 	const opts = { window: own, part: days, rank: MEASURE };
 	const artists = useStat<TopArtist[]>("topArtists", { ...opts, limit: TOP });
 	const genres = useStat<TopGenre[]>("topGenres", { ...opts, limit: 10 });
-	// An export ends somewhere, often weeks before today.
-	const summary = useStat<Summary>("summary", { ...opts, off: !isOwnHistory(providerId) });
+	// An export ends somewhere, often weeks before today; ListenBrainz's statistics are a day or more old.
+	const summary = useStat<Summary>("summary", { ...opts, off: !endsEarlier(providerId) });
+	const parts = [artists, genres, summary];
+	const superseded = parts.some((q) => q.superseded);
+	// Without its end the list would pass for one up to today.
+	const failed = [artists, summary].find((q) => q.supported && q.data === undefined && q.status === "error");
 	const key = `${source}|${win.id}|${win.start}|${days ?? ""}`;
-	const ready = artists.data !== undefined && answered(artists) && answered(genres) && answered(summary);
+	const ready = artists.data !== undefined && !failed && fitOf(parts) !== "waiting";
 	const held = useRef<{ key: string; source: string; taste: Taste }>(undefined);
 	const { data: list } = artists;
-	const { data: tags } = genres;
-	const until = summary.data?.dataUntil;
+	const tags = dataBeside(genres, artists);
+	const until = summary.data && countedUntil(summary.data);
 	const sample = providerId === "demo";
 	// The end of a running window moves every minute; its date is what counts.
 	const { from, to } = days
@@ -224,13 +234,15 @@ function useMine({ window: own, days }: { window?: PeriodWindow; days?: string }
 			genres: genreWeights(tags ?? []),
 		};
 	}, [ready, list, tags, win.id, from, to, sample]);
+	if (superseded) held.current = undefined;
 	if (taste) held.current = { key, source, taste };
 	const last = held.current?.source === source ? held.current : undefined;
 	return {
 		taste: last?.taste,
-		current: last?.key === key,
-		error: artists.data === undefined && artists.status === "error" ? artists.error : undefined,
-		retry: artists.retry,
+		current: ready && last?.key === key,
+		superseded,
+		error: failed?.error,
+		retry: () => failed?.retry(),
 	};
 }
 
@@ -514,7 +526,8 @@ function useHeard() {
 		{ persist: false },
 	);
 	const names = useMemo(() => q.data && new Set(q.data.map(normName)), [q.data]);
-	return { names, complete: own, loading: !!fn && q.data === undefined && q.status !== "error" };
+	const loading = !!fn && (q.superseded || (q.data === undefined && q.status !== "error"));
+	return { names, complete: own, loading };
 }
 
 /** Why the place counts, when one side only knows the order. */
@@ -562,6 +575,7 @@ function FriendResult({
 	const ready = mine.current && mine.taste !== undefined && friendNow !== undefined;
 	// While one side still loads, the last comparison stays: never your new period with their old one.
 	const held = useRef<{ mine: Taste; theirs: Taste }>(undefined);
+	if (mine.superseded) held.current = undefined;
 	if (ready && mine.taste && friendNow) held.current = { mine: mine.taste, theirs: friendNow };
 	const shown = held.current;
 	const result = useMemo(() => shown && compareTastes(shown.mine, shown.theirs), [shown]);
@@ -775,15 +789,16 @@ function NameList({
 function useSideOptions(): SideOptions | undefined {
 	const { provider, providerId } = useApp();
 	const any = ANY_WINDOW_SOURCES.includes(providerId);
-	const allTime = useMemo(() => periodWindow("all-time"), []);
+	const now = useNow();
+	const allTime = useRunningWindow("all-time");
 	const summary = useStat<Summary>("summary", { window: allTime, off: !any });
 	const first = any ? summary.data?.firstPlayAt : undefined;
 	const until = any ? summary.data?.dataUntil : undefined;
 	const weekStart = getSetting("weekStart");
 	const known = !any || summary.data !== undefined || summary.status === "error";
 	return useMemo(
-		() => (known ? sideOptions(provider.periods, { first, until }, Date.now(), weekStart) : undefined),
-		[known, provider, first, until, weekStart],
+		() => (known ? sideOptions(provider.periods, { first, until }, now, weekStart) : undefined),
+		[known, provider, first, until, now, weekStart],
 	);
 }
 
@@ -827,9 +842,11 @@ function SidePick({
 /** A side the current source can't answer (remembered from another source) falls back to a period it has. */
 function useSide(id: SideId): PeriodWindow {
 	const weekStart = getSetting("weekStart");
-	const today = new Date().toDateString();
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a new day moves the windows
-	return useMemo(() => sideWindow(id, Date.now(), weekStart) ?? periodWindow("all-time"), [id, weekStart, today]);
+	const now = useNow();
+	return useMemo(
+		() => sideWindow(id, now, weekStart) ?? periodWindow("all-time", now, weekStart),
+		[id, now, weekStart],
+	);
 }
 
 function OwnResult(props: {
@@ -867,13 +884,16 @@ function OwnResult(props: {
 	const error = mineA.error ?? mineB.error;
 	const ready = mineA.current && mineB.current && !!mineA.taste && !!mineB.taste;
 	const held = useRef<{ a: SideId; b: SideId; one: Taste; two: Taste }>(undefined);
+	if (mineA.superseded || mineB.superseded) held.current = undefined;
 	if (ready && mineA.taste && mineB.taste) held.current = { a, b, one: mineA.taste, two: mineB.taste };
 	const shown = held.current;
 	const result = useMemo(() => shown && compareTastes(shown.one, shown.two), [shown]);
 	const waiting = !ready && error === undefined;
 	useReportBusy(waiting);
 	const ref = useReveal(ready || error !== undefined);
-	useArrived(options !== undefined && (ready || error !== undefined), props.onArrived);
+	// What is below the result waits until the result has its size.
+	const there = options !== undefined && (shown !== undefined || error !== undefined);
+	useArrived(there, props.onArrived);
 
 	const labelA = shown ? sideLabel(shown.a) : "";
 	const labelB = shown ? sideLabel(shown.b) : "";
@@ -964,9 +984,11 @@ function OwnResult(props: {
 					)}
 				</>
 			)}
-			<button type="button" className="btn-outline" onClick={onForget}>
-				{t("Close this comparison")}
-			</button>
+			{there && (
+				<button type="button" className="btn-outline" onClick={onForget}>
+					{t("Close this comparison")}
+				</button>
+			)}
 		</section>
 	);
 }
@@ -998,6 +1020,21 @@ function WithYourself({ onSides }: { onSides: (a: SideId, b: SideId) => void }) 
 	);
 }
 
+/**
+ * Whether the genres of an export are those of all its artists. Halfway through the lookup the
+ * biggest one can be missing, and whoever gets the link can't see that. Undefined until it's known.
+ */
+function useAllGenres(): boolean | undefined {
+	const local = useApp().providerId === "local";
+	const { running } = useLookup();
+	const { data, status, superseded } = useQuery(local ? "web:local:lookup-coverage" : null, lookupCoverage, {
+		persist: false,
+	});
+	if (!local) return true;
+	if (running || status === "error") return false;
+	return data && !superseded ? data.done >= data.total : undefined;
+}
+
 function SendLink() {
 	const { periodId, provider, providerId } = useApp();
 	const summary = useStat<Summary>("summary", { off: providerId !== "local" });
@@ -1006,11 +1043,13 @@ function SendLink() {
 	// What was copied, so the message goes as soon as the link is another one.
 	const [copied, setCopied] = useState<{ url: string; ok: boolean } | null>(null);
 	const { taste } = mine;
+	const allGenres = useAllGenres();
 	const url = useMemo(() => {
 		if (!taste?.artists.length) return "";
-		return `${location.origin}${location.pathname}#/compare?t=${encodeTaste({ ...taste, name })}`;
-	}, [taste, name]);
-	const ready = mine.current && url !== "";
+		const sent = { ...taste, name, ...(!allGenres && { genres: [] }) };
+		return `${location.origin}${location.pathname}#/compare?t=${encodeTaste(sent)}`;
+	}, [taste, name, allGenres]);
+	const ready = mine.current && allGenres !== undefined && url !== "";
 	const said = copied?.url === url ? copied : null;
 	const canShare = typeof navigator.share === "function";
 
@@ -1046,6 +1085,14 @@ function SendLink() {
 			</p>
 			{taste?.sample && (
 				<p className="note">{t("You're looking at sample data. The link says so to whoever opens it.")}</p>
+			)}
+			{allGenres === false && !!taste?.genres.length && (
+				<p className="note">
+					{t("Your top genres stay out of the link until all your artists have been looked up.")}{" "}
+					<a className="link" href="#/genres">
+						{t("Open Genres")}
+					</a>
+				</p>
 			)}
 			<PrivateNote summary={summary.data} />
 			<Field

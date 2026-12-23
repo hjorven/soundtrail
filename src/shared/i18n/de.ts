@@ -1599,6 +1599,8 @@ export const DE: Record<string, string> = {
 		"Dieser Link stammt aus Beispieldaten, die Künstler darin sind erfunden.",
 	"You're looking at sample data. The link says so to whoever opens it.":
 		"Du siehst gerade Beispieldaten. Wer den Link öffnet, erfährt das.",
+	"Your top genres stay out of the link until all your artists have been looked up.":
+		"Deine Top-Genres fehlen im Link, bis alle deine Künstler nachgeschlagen sind.",
 	"The link holds your top 50 artists for {period} in their order, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.":
 		"Der Link enthält deine Top-50-Künstler aus dem Zeitraum {period} in ihrer Reihenfolge, deine Top-Genres, den ersten und letzten Tag und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
 	"stats.fm without Plus only tells the order of your artists, not how often you played them. That's why the place in the list counts here, for both sides.":

@@ -34,6 +34,7 @@ import {
 	type WeekStart,
 	yearWindow,
 } from "../../shared/providers/periods";
+import type { Summary } from "../../shared/providers/types";
 import type { RankMode } from "../../shared/settings/registry";
 
 /** What both sides are ranked and counted by. */
@@ -269,6 +270,17 @@ const DAY = 86_400_000;
 const dayNumber = (key: string) => Date.parse(`${key}T00:00:00Z`) / DAY;
 /** Noon, so no clock change moves the date. */
 const localDate = (key: string) => new Date(`${key}T12:00:00`);
+
+/**
+ * Where the counted plays end, when that is before today: with the data, or with the last time the
+ * service counted. Its days are UTC days, so that time stands for noon of its UTC date.
+ */
+export function countedUntil({ dataUntil, service }: Pick<Summary, "dataUntil" | "service">): number | undefined {
+	if (!service) return dataUntil;
+	const d = new Date(service.countedAt - 1);
+	const noon = new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12).getTime();
+	return Math.min(noon, dataUntil ?? Number.POSITIVE_INFINITY);
+}
 
 /** The days a window covers; `dataUntil` when the data ends before the window does. */
 export function spanOf(w: PeriodWindow, dataUntil?: number): Span {
