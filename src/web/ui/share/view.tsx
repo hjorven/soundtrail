@@ -26,10 +26,11 @@ import { duration, formatClock, formatHour, num } from "../components/format";
 import { LookupNote, useCoverage } from "../components/genre-lookup";
 import { dataBeside, daysText, errorText, fitOf, type Query, sourceInSentence, useReportBusy, useStat } from "../data";
 import { useLite, useMotion } from "../fx/motion";
-import { listenerPersona, noStyle, type StyleInput } from "../insights";
+import { listenerPersona, namesGenre, noStyle, type StyleInput, styleGaps } from "../insights";
 import { periodInside, periodText } from "../period-words";
 import { PrivateNote } from "../private-note";
 import { leaveLink, setParams, shareDay, shareYear, useRoute } from "../route";
+import { serviceGap } from "../service-note";
 import { bandFrame, canMakeVideo, makeCardVideo, printFrame, VideoError } from "../video";
 import { busiestHour, skipPercent } from "../winner";
 import { useNow, useYearWindow } from "../year-window";
@@ -46,6 +47,7 @@ import {
 	SIZES,
 	type Theme,
 } from "./card";
+import { endUnknown } from "./card-end";
 import { glanceOf } from "./card-glance";
 import { memoryInWords, memoryOf, memoryTitle } from "./card-memory";
 import { loadTour, type TourData, tourColour, tourInWords, tourOf, usualYear, yearOfDays } from "./card-tour";
@@ -203,7 +205,7 @@ export function ShareView() {
 	// Only imported history knows about private sessions.
 	const daySummary = useStat<Summary>("summary", { window: dayWin, off: noDay || providerId !== "local" });
 
-	const coverage = useCoverage(content === "genres");
+	const coverage = useCoverage(content === "genres" || content === "persona" || content === "numbers");
 
 	// Only offer what this source can fill.
 	const contents = (
@@ -234,12 +236,12 @@ export function ShareView() {
 		artists: { needs: artists, uses: [] },
 		lineup: { needs: artists, uses: [] },
 		receipt: { needs: tracks, uses: [summary] },
-		persona: { needs: summary, uses: [artists, hourly, genres, habits] },
+		persona: { needs: summary, uses: [artists, hourly, genres, habits, coverage] },
 		tour: { needs: tour, uses: [] },
 		tracks: { needs: tracks, uses: [] },
 		albums: { needs: albums, uses: [] },
 		genres: { needs: genres, uses: [coverage] },
-		numbers: { needs: summary, uses: [artists, hourly] },
+		numbers: { needs: summary, uses: [artists, hourly, coverage] },
 		memory: { needs: dayTracks, uses: [dayHours, daySummary] },
 	};
 	const win = ofDay ?? yearWin ?? appWindow;
@@ -255,12 +257,17 @@ export function ShareView() {
 		// ListenBrainz can be days behind with a long history, and only the summary says so: no date without it.
 		...(dated && providerId === "listenbrainz" ? [summary] : []),
 	];
-	const lost = [needs, ...also, ...(dated && providerId === "listenbrainz" ? [summary] : [])].find(failedWithout);
+	// A style with one of its answers missing would be another style.
+	const styleGap = chosen === "persona" ? styleGaps({ summary, artists, hourly, genres, habits }) : undefined;
+	const lost =
+		[needs, ...also, ...(dated && providerId === "listenbrainz" ? [summary] : [])].find(failedWithout) ??
+		styleGap?.lost;
 	// A picture stays wrong after the page has put itself right: nothing on it from another period, from
 	// before an import, or from the morning while the rest is from now.
 	const fit = fitOf(parts);
 	const settled = fit !== "waiting" && !lost;
-	const mixed = fit === "apart";
+	const mixed = fit === "apart" || !!styleGap?.apart;
+	const noOneStyle = !!styleGap?.apart;
 	// The card is about the time of its main numbers: a copy from yesterday says yesterday. What else is on
 	// it has to be about the same time, or it stays away.
 	const { start, end } = needs.data !== undefined && needs.span ? needs.span : win;
@@ -276,18 +283,35 @@ export function ShareView() {
 	const topGenres = dataBeside(genres, needs);
 	const hours = dataBeside(hourly, needs);
 	const style = dataBeside(habits, needs);
+	// A guessed last day would go out with the picture.
+	const noEnd = dated && endUnknown(providerId, win.id, summary, needs);
 	const { done = 0, total = 0 } = coverage.data ?? {};
+	// The top genre can still become another one.
+	const someGenres = coverage.supported && (coverage.data === undefined || done < total);
 	// Whoever sees the picture doesn't see the note beside it.
-	const gap =
-		chosen === "genres" && done < total
+	const lookedUp =
+		done < total
 			? t("Only {done} of {total} artists looked up so far", { done: num(done), total: num(total) })
 			: undefined;
+
+	// Counted by the service itself: plays can be missing, or be in there that are deleted.
+	const uncounted = ofDay || chosen === "tour" ? undefined : serviceGap(summary.data?.service, provider.name);
 
 	// Changes at midnight, while the page is open.
 	const dayTitle = ofDay ? memoryTitle(ofDay.start) : "";
 	const via = sourceInSentence(provider);
 	const built = useMemo<Card | null>(() => {
 		if (!settled) return null;
+		const input: StyleInput = {
+			summary: sum,
+			top: topArtists?.[0],
+			hourly: hours,
+			genreCount: topGenres?.length,
+			genres: topGenres,
+			habits: style,
+		};
+		const persona = chosen === "persona" && !noOneStyle ? listenerPersona(input, h24) : null;
+		const gap = uncounted ?? (chosen === "genres" || (persona && namesGenre(persona)) ? lookedUp : undefined);
 		const from = [
 			who ? `@${who}` : null,
 			// There is room for one of the two.
@@ -300,11 +324,13 @@ export function ShareView() {
 		const base = {
 			kicker: periodText(cardWin, { firstPlayAt: summary.data?.firstPlayAt, dataUntil: sum?.dataUntil }),
 			footer,
+			gap,
 		};
 		const ofDifferentTimes = t(
 			"The numbers for this card are from different times right now. The card is back once {source} has sent them all.",
 			{ source: provider.name },
 		);
+		if (noEnd) return { ...base, title: "", rows: [], why: ofDifferentTimes };
 		if (chosen === "glance" && sum) {
 			if (mixed && (!topArtists || !topTracks)) return { ...base, title: "", rows: [], why: ofDifferentTimes };
 			const glance = glanceOf(sum, topArtists, topTracks, hours, h24, rank);
@@ -321,18 +347,9 @@ export function ShareView() {
 					.map((a) => ({ rank: a.rank, name: a.name, value: amount(a, rank), image: a.image, round: true })),
 			};
 		if (chosen === "persona" && sum) {
-			const input: StyleInput = {
-				summary: sum,
-				top: topArtists?.[0],
-				hourly: hours,
-				genreCount: topGenres?.length,
-				genres: topGenres,
-				habits: style,
-			};
-			const per = listenerPersona(input, h24);
-			if (per) return { ...base, title: t("My listening type"), persona: per, colourOf: topArtists?.[0]?.name };
+			if (persona) return { ...base, title: t("My listening type"), persona, colourOf: topArtists?.[0]?.name };
 			// Without a single play the empty card says "pick a longer period".
-			const why = mixed
+			const why = noOneStyle
 				? ofDifferentTimes
 				: sum.plays > 0
 					? (noStyle(input, cardWin, via) ?? t("Nothing to share here yet."))
@@ -407,7 +424,6 @@ export function ShareView() {
 				...base,
 				title: t("My genres"),
 				genres: topGenres.slice(0, n).map((g) => ({ name: g.name, share: g.share })),
-				gap,
 			};
 		if (chosen === "numbers" && sum) {
 			const s = sum;
@@ -419,7 +435,7 @@ export function ShareView() {
 			if (s.uniqueArtists !== undefined) facts.push([t("Artists"), num(s.uniqueArtists)]);
 			if (s.uniqueTracks !== undefined) facts.push([t("Tracks"), num(s.uniqueTracks)]);
 			if (topArtists?.[0]) facts.push([t("Top artist"), topArtists[0].name]);
-			if (s.topGenre) facts.push([t("Top genre"), genreTitle(s.topGenre.name)]);
+			if (s.topGenre && !someGenres) facts.push([t("Top genre"), genreTitle(s.topGenre.name)]);
 			if (peak >= 0) facts.push([t("Busiest hour"), formatHour(peak, h24)]);
 			return {
 				...base,
@@ -459,7 +475,11 @@ export function ShareView() {
 		h24,
 		rank,
 		settled,
-		gap,
+		noOneStyle,
+		noEnd,
+		someGenres,
+		lookedUp,
+		uncounted,
 	]);
 
 	const slug =
@@ -492,27 +512,26 @@ export function ShareView() {
 
 	// Why there is no card, honestly: no longer period to pick after "All time", and imported
 	// history has no genres until its artists are looked up.
-	const emptyNote =
-		chosen === "genres" && providerId === "local" ? (
-			<>
-				<p className="note">
-					{t("No genres for this period. Imported listening gets its genres when its artists are looked up.")}
-				</p>
-				<a className="btn-outline is-small" href="#/genres">
-					{t("Look them up on the Genres page")}
-				</a>
-			</>
-		) : (
+	const emptyNote = card?.why ? (
+		<p className="note">{card.why}</p>
+	) : chosen === "genres" && providerId === "local" ? (
+		<>
 			<p className="note">
-				{chosen === "genres"
-					? t("No genres for this period.")
-					: card?.why
-						? card.why
-						: periodId === "all-time" || chosen === "tour"
-							? t("Nothing to share here yet.")
-							: t("Nothing to share for this period yet. Pick a longer period above.")}
+				{t("No genres for this period. Imported listening gets its genres when its artists are looked up.")}
 			</p>
-		);
+			<a className="btn-outline is-small" href="#/genres">
+				{t("Look them up on the Genres page")}
+			</a>
+		</>
+	) : (
+		<p className="note">
+			{chosen === "genres"
+				? t("No genres for this period.")
+				: periodId === "all-time" || chosen === "tour"
+					? t("Nothing to share here yet.")
+					: t("Nothing to share for this period yet. Pick a longer period above.")}
+		</p>
+	);
 
 	const motion = useMotion();
 	const lite = useLite();
@@ -592,7 +611,7 @@ export function ShareView() {
 		if (!card || empty) return "";
 		const where = periodInside(card.kicker);
 		// Every shared card says where it came from, so people who see it can make their own.
-		const tail = " soundtrail.jorven.de #soundtrail";
+		const tail = `${card.gap ? ` ${card.gap}.` : ""} soundtrail.jorven.de #soundtrail`;
 		// "1. Mia." not "1. Mia..": a name that ends the sentence may bring its own full stop.
 		const stop = (x: string) => (/[.!?…]$/.test(x) ? x : `${x}.`);
 		// The number stays with its name when the caption wraps.
@@ -600,7 +619,7 @@ export function ShareView() {
 		if (card.rows)
 			return `${stop(`${card.title} (${where}): ${card.rows.map((r) => item(r.rank, r.name)).join(", ")}`)}${tail}`;
 		if (card.genres)
-			return `${card.title} (${where}): ${card.genres.map((g, i) => (g.share === undefined ? item(i + 1, genreTitle(g.name)) : `${genreTitle(g.name)} ${formatShare(g.share)}`)).join(", ")}.${card.gap ? ` ${card.gap}.` : ""}${tail}`;
+			return `${card.title} (${where}): ${card.genres.map((g, i) => (g.share === undefined ? item(i + 1, genreTitle(g.name)) : `${genreTitle(g.name)} ${formatShare(g.share)}`)).join(", ")}.${tail}`;
 		if (card.glance)
 			return `${stop(`${card.title} (${where}): ${[card.glance.artist, ...card.glance.tracks].map((x) => x.name).join(" · ")}`)}${tail}`;
 		if (card.persona) return `${card.title} (${where}): ${stop(card.persona.name)} ${card.persona.line}${tail}`;
