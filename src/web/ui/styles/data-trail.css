@@ -277,8 +277,8 @@
 }
 /* The first countries beside the map, each with its dot and share. */
 .dt-places-wrap {
-	flex: 0 1 240px;
-	min-width: 200px;
+	flex: 0 1 15rem;
+	min-width: min(100%, 12.5rem);
 }
 .dt-places {
 	display: grid;
@@ -316,10 +316,10 @@
 .dt-place.is-top .dt-place-dot {
 	background: var(--accent);
 }
+/* Long names wrap: "Vereinigte Arabische Emirate". */
 .dt-place-name {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
 }
 .dt-place.is-top .dt-place-name {
 	font-weight: 700;
@@ -342,7 +342,8 @@
 .dt-lane {
 	display: grid;
 	max-width: 860px;
-	grid-template-columns: minmax(7rem, 15rem) minmax(80px, 1fr) 3.5rem;
+	/* The name takes a third at most: a narrow lane needs its pixels to show single months. */
+	grid-template-columns: clamp(7rem, 34%, 15rem) minmax(0, 1fr) 3.5rem;
 	align-items: center;
 	column-gap: 12px;
 }
@@ -393,6 +394,21 @@
 }
 .dt-lane.is-axis {
 	margin-bottom: 6px;
+}
+/* Too narrow for three columns, on a phone or with a large font: the name goes above its lane. */
+@container page (max-width: 26rem) {
+	.dt-lane {
+		grid-template-columns: minmax(0, 1fr) auto;
+		row-gap: 4px;
+	}
+	.dt-lane-track,
+	.dt-lane-ticks {
+		order: 3;
+		grid-column: 1 / -1;
+	}
+	.dt-lane.is-axis > span:not(.dt-lane-ticks) {
+		display: none;
+	}
 }
 .data-trail .dt-lanes-note {
 	margin-bottom: 4px;
@@ -715,17 +731,5 @@ button.dt-journey[aria-pressed="true"] {
 	.dt-bars .hbar-track {
 		order: 3;
 		grid-column: 1 / -1;
-	}
-	.dt-lane {
-		grid-template-columns: minmax(0, 1fr) auto;
-		row-gap: 4px;
-	}
-	.dt-lane-track,
-	.dt-lane-ticks {
-		order: 3;
-		grid-column: 1 / -1;
-	}
-	.dt-lane.is-axis > span:not(.dt-lane-ticks) {
-		display: none;
 	}
 }

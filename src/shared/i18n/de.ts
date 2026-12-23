@@ -980,6 +980,7 @@ export const DE: Record<string, string> = {
 	"Skip to content": "Zum Inhalt springen",
 	Skipped: "Übersprungen",
 	"Some common ground": "Einige Gemeinsamkeiten",
+	"Some entries name the exact model: {model}.": "Manche Einträge nennen das genaue Modell: {model}.",
 	"Some entries name the exact model: {model}. Others only say the system.":
 		"Manche Einträge nennen das genaue Modell: {model}. Andere nur das System.",
 	"Some slides couldn't be loaded.": "Einige Folien konnten nicht geladen werden.",
@@ -1239,6 +1240,7 @@ export const DE: Record<string, string> = {
 	"Your colour": "Deine Farbe",
 	"Your compare link": "Dein Vergleichslink",
 	"Your data": "Deine Daten",
+	"Your entries name the exact model: {model}.": "Deine Einträge nennen das genaue Modell: {model}.",
 	"Your entries only name the system, not the model.": "Deine Einträge nennen nur das System, nicht das Modell.",
 	"Your hours": "Deine Stunden",
 	"Your music": "Deine Musik",
@@ -1604,5 +1606,8 @@ export const DE: Record<string, string> = {
 	"{n} entry was already there": "{n} Eintrag war schon da",
 	"{n} entries were already there": "{n} Einträge waren schon da",
 	"{n}% of your plays fell in that hour.": "{n}\u00a0% deiner Plays fielen in diese Stunde.",
+	"Show the {n} most used": "Die {n} meistgenutzten zeigen",
+	"Only the {n} most used of {total} devices are listed here and in the table.":
+		"Hier und in der Tabelle stehen nur die {n} meistgenutzten von {total} Geräten.",
 	"Show the latest {n}": "Die letzten {n} zeigen",
 };

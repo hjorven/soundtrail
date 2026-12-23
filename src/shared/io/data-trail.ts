@@ -38,6 +38,7 @@ const JOURNEY_GAP_MS = 48 * 3_600_000;
 /** Home is the country that leads over this many days; staying shorter is a journey. */
 const HOME_WINDOW_DAYS = 90;
 const MAX_TEXT = 160;
+/** Entries without a platform have a lane beside these. */
 const MAX_DEVICES = 40;
 const MAX_JOURNEYS = 60;
 const MAX_STOPS = 12;
@@ -78,6 +79,9 @@ export interface TrailDevice {
 	/** Months with plays as [monthOf, plays], oldest first; absent on trails counted before December 2026. */
 	months?: [number, number][];
 }
+
+/** Whether the file says which model it was. "Other" devices only have their raw text in that place. */
+export const namesModel = (d: Pick<TrailDevice, "family" | "model">): boolean => !!d.model && d.family !== "other";
 
 /** A calendar month as one number, in local time: neighbours are 1 apart, also over New Year. */
 export function monthOf(ts: number): number {
@@ -174,9 +178,12 @@ export interface DataTrail {
 	/** Field names as they stand in the file, with how many entries fill them. */
 	fields: { name: string; filled: number }[];
 	kinds: Record<EntryKind, number>;
-	/** By plays, most first. */
+	/** By plays, most first: the most used ones, see `deviceCount`. */
 	devices: TrailDevice[];
+	/** All devices, also those the list above leaves out. */
 	deviceCount: number;
+	/** Devices whose model the file names, of all of them; absent on trails counted by an earlier version. */
+	namedCount?: number;
 	/** Country with the most plays; null when no entry has one. */
 	home: string | null;
 	/** Home over time, oldest first; more than one after a move. */
@@ -982,7 +989,10 @@ export class DataTrailCollector {
 		const v6 = this.addresses.values.filter((x) => x.v6).length;
 
 		const deviceList = [...devices.values()].sort((a, b) => b.plays - a.plays);
-		const kept = deviceList.slice(0, MAX_DEVICES);
+		// Entries without a platform get a lane of their own, but that lane is no device.
+		const real = deviceList.filter((d) => d.family !== "unknown");
+		const inList = new Set(real.slice(0, MAX_DEVICES));
+		const kept = deviceList.filter((d) => d.family === "unknown" || inList.has(d));
 		const indexOfKey = new Map(kept.map((d, i) => [d.key, i]));
 
 		// Samples: the latest entry first, then whatever adds a device, a country or an offline play.
@@ -1040,8 +1050,8 @@ export class DataTrailCollector {
 				systems: d.systems.slice(-6),
 				systemCount: d.systems.length,
 			})),
-			// Entries without a platform get a lane of their own, but that lane is no device.
-			deviceCount: deviceList.filter((d) => d.family !== "unknown").length,
+			deviceCount: real.length,
+			namedCount: real.filter(namesModel).length,
 			home: countries[0]?.code ?? null,
 			homes: homes.map((h) => ({
 				code: this.countries.values[h.country - 1],
@@ -1157,6 +1167,10 @@ export class DataTrailCollector {
 		return out.reverse();
 	}
 }
+
+/** Whether the devices were counted the way they are today; a trail saved earlier can lack their months or, with many, a total. */
+export const hasDeviceTotals = (t: DataTrail): boolean =>
+	t.devices.every((d) => d.months) && (t.namedCount !== undefined || t.devices.length < MAX_DEVICES);
 
 /** What a stored value must look like before the page trusts it. */
 export function isDataTrail(v: unknown): v is DataTrail {

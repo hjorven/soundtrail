@@ -4,7 +4,14 @@
  * another), and the key for the address codes. A backup file takes the entries
  * along, never the key. "Reset" removes all of it with the database.
  */
-import { type DataTrail, DataTrailCollector, isDataTrail, isTrailLedger, type TrailLedger } from "../io/data-trail";
+import {
+	type DataTrail,
+	DataTrailCollector,
+	hasDeviceTotals,
+	isDataTrail,
+	isTrailLedger,
+	type TrailLedger,
+} from "../io/data-trail";
 import { pacer } from "../io/pause";
 import { CODE } from "../io/trail-backup";
 import { possiblePlay } from "../io/validate";
@@ -129,13 +136,13 @@ async function countAll(parts: TrailLedger[], own: string) {
 }
 
 /**
- * The trail with the months of each device. One saved before they were counted
+ * The trail with the months of each device and how many name a model. One saved before those were counted
  * is counted again from its entries, once; where those aren't all there it
  * stays as it is, and only a new import can tell the months.
  */
 export async function loadTrailWithMonths(): Promise<DataTrail | null> {
 	const saved = await loadDataTrail();
-	if (!saved || saved.devices.every((d) => d.months)) return saved;
+	if (!saved || hasDeviceTotals(saved)) return saved;
 	return withLock("soundtrail-data-trail", async () => {
 		const { entries, trail } = await trailEntries();
 		if (!entries || trail !== "whole") return loadDataTrail();

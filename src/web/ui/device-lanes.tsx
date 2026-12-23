@@ -13,24 +13,34 @@
 import { type CSSProperties, useMemo, useState } from "react";
 import { monthRange, monthYear } from "../../shared/i18n/dates";
 import { t, tn } from "../../shared/i18n/i18n";
-import type { DataTrail, TrailDevice } from "../../shared/io/data-trail";
+import { type DataTrail, namesModel, type TrailDevice } from "../../shared/io/data-trail";
 import { ChartFigure } from "./components/charts";
 import { num } from "./components/format";
 import { Icon } from "./components/icons";
 import { cutsOf, useReadout } from "./components/readout";
 import { slotAt } from "./components/readout-core";
 import { deviceCode, deviceDetail, deviceName, plays, useWidth } from "./datatrail-parts";
-import { axisOf, markAt, marksOf, piecesOf, stepMark } from "./device-lanes-core";
+import {
+	axisOf,
+	cutTo,
+	markAt,
+	marksOf,
+	monthStart,
+	namedDevices,
+	piecesOf,
+	spanOf,
+	stepMark,
+	yearTicks,
+} from "./device-lanes-core";
 import { Enter } from "./fx/motion";
 import { soleWinner } from "./winner";
 
-/** Room for a year over the axis, in pixels, with a gap to the next. */
-const YEAR_PX = 44;
 /** Lanes shown before "Show all". */
 const SHORT_LANES = 8;
 
 const about = (d: TrailDevice) => [deviceName(d), deviceCode(d), deviceDetail(d)].filter(Boolean).join(", ");
-const monthName = (month: number) => monthYear(new Date(Math.floor(month / 12), month % 12, 1));
+const monthName = (month: number) => monthYear(monthStart(month));
+const rootFont = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
 export function DeviceLanes({ trail }: { trail: DataTrail }) {
 	const [all, setAll] = useState(false);
@@ -53,7 +63,7 @@ export function DeviceLanes({ trail }: { trail: DataTrail }) {
 		const m = marks[i];
 		const d = m && list[m.lane];
 		if (!d) return "";
-		return `${deviceName(d)}, ${d.months ? monthName(m.month) : monthRange(d.first, d.last)}: ${plays(m.plays)}`;
+		return `${deviceName(d)}, ${d.months ? monthName(m.month) : monthRange(...spanOf(d))}: ${plays(m.plays)}`;
 	};
 	const read = useReadout({
 		label: t("Devices"),
@@ -85,31 +95,25 @@ export function DeviceLanes({ trail }: { trail: DataTrail }) {
 	});
 	if (list.length === 0) return null;
 	const reading = read.index === null ? null : marks[read.index];
-	const named = list.filter((d) => d.model && d.family !== "other");
+	const named = list.filter(namesModel);
+	const models = named
+		.slice(0, 2)
+		.map((d) => [deviceName(d), d.systems[d.systems.length - 1]].filter(Boolean).join(", "))
+		.join("; ");
+	const cut = cutTo(trail);
 	const counted = list.every((d) => d.months);
-	// A label where a year starts, as many as fit side by side, counted back from the newest.
-	const firstYear = Math.floor(axis.from / 12);
-	const lastYear = Math.floor((axis.from + axis.count - 1) / 12);
-	const place = (y: number) => ((y * 12 - axis.from) / axis.count) * width;
-	const every = Math.max(1, Math.ceil(YEAR_PX / Math.max(1, (12 * width) / axis.count)));
-	const ticks: number[] = [];
-	if (width > 0)
-		for (let y = lastYear; y > firstYear; y -= every) {
-			const x = place(y);
-			// Labels sit centred on their year; the first one starts at the left edge.
-			if (x > YEAR_PX * 1.5 && x < width - 14) ticks.unshift(y);
-		}
+	const { first: showsFirst, ticks } = yearTicks(axis, width, rootFont());
 	return (
 		<ChartFigure
 			level={2}
 			title={t("Devices")}
-			summary={t("{n} since {date}", { n: num(trail.deviceCount), date: monthYear(trail.first) })}
+			summary={t("{n} since {date}", { n: num(trail.deviceCount), date: monthName(axis.from) })}
 			head={[t("Device"), t("Plays")]}
 			rows={list.map((d) => [
 				about(d),
 				[
 					num(d.plays),
-					monthRange(d.first, d.last),
+					monthRange(...spanOf(d)),
 					d.months && tn(d.months.length, "1 month with plays", "{n} months with plays", num(d.months.length)),
 				]
 					.filter(Boolean)
@@ -119,9 +123,9 @@ export function DeviceLanes({ trail }: { trail: DataTrail }) {
 			<div className="dt-lane is-axis" aria-hidden="true">
 				<span />
 				<span ref={years} className="dt-lane-ticks">
-					<span className="is-first">{firstYear}</span>
-					{ticks.map((y) => (
-						<span key={y} style={{ left: `${place(y)}px` }}>
+					{showsFirst && <span className="is-first">{Math.floor(axis.from / 12)}</span>}
+					{ticks.map(([y, x]) => (
+						<span key={y} style={{ left: `${x}px` }}>
 							{y}
 						</span>
 					))}
@@ -134,7 +138,7 @@ export function DeviceLanes({ trail }: { trail: DataTrail }) {
 						<div
 							key={`${d.family}${d.model ?? ""}`}
 							className={`dt-lane${lane === reading?.lane ? " is-read" : ""}`}
-							data-tip={`${about(d)}: ${plays(d.plays)}, ${monthRange(d.first, d.last)}`}
+							data-tip={`${about(d)}: ${plays(d.plays)}, ${monthRange(...spanOf(d))}`}
 						>
 							<span className="dt-lane-name">
 								<span>{deviceName(d)}</span>
@@ -173,8 +177,20 @@ export function DeviceLanes({ trail }: { trail: DataTrail }) {
 					onClick={() => setAll(!all)}
 				>
 					<Icon name="chevronDown" size={16} />
-					{all ? t("Show fewer") : t("Show all {n}", { n: num(list.length) })}
+					{all
+						? t("Show fewer")
+						: cut === null
+							? t("Show all {n}", { n: num(list.length) })
+							: t("Show the {n} most used", { n: num(cut) })}
 				</button>
+			)}
+			{cut !== null && (
+				<p className="note dt-lanes-note">
+					{t("Only the {n} most used of {total} devices are listed here and in the table.", {
+						n: num(cut),
+						total: num(trail.deviceCount),
+					})}
+				</p>
 			)}
 			<p className="note dt-lanes-note">
 				{counted ? (
@@ -195,14 +211,13 @@ export function DeviceLanes({ trail }: { trail: DataTrail }) {
 				)}
 			</p>
 			<p className="note">
-				{named.length > 0
-					? t("Some entries name the exact model: {model}. Others only say the system.", {
-							model: named
-								.slice(0, 2)
-								.map((d) => [deviceName(d), d.systems[d.systems.length - 1]].filter(Boolean).join(", "))
-								.join("; "),
-						})
-					: t("Your entries only name the system, not the model.")}
+				{named.length === 0
+					? t("Your entries only name the system, not the model.")
+					: list.some((d) => !d.model && d.family !== "unknown")
+						? t("Some entries name the exact model: {model}. Others only say the system.", { model: models })
+						: namedDevices(trail) === trail.deviceCount && list.every((d) => d.family !== "unknown")
+							? t("Your entries name the exact model: {model}.", { model: models })
+							: t("Some entries name the exact model: {model}.", { model: models })}
 			</p>
 		</ChartFigure>
 	);
