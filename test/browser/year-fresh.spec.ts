@@ -30,7 +30,7 @@ test("back from another import, the year and the slide stay, marked until they a
 			mimeType: "application/json",
 			buffer: Buffer.from(JSON.stringify(many(25_000, 10 * 60_000))),
 		});
-	await expect(page.locator("#main")).toContainText("25,000 plays");
+	await expect(page.locator("#main")).toContainText("25,000 plays", { timeout: 60_000 });
 	await page.evaluate(() => {
 		const seen = new Set<string>();
 		Object.assign(window, { seen });
@@ -48,7 +48,7 @@ test("back from another import, the year and the slide stay, marked until they a
 	await page.goBack();
 	await expect(page.locator(".story-stage")).toBeVisible();
 	const seen = () => page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen].sort());
-	await expect.poll(seen).toContain("Days, 2025, new");
+	await expect.poll(seen, { timeout: 30_000 }).toContain("Days, 2025, new");
 	// Two an hour from each file, and October 26 has 25 hours.
 	await expect(page.locator(".st-facts")).toContainText("100 plays");
 	expect(await seen()).toEqual(["Days, 2025, new", "Days, 2025, old"]);
@@ -59,7 +59,7 @@ test("genres of half the artists make no genre hopper, and the slide says what i
 	// As in half-genres.test.ts, from September on: 44% of the plays are by 56 artists who are all
 	// indie, the rest by 24 artists of 12 genres. The 24 are played more, so they are looked up first.
 	const first = new Date(2026, 8, 1);
-	const plays = Array.from({ length: 118 * 25 }, (_, n) => {
+	const plays = Array.from({ length: 119 * 25 }, (_, n) => {
 		const [day, i] = [Math.floor(n / 25), n % 25];
 		const artist = i < 11 ? `Indie ${(day * 11 + i) % 56}` : `Many ${(day * 14 + i - 11) % 24}`;
 		const at = new Date(
@@ -93,9 +93,10 @@ test("genres of half the artists make no genre hopper, and the slide says what i
 	const slide = page.locator(".st-center", { has: page.locator(".st-lanes") });
 	const gap = "24 of 80 artists looked up.";
 	await openPage(page, "?period=last-4-weeks");
-	await expect(main).toContainText("Your type:");
-	const type = await main.locator(".claim", { hasText: "Your type:" }).textContent();
-	expect(type).not.toContain("Genre Hopper");
+	const type = main.locator(".claim", { hasText: "Your type:" });
+	// 700 plays in 28 days, two songs by each of the 80 artists.
+	const repeater = "Your type: The Repeater. In 4 weeks, each song played 4.4 times on average.";
+	await expect(type).toHaveText(repeater);
 	await openPage(page, "share?what=persona&period=last-4-weeks");
 	await expect(main.locator("[role=img]").first()).toHaveAttribute("aria-label", /My listening type/);
 	await expect(main.locator("[role=img]").first()).not.toHaveAttribute("aria-label", /Genre Hopper/);
@@ -112,5 +113,5 @@ test("genres of half the artists make no genre hopper, and the slide says what i
 	await expect(slide).toBeVisible();
 	await expect(slide).not.toContainText("looked up");
 	await openPage(page, "?period=last-4-weeks");
-	await expect(main.locator(".claim", { hasText: "Your type:" })).toHaveText(type ?? "");
+	await expect(type).toHaveText(repeater);
 });

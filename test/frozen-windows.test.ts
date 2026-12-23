@@ -13,8 +13,6 @@ const UI = "src/web/ui";
 const FINE: [file: string, text: string, why: string][] = [
 	["views/home-notices.tsx", 'periodWindow("last-month")', "a month that is over, made anew when the month changes"],
 ];
-/** Still to be moved, each by the change that owns the file. */
-const LATER = new Set(["year.tsx"]);
 
 /** What stands between the brackets that open at `from`. */
 function inside(code: string, from: number): string {
@@ -69,7 +67,7 @@ test("no page keeps a window up to now", () => {
 		for (const call of frozen(readFileSync(join(UI, f), "utf8"))) {
 			const fine = FINE.find(([file, text]) => file === name && text === call);
 			if (fine) used.add(fine[1]);
-			else if (!LATER.has(name)) bad.push(`${name}: ${call}`);
+			else bad.push(`${name}: ${call}`);
 		}
 	}
 	assert.deepEqual(bad, []);

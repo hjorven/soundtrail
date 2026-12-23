@@ -47,6 +47,7 @@ import { duration, formatClock, formatHour, num, shortDuration } from "./compone
 import { LookupNote, useLookupGap } from "./components/genre-lookup";
 import { Icon } from "./components/icons";
 import {
+	dataBeside,
 	errorText,
 	fitOf,
 	genreTones,
@@ -368,7 +369,7 @@ export function YearView() {
 		if (allAnswered) setReadyFor(yearKey);
 	}, [allAnswered, yearKey]);
 	// A share of the year only while the artists were counted up to the same time as the year.
-	const sameTime = fitOf([artists, summary]) === "together";
+	const sameTime = dataBeside(artists, summary) !== undefined && !!artists.superseded === !!summary.superseded;
 
 	// After an import or a deletion the numbers on screen are the old ones until the new ones are counted.
 	// Accounts and genres that come in refresh without a word.
