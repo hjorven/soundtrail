@@ -3,15 +3,22 @@
  * deleting or disconnecting. Those clear what is stored; other tabs still hold it in memory and would
  * write it back, so they are told to let go of it too.
  */
-import { forgetSource, stopSaving } from "../../../app/query/cache";
+import { forgetPictures, forgetSource, stopSaving } from "../../../app/query/cache";
 import { EVENTS, emit } from "../../../shared/constants/events";
 import { forgetArtWants } from "../../../shared/enrichment/art";
 import { clearLookupResult, lookupState, shareLookups, stopLookup } from "../../../shared/enrichment/artists";
+import { CHOICES } from "../../../shared/io/web-choices";
 import { disconnect, fallbackSource, refreshStatsFm } from "../../../shared/providers/connections";
 import { setDemo } from "../../../shared/providers/demo/demo-provider";
 import { markPrivatePlays } from "../../../shared/providers/local/private-plays";
 import { activeProviderId } from "../../../shared/providers/registry";
-import { getSetting, onSettingChange, type ProviderId, setSetting } from "../../../shared/settings/registry";
+import {
+	getSetting,
+	onSettingChange,
+	type ProviderId,
+	setSetting,
+	settingsChangedElsewhere,
+} from "../../../shared/settings/registry";
 import { openChannel } from "../../../shared/storage/channel";
 import { clearImported, clearLookups, clearPictures, wipeEverything } from "../../../shared/storage/wipe";
 import { startLookup } from "../components/genre-lookup";
@@ -25,8 +32,7 @@ type News =
 	| { what: "deleted" }
 	| { what: "disconnected"; id: Account }
 	| { what: "reset" }
-	| { what: "lookups" }
-	| { what: "private" };
+	| { what: "lookups" };
 
 const channel = openChannel("soundtrail-data");
 const tell = (news: News) => channel?.postMessage(news);
@@ -67,13 +73,15 @@ async function dropLookups(): Promise<void> {
 	await stopLookup("here");
 	clearLookupResult();
 	await clearLookups();
+	// Finished lists name the pictures too, those of connected accounts as well.
+	await forgetSource("local");
+	await forgetPictures();
 	refreshAll();
 }
 
 /** Counts plays from private sessions or leaves them out, in all tabs. */
 export function countPrivateSessions(on: boolean): void {
 	setSetting("countPrivate", on);
-	tell({ what: "private" });
 }
 
 /** After every change of that setting, a restored backup included. Lookups under way may hold names that don't count any more: they start over from the plays that do. */
@@ -117,10 +125,6 @@ async function hear(news: News): Promise<void> {
 		return refreshAll();
 	}
 	if (news.what === "lookups") return dropLookups();
-	if (news.what === "private") {
-		emit(EVENTS.SETTINGS_CHANGED, { name: "countPrivate", value: getSetting("countPrivate") });
-		return;
-	}
 	if (news.what === "deleted") {
 		// This tab may have been looking up genres and covers for the plays: once more, now that it stopped.
 		await stopLookup("here");
@@ -137,8 +141,42 @@ async function hear(news: News): Promise<void> {
 	refreshAll();
 }
 
+/** A switch used in another tab, by hand or by taking it over from a backup, counts here at once. */
+function followSwitches(): void {
+	window.addEventListener("storage", ({ key }) => {
+		settingsChangedElsewhere(key);
+		for (const own of [CHOICES.motion.key, CHOICES.sound.key])
+			if (key === own || key === null) window.dispatchEvent(new Event(own));
+	});
+	onSettingChange("coverLookup", (on) => on && refreshAll());
+}
+
+const LOOK_UP_KEY = "soundtrail:look-up-genres";
+
+/** Loads the page again; a lookup that was just switched on starts after it. */
+export function reloadPage(lookUp: boolean): void {
+	try {
+		if (lookUp) sessionStorage.setItem(LOOK_UP_KEY, "1");
+	} catch {
+		// Settings and Genres have a button for it.
+	}
+	location.reload();
+}
+
+function lookUpAfterReload(): void {
+	try {
+		if (!sessionStorage.getItem(LOOK_UP_KEY)) return;
+		sessionStorage.removeItem(LOOK_UP_KEY);
+	} catch {
+		return;
+	}
+	startLookup();
+}
+
 /** Once per page load. */
 export function startUpkeep(): void {
+	followSwitches();
+	lookUpAfterReload();
 	channel?.addEventListener("message", (e: MessageEvent<News>) => void hear(e.data).catch(() => {}));
 	onImported(() => tell({ what: "imported" }));
 	shareLookups(refreshAll);
