@@ -102,7 +102,7 @@ function ArtistPage({ name }: { name: string }) {
 	const image = own ?? looked;
 	const genres = d?.genres ?? about?.genres;
 	const display = about?.name.trim() ?? name;
-	const period = useShownPeriod(artists);
+	const { period, when } = useShownPeriod(artists);
 	const missing = useMissing(artists, d);
 	const rankLine = top
 		? [t("#{rank} of your artists ({period})", { rank: top.rank, period }), measure(top)]
@@ -141,7 +141,7 @@ function ArtistPage({ name }: { name: string }) {
 								return theirs.length ? (
 									<Ranking items={theirs.map((x) => ({ ...x, key: itemKey(x), href: trackHref(x) }))} covers />
 								) : (
-									<p className="note">{t("None in {period}.", { period })}</p>
+									<p className="note">{t("None {when}.", { when })}</p>
 								);
 							}}
 						</Loaded>

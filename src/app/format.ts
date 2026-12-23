@@ -1,5 +1,6 @@
 /** Display formatting. Plain functions, locale-aware through Intl. */
 import { IS_WEB } from "../shared/constants/env";
+import { weekdayName } from "../shared/i18n/dates";
 import { LANG, LOCALE, t } from "../shared/i18n/i18n";
 import { freeDays } from "../shared/providers/periods";
 
@@ -30,16 +31,28 @@ export function formatShortTime(ms: number): string {
 	return `${(min / 60).toFixed(min < 600 ? 1 : 0)} h`;
 }
 
+/** Two digits in the 24-hour clock ("09:26"), as few as possible in the other ("9:26 am"). */
+const two = (n: number) => String(n).padStart(2, "0");
+// German has no am/pm: the 24-hour clock is the only natural reading there.
+const counts24 = (use24h: boolean) => use24h || LANG === "de";
+const half = (hour: number) => (hour < 12 ? "am" : "pm");
+
+/** A whole hour: "09:00", "9 am". */
 export function formatHour(hour: number, use24h: boolean): string {
-	// German has no am/pm: the 24-hour clock is the only natural reading there.
-	if (use24h || LANG === "de") return `${String(hour).padStart(2, "0")}:00`;
-	const h = hour % 12 === 0 ? 12 : hour % 12;
-	return `${h} ${hour < 12 ? "am" : "pm"}`;
+	return counts24(use24h) ? `${two(hour)}:00` : `${hour % 12 || 12} ${half(hour)}`;
+}
+
+/** The time of day of one moment: "09:26", "9:26 am"; to the second "09:26:03". */
+export function formatClock(at: number | Date, use24h: boolean, seconds = false): string {
+	const d = new Date(at);
+	const h = d.getHours();
+	const rest = `:${two(d.getMinutes())}${seconds ? `:${two(d.getSeconds())}` : ""}`;
+	return counts24(use24h) ? two(h) + rest : `${h % 12 || 12}${rest}\u00a0${half(h)}`;
 }
 
 // Monday first. 1 January 2024 was a Monday.
 const weekdays = (weekday: "short" | "long") =>
-	Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday }));
+	Array.from({ length: 7 }, (_, i) => weekdayName(new Date(2024, 0, 1 + i), weekday));
 export const WEEKDAYS_SHORT = weekdays("short");
 export const WEEKDAYS_LONG = weekdays("long");
 

@@ -4,6 +4,7 @@ import { formatShare, WEEKDAYS_LONG, WEEKDAYS_SHORT } from "../../../app/format"
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useQuery } from "../../../app/query/useQuery";
 import { useApp } from "../../../app/state";
+import { longDate, monthName, shortDate } from "../../../shared/i18n/dates";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { storedSpan } from "../../../shared/providers/local/stored-span";
 import { periodLabel, periodWindow, rhythmWindow, spanText } from "../../../shared/providers/periods";
@@ -19,6 +20,7 @@ import { Enter } from "../fx/motion";
 import { HoldButton } from "../hold-button";
 import { HourRing } from "../hour-ring";
 import { CoverageNote, LoadTrail } from "../load-trail";
+import { periodInside } from "../period-words";
 import { Waits } from "../timeline";
 import {
 	beforeOf,
@@ -345,15 +347,8 @@ function longestRun(days: CalendarDay[]): number {
 	return best;
 }
 
-const dayLabel = (date: string, opts: Intl.DateTimeFormatOptions) =>
-	new Date(`${date}T00:00`).toLocaleDateString(LOCALE, opts);
-
-const MONTH = new Intl.DateTimeFormat(LOCALE, { month: "short", year: "numeric" });
-/** "Sept." as in "7. Sept.": on its own the browser would shorten it to "Sep". */
-const monthLabel = (date: string) =>
-	MONTH.formatToParts(new Date(`${date}T00:00`)).find((p) => p.type === "month")?.value ?? "";
-
-const dayAndDate = (d: DayCount) => dayLabel(d.date, { weekday: "short", day: "numeric", month: "short" });
+const dateOf = (day: string) => new Date(`${day}T00:00`);
+const dayAndDate = (d: DayCount) => shortDate(dateOf(d.date), { year: "never", weekday: "short" });
 
 const playsOn = (d: CalendarDay) => {
 	const label = dayAndDate(d);
@@ -370,11 +365,9 @@ function useCalendar() {
 	const show = (d: DayCount[]) => calendarOf(d, weekStart, span);
 	const edges = (d: CalendarDay[]) => {
 		if (!span || !(old || d.some((x) => x.outside))) return undefined;
-		const date = (at: number) =>
-			new Date(at).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });
-		const begins = d[0].outside && t("Your data begins on {date}.", { date: date(span.first) });
+		const begins = d[0].outside && t("Your data begins on {date}.", { date: longDate(span.first) });
 		// An older history can end with the last day of a week: then no day after it says so.
-		const ends = (old || d[d.length - 1].outside) && t("Your data ends on {date}.", { date: date(span.last) });
+		const ends = (old || d[d.length - 1].outside) && t("Your data ends on {date}.", { date: longDate(span.last) });
 		return [begins, ends].filter(Boolean).join(" ");
 	};
 	return { q, old, show, edges, weekStart };
@@ -502,8 +495,8 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 					// Month label over the first week column that starts in that month.
 					const months: { col: number; label: string }[] = [];
 					for (let i = 0; i < days.length; i += 7) {
-						const date = new Date(`${days[i].date}T00:00`);
-						if (i === 0 || date.getDate() <= 7) months.push({ col: i / 7, label: monthLabel(days[i].date) });
+						const date = dateOf(days[i].date);
+						if (i === 0 || date.getDate() <= 7) months.push({ col: i / 7, label: monthName(date) });
 					}
 					// The first month is usually cut short; drop its label when the next one follows closely.
 					if (months.length > 1 && months[1].col < 3) months.shift();
@@ -538,7 +531,7 @@ function Calendar({ heading = 3 }: { heading?: 2 | 3 }) {
 											<dd className="cal-fact-sub">
 												{bestDays > 1
 													? t("on {n} days", { n: num(bestDays) })
-													: dayLabel(best.date, { weekday: "long", day: "numeric", month: "long" })}
+													: longDate(dateOf(best.date), { year: "never", weekday: "long" })}
 											</dd>
 										</div>
 									)}
@@ -573,7 +566,7 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 				// A week the data ends in isn't running: nothing more comes.
 				const running = old || days[days.length - 1].outside ? -1 : weeks.length - 1;
 				const weekLabel = (i: number) =>
-					t("Week of {date}", { date: dayLabel(weeks[i].date, { day: "numeric", month: "short" }) });
+					t("Week of {date}", { date: shortDate(dateOf(weeks[i].date), { year: "never" }) });
 				const cell = (i: number) => {
 					const c = weeks[i].count;
 					if (c === undefined) return edge ? t("no data") : t("not loaded");
@@ -581,7 +574,7 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 				};
 				// The solid stretch is every week that overlaps the chosen period.
 				const mint = mintWeeks(weeks, win);
-				const period = periodLabel(periodId);
+				const period = periodInside(periodLabel(periodId));
 				const says = {
 					all: () => t("Your period ({period}) reaches further back, so all of them are in Mint.", { period }),
 					one: () => t("The Mint point is the week of your chosen period ({period}).", { period }),
@@ -596,9 +589,7 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 					edge,
 				];
 				const counts = weeks.map((w) => w.count ?? 0);
-				const ticks = weeks.map((w, i) =>
-					i === 0 || new Date(`${w.date}T00:00`).getDate() <= 7 ? monthLabel(w.date) : "",
-				);
+				const ticks = weeks.map((w, i) => (i === 0 || dateOf(w.date).getDate() <= 7 ? monthName(dateOf(w.date)) : ""));
 				// The first month is usually cut short; drop its label when the next one follows closely.
 				if (ticks.slice(1, 4).some(Boolean)) ticks[0] = "";
 				return (
@@ -606,7 +597,7 @@ function WeekTrail({ level = 3 }: { level?: 2 | 3 }) {
 						level={level}
 						title={t("Week by week")}
 						summary={peakText(counts, (i) =>
-							t("Biggest week: {date}", { date: dayLabel(weeks[i].date, { day: "numeric", month: "short" }) }),
+							t("Biggest week: {date}", { date: shortDate(dateOf(weeks[i].date), { year: "never" }) }),
 						)}
 						head={[t("Week"), t("Plays")]}
 						rows={weeks.map((_, i) => [weekLabel(i), cell(i)])}

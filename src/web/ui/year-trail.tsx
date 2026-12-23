@@ -6,16 +6,15 @@
  * drag it along the trail, or use the slider below. What hasn't happened yet stays dotted.
  */
 import { type PointerEvent, useCallback, useLayoutEffect, useRef, useState } from "react";
-import { LOCALE, t } from "../../shared/i18n/i18n";
+import { monthName } from "../../shared/i18n/dates";
+import { t } from "../../shared/i18n/i18n";
 import { plays } from "./components/format";
 import { useMotion } from "./fx/motion";
 import { soleWinner } from "./winner";
 import { lastMonth, TRAIL_LENGTH, TRAIL_PATH, trailAt, trailMonth, trailPoint } from "./year-core";
 
-// Month names from Intl in the UI language ("Jan" / "Jan.", "March" / "März").
-const monthName = (m: number, month: "short" | "long") => new Date(2026, m, 1).toLocaleDateString(LOCALE, { month });
-const MONTHS = Array.from({ length: 12 }, (_, m) => monthName(m, "short"));
-export const MONTHS_LONG = Array.from({ length: 12 }, (_, m) => monthName(m, "long"));
+const MONTHS = Array.from({ length: 12 }, (_, m) => monthName(new Date(2026, m, 1), "short"));
+export const MONTHS_LONG = Array.from({ length: 12 }, (_, m) => monthName(new Date(2026, m, 1), "long"));
 
 const WAIT_MS = 250;
 const WALK_MS = 1450;

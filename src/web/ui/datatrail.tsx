@@ -21,19 +21,20 @@
 import { Children, type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
-import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
+import { dateRange, longDate, monthRange, monthYear, shortDate } from "../../shared/i18n/dates";
+import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import type { DataTrail, TrailEntry, TrailJourney, TrailTrack } from "../../shared/io/data-trail";
 import { demoDataTrail } from "../../shared/providers/demo/demo-trail";
 import { loadTrailWithMonths } from "../../shared/storage/data-trail";
 import { focusHeading } from "./a11y";
 import { Busy, SrOnly } from "./components/basics";
 import { ChartFigure } from "./components/charts";
-import { duration, num } from "./components/format";
+import { duration, formatClock, num } from "./components/format";
 import { Icon } from "./components/icons";
 import { mouseMoved, useRowReadout } from "./components/readout";
 import { TileShapes } from "./components/shapes";
 import { DATA_CHANGED } from "./data";
-import { deviceDetail, deviceName, monthFmt, months, plays, range, useWidth } from "./datatrail-parts";
+import { deviceDetail, deviceName, plays, useWidth } from "./datatrail-parts";
 import { DeviceLanes } from "./device-lanes";
 import { Enter, haptic, useMotion } from "./fx/motion";
 import { frameFor, needsTrip, onMap, viewsOf } from "./map-camera";
@@ -46,23 +47,6 @@ import { soleWinner } from "./winner";
 import { type MapTrip, WorldMap } from "./worldmap";
 
 /* ---------------- words ---------------- */
-
-const dayFmt = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" });
-const STAMP: Intl.DateTimeFormatOptions = {
-	weekday: "short",
-	day: "numeric",
-	month: "short",
-	year: "numeric",
-	// "1:12:28 PM", not "01:12:28 PM"; German keeps its two digits anyway.
-	hour: "numeric",
-	minute: "2-digit",
-	second: "2-digit",
-};
-const stampFmt = new Intl.DateTimeFormat(LOCALE, { ...STAMP, hourCycle: LANG === "de" ? "h23" : "h12" });
-/** With "24-hour clock" on in Settings, "13:12:28" in English too. */
-const stamp24Fmt = new Intl.DateTimeFormat(LOCALE, { ...STAMP, hourCycle: "h23" });
-const day = (ts: number) => dayFmt.format(ts);
-const days = (from: number, to: number) => range(dayFmt, from, to);
 
 let regions: Intl.DisplayNames | undefined;
 try {
@@ -243,7 +227,7 @@ function OnePlay({ trail }: { trail: DataTrail }) {
 	const device = trail.devices[e.device];
 	const what = e.kind === "episode" ? t("Podcast episode") : e.kind === "audiobook" ? t("Audiobook") : t("Track");
 	const rows: [string, string, ReactNode][] = [
-		[t("Stopped at"), "ts", (h24 ? stamp24Fmt : stampFmt).format(e.ts)],
+		[t("Stopped at"), "ts", `${shortDate(e.ts, { weekday: "short" })}, ${formatClock(e.ts, h24, true)}`],
 		[
 			what,
 			e.kind === "track" ? "master_metadata_track_name" : e.kind === "episode" ? "episode_name" : "audiobook_title",
@@ -566,7 +550,7 @@ function Countries({
 	};
 	const one = items.find((c) => c.code === (picked ?? visited));
 	const status = journey
-		? [`${days(journey.from, journey.to)} · ${journey.stops.map(countryName).join(", ")}`, offMap(journey.stops)]
+		? [`${dateRange(journey.from, journey.to)} · ${journey.stops.map(countryName).join(", ")}`, offMap(journey.stops)]
 				.filter(Boolean)
 				.join(". ")
 		: one && !onMap(one.code)
@@ -591,7 +575,7 @@ function Countries({
 			head={[t("Country"), t("Plays")]}
 			rows={list.map((c) => [
 				countryName(c.code),
-				`${share(c.plays, total)} · ${num(c.plays)} · ${tn(c.days, "{n} day", "{n} days", num(c.days))} · ${days(c.first, c.last)}`,
+				`${share(c.plays, total)} · ${num(c.plays)} · ${tn(c.days, "{n} day", "{n} days", num(c.days))} · ${dateRange(c.first, c.last)}`,
 			])}
 		>
 			<div className="cal-layout">
@@ -703,7 +687,7 @@ function Journeys({
 					)}
 				</span>
 				<span className="dt-journey-meta">
-					{days(j.from, j.to)} · {plays(j.plays)}
+					{dateRange(j.from, j.to)} · {plays(j.plays)}
 				</span>
 			</>
 		);
@@ -735,7 +719,7 @@ function Journeys({
 					{homes
 						.map((h, n) =>
 							n < homes.length - 1
-								? t("{country} until {month}", { country: countryName(h.code), month: monthFmt.format(h.to) })
+								? t("{country} until {month}", { country: countryName(h.code), month: monthYear(h.to) })
 								: t("{country} since then", { country: countryName(h.code) }),
 						)
 						.join(", ")}
@@ -787,7 +771,7 @@ function Addresses({ trail }: { trail: DataTrail }) {
 			head={[t("Network"), t("Plays")]}
 			rows={ip.networks.map((n) => [
 				maskIp(n.prefix, n.v6),
-				`${num(n.plays)} · ${addressCount(n.addresses, n.atMost)} · ${months(n.first, n.last)}`,
+				`${num(n.plays)} · ${addressCount(n.addresses, n.atMost)} · ${monthRange(n.first, n.last)}`,
 			])}
 		>
 			{/* The chart with its facts beside it, as on the calendar. */}
@@ -800,7 +784,7 @@ function Addresses({ trail }: { trail: DataTrail }) {
 							label: maskIp(n.prefix, n.v6),
 							value: n.plays,
 							text: num(n.plays),
-							tip: `${maskIp(n.prefix, n.v6)}: ${plays(n.plays)}, ${addressCount(n.addresses, n.atMost)}, ${months(n.first, n.last)}`,
+							tip: `${maskIp(n.prefix, n.v6)}: ${plays(n.plays)}, ${addressCount(n.addresses, n.atMost)}, ${monthRange(n.first, n.last)}`,
 						}))}
 					/>
 					<MoreInTable n={ip.networks.length - 8} />
@@ -1180,7 +1164,7 @@ export function DataTrailView() {
 								main
 								label={t("Entries Spotify kept")}
 								value={num(trail.entries)}
-								sub={days(trail.first, trail.last)}
+								sub={dateRange(trail.first, trail.last)}
 							/>
 							{trail.ips.distinct > 0 && (
 								<Tile
@@ -1246,7 +1230,7 @@ export function DataTrailView() {
 							{t(
 								"Soundtrail keeps all of this in this browser and nowhere else. Deleting the Spotify export in Settings deletes it too.",
 							)}{" "}
-							{providerId !== "demo" && t("Last import: {date}.", { date: day(trail.builtAt) })}
+							{providerId !== "demo" && t("Last import: {date}.", { date: longDate(trail.builtAt) })}
 						</p>
 					</>
 				)}

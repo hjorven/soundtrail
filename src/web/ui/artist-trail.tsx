@@ -6,7 +6,8 @@
  */
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../../app/state";
-import { LOCALE, t } from "../../shared/i18n/i18n";
+import { monthName, monthRange, monthYear, shortDate } from "../../shared/i18n/dates";
+import { t } from "../../shared/i18n/i18n";
 import type { ArtistDetail } from "../../shared/providers/types";
 import { heightAt, inOrder, type Moment, pieceOf, stepStart, stretchOf, type Trail, trailOf } from "./artist-core";
 import { ChartFigure } from "./components/charts";
@@ -16,19 +17,10 @@ import { cutsBetween, slotAt } from "./components/readout-core";
 import { Enter, useMotion } from "./fx/motion";
 import { soleWinner } from "./winner";
 
-export const MONTH = new Intl.DateTimeFormat(LOCALE, { month: "short", year: "numeric" });
-/** "Sept.": written as in "Sept. 2026", which some languages shorten differently on its own. */
-export const monthOnly = (d: Date) => MONTH.formatToParts(d).find((p) => p.type === "month")?.value ?? "";
-
-/** "Sept 2026", or "Jul – Sept 2026" for a quarter. */
+/** "Sept 2026", or "Jul to Sept 2026" for a quarter. */
 export function stepName(trail: Trail, i: number): string {
 	const from = stepStart(trail, i);
-	if (trail.size === 1) return MONTH.format(from);
-	return MONTH.formatRange(from, new Date(from.getFullYear(), from.getMonth() + 2, 1));
-}
-
-export function dayName(at: number): string {
-	return new Date(at).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
+	return trail.size === 1 ? monthYear(from) : monthRange(from, new Date(from.getFullYear(), from.getMonth() + 2, 1));
 }
 
 interface Station extends Moment {
@@ -43,7 +35,7 @@ function stationsOf(d: ArtistDetail, trail: Trail, peak: number): (Station & { p
 	const start: Station = {
 		at: first,
 		label: d.plays === 1 ? t("Only play so far") : d.startsWithData ? t("In your data since") : t("First heard"),
-		value: dayName(first),
+		value: shortDate(first),
 		sub: d.firstTrack,
 	};
 	const out: Station[] = [];
@@ -56,7 +48,7 @@ function stationsOf(d: ArtistDetail, trail: Trail, peak: number): (Station & { p
 			sub: plays(trail.counts[peak]),
 		});
 	for (const m of d.milestones ?? [])
-		out.push({ at: m.at, label: t("Play number {n}", { n: num(m.n) }), value: dayName(m.at), sub: m.track });
+		out.push({ at: m.at, label: t("Play number {n}", { n: num(m.n) }), value: shortDate(m.at), sub: m.track });
 	const end: Station = { at: last, label: t("Last played"), value: ago(last), sub: d.lastTrack };
 	return inOrder(trail, start, out, d.plays > 1 ? end : undefined);
 }
@@ -116,7 +108,7 @@ function ticksOf(trail: Trail, x: (i: number) => number, scale: number): { i: nu
 	};
 	for (let i = 0; i < n; i++) {
 		const d = stepStart(trail, i);
-		if (!byYear) add(i, i === 0 || d.getMonth() === 0 ? MONTH.format(d) : monthOnly(d));
+		if (!byYear) add(i, i === 0 || d.getMonth() === 0 ? monthYear(d) : monthName(d));
 		else if (i === 0 || d.getMonth() === 0) add(i, String(d.getFullYear()));
 	}
 	return out;
@@ -257,7 +249,7 @@ export function YourTrail({ d }: { d: ArtistDetail }) {
 			title={t("Your trail together")}
 			summary={summary || undefined}
 			head={[t("Month"), t("Plays")]}
-			rows={d.months.map((m) => [MONTH.format(new Date(`${m.key}-01T00:00`)), num(m.count)])}
+			rows={d.months.map((m) => [monthYear(new Date(`${m.key}-01T00:00`)), num(m.count)])}
 		>
 			<Enter className="your-trail" hold={2000}>
 				{!short && <Line trail={trail} stretch={stretch} stations={stations} peak={peak} />}

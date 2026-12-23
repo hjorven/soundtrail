@@ -8,7 +8,8 @@ import { type CSSProperties, useId, useMemo } from "react";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
-import { LOCALE, t, tn } from "../../shared/i18n/i18n";
+import { shortDate, solid } from "../../shared/i18n/dates";
+import { t, tn } from "../../shared/i18n/i18n";
 import { dayInYear, mostPlayed, pickDays } from "../../shared/providers/local/memories";
 import { dateKey, type PeriodWindow } from "../../shared/providers/periods";
 import type { Buckets, Memories, Milestone, TopArtist, TopTrack } from "../../shared/providers/types";
@@ -26,11 +27,8 @@ import { DAY_SOURCES } from "./route";
 const FIXED = [1, 2, 3, 4, 5];
 const TRAIL = Array.from({ length: 9 }, (_, i) => i);
 
-const dateText = (ms: number) =>
-	new Date(ms).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
-
 const label = (yearsAgo: number, start: number) =>
-	`${yearsAgo === 1 ? t("A year ago") : t("{n} years ago", { n: yearsAgo })} · ${dateText(start).replace(/\s+/g, "\u00a0")}`;
+	`${yearsAgo === 1 ? t("A year ago") : t("{n} years ago", { n: yearsAgo })} · ${solid(shortDate(start))}`;
 
 /** Which years have plays on this date, and the milestone. Asked anew when the date changes. */
 function useMemories(today: string) {
@@ -84,7 +82,7 @@ function MilestoneCard({ m }: { m: Milestone }) {
 	return (
 		<section className="otd-card is-milestone" aria-labelledby={id}>
 			<p className="kicker">
-				{t("Milestone")} · {dateText(at)}
+				{t("Milestone")} · {shortDate(at)}
 			</p>
 			<h3 id={id} className="otd-title">
 				{milestoneText(m)}
@@ -149,7 +147,7 @@ function DayCard({ year, win, tracks }: { year: number; win: PeriodWindow; track
 				<a
 					className="btn-outline is-small otd-share"
 					href={`#/share?what=memory&day=${dateKey(win.start)}`}
-					aria-label={t("Share {date}", { date: dateText(win.start) })}
+					aria-label={t("Share {date}", { date: shortDate(win.start) })}
 				>
 					<Icon name="share" size={16} />
 				</a>

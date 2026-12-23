@@ -1,5 +1,6 @@
 /** Numbers, durations and dates as text, in the UI language. */
-import { comparisonId, formatDelta, formatHour, MIN_PLAYS, percentFits } from "../../../app/format";
+import { comparisonId, formatClock, formatDelta, formatHour, MIN_PLAYS, percentFits } from "../../../app/format";
+import { longDate, shortDate } from "../../../shared/i18n/dates";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 
 // Numbers follow the UI language, not the browser locale, so "1,660" never mixes with German text or "1.660" with English.
@@ -38,16 +39,12 @@ export function ago(time: number): string {
 	if (abs < 3600) return rtf.format(Math.round(s / 60), "minute");
 	if (abs < 86_400) return rtf.format(Math.round(s / 3600), "hour");
 	if (abs < 7 * 86_400) return rtf.format(Math.round(s / 86_400), "day");
-	return new Date(time).toLocaleDateString(LOCALE, { day: "numeric", month: "short", year: "numeric" });
+	return shortDate(time);
 }
 
-export { comparisonId, formatDelta, formatHour, MIN_PLAYS, percentFits };
+export { comparisonId, formatClock, formatDelta, formatHour, MIN_PLAYS, percentFits };
 
 /** "Up to December 4": the day the data ends, with the year when it isn't this one. */
-export function upTo(time: number): string {
-	const d = new Date(time);
-	const year = d.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
-	return t("Up to {date}", { date: d.toLocaleDateString(LOCALE, { day: "numeric", month: "long", year }) });
-}
+export const upTo = (time: number): string => t("Up to {date}", { date: longDate(time, { year: "other" }) });
 
 export const plays = (n: number) => (n === 1 ? t("1 play") : t("{n} plays", { n: num(n) }));

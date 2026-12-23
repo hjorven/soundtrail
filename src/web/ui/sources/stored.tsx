@@ -1,5 +1,6 @@
 /** What this browser holds of the Spotify export: how much, from when to when, and how safe it is there. */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { longDate } from "../../../shared/i18n/dates";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { storedSpan } from "../../../shared/providers/local/stored-span";
 import { type TrailInBackup, trailEntries } from "../../../shared/storage/data-trail";
@@ -9,14 +10,7 @@ import { num } from "../components/format";
 import { Icon } from "../components/icons";
 import { DATA_CHANGED } from "../data";
 import { useMotion } from "../fx/motion";
-
-const month = (at: number) => new Date(at).toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
-const day = (at: number) => new Date(at).toLocaleDateString(LOCALE, { day: "numeric", month: "long", year: "numeric" });
-
-function spanText({ first, last }: { first: number; last: number }): string {
-	const [from, to] = [month(first), month(last)];
-	return from === to ? from : t("{from} to {to}", { from, to });
-}
+import { monthsText } from "../period-words";
 
 /** Runs `read` now and after every import and delete. Undefined until the first answer. */
 function useLive<T>(read: () => Promise<T>): [T | undefined, () => void] {
@@ -49,7 +43,8 @@ export function ManageExport() {
 	return (
 		<p className="muted small source-manage">
 			<span>
-				{spanText(span)}.{imported > 0 && ` ${t("Last import: {date}.", { date: day(imported) })}`}
+				{monthsText(span.first, span.last)}.
+				{imported > 0 && ` ${t("Last import: {date}.", { date: longDate(imported) })}`}
 			</span>
 			<a className="text-link" href="#/settings?show=data">
 				{t("Back up or delete")}
@@ -68,7 +63,7 @@ export interface Stored {
 
 async function readStored(): Promise<Stored> {
 	const [span, { trail }, storage] = await Promise.all([storedSpan(), trailEntries(), storageState()]);
-	return { span: span && spanText(span), trail, storage };
+	return { span: span && monthsText(span.first, span.last), trail, storage };
 }
 export const useStored = () => useLive(readStored);
 
@@ -106,7 +101,7 @@ export function StoredFacts({
 			{imported > 0 && (
 				<div>
 					<dt>{t("Last import")}</dt>
-					<dd>{day(imported)}</dd>
+					<dd>{longDate(imported)}</dd>
 				</div>
 			)}
 			{storage.bytes !== null && (

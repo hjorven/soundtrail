@@ -35,7 +35,7 @@ function AlbumPage({ name, artist }: { name: string; artist: string }) {
 	const detail = useDetail<AlbumDetail>("album", name, artist);
 	const tracks = useStat<TopTrack[]>("topTracks", { limit: 100, off: detail.supported });
 	const measure = useMeasure();
-	const period = useShownPeriod(list);
+	const { period } = useShownPeriod(list);
 	const d = detail.data;
 	const missing = useMissing(list, d, detail.supported);
 	// A song names its guests, the album it is on often doesn't.

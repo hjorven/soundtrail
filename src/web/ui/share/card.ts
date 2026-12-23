@@ -3,6 +3,7 @@ import { formatShare, genreTitle } from "../../../app/format";
 import { t } from "../../../shared/i18n/i18n";
 import { toneOf } from "../data";
 import type { Persona } from "../insights";
+import { periodInside } from "../period-words";
 import { fit, font, logo, NIGHT, palette, pictureOf, wrap } from "./canvas";
 import { drawGlance, type Glance } from "./card-glance";
 import { drawLineup } from "./card-lineup";
@@ -139,7 +140,7 @@ export function describe(card: Card): string {
 		body.push(...card.receipt.totals.map(fact));
 	}
 	if (card.numbers) body.push(`${card.numbers.big} ${card.numbers.bigLabel}`, ...card.numbers.facts.map(fact));
-	return `${card.title}, ${card.kicker}. ${body.map((x) => (/[.!?…]$/.test(x) ? x : `${x}.`)).join(" ")} ${card.footer}`;
+	return `${card.title}, ${periodInside(card.kicker)}. ${body.map((x) => (/[.!?…]$/.test(x) ? x : `${x}.`)).join(" ")} ${card.footer}`;
 }
 
 /** The footer on one line. Where it is too long the first part (the username) is cut, never the address at the end. */

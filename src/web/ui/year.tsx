@@ -33,7 +33,8 @@ import { formatShare, genreTitle } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
-import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
+import { longDate, solid, weekdayName } from "../../shared/i18n/dates";
+import { t, tn } from "../../shared/i18n/i18n";
 import { distinctDemoArt } from "../../shared/providers/demo/demo-art";
 import type { Habits } from "../../shared/providers/local/habits";
 import {
@@ -49,7 +50,7 @@ import type { Tone } from "../brand";
 import { focusHeading } from "./a11y";
 import { Choice, SrOnly } from "./components/basics";
 import { Art } from "./components/cards";
-import { duration, formatHour, num, shortDuration } from "./components/format";
+import { duration, formatClock, formatHour, num, shortDuration } from "./components/format";
 import { Icon } from "./components/icons";
 import {
 	errorText,
@@ -138,8 +139,7 @@ interface Slide {
 }
 
 /** "28. Dezember", never broken between the two. */
-const dayMonth = (ms: number) =>
-	new Date(ms).toLocaleDateString(LOCALE, { day: "numeric", month: "long" }).replace(/ /g, "\u00a0");
+const dayMonth = (ms: number) => solid(longDate(ms, { year: "never" }));
 /** The end of a sentence: German "3 Std." already has its full stop. */
 const stop = (text: string) => (text.endsWith(".") ? text : `${text}.`);
 const dateOf = (day: string) => new Date(`${day}T00:00`);
@@ -449,13 +449,7 @@ export function YearView() {
 		if (early) {
 			const song = news.data?.firstPlay;
 			if (song) {
-				const when = new Date(song.playedAt).toLocaleString(LOCALE, {
-					day: "numeric",
-					month: "long",
-					hour: "numeric",
-					minute: "2-digit",
-					hour12: LANG === "en" && !h24,
-				});
+				const when = `${dayMonth(song.playedAt)}, ${formatClock(song.playedAt, h24)}`;
 				out.push({
 					id: "first",
 					label: t("First song"),
@@ -911,7 +905,7 @@ export function YearView() {
 				dates.length === 0
 					? tn(best.length, "{n} day", "{n} days", num(best.length))
 					: dates.length === 1
-						? `${dates[0].toLocaleDateString(LOCALE, { weekday: "long" })}, ${dayMonth(dates[0].getTime())}`
+						? `${weekdayName(dates[0])}, ${dayMonth(dates[0].getTime())}`
 						: t("{a} and {b}", { a: dayMonth(dates[0].getTime()), b: dayMonth(dates[1].getTime()) });
 			const bestTitle = best.length === 1 ? t("Your biggest day") : t("Your biggest days");
 			const bestPlays = best.length === 1 ? most : t("{plays} each", { plays: most });

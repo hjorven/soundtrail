@@ -1,12 +1,13 @@
 /** History: the latest plays, on Home as a short list, on their own page as a trail. */
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useSetting } from "../../../app/hooks/useSetting";
-import { LANG, LOCALE, t } from "../../../shared/i18n/i18n";
+import { longDate } from "../../../shared/i18n/dates";
+import { t } from "../../../shared/i18n/i18n";
 import { dateKey } from "../../../shared/providers/periods";
 import type { RecentPlay } from "../../../shared/providers/types";
 import { Loaded, SrOnly } from "../components/basics";
 import { Art, ArtistName, trackHref } from "../components/cards";
-import { ago, duration } from "../components/format";
+import { ago, duration, formatClock } from "../components/format";
 import { PlayShapes } from "../components/shapes";
 import { useRecent } from "../data";
 import { Enter } from "../fx/motion";
@@ -55,9 +56,7 @@ function dayName(date: string): string {
 	const now = new Date();
 	if (date === dateKey(now.getTime())) return t("Today");
 	if (date === dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime())) return t("Yesterday");
-	const d = new Date(`${date}T00:00`);
-	const year = d.getFullYear() === now.getFullYear() ? undefined : "numeric";
-	return d.toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long", year });
+	return longDate(new Date(`${date}T00:00`), { year: "other", weekday: "long" });
 }
 
 const Line = ({ kind, at = "" }: { kind: TrailPlay["up"]; at?: string }) =>
@@ -72,12 +71,6 @@ let opened = 0;
 
 function Trail({ plays }: { plays: RecentPlay[] }) {
 	const [h24] = useSetting("use24HourTime");
-	const clock = (at: number) =>
-		new Date(at).toLocaleTimeString(LOCALE, {
-			hour: h24 || LANG === "de" ? "2-digit" : "numeric",
-			minute: "2-digit",
-			hourCycle: h24 || LANG === "de" ? "h23" : "h12",
-		});
 	// Only what is on the first screen draws; further down the line is simply there.
 	const [rows] = useState(() => Math.min(24, Math.max(6, Math.ceil(window.innerHeight / ROW_PX))));
 	const step = DRAW_MS / rows;
@@ -104,7 +97,9 @@ function Trail({ plays }: { plays: RecentPlay[] }) {
 										<i className={`ht-dot${index === 0 ? " is-now" : ""}`} aria-hidden="true" />
 										<RecentRow
 											play={play}
-											when={<time dateTime={new Date(play.playedAt).toISOString()}>{clock(play.playedAt)}</time>}
+											when={
+												<time dateTime={new Date(play.playedAt).toISOString()}>{formatClock(play.playedAt, h24)}</time>
+											}
 										/>
 									</div>
 									{pause && (

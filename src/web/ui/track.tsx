@@ -39,7 +39,7 @@ function TrackPage({ name, artist }: { name: string; artist: string }) {
 	const detail = useDetail<TrackDetail>("track", name, artist);
 	const albums = useSupports("topAlbums");
 	const measure = useMeasure();
-	const period = useShownPeriod(list);
+	const { period } = useShownPeriod(list);
 	const d = detail.data;
 	const missing = useMissing(list, d, detail.supported);
 	const top = list.data?.find((x) => sameArtist(x.name, name) && sameArtist(x.artistName, artist));

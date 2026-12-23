@@ -13,7 +13,7 @@ import { formatShare, genreTitle } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useQuery } from "../../../app/query/useQuery";
 import { useApp } from "../../../app/state";
-import { LANG, LOCALE, t, tn } from "../../../shared/i18n/i18n";
+import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { readLastFmConfig } from "../../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/client";
 import type { Habits } from "../../../shared/providers/local/habits";
@@ -22,10 +22,11 @@ import { ANY_WINDOW_SOURCES, dateKey, periodLabel, yearWindow } from "../../../s
 import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import { Choice, SrOnly } from "../components/basics";
-import { duration, formatHour, num } from "../components/format";
+import { duration, formatClock, formatHour, num } from "../components/format";
 import { errorText, type Query, sourceInSentence, spanOf, useReportBusy, useShownDays, useStat } from "../data";
 import { useLite, useMotion } from "../fx/motion";
 import { listenerPersona, noStyle, type StyleInput } from "../insights";
+import { periodInside, periodText } from "../period-words";
 import { PrivateNote } from "../private-note";
 import { leaveLink, setParams, shareDay, shareYear, useRoute } from "../route";
 import { bandFrame, canMakeVideo, makeCardVideo, printFrame, VideoError } from "../video";
@@ -36,7 +37,6 @@ import { type Card, type CardBox, describe, draw, type Format, pictureUrls, SIZE
 import { glanceOf } from "./card-glance";
 import { memoryInWords, memoryOf, memoryTitle } from "./card-memory";
 import { loadTour, type TourData, tourColour, tourInWords, tourOf, usualYear, yearOfDays } from "./card-tour";
-import { periodInside, periodText } from "./period-text";
 
 const CONTENTS = [
 	"artists",
@@ -341,7 +341,7 @@ export function ShareView() {
 				receipt: {
 					...receiptItems(tracks.data.slice(0, n), rank),
 					totals,
-					stamp: `${now.toLocaleDateString(LOCALE)} ${now.toLocaleTimeString(LOCALE, { hour: "numeric", minute: "2-digit", hourCycle: h24 || LANG === "de" ? "h23" : "h12" })}`,
+					stamp: `${now.toLocaleDateString(LOCALE)} ${formatClock(now, h24)}`,
 				},
 			};
 		}

@@ -3,17 +3,19 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useApp } from "../../app/state";
 import { listen } from "../../shared/constants/events";
 import { ART_FOUND, type ArtWant, artKey, knownArt } from "../../shared/enrichment/art";
-import { midSentence, t } from "../../shared/i18n/i18n";
+import { monthName, monthYear, shortDate } from "../../shared/i18n/dates";
+import { t } from "../../shared/i18n/i18n";
 import { type PeriodId, periodLabel } from "../../shared/providers/periods";
 import type { ArtistDetail } from "../../shared/providers/types";
 import { lastMonthRuns, outsideData, playsIn, stepStart, trailOf } from "./artist-core";
-import { dayName, MONTH, monthOnly, stepName, textScale } from "./artist-trail";
+import { stepName, textScale } from "./artist-trail";
 import { SrOnly } from "./components/basics";
 import { Art } from "./components/cards";
 import { Bars, ChartFigure } from "./components/charts";
 import { num, plays } from "./components/format";
 import { Icon } from "./components/icons";
 import { type Query, spotifyHref } from "./data";
+import { periodInside, periodWhen } from "./period-words";
 import { goBack, parseAddress, useRoute } from "./route";
 import { clickedPicture, clickedTone } from "./shell/page-change";
 import { itemOf, PAGES } from "./shell/routes";
@@ -135,10 +137,11 @@ export function NothingPicked({ title, children }: { title: string; children: st
 	);
 }
 
-/** The name of the period on screen, for the middle of a sentence. While another one loads, the list is still the old one. */
-export function useShownPeriod(q: Query<unknown>): string {
+/** The period on screen: its name for brackets, and when that was. While another one loads, the list is still the old one. */
+export function useShownPeriod(q: Query<unknown>): { period: string; when: string } {
 	const { periodId } = useApp();
-	return midSentence(periodLabel((q.old?.of as PeriodId | undefined) ?? periodId));
+	const id = (q.old?.of as PeriodId | undefined) ?? periodId;
+	return { period: periodInside(periodLabel(id)), when: periodWhen(id) };
 }
 
 type Known = Pick<ArtistDetail, "days" | "dataFrom" | "dataUntil">;
@@ -149,7 +152,7 @@ type Known = Pick<ArtistDetail, "days" | "dataFrom" | "dataUntil">;
  */
 export function useMissing(q: Query<unknown[]>, d: Known | null | undefined, whole = true) {
 	const { window: win } = useApp();
-	const period = useShownPeriod(q);
+	const { period, when } = useShownPeriod(q);
 	if (!q.data) return undefined;
 	const outside = d && !q.old ? outsideData(d, win) : null;
 	if (outside === "after") return t("Your data ends before this period ({period})", { period });
@@ -157,7 +160,7 @@ export function useMissing(q: Query<unknown[]>, d: Known | null | undefined, who
 	const inPeriod = d?.days && !q.old ? playsIn(d.days, win).count : undefined;
 	return inPeriod === 0 || (whole && q.data.length < TOP && !inPeriod)
 		? t("Not heard in this period ({period})", { period })
-		: t("Not in your top 50 for {period}.", { period });
+		: t("Not in your top 50 {when}.", { when });
 }
 
 /** Plays and time in the chosen period, where the source can tell and the period isn't everything anyway. */
@@ -204,7 +207,7 @@ export function MonthChart({ d }: { d: Pick<ArtistDetail, "months" | "dataUntil"
 	const starts = counts.map((_, i) => stepStart(trail, i));
 	const years = starts.filter((x) => x.getMonth() === 0).length;
 	const minor = starts.map((x, i) => (byYear ? years > 5 && x.getFullYear() % 2 === 1 : i % 2 === 1));
-	const ticks = starts.map((x) => (x.getMonth() === 0 ? String(x.getFullYear()) : byYear ? "" : monthOnly(x)));
+	const ticks = starts.map((x) => (x.getMonth() === 0 ? String(x.getFullYear()) : byYear ? "" : monthName(x)));
 	if (byYear && !ticks[0]) {
 		// The year it begins in, where it fits before the next one. As shares of the width, wide and narrow.
 		const room = (from: (i: number) => boolean) =>
@@ -237,7 +240,7 @@ export function MonthChart({ d }: { d: Pick<ArtistDetail, "months" | "dataUntil"
 				summary={summary}
 				head={[t("Month"), t("Plays")]}
 				rows={d.months.map((m, i) => [
-					MONTH.format(new Date(`${m.key}-01T00:00`)),
+					monthYear(new Date(`${m.key}-01T00:00`)),
 					soFar(num(m.count), monthOpen && m.count > 0 && i === d.months.length - 1),
 				])}
 			>
@@ -254,7 +257,7 @@ export function MonthChart({ d }: { d: Pick<ArtistDetail, "months" | "dataUntil"
 							? t("{month} isn't over yet: {plays} so far.", { month: names[end], plays: plays(counts[end]) })
 							: t("{month} isn't complete: your data ends on {date}.", {
 									month: names[end],
-									date: dayName(d.dataUntil),
+									date: shortDate(d.dataUntil),
 								})}
 					</p>
 				)}

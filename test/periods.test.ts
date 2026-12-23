@@ -184,7 +184,7 @@ test("comparisons in words", () => {
 	assert.equal(text(HOUR, 3 * 60_000, "today"), undefined);
 	assert.equal(
 		text(18 * HOUR, HOUR, "this-week"),
-		de ? "18-mal so viel wie zum selben Zeitpunkt letzte Woche" : "18 times as much as this point last week",
+		de ? "18\u00a0Mal so viel wie zum selben Zeitpunkt letzte Woche" : "18 times as much as this point last week",
 	);
 	assert.equal(
 		text(2.5 * HOUR, HOUR, "last-4-weeks"),

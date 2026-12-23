@@ -16,11 +16,12 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSetting } from "../../app/hooks/useSetting";
 import { useApp } from "../../app/state";
-import { LANG, LOCALE, t, tn } from "../../shared/i18n/i18n";
+import { monthMark, monthName, monthYear, shortDate, weekdayName } from "../../shared/i18n/dates";
+import { t, tn } from "../../shared/i18n/i18n";
 import type { DateUnit, DotOrder, PlayDots } from "../../shared/providers/local/plays";
 import { Choice, Loaded } from "./components/basics";
 import { ChartFigure } from "./components/charts";
-import { formatHour, num, plays } from "./components/format";
+import { formatClock, formatHour, num, plays } from "./components/format";
 import { ChartTitle, mouseMoved } from "./components/readout";
 import { useStat } from "./data";
 import { type DotLayout, nearestDot, stackDots, stageHeight, stepColumn, stepDot } from "./dots-core";
@@ -69,27 +70,18 @@ function usePhone(): boolean {
 	return on;
 }
 
-const thisYear = (ms: number) => new Date(ms).getFullYear() === new Date().getFullYear();
-
 /** A date column by its full name, for the line above the dots and the table. */
 function dateName(ms: number, unit: DateUnit): string {
-	const d = new Date(ms);
-	const year = thisYear(ms) ? undefined : "numeric";
-	if (unit === "day") return d.toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short", year });
-	if (unit === "week")
-		return t("Week from {date}", { date: d.toLocaleDateString(LOCALE, { day: "numeric", month: "short", year }) });
-	if (unit === "month") return d.toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
-	return String(d.getFullYear());
+	if (unit === "day") return shortDate(ms, { year: "other", weekday: "short" });
+	if (unit === "week") return t("Week of {date}", { date: shortDate(ms, { year: "other" }) });
+	return unit === "month" ? monthYear(ms, "long") : String(new Date(ms).getFullYear());
 }
 
 /** The same in as few letters as possible, for under the columns. */
 function dateMark(ms: number, unit: DateUnit, columns: number): string {
-	const d = new Date(ms);
-	if (unit === "year") return String(d.getFullYear());
-	if (unit === "month")
-		return d.toLocaleDateString(LOCALE, columns > 12 ? { month: "short", year: "2-digit" } : { month: "short" });
-	if (unit === "day" && columns <= 7) return d.toLocaleDateString(LOCALE, { weekday: "short" });
-	return d.toLocaleDateString(LOCALE, { day: "numeric", month: "short" });
+	if (unit === "year") return String(new Date(ms).getFullYear());
+	if (unit === "month") return columns > 12 ? monthMark(ms) : monthName(ms);
+	return unit === "day" && columns <= 7 ? weekdayName(ms, "short") : shortDate(ms, { year: "never" });
 }
 
 export function EveryPlay() {
@@ -139,13 +131,7 @@ function Dots({ of: d }: { of: PlayDots }) {
 			dot: (i: number): string | null => {
 				const p = d.single?.[i];
 				if (!p) return null;
-				const day = dateName(p.at, "day");
-				const time = new Date(p.at).toLocaleTimeString(LOCALE, {
-					hour: "numeric",
-					minute: "2-digit",
-					hour12: LANG !== "de" && !h24,
-				});
-				return `${day}, ${time} · ${p.song} · ${p.artist}`;
+				return `${dateName(p.at, "day")}, ${formatClock(p.at, h24)} · ${p.song} · ${p.artist}`;
 			},
 		};
 	}, [d, order, h24]);

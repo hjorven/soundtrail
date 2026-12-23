@@ -21,7 +21,8 @@ import {
 import { useSetting } from "../../app/hooks/useSetting";
 import { health } from "../../app/query/cache";
 import { StayOnChosen, useApp } from "../../app/state";
-import { LOCALE, t, tn } from "../../shared/i18n/i18n";
+import { longDate, monthName } from "../../shared/i18n/dates";
+import { t, tn } from "../../shared/i18n/i18n";
 import { ANY_WINDOW_SOURCES, type PeriodId, periodWindow, spanText, yearWindow } from "../../shared/providers/periods";
 import type { PlayTimeline, Summary } from "../../shared/providers/types";
 import { SrOnly } from "./components/basics";
@@ -67,10 +68,7 @@ const H = 28;
 /** Room for the name of a month or year, at a browser font of 16 px. */
 const TICK = 44;
 
-const monthYear = new Intl.DateTimeFormat(LOCALE, { month: "short", year: "numeric" });
-/** "Sept.", as in the dates beside it: on its own German shortens it to "Sep". */
-const monthName = (at: number) => monthYear.formatToParts(at).find((p) => p.type === "month")?.value ?? "";
-const fullDay = new Intl.DateTimeFormat(LOCALE, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const fullDay = (at: number) => longDate(at, { weekday: "long" });
 
 /** From when the ruler reaches: the first play, as far as the source knows it. */
 function useHistory(on: boolean): { first?: number; days?: PlayTimeline["days"]; waiting: boolean } {
@@ -401,7 +399,7 @@ export function TimeRuler() {
 									</span>
 								))}
 								{!outside &&
-									slider("from", t("First day"), shown.from, fullDay.format(dayTime(firstDay)), {
+									slider("from", t("First day"), shown.from, fullDay(dayTime(firstDay)), {
 										left: gripLeft - EDGE,
 										width: EDGE,
 									})}
@@ -410,7 +408,7 @@ export function TimeRuler() {
 									width: outside ? GRIP : grip,
 								})}
 								{!outside &&
-									slider("to", t("Last day"), shown.to, fullDay.format(dayTime(lastOne)), {
+									slider("to", t("Last day"), shown.to, fullDay(dayTime(lastOne)), {
 										left: gripLeft + grip,
 										width: EDGE,
 									})}

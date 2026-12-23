@@ -20,7 +20,7 @@ import { genreTitle } from "../../app/format";
 import { useSetting } from "../../app/hooks/useSetting";
 import { type QueryResult, useQuery } from "../../app/query/useQuery";
 import { useApp } from "../../app/state";
-import { LANG, midSentence, t } from "../../shared/i18n/i18n";
+import { t } from "../../shared/i18n/i18n";
 import { HttpError } from "../../shared/net/http";
 import { isValidLbUsername, type LbArtistsPayload, lbGet, statsPath } from "../../shared/providers/listenbrainz/client";
 import {
@@ -69,6 +69,7 @@ import { num } from "./components/format";
 import { Icon } from "./components/icons";
 import { errorText, spotifyHref, useReportBusy, useStat } from "./data";
 import { Roll, useMotion } from "./fx/motion";
+import { periodInside, periodQuoted } from "./period-words";
 import { PrivateNote } from "./private-note";
 import { Field } from "./sources/parts";
 
@@ -140,7 +141,7 @@ async function lbTaste(name: string, period: PeriodId): Promise<Taste> {
 	const artists = (r?.payload.artists ?? []).map((a) => [a.artist_name, a.listen_count] as [string, number]);
 	if (!artists.length)
 		throw new Error(
-			t("ListenBrainz has no stats for {name} yet ({period}).", { name, period: midSentence(periodLabel(p)) }),
+			t("ListenBrainz has no stats for {name} yet ({period}).", { name, period: periodInside(periodLabel(p)) }),
 		);
 	// ListenBrainz counts in UTC days; its end is the first second that no longer belongs to the range.
 	const utcDay = (ts: number) => new Date(ts * 1000).toISOString().slice(0, 10);
@@ -380,15 +381,6 @@ function NotConnected({ friend, onDemo }: { friend: { name?: string } | null; on
 
 /* ---------------- Result ---------------- */
 
-/**
- * A period inside a sentence: "this year" in English, „Dieses Jahr“ in German, where the label
- * keeps its capital. Dates ("Nov 1 – 30, 2026") and years stay as they are.
- */
-function inSentence(text: string): string {
-	if (/\d{4}/.test(text)) return text;
-	return LANG === "de" ? `„${text}“` : midSentence(text);
-}
-
 /** Yours is the smaller ring, so at 100% it sits inside theirs and both can be seen. */
 const RING_YOU = 52;
 const RING_THEM = 64;
@@ -609,9 +601,9 @@ function FriendResult({ partner, onForget }: { partner: Exclude<Partner, { kind:
 						? friend.name
 							? t("Your top artists and {name}'s, both from {period}.", {
 									name: friend.name,
-									period: inSentence(mySpan.text),
+									period: periodQuoted(mySpan.text),
 								})
-							: t("Your top artists and theirs, both from {period}.", { period: inSentence(mySpan.text) })
+							: t("Your top artists and theirs, both from {period}.", { period: periodQuoted(mySpan.text) })
 						: friend.name
 							? t("Your top artists: {mine}. {name}'s: {theirs}.", {
 									mine: mySpan.text,
@@ -634,11 +626,11 @@ function FriendResult({ partner, onForget }: { partner: Exclude<Partner, { kind:
 							: t("Two different periods, so the match says less. Compare the same period for a fair score.")}{" "}
 					{onTheirDays ? (
 						<button type="button" className="link" onClick={() => setDaysFor(null)}>
-							{t("Back to {period}", { period: inSentence(periodLabel(periodId)) })}
+							{t("Back to {period}", { period: periodQuoted(periodLabel(periodId)) })}
 						</button>
 					) : chip ? (
 						<button type="button" className="link" onClick={() => setPeriod(friend.period)}>
-							{t("Switch to {period}", { period: inSentence(periodLabel(friend.period)) })}
+							{t("Switch to {period}", { period: periodQuoted(periodLabel(friend.period)) })}
 						</button>
 					) : (
 						canUseDays && (
@@ -871,7 +863,7 @@ function OwnResult(props: { a: SideId; b: SideId; onSides: (a: SideId, b: SideId
 				</p>
 			) : empty !== null ? (
 				<p className="note cmp-says" tabIndex={-1}>
-					{t("No plays for {period}. Pick another one.", { period: inSentence(empty ?? "") })}
+					{t("No plays for {period}. Pick another one.", { period: periodQuoted(empty ?? "") })}
 				</p>
 			) : (
 				<>
@@ -950,7 +942,7 @@ function WithYourself({ onSides }: { onSides: (a: SideId, b: SideId) => void }) 
 				<p className="note">{t("Your plays are too few for two different periods. Come back when there are more.")}</p>
 			) : (
 				<button type="button" className="btn-outline" disabled={!a || !b} onClick={() => a && b && onSides(a, b)}>
-					{a && b ? t("{a} and {b}", { a: sideLabel(a), b: midSentence(sideLabel(b)) }) : t("Compare")}
+					{a && b ? t("{a} and {b}", { a: sideLabel(a), b: periodInside(sideLabel(b)) }) : t("Compare")}
 				</button>
 			)}
 		</section>
@@ -996,11 +988,11 @@ function SendLink() {
 				{provider.perItemCounts()
 					? t(
 							"The link holds your top 50 artists for {period} and how much you played each, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.",
-							{ period: inSentence(periodLabel(periodId)) },
+							{ period: periodQuoted(periodLabel(periodId)) },
 						)
 					: t(
 							"The link holds your top 50 artists for {period} in their order, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.",
-							{ period: inSentence(periodLabel(periodId)) },
+							{ period: periodQuoted(periodLabel(periodId)) },
 						)}
 			</p>
 			{taste?.sample && (

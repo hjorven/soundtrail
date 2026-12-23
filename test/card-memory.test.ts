@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LANG } from "../src/shared/i18n/i18n";
+import { periodLabel } from "../src/shared/providers/periods";
 import type { Buckets, TopTrack } from "../src/shared/providers/types";
 import { parseAddress, shareDay } from "../src/web/ui/route";
 import { type Card, describe, pictureUrls } from "../src/web/ui/share/card";
@@ -79,12 +80,16 @@ test("memory card: only a real day of the past is taken from a link", () => {
 test("memory card in words, with its cover", () => {
 	const memory = memoryOf([{ ...song("Bloom", 4), image: "https://x.test/a.jpg" }], hours(600_000), true, "streams");
 	assert.ok(memory);
-	const card: Card = { title: "Title", kicker: "Date", footer: "soundtrail.jorven.de", memory };
+	const card: Card = { title: "Title", kicker: "Dec 22, 2023", footer: "soundtrail.jorven.de", memory };
 	assert.equal(
 		plain(describe(card)),
 		de
-			? "Title, Date. Top-Song: Bloom, Mara, 4 Plays. 7 Plays, 1 Std. 10 Min. soundtrail.jorven.de"
-			: "Title, Date. Top track: Bloom, Mara, 4 plays. 7 plays, 1 hr 10 min. soundtrail.jorven.de",
+			? "Title, Dec 22, 2023. Top-Song: Bloom, Mara, 4 Plays. 7 Plays, 1 Std. 10 Min. soundtrail.jorven.de"
+			: "Title, Dec 22, 2023. Top track: Bloom, Mara, 4 plays. 7 plays, 1 hr 10 min. soundtrail.jorven.de",
+	);
+	assert.match(
+		describe({ ...card, kicker: periodLabel("all-time") }),
+		de ? /^Title, gesamte Zeit\. / : /^Title, all time\. /,
 	);
 	assert.deepEqual(pictureUrls(card), ["https://x.test/a.jpg"]);
 });

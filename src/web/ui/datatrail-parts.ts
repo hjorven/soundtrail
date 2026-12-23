@@ -1,22 +1,9 @@
 /** Words and a measure that the data trail page shares with its device lanes. */
 import { useEffect, useRef, useState } from "react";
-import { LOCALE, t, tn } from "../../shared/i18n/i18n";
+import { t, tn } from "../../shared/i18n/i18n";
 import type { DeviceFamily, TrailDevice } from "../../shared/io/data-trail";
 import { readableModel } from "../../shared/io/device-names";
 import { num } from "./components/format";
-
-export const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: "short", year: "numeric" });
-/** "Oct 15 – 24, 2026" where the browser can write a range, both dates in full where it can't. */
-export function range(fmt: Intl.DateTimeFormat, from: number, to: number): string {
-	try {
-		return fmt.formatRange(from, to);
-	} catch {
-		const a = fmt.format(from);
-		const b = fmt.format(to);
-		return a === b ? a : `${a} – ${b}`;
-	}
-}
-export const months = (from: number, to: number) => range(monthFmt, from, to);
 
 export const plays = (n: number) => tn(n, "1 play", "{n} plays", num(n));
 

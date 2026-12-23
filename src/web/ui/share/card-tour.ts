@@ -2,7 +2,8 @@
  * Share card: a calendar year like the back of a tour shirt, the top artist of each month.
  * Months instead of dates and no places, so nobody takes it for a band's real tour.
  */
-import { LOCALE, t } from "../../../shared/i18n/i18n";
+import { monthName } from "../../../shared/i18n/dates";
+import { t } from "../../../shared/i18n/i18n";
 import { freeDays, monthWindow, periodWindow, yearWindow } from "../../../shared/providers/periods";
 import type { Provider, TopArtist } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
@@ -94,11 +95,10 @@ export function tourOf({ year, months }: TourData, rank: RankMode): Tour | null 
 	const last = months.reduce((at, m, i) => (m ? i : at), first);
 	const byTime = rank === "minutes" && months.every((m) => !m || m.durationMs !== undefined);
 	const best = soleWinner(months.map((m) => (byTime ? m?.durationMs : m?.count) ?? 0));
-	const name = new Intl.DateTimeFormat(LOCALE, { month: "short" });
 	return {
 		note: t("My top artist, month by month"),
 		stops: months.map((m, i) => {
-			const when = name.format(new Date(year, i, 1)).replace(/\.$/, "");
+			const when = monthName(new Date(year, i, 1)).replace(/\.$/, "");
 			// Before the first and after the last play nobody knows whether there was music.
 			if (i < first || i > last) return { when, name: "", open: true };
 			if (!m) return { when, name: t("No plays"), quiet: true };

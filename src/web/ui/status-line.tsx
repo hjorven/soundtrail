@@ -10,10 +10,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSetting } from "../../app/hooks/useSetting";
 import { type Health, health, healthVersion, isTemporary, onHealth, retryFailed } from "../../app/query/cache";
 import { useApp } from "../../app/state";
-import { LANG, LOCALE, t } from "../../shared/i18n/i18n";
+import { longDate } from "../../shared/i18n/dates";
+import { t } from "../../shared/i18n/i18n";
 import type { HttpError } from "../../shared/net/http";
 import { focusHeading } from "./a11y";
 import { SrOnly } from "./components/basics";
+import { formatClock } from "./components/format";
 import { errorText } from "./data";
 
 /** Pages with a message of their own when nothing could be loaded; only older copies are named here. */
@@ -66,17 +68,12 @@ function troubleOf(h: Health, name: string, remote: boolean, deviceOffline: bool
 /** "18:02", "yesterday, 18:02", "4 December, 18:02". */
 export function asOf(at: number, h24: boolean, now = Date.now()): string {
 	const d = new Date(at);
-	const time = d.toLocaleTimeString(LOCALE, {
-		hour: "numeric",
-		minute: "2-digit",
-		hour12: LANG === "de" ? false : !h24,
-	});
+	const time = formatClock(d, h24);
 	const today = new Date(now);
 	if (d.toDateString() === today.toDateString()) return time;
 	const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
 	if (d.toDateString() === yesterday.toDateString()) return t("yesterday, {time}", { time });
-	const year = d.getFullYear() === today.getFullYear() ? undefined : "numeric";
-	return `${d.toLocaleDateString(LOCALE, { day: "numeric", month: "long", year })}, ${time}`;
+	return `${longDate(d, { year: d.getFullYear() === today.getFullYear() ? "never" : "always" })}, ${time}`;
 }
 
 /** Counts down once a second; whole minutes once it is more than a minute and a half. */
@@ -157,7 +154,6 @@ function Line({ page }: { page: string }) {
 	if (!trouble && !back)
 		// The region is there before the message is (WCAG ARIA22).
 		return <div className="sr-only" role="status" />;
-	const clock = (at: number) => asOf(at, h24);
 	return (
 		<section className={`status-line${trouble?.kind === "message" ? " is-message" : ""}`} aria-label={t("Status")}>
 			{trouble?.kind !== "message" && <Dots filled={trying ? DOTS : filled} closed={!trouble} />}
@@ -170,10 +166,12 @@ function Line({ page }: { page: string }) {
 					{trouble?.kind === "pause" && <strong>{trouble.text}</strong>}
 					{trouble?.kind === "message" && trouble.texts.map((x) => <p key={x}>{x}</p>)}
 					{trouble?.kind === "pause" && paused && !trying && (
-						<SrOnly> {t("Next try at {time}.", { time: clock(paused.at) })}</SrOnly>
+						<SrOnly> {t("Next try at {time}.", { time: formatClock(paused.at, h24) })}</SrOnly>
 					)}
 					{trouble?.outdated && <span> {t("No numbers for this period yet.")}</span>}
-					{trouble && trouble.since !== undefined && <span> {t("As of {time}.", { time: clock(trouble.since) })}</span>}
+					{trouble && trouble.since !== undefined && (
+						<span> {t("As of {time}.", { time: asOf(trouble.since, h24) })}</span>
+					)}
 					{trouble?.kind === "offline" && deviceOffline && trouble.since === undefined && !trouble.outdated && (
 						<span> {t("Nothing is saved for this view yet.")}</span>
 					)}
