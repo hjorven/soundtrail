@@ -2,9 +2,8 @@
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { t } from "../../../shared/i18n/i18n";
-import { ANY_WINDOW_SOURCES, type PeriodId, periodLabel, periodWindow } from "../../../shared/providers/periods";
+import { ANY_WINDOW_SOURCES, type PeriodId, periodLabel } from "../../../shared/providers/periods";
 import type { Summary } from "../../../shared/providers/types";
-import { getSetting } from "../../../shared/settings/registry";
 import { focusHeading } from "../a11y";
 import { Choice, NoteSlot, SrOnly, useNoteSlot } from "../components/basics";
 import type { Move } from "../components/cards";
@@ -12,6 +11,7 @@ import { comparisonId, MIN_PLAYS } from "../components/format";
 import { Icon } from "../components/icons";
 import { itemKey, type Query, useShownDays, useStat } from "../data";
 import { Roll } from "../fx/motion";
+import { useRunningWindow } from "../year-window";
 
 export const isEmpty = (d: unknown[]) => d.length === 0;
 
@@ -137,10 +137,8 @@ export function useWayOut(on = true): { to?: PeriodId; none: boolean; hidden?: "
 	// Early in the day "Today" is empty for everyone: the week has yesterday in it.
 	const askWeek = on && periodId === "today" && has("this-week");
 	const askAll = on && periodId !== "all-time" && has("all-time");
-	const [weekWin, allWin] = useMemo(
-		() => [periodWindow("this-week", Date.now(), getSetting("weekStart")), periodWindow("all-time")],
-		[],
-	);
+	const weekWin = useRunningWindow("this-week");
+	const allWin = useRunningWindow("all-time");
 	const here = useStat<Summary>("summary", { off: !on });
 	const week = useStat<Summary>("summary", { window: weekWin, off: !askWeek });
 	const all = useStat<Summary>("summary", { window: allWin, off: !askAll });

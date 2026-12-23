@@ -55,7 +55,7 @@ interface Slot {
 	entry: Entry;
 	listeners: Set<() => void>;
 	inflight?: Promise<void>;
-	/** Everyone who asks for this key right now. The last one's request is used; when it goes, the one before takes over. */
+	/** Everyone who asks for this key right now. The request up to the latest end is used, see `newestAsker`. */
 	askers: Asker[];
 	persist: boolean;
 	/** Name of the saved copy. */
@@ -102,9 +102,16 @@ export function subscribe(key: string, fn: () => void): () => void {
 	};
 }
 
-async function run(key: string): Promise<void> {
+/** Whoever asks up to the latest end speaks for all; of several, the last one. */
+function newestAsker(s: Slot): Asker | undefined {
+	const end = (a: Asker) => a.asked?.()?.span.end ?? 0;
+	return s.askers.reduce<Asker | undefined>((a, b) => (a && end(a) > end(b) ? a : b), undefined);
+}
+
+/** `quiet`: nothing on screen says that it is being asked for. */
+async function run(key: string, quiet = false): Promise<void> {
 	const s = slot(key);
-	const asker = s.askers.at(-1);
+	const asker = newestAsker(s);
 	if (s.inflight || !asker) return s.inflight;
 	const startGen = s.gen;
 	const startDrops = drops;
@@ -114,7 +121,7 @@ async function run(key: string): Promise<void> {
 	const asked = asker.asked?.();
 	const span = asked?.span;
 	const prev = s.entry;
-	if (prev.status === "success") set(key, { ...prev, refreshing: true });
+	if (prev.status === "success" && !quiet) set(key, { ...prev, refreshing: true });
 	const ctrl = new AbortController();
 	s.inflight = (async () => {
 		try {
@@ -209,17 +216,31 @@ export function refetch(key: string): Promise<void> {
 	return run(key);
 }
 
-/** Marks matching keys stale; ones on screen refetch right away. `superseded`: those whose data is wrong from now on. */
+/** Marks matching keys stale; ones on screen refetch right away. `asked`: the time they are asked about by now. `superseded`: those whose data is wrong from now on. */
 export function invalidate(
-	match: (key: string, entry: Entry) => boolean,
+	match: (key: string, entry: Entry, asked?: TimeSpan) => boolean,
 	superseded: (key: string) => boolean = () => false,
 ): void {
 	for (const [key, s] of slots) {
-		if (!match(key, s.entry)) continue;
+		if (!match(key, s.entry, newestAsker(s)?.asked?.()?.span)) continue;
 		s.stale = true;
 		s.gen++;
-		if (s.entry.data !== undefined && superseded(key)) set(key, { ...s.entry, superseded: true });
+		if (s.entry.data !== undefined && superseded(key))
+			// A quiet request that runs already is not quiet any more.
+			set(key, { ...s.entry, superseded: true, refreshing: s.entry.refreshing || s.inflight !== undefined });
 		if (s.listeners.size > 0) void run(key);
+	}
+}
+
+/**
+ * Asks again for what is on screen and matches, without a word: for data in this browser, whose answer
+ * is there at once. `asked` is the time the question is about by now, `entry.span` that of the answer.
+ */
+export function renew(match: (key: string, entry: Entry, asked: TimeSpan) => boolean): void {
+	for (const [key, s] of slots) {
+		if (s.listeners.size === 0 || s.inflight) continue;
+		const asked = newestAsker(s)?.asked?.()?.span;
+		if (asked && match(key, s.entry, asked)) void run(key, true);
 	}
 }
 
@@ -374,7 +395,7 @@ export async function retryFailed(byHand = false): Promise<void> {
 		await run(first);
 		if (isTemporary(slots.get(first)?.entry.error)) return;
 		misses = 0;
-		await Promise.all(rest.filter((key) => (slots.get(key)?.listeners.size ?? 0) > 0).map(run));
+		await Promise.all(rest.filter((key) => (slots.get(key)?.listeners.size ?? 0) > 0).map((key) => run(key)));
 	} finally {
 		trying = false;
 		changed();

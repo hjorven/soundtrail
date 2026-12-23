@@ -5,16 +5,21 @@
  *   skeletons, but says whose they are: `old` is set until the new ones are in.
  * - Failures don't speak for themselves in every block: status-line.tsx says
  *   it once, with the time of the next try.
- * - stats.fm and Last.fm can't push new plays, so their results refresh
- *   every 5 minutes while the page is open.
+ * - A page that stays open says the same as one just loaded. Accounts can't push
+ *   new plays, so their results refresh every 5 minutes, and at once when the
+ *   device wakes up; what is counted here follows the time of day (useLiveRefresh).
+ * - An answer is final only when it was asked for up to the end that counts now
+ *   (isFinal). Numbers go on one card, link or sentence only when they reach up
+ *   to about the same moment (fitOf).
  */
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { periodBefore } from "../../app/format";
 import {
 	type Asked,
 	type Entry,
 	invalidate,
 	onHealth,
+	renew,
 	retryFailed,
 	shownSpans,
 	tidySaved,
@@ -65,12 +70,6 @@ export interface Query<T> extends QueryResult<T> {
 	/** False when the current source can't answer this query at all. */
 	supported: boolean;
 }
-
-/**
- * Copies saved before ListenBrainz said when it isn't done counting can hold
- * partial numbers. They are shown when a request fails, so they get no second chance.
- */
-const savedAs = (source: string) => (source === "listenbrainz" ? ":whole" : "");
 
 const OWN_KEYS = /^web:(local|demo):/;
 
@@ -125,16 +124,48 @@ function useSourceQuery<T>(
 /** The part of a query's key that says which days it is about. */
 const dayOf = (w: PeriodWindow) => `${w.id}:${w.start}:${dateKey(w.end - 1)}:`;
 
-/** From the same first day to the same last day. The time of day may differ: no text or picture names it. */
+/** From the same first day to the same last day: one date fits both. The time of day may differ, see `fitOf`. */
 export const sameDays = (a: TimeSpan, b: TimeSpan): boolean =>
 	a.start === b.start && dateKey(a.end - 1) === dateKey(b.end - 1);
 
+/** Numbers on one card, in one link or sentence may be this far apart. */
+export const TOGETHER_MS = 10 * 60_000;
+
+/** What `fitOf` looks at: any answer of the hooks here. */
+export type Part = Pick<
+	Query<unknown>,
+	"data" | "status" | "error" | "old" | "superseded" | "span" | "asked" | "supported"
+>;
+
+const far = (a: number, b: number) => Math.abs(a - b) > TOGETHER_MS;
+
+/** Both are asked about the same moment, but the answers are from different ones. */
+function apart(a: Part, b: Part): boolean {
+	if (!a.span || !b.span || !a.asked || !b.asked || far(a.asked.end, b.asked.end)) return false;
+	return far(a.span.end, b.span.end) || (a.asked.start === b.asked.start && !sameDays(a.span, b.span));
+}
+
+export type Fit = "together" | "waiting" | "apart";
+
 /**
- * What a query has to say about exactly the days of `span`. Numbers from a copy that ends on another
- * day are left out: under one date they would be wrong.
+ * Whether numbers may stand together on what leaves the page or is said in one breath.
+ * - "waiting": an answer is on its way that changes them: there is none yet, or it is one for another
+ *   period, from before an import, or well behind the time. The refresh every five minutes is no reason to wait.
+ * - "apart": all have answered or failed, and what is left is from different times.
+ * Queries that are off, or failed without older numbers, bring none and don't count.
  */
-export const dataFor = <T>(q: Pick<Query<T>, "data" | "span">, span: TimeSpan): T | undefined =>
-	!q.span || sameDays(q.span, span) ? q.data : undefined;
+export function fitOf(parts: Part[]): Fit {
+	const asked = parts.filter((q) => q.supported);
+	const late = (q: Part) => q.error === undefined && !!q.asked && !!q.span && q.asked.end - q.span.end > TOGETHER_MS;
+	if (asked.some((q) => (q.data === undefined ? q.status !== "error" : q.old || q.superseded || late(q))))
+		return "waiting";
+	const there = asked.filter((q) => q.data !== undefined);
+	return there.some((a, i) => there.slice(i + 1).some((b) => apart(a, b))) ? "apart" : "together";
+}
+
+/** What a query has to say beside the numbers of `main`; nothing when it is from another time than those. */
+export const dataBeside = <T>(q: Pick<Query<T>, "data"> & Part, main: Part): T | undefined =>
+	main.data !== undefined && apart(q, main) ? undefined : q.data;
 
 /** The time several numbers under one heading are about: that of the oldest. `mixed`: others end on another day. */
 export function commonSpan(win: TimeSpan, spans: TimeSpan[]): TimeSpan & { mixed: boolean } {
@@ -214,7 +245,7 @@ export function useStat<T>(
 				: (saved ?? { start: win.start, end: win.end }),
 		mend: (data) => mendCopy(name, data),
 	};
-	const tail = `${rank}:${limit}${savedAs(source)}${opts.part ? `:${opts.part}` : ""}${opts.genre ? `:${opts.genre}` : ""}`;
+	const tail = `${rank}:${limit}${opts.part ? `:${opts.part}` : ""}${opts.genre ? `:${opts.genre}` : ""}`;
 	return useSourceQuery<T>(
 		name,
 		// With the day: "This month" asks again after midnight, for its days so far and what it is compared with.
@@ -236,17 +267,27 @@ export function useRecent<T>(limit: number): Query<T> {
 	);
 }
 
+/** For lists that name their own days: an older copy is still right, and says which time it is from. */
+const upTo = (start: number, end: number): Asked => ({
+	span: { start, end },
+	copySpan: (saved, at) => saved ?? { start, end: Math.min(end, at) },
+});
+
 export function useDaily<T>(days: number, opts: { end?: number; off?: boolean } = {}): Query<T> {
-	const { provider, source } = useApp();
+	const { provider, source, now } = useApp();
 	const { end } = opts;
 	const fn = opts.off ? undefined : provider.daily;
+	const until = end ?? now + 1;
 	return useSourceQuery<T>(
 		"daily",
 		`web:${source}:daily:${days}:${end ?? new Date().toDateString()}`,
 		fn ? (signal) => fn.call(provider, { days, end, signal }) as Promise<T> : null,
 		`${source}:daily${end === undefined ? "" : `:${end}`}`,
 		// By weeks: the number of days up to today changes every day.
-		{ saveAs: `web:${source}:daily:${end === undefined ? `${Math.ceil(days / 7)}w:latest` : `${days}:${end}`}` },
+		{
+			saveAs: `web:${source}:daily:${end === undefined ? `${Math.ceil(days / 7)}w:latest` : `${days}:${end}`}`,
+			asked: upTo(until - days * 86_400_000, until),
+		},
 	);
 }
 
@@ -271,6 +312,7 @@ export function useMonthly(win: PeriodWindow, opts: { off?: boolean } = {}): Que
 		`web:${source}:monthly:${win.id}:${win.start}`,
 		fn ? (signal) => fn.call(provider, { window: win, signal }) : null,
 		`${source}:monthly:${win.start}`,
+		{ asked: upTo(win.start, win.end) },
 	);
 }
 
@@ -366,32 +408,54 @@ const isRemote = (k: string) => k.startsWith("web:") && !OWN_KEYS.test(k);
 const SETTLED_MS = 60 * 60_000;
 
 /** About days that are over ("On this day", last month), and complete: asking again brings nothing new. */
-export function isFinal({ data, error, span, fetchedAt = 0 }: Entry, now = Date.now()): boolean {
+export function isFinal({ data, error, span, fetchedAt = 0 }: Entry, now = Date.now(), asked?: TimeSpan): boolean {
 	if (data === undefined || error !== undefined || !span) return false;
+	// Asked before the end was known: just before the device fell asleep, or for "yesterday until now".
+	if (asked && asked.end !== span.end) return false;
 	return span.end <= new Date(now).setHours(0, 0, 0, 0) && fetchedAt - span.end >= SETTLED_MS;
 }
 
 /**
- * Refreshes stats.fm and Last.fm results on screen every 5 minutes, and everything as soon as the
- * network is back. Days that are over stay as they are; imported history only changes on import.
+ * Plays kept here only change by an import, but "than yesterday up to this time of day" moves on. Counted
+ * again when the answer is five minutes behind, and once more when its period has ended.
+ */
+export const isBehind = ({ data, span }: Entry, asked: TimeSpan, now = Date.now()): boolean =>
+	data !== undefined &&
+	!!span &&
+	asked.end > span.end &&
+	(asked.end - span.end >= REMOTE_REFRESH_MS || asked.end <= now);
+
+/**
+ * Keeps an open page right: results of accounts are asked for again every 5 minutes, and everything as
+ * soon as the network is back. Days that are over stay as they are.
+ *
+ * It goes by the minute of the app (state.tsx), not by a timer of its own: after a sleep the first
+ * thing to change is the time, all blocks then ask up to now, and only then does this run.
  */
 export function useLiveRefresh(): void {
+	const { now } = useApp();
+	const last = useRef(now);
 	useEffect(() => {
-		const refresh = () => invalidate((k, e) => isRemote(k) && !isFinal(e));
-		const t = setInterval(refresh, REMOTE_REFRESH_MS);
+		renew((k, e, asked) => OWN_KEYS.test(k) && isBehind(e, asked));
+		if (Math.abs(now - last.current) < REMOTE_REFRESH_MS) return;
+		last.current = now;
+		invalidate(isOutdated);
+	}, [now]);
+	useEffect(() => {
 		const online = () => {
 			// Failed blocks first (that lifts the pause), then what was only getting old.
-			void retryFailed(true).then(refresh);
+			void retryFailed(true).then(() => invalidate(isOutdated));
 		};
 		window.addEventListener("online", online);
 		const tidy = setTimeout(() => void tidySaved().catch(() => {}), 8000);
 		return () => {
-			clearInterval(t);
 			clearTimeout(tidy);
 			window.removeEventListener("online", online);
 		};
 	}, []);
 }
+
+const isOutdated = (k: string, e: Entry, asked?: TimeSpan) => isRemote(k) && !isFinal(e, Date.now(), asked);
 
 /** Image-bearing queries, re-asked when covers come in. */
 const ART_QUERIES = /^web:[^:]+:(topTracks|topArtists|topAlbums|recent|artist|track|album):/;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import type { TimeSpan } from "../../shared/providers/periods";
 import { type Asked, type Entry, ensure, getEntry, refetch, subscribe } from "./cache";
 
 export interface QueryResult<T> extends Entry<T> {
@@ -8,6 +9,8 @@ export interface QueryResult<T> extends Entry<T> {
 	 * answer for this one is still on its way. `of` is that older question's `of`.
 	 */
 	old?: { of?: string };
+	/** The time that is asked about right now; `span` is the time the data is about. */
+	asked?: TimeSpan;
 }
 
 const IDLE: Entry = { status: "loading", refreshing: false };
@@ -64,5 +67,5 @@ export function useQuery<T>(
 		if (key) void refetch(key);
 	}, [key]);
 
-	return { ...shown, retry };
+	return { ...shown, asked: opts.asked?.span, retry };
 }

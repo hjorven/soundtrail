@@ -18,13 +18,13 @@ import { readLastFmConfig } from "../../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/client";
 import type { Habits } from "../../../shared/providers/local/habits";
 import { dayInYear } from "../../../shared/providers/local/memories";
-import { ANY_WINDOW_SOURCES, dateKey, periodLabel, yearWindow } from "../../../shared/providers/periods";
+import { ANY_WINDOW_SOURCES, dateKey, periodLabel } from "../../../shared/providers/periods";
 import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import { Choice, SrOnly } from "../components/basics";
 import { duration, formatClock, formatHour, num } from "../components/format";
-import { LookupNote } from "../components/genre-lookup";
-import { dataFor, daysText, errorText, type Query, sourceInSentence, useReportBusy, useStat } from "../data";
+import { LookupNote, useCoverage } from "../components/genre-lookup";
+import { dataBeside, daysText, errorText, fitOf, type Query, sourceInSentence, useReportBusy, useStat } from "../data";
 import { useLite, useMotion } from "../fx/motion";
 import { listenerPersona, noStyle, type StyleInput } from "../insights";
 import { periodInside, periodText } from "../period-words";
@@ -32,7 +32,7 @@ import { PrivateNote } from "../private-note";
 import { leaveLink, setParams, shareDay, shareYear, useRoute } from "../route";
 import { bandFrame, canMakeVideo, makeCardVideo, printFrame, VideoError } from "../video";
 import { busiestHour, skipPercent } from "../winner";
-import { useYearWindow } from "../year-window";
+import { useNow, useYearWindow } from "../year-window";
 import { amount, receiptItems } from "./amount";
 import { loadPictures, within } from "./canvas";
 import {
@@ -87,19 +87,6 @@ interface Shown {
 const cardKey = (s: Shown | null, art = true) =>
 	JSON.stringify(s, (k, v) => (k === "stamp" || (k === "image" && !art) ? undefined : v));
 
-/**
- * Which source and period each result was first seen under. While a new period loads, `useStat`
- * keeps handing out the old numbers; those must not end up on a card that names the new period. Neither
- * must numbers from before an import: a picture stays wrong after the page has put itself right.
- */
-const seenUnder = new WeakMap<object, string>();
-function isCurrent(q: Query<object>, scope: string): boolean {
-	if (q.data === undefined || q.superseded) return false;
-	const first = seenUnder.get(q.data);
-	if (first === undefined) seenUnder.set(q.data, scope);
-	return first === undefined || first === scope || !q.refreshing;
-}
-
 /** Exports wait this long for covers that are still on their way, then go out with letter tiles. */
 const PICTURES_MS = 3000;
 
@@ -141,6 +128,9 @@ function entrance(card: Card, box: CardBox | undefined) {
 
 /** Failed, and no earlier numbers to show instead. */
 const failedWithout = (q: Query<object>) => q.status === "error" && q.data === undefined;
+
+const nothingOn = (card: Card | null) =>
+	!!card && [card.rows, card.genres, card.lineup, card.receipt?.items].some((list) => list?.length === 0);
 
 export function ShareView() {
 	const { periodId, provider, providerId, source, window: appWindow, rank } = useApp();
@@ -193,10 +183,11 @@ export function ShareView() {
 	// A year linked to, or the one the picked days lie in.
 	const tourOfYear = year ?? yearOfDays(periodId);
 	const tourYear = `${tourOfYear ?? "latest"}:${new Date().toDateString()}`;
+	const tourSpan = { start: 0, end: useNow() + 1 };
 	const tourQuery = useQuery<TourData>(
 		canTour && content === "tour" ? `web:${source}:tour:${tourYear}:${rank}` : null,
 		(signal) => loadTour(provider, tourOfYear, rank, signal),
-		{ persist: false },
+		{ persist: false, asked: { span: tourSpan, copySpan: () => null } },
 	);
 	// The tour has a year of its own.
 	const tourWin = useYearWindow(tourQuery.data?.year);
@@ -211,6 +202,8 @@ export function ShareView() {
 	const dayHours = useStat<Buckets>("hourly", { window: dayWin, off: noDay });
 	// Only imported history knows about private sessions.
 	const daySummary = useStat<Summary>("summary", { window: dayWin, off: noDay || providerId !== "local" });
+
+	const coverage = useCoverage(content === "genres");
 
 	// Only offer what this source can fill.
 	const contents = (
@@ -234,10 +227,10 @@ export function ShareView() {
 	const who = showName ? accountName(providerId) : undefined;
 	const n = format === "wide" ? Math.min(Number(count), 5) : Number(count);
 
-	// What each card is made of: `needs` must be there, `uses` is waited for but may fail. Waiting keeps a
-	// card from changing (or printing again) while the rest of its numbers come in.
-	const inputs: Record<Content, { needs: Query<object>; uses: Query<object>[] }> = {
-		glance: { needs: summary, uses: [artists, tracks, hourly] },
+	// What each card is made of: `needs` and `also` must be there, `uses` is waited for but may fail. Waiting
+	// keeps a card from changing (or printing again) while the rest of its numbers come in.
+	const inputs: Record<Content, { needs: Query<object>; also?: Query<object>[]; uses: Query<object>[] }> = {
+		glance: { needs: summary, also: [artists, tracks], uses: [hourly] },
 		artists: { needs: artists, uses: [] },
 		lineup: { needs: artists, uses: [] },
 		receipt: { needs: tracks, uses: [summary] },
@@ -245,66 +238,75 @@ export function ShareView() {
 		tour: { needs: tour, uses: [] },
 		tracks: { needs: tracks, uses: [] },
 		albums: { needs: albums, uses: [] },
-		genres: { needs: genres, uses: [] },
+		genres: { needs: genres, uses: [coverage] },
 		numbers: { needs: summary, uses: [artists, hourly] },
 		memory: { needs: dayTracks, uses: [dayHours, daySummary] },
 	};
 	const win = ofDay ?? yearWin ?? appWindow;
 	const scope = `${source}:${win.id}:${win.start}:${rank}`;
-	const { needs } = inputs[chosen];
-	// Where the data begins or ends is part of the date on the card (an import, all time).
-	const uses =
-		!ofDay && (providerId === "local" || win.id === "all-time")
-			? [...inputs[chosen].uses, summary]
-			: inputs[chosen].uses;
-	// The card is about the days of its main numbers: a copy from yesterday says yesterday. What else is on
-	// it has to be about the same days, or it stays away.
+	const { needs, also = [], uses } = inputs[chosen];
+	const dated = !ofDay && chosen !== "tour";
+	const parts = [
+		needs,
+		...also,
+		...uses,
+		// Where the data begins or ends is part of the date on the card (an import, all time).
+		...(dated && (providerId === "local" || win.id === "all-time") ? [summary] : []),
+		// ListenBrainz can be days behind with a long history, and only the summary says so: no date without it.
+		...(dated && providerId === "listenbrainz" ? [summary] : []),
+	];
+	const lost = [needs, ...also, ...(dated && providerId === "listenbrainz" ? [summary] : [])].find(failedWithout);
+	// A picture stays wrong after the page has put itself right: nothing on it from another period, from
+	// before an import, or from the morning while the rest is from now.
+	const fit = fitOf(parts);
+	const settled = fit !== "waiting" && !lost;
+	const mixed = fit === "apart";
+	// The card is about the time of its main numbers: a copy from yesterday says yesterday. What else is on
+	// it has to be about the same time, or it stays away.
 	const { start, end } = needs.data !== undefined && needs.span ? needs.span : win;
 	const cardWin = useMemo(() => ({ ...win, start, end }), [win, start, end]);
-	const mixed = uses.some((q) => q.data !== undefined && dataFor(q, cardWin) === undefined);
-	// After midnight some answers come before others: that is no reason to leave anything out yet.
-	const catchingUp = mixed && [needs, ...uses].some((q) => q.old);
-	const settled =
-		!catchingUp &&
-		isCurrent(needs, scope) &&
-		uses.every((q) => !q.supported || isCurrent(q, scope) || failedWithout(q));
-	const failed = failedWithout(needs);
-	useReportBusy(!settled && !failed);
 	const period = ofDay
 		? periodText(ofDay)
 		: yearWin && year !== null
 			? String(year)
 			: `${periodLabel(periodId)}${daysText(win, cardWin)}`;
-	const sum = dataFor(summary, cardWin);
-	const topArtists = dataFor(artists, cardWin);
-	const topTracks = dataFor(tracks, cardWin);
-	const topGenres = dataFor(genres, cardWin);
-	const hours = dataFor(hourly, cardWin);
-	const style = dataFor(habits, cardWin);
+	const sum = dataBeside(summary, needs);
+	const topArtists = dataBeside(artists, needs);
+	const topTracks = dataBeside(tracks, needs);
+	const topGenres = dataBeside(genres, needs);
+	const hours = dataBeside(hourly, needs);
+	const style = dataBeside(habits, needs);
+	const { done = 0, total = 0 } = coverage.data ?? {};
+	// Whoever sees the picture doesn't see the note beside it.
+	const gap =
+		chosen === "genres" && done < total
+			? t("Only {done} of {total} artists looked up so far", { done: num(done), total: num(total) })
+			: undefined;
 
 	// Changes at midnight, while the page is open.
 	const dayTitle = ofDay ? memoryTitle(ofDay.start) : "";
 	const via = sourceInSentence(provider);
 	const built = useMemo<Card | null>(() => {
 		if (!settled) return null;
-		const parts = [
+		const from = [
 			who ? `@${who}` : null,
-			providerId === "local" ? t("via Spotify export") : t("via {source}", { source: via }),
+			// There is room for one of the two.
+			gap ?? (providerId === "local" ? t("via Spotify export") : t("via {source}", { source: via })),
 			"soundtrail.jorven.de",
 		];
-		const line = parts.filter(Boolean).join(" · ");
+		const line = from.filter(Boolean).join(" · ");
 		// The line starts like a sentence: "Über Spotify-Export · …", not "über".
 		const footer = line.charAt(0).toLocaleUpperCase(LOCALE) + line.slice(1);
 		const base = {
 			kicker: periodText(cardWin, { firstPlayAt: summary.data?.firstPlayAt, dataUntil: sum?.dataUntil }),
 			footer,
 		};
-		const ofDifferentDays = t(
-			"The numbers for this card are from different days right now. The card is back once {source} has sent them all.",
+		const ofDifferentTimes = t(
+			"The numbers for this card are from different times right now. The card is back once {source} has sent them all.",
 			{ source: provider.name },
 		);
 		if (chosen === "glance" && sum) {
-			if (mixed && (!topArtists || !topTracks)) return { ...base, title: "", rows: [], why: ofDifferentDays };
+			if (mixed && (!topArtists || !topTracks)) return { ...base, title: "", rows: [], why: ofDifferentTimes };
 			const glance = glanceOf(sum, topArtists, topTracks, hours, h24, rank);
 			return glance
 				? { ...base, title: t("At a glance"), glance, colourOf: glance.artist.name }
@@ -331,7 +333,7 @@ export function ShareView() {
 			if (per) return { ...base, title: t("My listening type"), persona: per, colourOf: topArtists?.[0]?.name };
 			// Without a single play the empty card says "pick a longer period".
 			const why = mixed
-				? ofDifferentDays
+				? ofDifferentTimes
 				: sum.plays > 0
 					? (noStyle(input, cardWin, via) ?? t("Nothing to share here yet."))
 					: undefined;
@@ -351,13 +353,13 @@ export function ShareView() {
 				? { ...base, kicker, title: dayTitle, memory, colourOf: memory.song.name }
 				: { ...base, kicker, title: "", rows: [], why: t("Nothing to share here yet.") };
 		}
-		if (chosen === "tour" && tour.data) {
+		if (chosen === "tour" && tour.data && tourWin) {
 			const twelve = tourOf(tour.data, rank);
 			// Its own year: the period picked above can be shorter or longer.
 			return twelve
 				? {
 						...base,
-						kicker: periodText(yearWindow(tour.data.year), { dataUntil: tour.data.dataUntil }),
+						kicker: periodText(tourWin, { dataUntil: tour.data.dataUntil }),
 						title: t("My tour"),
 						tour: twelve,
 						colourOf: tourColour(twelve),
@@ -405,6 +407,7 @@ export function ShareView() {
 				...base,
 				title: t("My genres"),
 				genres: topGenres.slice(0, n).map((g) => ({ name: g.name, share: g.share })),
+				gap,
 			};
 		if (chosen === "numbers" && sum) {
 			const s = sum;
@@ -448,6 +451,7 @@ export function ShareView() {
 		hours,
 		style,
 		tour.data,
+		tourWin,
 		ofDay,
 		dayTracks.data,
 		dayHours.data,
@@ -455,6 +459,7 @@ export function ShareView() {
 		h24,
 		rank,
 		settled,
+		gap,
 	]);
 
 	const slug =
@@ -474,22 +479,16 @@ export function ShareView() {
 		if (last.current.key !== key) last.current = { key, shown };
 		return last.current.shown;
 	}, [built, chosen, slug]);
+	// Nothing to share, or nobody knows: with an answer missing the page says that instead.
+	const broken =
+		lost ?? (nothingOn(latest?.card ?? null) && !mixed && sum?.plays !== 0 ? parts.find(failedWithout) : undefined);
+	const failed = broken !== undefined;
+	useReportBusy(!settled && !failed);
 	// Until the next card is ready the last one stays up, dimmed, with its own text; it can't be shared then.
 	const shown = latest ?? (failed ? null : last.current.shown);
 	const card = shown?.card ?? null;
+	const empty = nothingOn(card);
 	const waiting = !latest;
-
-	const empty = card
-		? card.rows
-			? card.rows.length === 0
-			: card.genres
-				? card.genres.length === 0
-				: card.lineup
-					? card.lineup.length === 0
-					: card.receipt
-						? card.receipt.items.length === 0
-						: false
-		: false;
 
 	// Why there is no card, honestly: no longer period to pick after "All time", and imported
 	// history has no genres until its artists are looked up.
@@ -601,7 +600,7 @@ export function ShareView() {
 		if (card.rows)
 			return `${stop(`${card.title} (${where}): ${card.rows.map((r) => item(r.rank, r.name)).join(", ")}`)}${tail}`;
 		if (card.genres)
-			return `${card.title} (${where}): ${card.genres.map((g, i) => (g.share === undefined ? item(i + 1, genreTitle(g.name)) : `${genreTitle(g.name)} ${formatShare(g.share)}`)).join(", ")}.${tail}`;
+			return `${card.title} (${where}): ${card.genres.map((g, i) => (g.share === undefined ? item(i + 1, genreTitle(g.name)) : `${genreTitle(g.name)} ${formatShare(g.share)}`)).join(", ")}.${card.gap ? ` ${card.gap}.` : ""}${tail}`;
 		if (card.glance)
 			return `${stop(`${card.title} (${where}): ${[card.glance.artist, ...card.glance.tracks].map((x) => x.name).join(" · ")}`)}${tail}`;
 		if (card.persona) return `${card.title} (${where}): ${stop(card.persona.name)} ${card.persona.line}${tail}`;
@@ -1021,17 +1020,17 @@ export function ShareView() {
 					)}
 					{/* Always there, so screen readers announce the message when it comes. */}
 					<div className={failed ? "note is-error" : "sr-only"} role="status">
-						{failed && (
+						{broken && (
 							<>
-								{needs.outdated && `${t("No numbers for this period yet.")} `}
-								{errorText(needs.error)}{" "}
+								{broken.outdated && `${t("No numbers for this period yet.")} `}
+								{errorText(broken.error)}{" "}
 								<button
 									type="button"
 									className="link"
 									onClick={() => {
 										// The button goes away with the message; keep the focus here.
 										preview.current?.focus();
-										for (const q of [needs, ...uses]) if (failedWithout(q)) q.retry();
+										for (const q of parts) if (failedWithout(q)) q.retry();
 									}}
 								>
 									{t("Retry")}

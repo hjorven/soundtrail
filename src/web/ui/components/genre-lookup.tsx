@@ -17,7 +17,7 @@ import { t, tn } from "../../../shared/i18n/i18n";
 import { HttpError } from "../../../shared/net/http";
 import type { PeriodWindow } from "../../../shared/providers/periods";
 import { setSetting } from "../../../shared/settings/registry";
-import { refreshAll } from "../data";
+import { type Query, refreshAll } from "../data";
 import { num } from "./format";
 
 export const useLookup = (): LookupState => useSyncExternalStore(watchLookup, lookupState);
@@ -63,6 +63,12 @@ function progressText(done: number, total: number): string {
 	return total === 1
 		? t("{done} of {total} artist looked up.", { done: num(done), total: num(total) })
 		: t("{done} of {total} artists looked up.", { done: num(done), total: num(total) });
+}
+
+/** How many artists the genres are counted from. Only imported history has to look them up. */
+export function useCoverage(on: boolean): Query<{ done: number; total: number }> {
+	const supported = useApp().providerId === "local" && on;
+	return { ...useQuery(supported ? COVERAGE : null, lookupCoverage, { persist: false }), supported };
 }
 
 /** Said beside a genre's number on other pages: how many artists it is counted from, while some are missing. */

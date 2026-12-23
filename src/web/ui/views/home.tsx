@@ -15,7 +15,7 @@ import { duration, formatDelta, formatHour, MIN_PLAYS, num, upTo } from "../comp
 import { LookupNote, useLookupGap } from "../components/genre-lookup";
 import { ShapeText, TileShapes } from "../components/shapes";
 import { softName } from "../components/soft-name";
-import { refreshAll, sameDays, useShownDays, useStat, useSupports } from "../data";
+import { dataBeside, fitOf, refreshAll, useShownDays, useStat, useSupports } from "../data";
 import { EveryPlay } from "../dots";
 import { shareText } from "../fx/ink-genres";
 import { Roll, useMotion } from "../fx/motion";
@@ -93,12 +93,13 @@ function Hero({ slot, none }: { slot: ReactNode; none: boolean }) {
 	const { note } = useUpdateNote(artists);
 	// The name changes together with the numbers below: a new one beside "Still showing: this year"
 	// would read as that year's.
-	const fits = together(artists, summary);
-	// Kept answers can be from different days: the plays of one are no share of the other.
-	const alike = !artists.span || !summary.span || sameDays(artists.span, summary.span);
+	// So does one of the two that comes first after a long sleep.
+	const both = artists.data !== undefined && summary.data !== undefined;
+	const fits = together(artists, summary) && !(both && fitOf([artists, summary]) === "waiting");
 	const now = {
 		top: artists.data?.[0],
-		plays: alike ? summary.data?.plays : undefined,
+		// Kept answers can be from different times: the plays of one are no share of the other.
+		plays: dataBeside(summary, artists)?.plays,
 		of: artists.old?.of ?? periodId,
 	};
 	const held = useRef(now);

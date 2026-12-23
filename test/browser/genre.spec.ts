@@ -89,6 +89,10 @@ test("a lookup stopped halfway is said wherever genres are counted, and goes on 
 	await expect(slide).toContainText(some);
 	await go("share?what=genres&period=all-time");
 	await expect(main).toContainText(some);
+	// The note stays on the page; the picture and its caption go out and say it themselves.
+	const card = page.locator(".share-canvas[role=img]");
+	await expect(card).toHaveAttribute("aria-label", /Only \d+ of \d+ artists looked up so far · soundtrail/);
+	await expect(page.locator(".share-caption")).toContainText(/Only \d+ of \d+ artists looked up so far\./);
 	await main.getByRole("link", { name: "Look up the rest" }).click();
 	wait = 0;
 	await page.getByRole("button", { name: "Look up the rest" }).click();
