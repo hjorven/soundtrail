@@ -1,6 +1,7 @@
 /**
  * A page that stays open shows the same numbers as one that was just loaded: every source, every period
- * that still runs, an hour open, six hours asleep, and asleep over midnight.
+ * that still runs, an hour open, six hours asleep, and asleep over midnight. The sample data stands still
+ * instead until the page is loaded again: there all numbers of one visit have to fit together.
  */
 import type { Page, Route } from "@playwright/test";
 import { entry } from "../helpers";
@@ -236,13 +237,74 @@ for (const source of ["lastfm", "listenbrainz", "statsfm", "export", "sample"])
 				await settled(page);
 				await page.waitForTimeout(150);
 				const open = await says(page);
-				await page.reload();
+				if (source === "sample") {
+					// Made anew by a reload, so compared with what the same visit says when everything is asked again.
+					await openPage(page, "settings");
+					await page.clock.runFor(61_000);
+					await openPage(page, `?period=${period}`);
+					// Time, plays, artists and songs. The days since go on, and the streak then ends yesterday.
+					if (period === "all-time") expect(open.slice(1, 5), `${name}: stood still`).toEqual(before.slice(1, 5));
+				} else await page.reload();
 				await settled(page);
-				expect(open, name).toEqual(await says(page));
+				expect(await says(page), name).toEqual(open);
 				if (source in ACCOUNTS && name !== "asleep over midnight")
 					expect(open, `${name}: moved on`).not.toEqual(before);
 			}
 		});
+
+/** The first number of a text: "1,234 plays" is 1234. */
+const count = (text: string | null | undefined) => Number(text?.replace(/,/g, "").match(/\d+/)?.[0]);
+
+test("sample data open for hours: every page counts the same plays, until it is loaded again", async ({ open }) => {
+	const { page, net } = await start(open, "sample");
+	/** A tile as it is read out: its number rolls in as rows of digits that are only drawn. */
+	const tile = async (label: string) =>
+		count(
+			await page
+				.locator("#main .stat")
+				.filter({ hasText: label })
+				.first()
+				.evaluate((e, from) => {
+					const copy = e.cloneNode(true) as Element;
+					for (const x of copy.querySelectorAll("[aria-hidden=true]")) x.remove();
+					return copy.textContent?.split(from)[1];
+				}, label),
+		);
+	const numbers = async () => {
+		await openPage(page, "?period=all-time");
+		const home = await tile("Plays");
+		await openPage(page, "track?name=Slow%20Bloom&artist=Mara%20Okafor");
+		const song = await tile("Plays, all time");
+		await openPage(page, "album?name=Slow%20Bloom&artist=Mara%20Okafor");
+		const album = await tile("Plays, all time");
+		await openPage(page, "datatrail");
+		const entries = await tile("Entries Spotify kept");
+		await openPage(page, "history");
+		const newest = await page.locator("#main .row.is-recent").first().textContent();
+		return { home, song, album, entries, newest };
+	};
+	const artist = async () => ({
+		head: count((await page.locator("#main .hero-meta").textContent())?.match(/[\d,]+ plays/)?.[0]),
+		tile: await tile("Last 4 weeks"),
+		all: await tile("Plays, all time"),
+	});
+	const noon = await numbers();
+	for (const n of [noon.home, noon.song, noon.album, noon.entries]) expect(n).toBeGreaterThan(0);
+	await openPage(page, "artist?name=Night%20Ferry&period=last-4-weeks");
+	const { all } = await artist();
+	for (const ms of [6 * HOUR + 10 * MIN, 14 * HOUR]) {
+		await asleep(page, net, ms);
+		await settled(page);
+		const now = await artist();
+		expect(now.head).toBeGreaterThan(0);
+		expect(now).toEqual({ head: now.head, tile: now.head, all });
+		expect(await numbers()).toEqual(noon);
+		await openPage(page, "artist?name=Night%20Ferry&period=last-4-weeks");
+	}
+	await page.reload();
+	await openPage(page, "?period=today");
+	expect(await tile("Plays")).toBeGreaterThan(0);
+});
 
 /** What is on screen while time passes: anything that says "wait", pales or empties for the refresh. */
 const watch = (page: Page, what: string) =>

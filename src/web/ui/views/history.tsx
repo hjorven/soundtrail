@@ -105,7 +105,10 @@ function Trail({ plays }: { plays: RecentPlay[] }) {
 									{pause && (
 										<p className="ht-gap">
 											<Line kind="dots" />
-											{t("{time} in between", { time: duration(pause) })}
+											{/* The list goes back in time. From start to start is no pause: the older play may have filled it. */}
+											{play.silence === undefined
+												? t("{time} earlier", { time: duration(pause) })
+												: t("{time} in between", { time: duration(pause) })}
 										</p>
 									)}
 								</li>

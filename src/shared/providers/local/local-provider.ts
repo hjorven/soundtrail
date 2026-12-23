@@ -41,6 +41,7 @@ import { emptyLog, habitsOf, knownDays, logPlay, type PlayLog } from "./habits";
 import { daysLikeToday, MemoryLog } from "./memories";
 import { playDots } from "./plays";
 import { counted, leavesOutPrivate, privateStamp } from "./private-plays";
+import { silences } from "./silence";
 import { storedHistory } from "./stored-history";
 import { readTrack } from "./track-detail";
 
@@ -307,13 +308,15 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		},
 
 		async recent({ limit }) {
+			let rows: PlayEvent[];
 			let plays: PlayEvent[];
 			// Skips and private sessions can fill the newest rows: look further back until there are enough.
 			for (let n = limit * 2; ; n *= 4) {
-				const rows = await store.recentPlayEvents(n);
+				rows = await store.recentPlayEvents(n);
 				plays = counted(rows).filter(isPlay);
 				if (plays.length >= limit || rows.length < n) break;
 			}
+			const quiet = silences(rows, new Set(plays));
 			return plays.slice(0, limit).map((e) => ({
 				uri: e.trackUri,
 				name: e.trackName,
@@ -321,6 +324,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				albumName: e.albumName || undefined,
 				image: e.albumArt,
 				playedAt: e.startedAt,
+				silence: quiet.get(e),
 			}));
 		},
 

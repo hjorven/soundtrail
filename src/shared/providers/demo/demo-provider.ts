@@ -9,7 +9,7 @@ import { EVENTS, emit } from "../../constants/events";
 import { t } from "../../i18n/i18n";
 import { getSetting } from "../../settings/registry";
 import { makeHistoryProvider } from "../local/local-provider";
-import { demoStore } from "./demo-store";
+import { demoStore, restartDemo } from "./demo-store";
 
 export const DEMO_KEY = "soundtrail:demo";
 
@@ -17,6 +17,10 @@ export const demoProvider = makeHistoryProvider(demoStore, "demo", t("Sample dat
 
 /** On, but the browser wouldn't note it down. */
 let unsaved = false;
+
+/** Answers of the last minute are shown again without asking (cache.ts), so until then the plays must stay the same. */
+const KEPT_MS = 60_000;
+let leftAt = 0;
 
 export function isDemoOn(): boolean {
 	if (unsaved) return true;
@@ -28,6 +32,9 @@ export function isDemoOn(): boolean {
 }
 
 export function setDemo(on: boolean): void {
+	const was = isDemoOn();
+	if (on && !was && Date.now() - leftAt >= KEPT_MS) restartDemo();
+	if (!on && was) leftAt = Date.now();
 	unsaved = false;
 	try {
 		if (on) sessionStorage.setItem(DEMO_KEY, "1");
