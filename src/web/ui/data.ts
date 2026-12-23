@@ -46,7 +46,7 @@ import {
 	supports,
 	type TopGenre,
 } from "../../shared/providers/types";
-import { getSetting } from "../../shared/settings/registry";
+import { getSetting, type RankMode } from "../../shared/settings/registry";
 import { TONES, type Tone } from "../brand";
 import { storageProblem, storageProblemText } from "./import-errors";
 
@@ -187,10 +187,19 @@ export function usePeriodBefore(): string {
 export function useStat<T>(
 	name: PeriodQuery,
 	/** `part`: tells windows apart that share a period and a start, but not the end. */
-	opts: { limit?: number; window?: PeriodWindow; off?: boolean; part?: string; genre?: string } = {},
+	opts: {
+		limit?: number;
+		window?: PeriodWindow;
+		off?: boolean;
+		part?: string;
+		genre?: string;
+		/** Instead of the choice between plays and time. */
+		rank?: RankMode;
+	} = {},
 ): Query<T> {
-	const { provider, window: appWin, rank, source } = useApp();
+	const { provider, window: appWin, rank: chosen, source } = useApp();
 	const win = opts.window ?? appWin;
+	const rank = opts.rank ?? chosen;
 	const limit = opts.limit ?? 10;
 	// `off` skips the request entirely (hooks can't be called conditionally).
 	const fn = opts.off ? undefined : (provider[name] as ((a: QueryArgs) => Promise<T>) | undefined);
