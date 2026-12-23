@@ -18,6 +18,8 @@ import { at } from "./helpers";
 
 const NOW = at(2026, 12, 22, 23, 50);
 const DAY = 86_400_000;
+/** What a number 1 is compared with; which days are named is in habits-window.test.ts. */
+const SPAN = { start: at(2026, 11, 1), end: at(2026, 12, 1) };
 /** Local midnight `n` days before today. */
 const day = (n: number) => new Date(2026, 11, 22 - n).getTime();
 
@@ -137,7 +139,7 @@ test("today with five plays has no style and no sentence, only the note that dat
 	assert.equal(input.summary?.plays, 5);
 	assert.equal(style, null);
 	assert.equal(tooLittle(input), "days");
-	assert.equal(statement(habits, { before: 3, other: "Other", complete: true }, 5), null);
+	assert.equal(statement(habits, { before: 3, other: "Other", complete: true, span: SPAN }, 5), null);
 });
 
 test("an export that ended weeks ago is measured up to its end", async () => {
@@ -487,7 +489,7 @@ test("back after a pause: 90 days, 10 plays before and after, and music in betwe
 
 test("the number 1: again, new, or from nowhere", () => {
 	const said = (before: number | undefined, complete = true, plays = 20) =>
-		statement(undefined, { before, other: "The Lantern Club", complete }, plays)?.text;
+		statement(undefined, { before, other: "The Lantern Club", complete, span: SPAN }, plays)?.text;
 	assert.match(said(1) ?? "", /again|Wieder/);
 	assert.match(said(2) ?? "", /The Lantern Club/);
 	assert.match(said(undefined) ?? "", /without a single play|ohne einen einzigen Play/);
@@ -501,7 +503,7 @@ test("the most striking sentence is said, and none names a number of a tile", ()
 		comeback: { name: "Night Ferry", from: at(2026, 6, 1), to: at(2026, 12, 1), plays: 20 },
 	};
 	assert.equal(statement(h, undefined, 90)?.id, "comeback");
-	assert.equal(statement({ half: h.half }, { before: 1, other: "A0", complete: true }, 90)?.id, "half");
+	assert.equal(statement({ half: h.half }, { before: 1, other: "A0", complete: true, span: SPAN }, 90)?.id, "half");
 	assert.equal(statement({}, undefined, 90), null);
 	assert.equal(statement(undefined, undefined, 90), null);
 });
