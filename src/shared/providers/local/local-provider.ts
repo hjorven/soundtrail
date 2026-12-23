@@ -24,10 +24,10 @@ import {
 import {
 	type Aggregate,
 	addRows,
-	artistKey,
 	artistNameKey,
 	emptyAggregate,
 	isPlay,
+	isStandIn,
 	ranked,
 	streakFrom,
 } from "./aggregate";
@@ -73,7 +73,10 @@ interface AllTimeIndex {
 	firstPlayAt: number | undefined;
 	/** The newest entry, skips included: imported data says nothing about later days. */
 	lastEntryAt: number | undefined;
+	/** By `artistNameKey`, as the next one. */
 	artistFirstSeen: Map<string, number>;
+	/** The first real uri of each artist, for those with several. */
+	artistUris: Map<string, string>;
 	daily: Map<string, { count: number; ms: number }>;
 	memories: MemoryLog;
 	log: PlayLog;
@@ -116,7 +119,12 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			p = (async () => {
 				const agg = emptyAggregate();
 				const leavesOut = leavesOutPrivate();
-				await inHand.each(start, end, (rows) => addRows(agg, rows, leavesOut));
+				const [{ artistUris }] = await Promise.all([
+					allTimeIndex(),
+					inHand.each(start, end, (rows) => addRows(agg, rows, leavesOut)),
+				]);
+				// Genres hang on the uri. With the same one in every period, an artist's genres don't change with it.
+				for (const a of agg.artists.values()) a.uri = artistUris.get(a.key) ?? a.uri;
 				return agg;
 			})();
 			p.catch(() => windowCache.delete(key));
@@ -160,6 +168,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 					firstPlayAt: undefined,
 					lastEntryAt: undefined,
 					artistFirstSeen: new Map(),
+					artistUris: new Map(),
 					daily: new Map(),
 					memories: new MemoryLog(),
 					log: emptyLog(),
@@ -171,8 +180,9 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 						if (!isPlay(e) || (leavesOut && e.incognito)) continue;
 						idx.firstPlayAt ??= e.startedAt;
 						idx.memories.add(e);
-						const ak = artistKey(e);
+						const ak = artistNameKey(e.artistName);
 						if (!idx.artistFirstSeen.has(ak)) idx.artistFirstSeen.set(ak, e.startedAt);
+						if (!isStandIn(e.artistUri) && !idx.artistUris.has(ak)) idx.artistUris.set(ak, e.artistUri);
 						logPlay(idx.log, e);
 						const k = dateKey(e.startedAt);
 						const d = idx.daily.get(k);
@@ -206,12 +216,8 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			const canTell = canTellNew(a.window, idx.firstPlayAt);
 			let newArtists: number | undefined = canTell ? 0 : undefined;
 			for (const r of canTell ? agg.artists.values() : []) {
-				// Imported rows of this artist are indexed under its name, not its uri.
-				const first = Math.min(
-					idx.artistFirstSeen.get(r.key) ?? Number.POSITIVE_INFINITY,
-					idx.artistFirstSeen.get(artistNameKey(r.name)) ?? Number.POSITIVE_INFINITY,
-				);
-				if (newArtists !== undefined && first !== Number.POSITIVE_INFINITY && first >= a.window.start) newArtists++;
+				const first = idx.artistFirstSeen.get(r.key);
+				if (newArtists !== undefined && first !== undefined && first >= a.window.start) newArtists++;
 			}
 			const genres = await store.allArtistRecords().then(
 				(records) => genreStats(agg, records, a.rank),

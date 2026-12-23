@@ -23,7 +23,7 @@ import { health } from "../../app/query/cache";
 import { StayOnChosen, useApp } from "../../app/state";
 import { longDate, monthName } from "../../shared/i18n/dates";
 import { t, tn } from "../../shared/i18n/i18n";
-import { ANY_WINDOW_SOURCES, type PeriodId, periodWindow, spanText, yearWindow } from "../../shared/providers/periods";
+import { ANY_WINDOW_SOURCES, type PeriodId, spanText, yearWindow } from "../../shared/providers/periods";
 import type { PlayTimeline, Summary } from "../../shared/providers/types";
 import { SrOnly } from "./components/basics";
 import { num } from "./components/format";
@@ -50,6 +50,7 @@ import {
 	ticksFor,
 	wholeMonths,
 } from "./timeline-core";
+import { useRunningWindow } from "./year-window";
 
 /** Drawing every card, or asking an online source, is too much for every step of a drag: these follow on release. */
 const ON_RELEASE = new Set<Page>(["share", "compare"]);
@@ -73,7 +74,7 @@ const fullDay = (at: number) => longDate(at, { weekday: "long" });
 /** From when the ruler reaches: the first play, as far as the source knows it. */
 function useHistory(on: boolean): { first?: number; days?: PlayTimeline["days"]; waiting: boolean } {
 	const own = useTimeline();
-	const all = useMemo(() => periodWindow("all-time"), []);
+	const all = useRunningWindow("all-time");
 	const online = useStat<Summary>("summary", { window: all, off: !on || own.supported });
 	const q = own.supported ? own : online;
 	const waiting = on && q.data === undefined && q.status !== "error";

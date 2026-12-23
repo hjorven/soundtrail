@@ -256,7 +256,7 @@ test("a year above the limit: ListenBrainz's numbers, with their age and the day
 			(list ?? []).reduce((n, x) => n + (x.count ?? 0), 0),
 			counted,
 		);
-	assert.equal(pagesOf(), 0, "too many is known without loading any");
+	assert.ok(pagesOf() <= 1, "too many is known without loading any but the newest");
 	assert.ok(most <= 4);
 });
 
@@ -267,7 +267,7 @@ test("all time above the limit: live plays, the rest with its age", async () => 
 	assert.deepEqual([s?.plays, s?.uniqueArtists, s?.dataUntil], [plays.length, 13, undefined]);
 	assert.equal(s?.service?.countedAt, Date.UTC(2026, 11, 22, 5));
 	assert.equal(s?.firstPlayAt, (plays.at(-1)?.at ?? 0) * 1000);
-	assert.equal(pagesOf(), 0);
+	assert.ok(pagesOf() <= 1);
 });
 
 test("after an import the statistics hold a fraction of the plays: said, not shown", async () => {

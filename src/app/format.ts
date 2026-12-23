@@ -141,7 +141,9 @@ export function comparisonId(periodId: string, dataUntil?: number, now = Date.no
 	const days = freeDays(periodId);
 	if (dataUntil !== undefined && (days || periodId.startsWith("last-"))) return "part";
 	if (!days) return periodId;
-	const n = windowDays({ id: "today", start: days.first.getTime(), end: days.last.getTime() + 1 });
+	// A link can name days that are still to come: only those until now are counted, and compared.
+	const start = days.first.getTime();
+	const n = windowDays({ id: "today", start, end: Math.max(start + 1, Math.min(days.last.getTime() + 1, now)) });
 	return (n === 1 ? "day" : `days-${n}`) + (isOver(periodId, now) ? "" : "-so-far");
 }
 

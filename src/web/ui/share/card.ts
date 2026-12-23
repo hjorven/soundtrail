@@ -41,6 +41,8 @@ export interface Card {
 	rows?: Row[];
 	/** Without a share only the order is known. */
 	genres?: { name: string; share?: number }[];
+	/** What the picture and its caption have to say about their numbers: not every artist counted yet. */
+	gap?: string;
 	numbers?: { big: string; bigLabel: string; facts: [string, string][] };
 	/** Festival-bill layout: the top artist headlines, then two smaller tiers. */
 	lineup?: string[];
@@ -260,11 +262,11 @@ export async function draw(
 	// Footer.
 	ctx.font = font(700, (format === "square" ? 31 : 28) * u);
 	ctx.fillStyle = p.sub;
-	// In the narrow column its parts stand below each other.
-	const foot =
-		beside && !wide
-			? card.footer.split(" · ").flatMap((part) => wrap(ctx, part, colW))
-			: [footerLine(ctx, card.footer, colW)];
+	// In the narrow column its parts stand below each other, and where a gap would be cut.
+	const split = (beside && !wide) || (!!card.gap && ctx.measureText(card.footer).width > colW);
+	const foot = split
+		? card.footer.split(" · ").flatMap((part) => wrap(ctx, part, colW))
+		: [footerLine(ctx, card.footer, colW)];
 	foot.forEach((part, i) => {
 		ctx.fillText(part, P, H - P - (foot.length - 1 - i) * 42 * u);
 	});

@@ -6,6 +6,9 @@
  * same play when they ran at the same time: a short song on repeat starts again
  * within 90 seconds, but never before the play before it has ended. Next to a play the tracker
  * recorded, the song on repeat is told apart by the entry that fits that play better.
+ *
+ * Spotify only names the end of a play and how long it was heard. After a long pause the start worked
+ * out from that is far from the one the tracker saw, so the two are also compared by their end.
  */
 
 import { IS_WEB } from "../constants/env";
@@ -46,6 +49,8 @@ const SAME_PLAY_MS = 90_000;
 const ROUNDING_MS = 1000;
 /** Spotify and the tracker note the same moment up to this far apart. */
 const CLOCKS_MS = 5000;
+/** A recorded play with a pause can begin this long before the entries it is compared with. */
+const LONGEST_PAUSE_MS = 30 * 86_400_000;
 
 /** What became of one file: a picked file, or a history file inside the zip. */
 export interface FileResult {
@@ -206,13 +211,17 @@ function addTo(total: ImportResult, one: ImportResult): void {
 }
 
 /**
- * Index of start times per track, bucketed by 90 s, so a duplicate check only
- * looks at three tiny buckets instead of every play of that track (a file
+ * Index of plays per track, bucketed by their start (90 s) and by their end (5 s), so a
+ * duplicate check only looks at a few tiny buckets instead of every play of that track (a file
  * with a million plays of one song must not freeze Spotify).
  */
 type Stored = Pick<PlayEvent, "startedAt" | "endedAt"> & { exported: boolean };
-type Index = Map<string, Stored[]>;
-const bucketKey = (uri: string, t: number) => `${uri}|${Math.floor(t / SAME_PLAY_MS)}`;
+interface Index {
+	starts: Map<string, Stored[]>;
+	/** Stays empty while only entries of Spotify's export are compared: those never need it. */
+	ends: Map<string, Stored[]>;
+}
+const emptyIndex = (): Index => ({ starts: new Map(), ends: new Map() });
 
 /** From Spotify's export, now or before: no artist id, no length of the song, and the end worked out from the play. */
 const isExported = (e: PlayEvent) =>
@@ -222,36 +231,70 @@ const isExported = (e: PlayEvent) =>
 function near(index: Index, uri: string, t: number): Stored[] {
 	const b = Math.floor(t / SAME_PLAY_MS);
 	return [b - 1, b, b + 1]
-		.flatMap((k) => index.get(`${uri}|${k}`) ?? [])
+		.flatMap((k) => index.starts.get(`${uri}|${k}`) ?? [])
 		.filter((s) => Math.abs(s.startedAt - t) < SAME_PLAY_MS);
 }
+
+/** Every row of the song that ends within 5 s of `t`. */
+function endingNear(index: Index, uri: string, t: number): Stored[] {
+	const b = Math.floor(t / CLOCKS_MS);
+	return [b - 1, b, b + 1]
+		.flatMap((k) => index.ends.get(`${uri}|${k}`) ?? [])
+		.filter((s) => endsApart(s, { endedAt: t }) <= CLOCKS_MS);
+}
+
+const endsApart = (a: Pick<Stored, "endedAt">, b: Pick<Stored, "endedAt">) => Math.abs(a.endedAt - b.endedAt);
 
 /** How long both ran at the same time, in ms; negative is the gap between them. */
 const overlap = (a: Stored, b: Stored) => Math.min(a.endedAt, b.endedAt) - Math.max(a.startedAt, b.startedAt);
 
 /** `a` is stored, `b` arrives, and they start less than 90 s apart. `arriving`: everything that came with `b`. */
-function isSamePlay(a: Stored, b: Stored, uri: string, arriving: Index): boolean {
+function isSamePlay(a: Stored, b: Stored, uri: string, index: Index, arriving: Index): boolean {
 	const exports = a.exported && b.exported;
 	if (a.startedAt === b.startedAt || overlap(a, b) > (exports ? ROUNDING_MS : CLOCKS_MS)) return true;
 	if (exports) return false;
+	// One began as the other ended: the song on repeat.
+	if (overlap(a, b) > -CLOCKS_MS && endsApart(a, b) > CLOCKS_MS) return false;
 	// They hardly ran at the same time. If another entry fits the stored play better, `b` is the one before or after it.
 	const apart = Math.abs(a.startedAt - b.startedAt);
+	// With a closer stored play, `a` is only the one before or after that.
+	if (near(index, uri, b.startedAt).some((s) => Math.abs(s.startedAt - b.startedAt) < apart)) return false;
 	return !near(arriving, uri, a.startedAt).some(
-		(c) => Math.abs(c.startedAt - a.startedAt) < apart && overlap(a, c) > 0,
+		(c) => Math.abs(c.startedAt - a.startedAt) < apart && overlap(a, c) > -CLOCKS_MS,
 	);
 }
 
-function isDuplicate(index: Index, e: PlayEvent, arriving: Index): boolean {
-	const row = { startedAt: e.startedAt, endedAt: e.endedAt, exported: isExported(e) };
-	return near(index, e.trackUri, e.startedAt).some((s) => isSamePlay(s, row, e.trackUri, arriving));
+/** They end together, and nothing else that came with `b` ends closer to `a`: the same play, however long it was paused. */
+function isSameEnd(a: Stored, b: Stored, uri: string, arriving: Index): boolean {
+	if (a.exported && b.exported) return false;
+	const apart = endsApart(a, b);
+	return !endingNear(arriving, uri, a.endedAt).some((c) => endsApart(a, c) < apart);
 }
 
-function remember(index: Index, e: PlayEvent): void {
-	const key = bucketKey(e.trackUri, e.startedAt);
-	const row = { startedAt: e.startedAt, endedAt: e.endedAt, exported: isExported(e) };
-	const list = index.get(key);
+const storedOf = (e: PlayEvent): Stored => ({
+	startedAt: e.startedAt,
+	endedAt: e.endedAt,
+	exported: isExported(e),
+});
+
+function isDuplicate(index: Index, e: PlayEvent, arriving: Index): boolean {
+	const row = storedOf(e);
+	return (
+		near(index, e.trackUri, e.startedAt).some((s) => isSamePlay(s, row, e.trackUri, index, arriving)) ||
+		endingNear(index, e.trackUri, e.endedAt).some((s) => isSameEnd(s, row, e.trackUri, arriving))
+	);
+}
+
+function put(map: Map<string, Stored[]>, key: string, row: Stored): void {
+	const list = map.get(key);
 	if (list) list.push(row);
-	else index.set(key, [row]);
+	else map.set(key, [row]);
+}
+
+function remember(index: Index, e: PlayEvent, byEnd: boolean): void {
+	const row = storedOf(e);
+	put(index.starts, `${e.trackUri}|${Math.floor(e.startedAt / SAME_PLAY_MS)}`, row);
+	if (byEnd) put(index.ends, `${e.trackUri}|${Math.floor(e.endedAt / CLOCKS_MS)}`, row);
 }
 
 /** Rows per transaction: small enough that handing them to the database doesn't hold up the page. */
@@ -333,26 +376,34 @@ async function storeRows(
 	// Existing rows in the import's time span, indexed by track.
 	let min = Number.POSITIVE_INFINITY;
 	let max = 0;
+	let lastEnd = 0;
+	let recorded = false;
 	for (const { e } of clean) {
 		min = Math.min(min, e.startedAt);
 		max = Math.max(max, e.startedAt);
+		lastEnd = Math.max(lastEnd, e.endedAt);
+		recorded ||= !isExported(e);
 	}
 	res.first = min;
 	res.last = max;
-	const index: Index = new Map();
-	await forEachPlayEventChunk(min - SAME_PLAY_MS, max + SAME_PLAY_MS, (rows) => {
+	const index = emptyIndex();
+	await forEachPlayEventChunk(min - LONGEST_PAUSE_MS, Math.max(max, lastEnd) + SAME_PLAY_MS, (rows) => {
 		signal?.throwIfAborted();
-		for (const r of rows) if (!seen.has(exactKey(r))) remember(index, r);
+		for (const r of rows) {
+			// Over before the first entry began.
+			if (r.startedAt < min - SAME_PLAY_MS && r.endedAt < min - CLOCKS_MS) continue;
+			if (!seen.has(exactKey(r))) remember(index, r, recorded || !isExported(r));
+		}
 	});
 	// Only needed next to plays that are already here.
-	const arriving: Index = new Map();
-	if (index.size)
+	const arriving = emptyIndex();
+	if (index.starts.size)
 		for (const { e } of clean) {
 			if (pacing.due()) await breathe();
-			remember(arriving, e);
+			remember(arriving, e, index.ends.size > 0);
 		}
 
-	// The 90 s window only applies against rows already saved (the same play
+	// The 90 s window and the end only count against rows already saved (the same play
 	// tracked live and then imported from Spotify starts a little apart). Inside
 	// one export only exact copies are duplicates: a skip and a replay a few
 	// seconds later, or a short track on repeat, are separate plays.

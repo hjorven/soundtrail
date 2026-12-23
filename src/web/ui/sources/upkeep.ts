@@ -11,7 +11,6 @@ import { CHOICES } from "../../../shared/io/web-choices";
 import { disconnect, fallbackSource, refreshStatsFm } from "../../../shared/providers/connections";
 import { setDemo } from "../../../shared/providers/demo/demo-provider";
 import { markPrivatePlays } from "../../../shared/providers/local/private-plays";
-import { activeProviderId } from "../../../shared/providers/registry";
 import {
 	getSetting,
 	onSettingChange,
@@ -37,6 +36,9 @@ type News =
 const channel = openChannel("soundtrail-data");
 const tell = (news: News) => channel?.postMessage(news);
 
+/** Accounts or plays have changed. A tab that shows the source that is `gone` moves on, any other keeps its own. */
+const sourcesChanged = (gone: ProviderId | null) => emit(EVENTS.SETTINGS_CHANGED, { name: "connections", value: gone });
+
 /** Deletes the imported history and everything made from it. */
 export async function deleteImport(): Promise<void> {
 	await stopLookup();
@@ -48,6 +50,7 @@ export async function deleteImport(): Promise<void> {
 	forgetPlaces();
 	// The saved choice, not what is on screen: while the sample data is on, the export can still be the source behind it.
 	if (getSetting("activeProvider") === "local") setSetting("activeProvider", fallbackSource());
+	sourcesChanged("local");
 	refreshAll();
 	tell({ what: "deleted" });
 }
@@ -120,8 +123,7 @@ async function hear(news: News): Promise<void> {
 	if (news.what === "imported") {
 		// Where the time of the last write couldn't be saved, only this says that there is something new.
 		emit(EVENTS.PLAY_RECORDED);
-		// The import may have become the source.
-		emit(EVENTS.SETTINGS_CHANGED, { name: "activeProvider", value: activeProviderId() });
+		sourcesChanged(null);
 		return refreshAll();
 	}
 	if (news.what === "lookups") return dropLookups();
@@ -137,7 +139,7 @@ async function hear(news: News): Promise<void> {
 		await clearPictures();
 	}
 	forgetPlaces();
-	emit(EVENTS.SETTINGS_CHANGED, { name: "activeProvider", value: getSetting("activeProvider") });
+	sourcesChanged(news.what === "deleted" ? "local" : news.id);
 	refreshAll();
 }
 
