@@ -1,6 +1,7 @@
 /** The calendar arithmetic behind "Your year", kept apart from the page so it can be tested. */
 import { dateKey } from "../../shared/providers/periods";
-import type { DayCount, MonthCount } from "../../shared/providers/types";
+import type { Buckets, DayCount, MonthCount } from "../../shared/providers/types";
+import { soleWinner } from "./winner";
 
 /**
  * Days from 1 January of `year` up to and including today. Counted on calendar dates, not on
@@ -49,15 +50,15 @@ export interface YearDays {
 /**
  * The data says nothing about the days before its first play and after its last entry, so those
  * don't count as days without music. `firstPlayAt` can be the day an account was made; plays that
- * are older than that (scrobbled later) win.
+ * are older than that (scrobbled later) win. Where days before those couldn't be loaded, nobody
+ * knows on which day the data begins.
  */
 export function yearDays(all: DayCount[], year: number, dataUntil?: number, firstPlayAt?: number): YearDays {
 	const lastDay = dataUntil === undefined ? "9999" : dateKey(dataUntil);
 	const ofYear = all.filter((d) => d.date.startsWith(`${year}-`) && d.date <= lastDay);
-	const firstDay = ofYear.reduce(
-		(first, d) => (d.count > 0 && d.date < first ? d.date : first),
-		firstPlayAt === undefined ? "" : dateKey(firstPlayAt),
-	);
+	const said = firstPlayAt === undefined ? "" : dateKey(firstPlayAt);
+	const earliest = ofYear.reduce((first, d) => (d.count > 0 && d.date < first ? d.date : first), said);
+	const firstDay = earliest < said && ofYear.some((d) => d.unknown && d.date < earliest) ? "" : earliest;
 	// A day that couldn't be loaded stays: whether it had plays is not known.
 	const inYear = ofYear.filter((d) => d.unknown || d.date >= firstDay);
 	const months: (number | undefined)[] = Array(12).fill(0);
@@ -76,13 +77,41 @@ export function yearDays(all: DayCount[], year: number, dataUntil?: number, firs
 	};
 }
 
-/** The first month (0 to 11) the data has something to say about; `from` as in YearDays. */
-export function firstMonth(months: (number | undefined)[], from: string | undefined): number {
+/**
+ * The first month (0 to 11) the data has something to say about; `from` as in YearDays. Without
+ * `known` nobody could say when the data begins, so the months before the first play stay open.
+ */
+export function firstMonth(months: (number | undefined)[], from: string | undefined, known = true): number {
+	if (!known)
+		return Math.max(
+			0,
+			months.findIndex((m) => m !== 0),
+		);
 	if (!from) return 0;
 	const month = Number(from.slice(5, 7)) - 1;
 	const played = months.findIndex((m) => m !== undefined && m > 0);
 	return played >= 0 ? Math.min(month, played) : month;
 }
+
+/** `from`, unless the months have plays from before it: then the days that were loaded only begin there. */
+export function countedFrom(months: (number | undefined)[], from: string | undefined): string | undefined {
+	return from && firstMonth(months, from) === Number(from.slice(5, 7)) - 1 ? from : undefined;
+}
+
+/**
+ * The hour that stands out (-1: none) and its share in whole percent. Hours that are only roughly
+ * known have no share: it is wrong even when the hour is right.
+ */
+export function yearHour(hourly: Buckets): { peak: number; percent?: number } {
+	const { counts, approx } = hourly;
+	const peak = soleWinner(counts);
+	if (peak < 0 || approx) return { peak };
+	return { peak, percent: Math.round((counts[peak] / counts.reduce((a, b) => a + b, 0)) * 100) };
+}
+
+/** Whether the first of a ranked list stands alone, and not level with the second. */
+export const leadsAlone = (amounts: (number | undefined)[]): boolean =>
+	amounts[0] === undefined || amounts[0] !== amounts[1];
 
 /** The days with the most plays, all of them where several share the top. */
 export function biggestDays(days: DayCount[]): DayCount[] {

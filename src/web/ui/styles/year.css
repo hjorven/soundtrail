@@ -202,7 +202,9 @@
 }
 .st-name {
 	display: -webkit-box;
-	margin: 0;
+	/* Room for the tail of a "g", which the cut after two lines would clip. */
+	margin: 0 0 -0.14em;
+	padding-bottom: 0.14em;
 	overflow: hidden;
 	font-size: min(clamp(2.25rem, 7vw, 4.5rem), 12cqh);
 	font-weight: 900;
@@ -322,7 +324,7 @@
 	font-variant-numeric: tabular-nums;
 	color: var(--sub);
 }
-.st-row:first-child .st-rank {
+.st-row.is-first .st-rank {
 	color: var(--accent);
 }
 .st-row-main {
@@ -468,6 +470,17 @@
 .btn-outline.is-night {
 	border-color: var(--bg);
 	color: var(--bg);
+}
+
+/* Below the heading and out of the flow, so nothing moves when "Updating" comes and goes. */
+.year-head .shelf-title {
+	position: relative;
+}
+.year-head .note-slot {
+	position: absolute;
+	top: 100%;
+	left: 2px;
+	line-height: 1;
 }
 
 /* This year against the last one */
@@ -619,7 +632,7 @@
 .st-lanes {
 	position: relative;
 	display: grid;
-	grid-template-columns: fit-content(50%) minmax(0, 1fr);
+	grid-template-columns: fit-content(62%) minmax(0, 1fr);
 	column-gap: 12px;
 	width: min(100%, 600px);
 	/* Up to ten styles share the room that four or five have. */
@@ -632,7 +645,8 @@
 	align-items: center;
 	min-width: 0;
 	color: var(--st-sub);
-	font-size: clamp(0.8125rem, 2.2vw, 1rem);
+	/* A larger browser font only grows them as far as they fit; the words beside them have no such limit. */
+	font-size: min(clamp(0.8125rem, 2.2vw, 1rem), max(13px, var(--name, 5cqi)));
 	font-weight: 700;
 	text-align: left;
 }
@@ -647,6 +661,7 @@
 }
 /* A finger here picks a month; beside it the slide keeps its swipe. */
 .ys-plot {
+	container-type: inline-size;
 	touch-action: pan-y pinch-zoom;
 }
 .ys-field {
@@ -890,9 +905,19 @@
 		gap: 8px;
 	}
 }
-/* Narrow phones and large fonts: twelve letters would touch, so every other one shows, and the chosen one. */
-@container (max-width: 18rem) {
-	.ys-months span:nth-child(even):not(.is-on) {
+/* Too narrow a drawing or too large a font: twelve letters would touch, so every other one shows,
+   and the chosen one without its neighbours. */
+@container (max-width: 11.5rem) {
+	.ys-months span:nth-child(even):not(.is-on),
+	.ys-months span:has(+ .is-on:nth-child(even)),
+	.ys-months .is-on:nth-child(even) + span {
+		visibility: hidden;
+	}
+}
+@container (max-width: 5.25rem) {
+	.ys-months span:nth-child(4n + 3):not(.is-on),
+	.ys-months .is-on + span,
+	.ys-months span:has(+ .is-on) {
 		visibility: hidden;
 	}
 }
@@ -987,6 +1012,7 @@
 		.st-center > .st-lanes {
 			grid-column: 1;
 			grid-row: 1 / span 4;
+			--name: 2.6cqi;
 			--lane: max(1.125rem, min(2rem, 72cqh / var(--lanes)));
 		}
 		.st-center:has(> .st-lanes) > :not(.st-lanes) {

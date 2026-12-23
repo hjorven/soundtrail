@@ -9,7 +9,7 @@ import { hash } from "../../../shared/providers/demo/demo-art";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
 import type { Tone } from "../../brand";
-import { itemKey, toneOf, useSupports } from "../data";
+import { itemKey, toneOf, usePeriodBefore, useSupports } from "../data";
 import { SrOnly } from "./basics";
 import { duration, num, plays, shortDuration } from "./format";
 import { useHasArtists } from "./genre-artists";
@@ -98,12 +98,15 @@ export function useMeasure(shown?: RankMode): (x: { count?: number; durationMs?:
 }
 
 /** Links into the app. With `data-fly` on such a link the picture beside it flies into the page (shell/page-change.ts). */
-export const artistHref = (name: string): string => `#/artist?name=${encodeURIComponent(name)}`;
+const withId = (id: string | undefined) => (id ? `&id=${encodeURIComponent(id)}` : "");
+/** `id` is the one of the list's entry: the name alone can also be another artist's or album's. */
+export const artistHref = (name: string, id?: string): string =>
+	`#/artist?name=${encodeURIComponent(name)}${withId(id)}`;
 export const genreHref = (name: string): string => `#/genre?name=${encodeURIComponent(name)}`;
 export const trackHref = (x: { name: string; artistName: string }): string =>
 	`#/track?name=${encodeURIComponent(x.name)}&artist=${encodeURIComponent(x.artistName)}`;
-export const albumHref = (name: string, artistName: string): string =>
-	`#/album?name=${encodeURIComponent(name)}&artist=${encodeURIComponent(artistName)}`;
+export const albumHref = (name: string, artistName: string, id?: string): string =>
+	`#/album?name=${encodeURIComponent(name)}&artist=${encodeURIComponent(artistName)}${withId(id)}`;
 
 /**
  * The artist a song's or album's credit leads to. An export names one artist; elsewhere guests can
@@ -117,10 +120,10 @@ export function useCredited(credit: string): string | undefined {
 }
 
 /** The artist under a title. A link of its own, above the one that covers the whole card or row. */
-export function ArtistName({ of: name, className = "row-sub" }: { of: string; className?: string }) {
+export function ArtistName({ of: name, id, className = "row-sub" }: { of: string; id?: string; className?: string }) {
 	const artist = useCredited(name);
 	return artist ? (
-		<a className={`${className} name-link`} href={artistHref(artist)} title={name}>
+		<a className={`${className} name-link`} href={artistHref(artist, id)} title={name}>
 			{name}
 		</a>
 	) : (
@@ -165,7 +168,7 @@ export function ArtistCard({
 				</span>
 				<a
 					className="card-link"
-					href={artistHref(a.name)}
+					href={artistHref(a.name, a.id)}
 					data-fly=""
 					// Spoken without the places where it may break.
 					aria-label={name === a.name ? undefined : a.name}
@@ -235,7 +238,7 @@ export function AlbumCard({
 				</span>
 				<a
 					className="card-link"
-					href={albumHref(a.name, a.artistName)}
+					href={albumHref(a.name, a.artistName, a.id)}
 					data-fly=""
 					title={a.name}
 					// Spoken without the places where it may break.
@@ -313,7 +316,7 @@ function RowBar({
 }: {
 	share: number;
 	rank: number;
-	/** No Mint for the first one, where the list marks something else with it. */
+	/** No Mint for the first one: the list marks something else with it, or the second is as high. */
 	plain?: boolean;
 }) {
 	const ref = useRef<HTMLSpanElement>(null);
@@ -353,21 +356,28 @@ function RowBar({
  * distance to #1 in the measure the list is ranked by. Each number carries
  * its unit for screen readers, since the column header is visual only.
  */
+/** Whether the first of a list, best first, shares its place. Without numbers only the order is known. */
+export const tiedForFirst = (values: readonly number[]): boolean => values[0] > 0 && values[0] === values[1];
+
 /** Rank movement against the period before: positive = climbed. */
 export type Move = number | "new" | undefined;
 
 /** The column of ranks in a list of songs has room for three digits. */
 const MOVE_MAX = 999;
 
+function NewMark() {
+	const before = usePeriodBefore();
+	return (
+		<span className="move is-new" title={t("Not in this list {before}", { before })}>
+			{t("New")}
+			<SrOnly>{t(" in this list, not {before}", { before })}</SrOnly>
+		</span>
+	);
+}
+
 function MoveMark({ move, most, narrow }: { move: Move; most?: boolean; narrow?: boolean }) {
 	if (move === undefined || move === 0) return null;
-	if (move === "new")
-		return (
-			<span className="move is-new" title={t("Not in this list in the period before")}>
-				{t("New")}
-				<SrOnly>{t(" in this list, not in the period before")}</SrOnly>
-			</span>
-		);
+	if (move === "new") return <NewMark />;
 	const by = Math.abs(move);
 	const words = move > 0 ? tn(by, "place up", "places up") : tn(by, "place down", "places down");
 	const long = narrow && by > MOVE_MAX;
@@ -390,6 +400,7 @@ export function TrackRow({
 	tone,
 	move,
 	sayRank,
+	tied,
 }: {
 	t: TopTrack;
 	cols: Columns;
@@ -398,6 +409,8 @@ export function TrackRow({
 	move?: Move;
 	/** Where rows are left out, the place in the list isn't the rank: screen readers hear it too. */
 	sayRank?: boolean;
+	/** Two songs share the first place: none of them gets the Mint bar. */
+	tied?: boolean;
 }) {
 	const albums = useSupports("topAlbums");
 	const artist = useCredited(track.artistName) ?? track.artistName;
@@ -413,14 +426,14 @@ export function TrackRow({
 				<a className="row-title row-link" href={trackHref(track)} data-fly="" title={track.name}>
 					{track.name}
 				</a>
-				<ArtistName of={track.artistName} />
-				<RowBar share={share} rank={track.rank} />
+				<ArtistName of={track.artistName} id={track.artistId} />
+				<RowBar share={share} rank={track.rank} plain={tied} />
 			</span>
 			{cols.album && (
 				<span className="row-cell is-text" title={track.albumName}>
 					<SrOnly>{t("Album: ")}</SrOnly>
 					{track.albumName && albums ? (
-						<a className="name-link" href={albumHref(track.albumName, artist)}>
+						<a className="name-link" href={albumHref(track.albumName, artist, track.albumId)}>
 							{track.albumName}
 						</a>
 					) : (
@@ -433,7 +446,7 @@ export function TrackRow({
 					{track.count !== undefined && (
 						<>
 							{num(track.count)}
-							<SrOnly>{t(" plays")}</SrOnly>
+							<SrOnly>{tn(track.count, " play", " plays")}</SrOnly>
 						</>
 					)}
 				</span>

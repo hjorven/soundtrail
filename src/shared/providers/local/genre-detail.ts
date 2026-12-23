@@ -87,6 +87,9 @@ export function genreDetailOf(all: MonthIndex, records: Records, genre: string, 
 	const firstPlayAt = theirs.reduce((min, a) => Math.min(min, a.firstPlayAt), Number.POSITIVE_INFINITY);
 	const lastPlayAt = theirs.reduce((max, a) => Math.max(max, a.lastPlayAt), 0);
 	const dataUntil = dataEnd(all.lastEntryAt, now);
+	const first = new Date(firstPlayAt);
+	const quarter = new Date(first.getFullYear(), first.getMonth() - (first.getMonth() % 3), 1).getTime();
+	const earlier = monthKeys(quarter, firstPlayAt).slice(0, -1);
 	return {
 		firstPlayAt,
 		lastPlayAt,
@@ -96,5 +99,6 @@ export function genreDetailOf(all: MonthIndex, records: Records, genre: string, 
 			count: theirs.reduce((sum, a) => sum + (a.months.get(key) ?? 0), 0),
 			of: all.months.get(key) ?? 0,
 		})),
+		before: earlier.reduce((sum, key) => sum + (all.months.get(key) ?? 0), 0),
 	};
 }

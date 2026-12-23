@@ -1,8 +1,8 @@
 /** Importing a Spotify export: the hook, the card and the moment it lands. */
 import { useEffect, useRef, useState } from "react";
+import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
-import { playThreshold } from "../../../shared/io/import";
 import { type ImportSummary, importSummary } from "../../../shared/providers/local/import-summary";
 import { waitingFriend } from "../compare-return";
 import { Busy, SrOnly } from "../components/basics";
@@ -10,7 +10,8 @@ import { num } from "../components/format";
 import { Icon } from "../components/icons";
 import { Roll } from "../fx/motion";
 import { storageProblem, storageProblemText } from "../import-errors";
-import { type ImportOutcome, markSeen, startImport, useCountError, useImportState } from "../import-store";
+import { type ImportOutcome, markSeen, privateText, startImport, useCountError, useImportState } from "../import-store";
+import { usePlayLimit } from "../play-limit";
 import { UseButton } from "./accounts";
 import { ImportProgressBar, ImportReport, toneClass } from "./import-report";
 import { Card } from "./parts";
@@ -116,18 +117,32 @@ function YearTrail({ years }: { years: ImportSummary["years"] }) {
 	);
 }
 
+/** `limit`: null when they weren't all told apart by the threshold in use. */
+function skipsText(skips: number, limit: string | null): string {
+	if (!limit)
+		return tn(
+			skips,
+			"Plus {n} skip, which doesn't count as a play.",
+			"Plus {n} skips, which don't count as plays.",
+			num(skips),
+		);
+	return skips === 1
+		? t("Plus {n} skip under {s} s, counted as a skip, not a play.", { n: num(skips), s: limit })
+		: t("Plus {n} skips under {s} s, counted as skips, not plays.", { n: num(skips), s: limit });
+}
+
 /** How it went, in words. What stands big above it is only said, not shown again. */
 function ImportStatus({ outcome }: { outcome: ImportOutcome | null }) {
+	const [countPrivate] = useSetting("countPrivate");
 	const big = !!outcome && outcome.tone !== "error" && outcome.added > 0;
+	const text = [big ? outcome.rest : outcome?.text, privateText(outcome, countPrivate)].filter(Boolean).join(" ");
 	return (
 		<p
-			className={
-				outcome && (!big || outcome.rest) ? `note${big && outcome.tone === "ok" ? "" : toneClass(outcome)}` : "sr-only"
-			}
+			className={outcome && text ? `note${big && outcome.tone === "ok" ? "" : toneClass(outcome)}` : "sr-only"}
 			role="status"
 		>
 			{big && <SrOnly>{`${tn(outcome.added, "Added {n} play", "Added {n} plays", num(outcome.added))}. `}</SrOnly>}
-			{big ? outcome.rest : outcome?.text}
+			{text}
 		</p>
 	);
 }
@@ -141,6 +156,7 @@ export function ImportCard({ count, skips, focus }: { count: number | null; skip
 	const { providerId } = useApp();
 	const { busy, outcome } = useImportState();
 	const countError = useCountError();
+	const playLimit = usePlayLimit(skips > 0);
 	// On a phone the outcome lands below the fold, under the tab bar: bring it up (scroll-padding keeps it clear).
 	// Not one that was here already when the page opened.
 	const landing = useRef<HTMLDivElement>(null);
@@ -218,9 +234,11 @@ export function ImportCard({ count, skips, focus }: { count: number | null; skip
 			<div ref={landing} className="import-landing">
 				{outcome && outcome.tone !== "error" && outcome.added > 0 && (
 					<div className="import-done">
-						<ImportCount key={outcome.text} n={outcome.added} />
-						{/* Its place is kept while the years are counted. */}
-						<div className="import-years-slot">{summary && <YearTrail years={summary.years} />}</div>
+						<ImportCount key={outcome.id} n={outcome.added} />
+						{/* Its place is kept while the years are counted. There are none when no play counts. */}
+						{summary?.years.length !== 0 && (
+							<div className="import-years-slot">{summary && <YearTrail years={summary.years} />}</div>
+						)}
 					</div>
 				)}
 				<ImportStatus outcome={outcome} />
@@ -248,21 +266,9 @@ export function ImportCard({ count, skips, focus }: { count: number | null; skip
 					: countError
 						? storageProblemText(storageProblem(countError) ?? "unreadable")
 						: count
-							? `${tn(count, "{n} play in this browser.", "{n} plays in this browser.", num(count))}${
-									skips
-										? ` ${skips === 1 ? t("Plus {n} skip under {s} s, counted as a skip, not a play.", { n: num(skips), s: String(Math.round(playThreshold() / 1000)) }) : t("Plus {n} skips under {s} s, counted as skips, not plays.", { n: num(skips), s: String(Math.round(playThreshold() / 1000)) })}`
-										: ""
-								}`
+							? `${tn(count, "{n} play in this browser.", "{n} plays in this browser.", num(count))}${skips ? ` ${skipsText(skips, playLimit)}` : ""}`
 							: skips
-								? skips === 1
-									? t("Plus {n} skip under {s} s, counted as a skip, not a play.", {
-											n: num(skips),
-											s: String(Math.round(playThreshold() / 1000)),
-										})
-									: t("Plus {n} skips under {s} s, counted as skips, not plays.", {
-											n: num(skips),
-											s: String(Math.round(playThreshold() / 1000)),
-										})
+								? skipsText(skips, playLimit)
 								: t("Nothing imported yet.")}
 			</p>
 			<ManageExport />

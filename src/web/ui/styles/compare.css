@@ -101,6 +101,9 @@
 	fill: none;
 	stroke-width: 10;
 }
+.shapes .cmp-ring {
+	stroke: var(--elev);
+}
 .cmp-ring-you {
 	stroke: var(--accent);
 }
@@ -237,6 +240,10 @@
 	max-width: calc(var(--mine) - 0.5em);
 	padding-right: 0.6em;
 	background: var(--panel);
+}
+/* Above the next name, or that one would cover the lower edge of the focus ring. */
+.cmp-end.is-mine:focus-visible {
+	z-index: 4;
 }
 .cmp-end.is-theirs {
 	right: 0;

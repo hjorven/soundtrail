@@ -13,6 +13,7 @@
 import { IS_WEB } from "../constants/env";
 import { EVENTS, emit, listen } from "../constants/events";
 import { V2_KEYS, V3_PREFIX } from "../constants/storage-keys";
+import { readChoiceAt, writeChoiceAt } from "../storage/choice";
 
 interface Codec<T> {
 	/** undefined = stored value is unusable, use the default */
@@ -278,21 +279,11 @@ export type SettingValue<K extends SettingName> = Settings[K]["default"];
 
 export function getSetting<K extends SettingName>(name: K): SettingValue<K> {
 	const d = SETTINGS[name] as SettingDef<SettingValue<K>>;
-	try {
-		const raw = localStorage.getItem(d.key);
-		if (raw !== null) {
-			const v = d.codec.parse(raw);
-			if (v !== undefined) return v;
-		} else {
-			// Flags encode "off" as a missing key; a legacy source only applies
-			// to settings that store something explicit.
-			const fromLegacy = d.legacy?.();
-			if (fromLegacy !== undefined) return fromLegacy;
-		}
-	} catch {
-		// localStorage unavailable
-	}
-	return defaultOf(name);
+	const raw = readChoiceAt(d.key);
+	// Flags encode "off" as a missing key; a legacy source only applies
+	// to settings that store something explicit.
+	const v = raw === null ? d.legacy?.() : d.codec.parse(raw);
+	return v === undefined ? defaultOf(name) : v;
 }
 
 /** What a setting is without a choice of the user. */
@@ -303,30 +294,40 @@ export function defaultOf<K extends SettingName>(name: K): SettingValue<K> {
 
 /** Forgets the user's choice. */
 export function resetSetting(name: SettingName): void {
-	try {
-		localStorage.removeItem(SETTINGS[name].key);
-	} catch {
-		// localStorage unavailable: nothing was kept
-	}
+	writeChoiceAt(SETTINGS[name].key, null);
 	emit(EVENTS.SETTINGS_CHANGED, { name, value: getSetting(name) });
 }
 
 export function setSetting<K extends SettingName>(name: K, value: SettingValue<K>): void {
 	const d = SETTINGS[name] as SettingDef<SettingValue<K>>;
-	try {
-		const out = d.codec.serialize(value);
-		if (out === null) localStorage.removeItem(d.key);
-		else localStorage.setItem(d.key, out);
-	} catch {
-		// localStorage full or unavailable; the in-memory change still broadcasts
-	}
+	writeChoiceAt(d.key, d.codec.serialize(value));
 	emit(EVENTS.SETTINGS_CHANGED, { name, value });
 }
 
 export function onSettingChange<K extends SettingName>(name: K, fn: (value: SettingValue<K>) => void): () => void {
-	return listen<{ name: SettingName; value: unknown }>(EVENTS.SETTINGS_CHANGED, (d) => {
+	const hear = (d: { name: SettingName; value: unknown }) => {
 		if (d.name === name) fn(d.value as SettingValue<K>);
-	});
+	};
+	const stops = [listen(EVENTS.SETTINGS_CHANGED, hear), listen(CHANGED_ELSEWHERE, hear)];
+	return () => {
+		for (const stop of stops) stop();
+	};
+}
+
+/**
+ * A change made in another tab. An event of its own: SETTINGS_CHANGED also makes a page look up its
+ * source again, and a switch in one tab must not change what another one shows.
+ */
+const CHANGED_ELSEWHERE = "listening-stats:setting-changed-elsewhere";
+
+/** What each tab has for itself: what it looks at, and the language its texts were picked in at start. */
+const OWN_TO_A_TAB = new Set<SettingName>(["activeProvider", "periodByProvider", "rankMode", "language"]);
+
+/** Another tab wrote this localStorage key (null: all of them). The settings behind it follow here. */
+export function settingsChangedElsewhere(key: string | null): void {
+	for (const name of Object.keys(SETTINGS) as SettingName[])
+		if ((key === null || key === SETTINGS[name].key) && !OWN_TO_A_TAB.has(name))
+			emit(CHANGED_ELSEWHERE, { name, value: getSetting(name) });
 }
 
 /** The effective play threshold for a track of `durationMs`. */
