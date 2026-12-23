@@ -4,7 +4,7 @@ import { t } from "../../../shared/i18n/i18n";
 import { toneOf } from "../data";
 import type { Persona } from "../insights";
 import { periodInside } from "../period-words";
-import { fit, font, logo, NIGHT, palette, pictureOf, wrap } from "./canvas";
+import { characters, clamp, creditOf, fit, font, logo, NIGHT, palette, pictureOf, wrap } from "./canvas";
 import { drawGlance, type Glance } from "./card-glance";
 import { drawLineup } from "./card-lineup";
 import { drawGenres, drawRows } from "./card-lists";
@@ -143,6 +143,41 @@ export function describe(card: Card): string {
 	return `${card.title}, ${periodInside(card.kicker)}. ${body.map((x) => (/[.!?…]$/.test(x) ? x : `${x}.`)).join(" ")} ${card.footer}`;
 }
 
+/** Longer than this, the name of a photographer is a text of its own. */
+const LONGEST_AUTHOR = 80;
+
+/** Who took the photos on the card and under which licence, as Commons asks for it. Empty where nobody has to be named. */
+export function photoLine(card: Card): string {
+	/** Licence to photographers, in the order of the card. */
+	const named = new Map<string, Set<string>>();
+	for (const url of pictureUrls(card)) {
+		const credit = creditOf(url);
+		if (!credit) continue;
+		const author = characters(credit.author ?? "Wikimedia Commons");
+		const name =
+			author.length > LONGEST_AUTHOR ? `${author.slice(0, LONGEST_AUTHOR).join("").trimEnd()}…` : author.join("");
+		const licence = credit.license ?? "";
+		named.set(licence, (named.get(licence) ?? new Set()).add(name));
+	}
+	if (!named.size) return "";
+	const groups = [...named].map(([licence, names]) => {
+		const who = [...names].join(", ");
+		// A licence stays on one line.
+		return licence ? `${who} (${licence.replace(/ /g, "\u00a0")})` : who;
+	});
+	const one = named.size === 1 && [...named.values()][0].size === 1;
+	return `${one ? t("Photo:") : t("Photos:")} ${groups.join("; ")}`;
+}
+
+/** Fine print: as large as three lines allow. Only many long names take more. */
+function setCredits(ctx: CanvasRenderingContext2D, text: string, max: number, u: number) {
+	for (let size = 24; ; size--) {
+		ctx.font = font(600, size * u);
+		const lines = text ? wrap(ctx, text, max) : [];
+		if (lines.length <= 3 || size === 18) return { size: size * u, lines: clamp(ctx, text, max, 6) };
+	}
+}
+
 /** The footer on one line. Where it is too long the first part (the username) is cut, never the address at the end. */
 export function footerLine(ctx: CanvasRenderingContext2D, footer: string, max: number): string {
 	const [first, ...others] = footer.split(" · ");
@@ -234,11 +269,20 @@ export async function draw(
 		ctx.fillText(part, P, H - P - (foot.length - 1 - i) * 42 * u);
 	});
 
+	// Above it who took the photos: part of the picture, so it stays with it wherever it is posted.
+	const credits = setCredits(ctx, pictures ? photoLine(card) : "", colW, u);
+	const creditLead = credits.size * 1.3;
+	// They fill part of the gap above the footer.
+	const creditH = credits.lines.length ? credits.lines.length * creditLead - 24 * u : 0;
+	credits.lines.forEach((part, i) => {
+		ctx.fillText(part, P, H - P - 44 * u - (credits.lines.length - 1 - i) * creditLead);
+	});
+
 	// Content box.
 	const bx = beside ? P + colW + (wide ? 64 : 36) * u : P;
 	const by = beside ? P : y + (tight ? 44 : 64) * u;
 	const bw = W - bx - P;
-	const bh = (beside ? H - P : H - P - 72 * u) - by;
+	const bh = (beside ? H - P : H - P - 72 * u - creditH) - by;
 	// The tall story format has room: rows and type grow to use it instead of leaving the lower half empty.
 	const k = format === "story" ? 1.55 : 1;
 	const box: CardBox = {

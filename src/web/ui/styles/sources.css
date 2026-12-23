@@ -168,6 +168,7 @@
 	font-variant-numeric: tabular-nums;
 }
 .stored {
+	container-type: inline-size;
 	display: grid;
 	gap: 8px;
 	margin: 0;
@@ -177,6 +178,12 @@
 	display: grid;
 	grid-template-columns: minmax(7.5rem, 9rem) 1fr;
 	gap: 0 12px;
+}
+/* Large text in a narrow card: the value goes under its name. */
+@container (max-width: 15rem) {
+	.stored > div {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 .stored dt {
 	color: var(--sub);

@@ -332,6 +332,8 @@ export const DE: Record<string, string> = {
 	"This file couldn't be opened. Pick it again.": "Diese Datei ließ sich nicht öffnen. Wähl sie nochmal aus.",
 	"This browser has no storage space left. Free up some space, then import the file again.":
 		"Der Speicher dieses Browsers ist voll. Mach Platz frei und importier die Datei dann nochmal.",
+	"This browser has no storage space left. Free up some space, then try again.":
+		"Der Speicher dieses Browsers ist voll. Mach Platz frei und versuch es dann nochmal.",
 	"This browser doesn't let Soundtrail save anything. Allow cookies and site data for this page, then reload it.":
 		"Dieser Browser lässt Soundtrail nichts speichern. Erlaub Cookies und Websitedaten für diese Seite und lade sie dann neu.",
 	"The browser can't open its storage right now. Close other Soundtrail tabs and reload the page. If that doesn't help, restart the browser.":
@@ -638,6 +640,8 @@ export const DE: Record<string, string> = {
 	"no plays": "keine Plays",
 	"No plays found in {file}. Pick the zip from Spotify or a backup file.":
 		"Keine Plays in {file} gefunden. Nimm die Zip-Datei von Spotify oder eine Backup-Datei.",
+	"{file} holds no plays. Its data trail is here now.":
+		"In {file} stehen keine Plays. Die Datenspur daraus ist jetzt da.",
 	"No plays from here": "Keine Plays von hier",
 	"Pick a country to find it on the map.": "Wähl ein Land, um es auf der Karte zu finden.",
 	"All countries you played from.": "Alle Länder, aus denen du gehört hast.",
@@ -856,6 +860,7 @@ export const DE: Record<string, string> = {
 	"Rank by": "Sortieren nach",
 	"Next in the ranking": "Weiter in der Rangliste",
 	"Photo:": "Foto:",
+	"Photos:": "Fotos:",
 	"Rank {n}": "Platz {n}",
 	"Half of your plays, up to here": "Bis hier: die Hälfte deiner Plays",
 	"{p}% of your plays come from just {n} artists.": "{p}\u00a0% deiner Plays kommen von nur {n} Künstlern.",
@@ -892,6 +897,8 @@ export const DE: Record<string, string> = {
 		"Das Backup enthält deine Plays, deine Einstellungen und die Datenspur mit Geräten, Ländern und gekürzten IP-Adressen. Importier es unter Quellen, um alles zurückzuholen.",
 	"The backup holds your plays and settings. Import it under Sources to bring them back.":
 		"Das Backup enthält deine Plays und Einstellungen. Importier es unter Quellen, um sie zurückzuholen.",
+	"The backup holds your settings and the data trail with devices, countries and shortened IP addresses. Import it under Sources to bring them back.":
+		"Das Backup enthält deine Einstellungen und die Datenspur mit Geräten, Ländern und gekürzten IP-Adressen. Importier es unter Quellen, um sie zurückzuholen.",
 	"The backup holds your plays and settings. The data trail is only complete in it after you import Spotify's zip once more.":
 		"Das Backup enthält deine Plays und Einstellungen. Die Datenspur ist darin erst vollständig, wenn du die Zip von Spotify nochmal importierst.",
 	Stored: "Gespeichert",
@@ -1076,6 +1083,10 @@ export const DE: Record<string, string> = {
 	"The file is damaged.": "Die Datei ist beschädigt.",
 	"The file is empty.": "Die Datei ist leer.",
 	"The file isn't valid JSON or CSV.": "Die Datei ist weder gültiges JSON noch CSV.",
+	"Soundtrail can't open this archive. Unpack it and pick the files inside.":
+		"Dieses Archiv kann Soundtrail nicht öffnen. Entpack es und wähl die Dateien darin aus.",
+	"This is a backup from Soundtrail. Unpack the zip and pick this file.":
+		"Das ist ein Backup von Soundtrail. Entpack die Zip und wähl diese Datei aus.",
 	"The file isn't valid JSON. It may be cut off.":
 		"Die Datei ist kein gültiges JSON. Vielleicht ist sie abgeschnitten.",
 	"The last 26 weeks.": "Die letzten 26 Wochen.",

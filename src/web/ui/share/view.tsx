@@ -35,7 +35,17 @@ import { busiestHour, skipPercent } from "../winner";
 import { useYearWindow } from "../year-window";
 import { amount, receiptItems } from "./amount";
 import { loadPictures, within } from "./canvas";
-import { type Card, type CardBox, describe, draw, type Format, pictureUrls, SIZES, type Theme } from "./card";
+import {
+	type Card,
+	type CardBox,
+	describe,
+	draw,
+	type Format,
+	photoLine,
+	pictureUrls,
+	SIZES,
+	type Theme,
+} from "./card";
 import { glanceOf } from "./card-glance";
 import { memoryInWords, memoryOf, memoryTitle } from "./card-memory";
 import { loadTour, type TourData, tourColour, tourInWords, tourOf, usualYear, yearOfDays } from "./card-tour";
@@ -92,6 +102,9 @@ function isCurrent(q: Query<object>, scope: string): boolean {
 
 /** Exports wait this long for covers that are still on their way, then go out with letter tiles. */
 const PICTURES_MS = 3000;
+
+/** Changes this soon after each other come from one click. */
+const SAME_STEP_MS = 1000;
 
 /** A card drawn off screen, at full size. */
 async function drawn(card: Card, format: Format, theme: Theme, pictures: boolean) {
@@ -161,6 +174,8 @@ export function ShareView() {
 	/** The finished video with the text of the card it was made from. */
 	const [video, setVideo] = useState<{ file: File; caption: string }>();
 	const canvas = useRef<HTMLCanvasElement>(null);
+	/** Who took the photos in the preview, for its text alternative. */
+	const [credits, setCredits] = useState("");
 
 	// #/share?year=2025 (from "Your year" on a finished year): the cards cover that whole year
 	// until a period is picked above.
@@ -533,6 +548,7 @@ export function ShareView() {
 			const next = await drawn(card, format, theme, pictures);
 			if (stopped) return undefined;
 			full = next.el;
+			setCredits(pictures ? photoLine(card) : "");
 			return next.box;
 		};
 		void (async () => {
@@ -678,6 +694,8 @@ export function ShareView() {
 	/** What you picked; the rest of `made` can also change by itself, while numbers come in. */
 	const picked = `${chosen}|${source}|${periodId}|${year}|${rank}|${n}|${who}|${format}|${theme}|${pictures}`;
 	const lastPicked = useRef(picked);
+	/** When a change last stopped a recording. */
+	const stoppedAt = useRef(Number.NEGATIVE_INFINITY);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `made` is the trigger, not an input.
 	useEffect(() => {
 		// The card you switched to has arrived: what the switch said stays readable.
@@ -691,10 +709,13 @@ export function ShareView() {
 			endTake();
 			setStatus(t("The video was stopped because the card changed."));
 			explains.current = true;
+			stoppedAt.current = performance.now();
 			return;
 		}
 		// All time learns where it begins only when its numbers are there: the card changes a second time.
-		if (samePick && explains.current) return;
+		// After Back the period comes a moment after the card: that belongs to the same step, not to a new choice.
+		const sameStep = performance.now() - stoppedAt.current < SAME_STEP_MS;
+		if ((samePick || sameStep) && explains.current) return;
 		// "Saved as …" belongs to the card that was saved.
 		setStatus("");
 	}, [made]);
@@ -995,7 +1016,7 @@ export function ShareView() {
 							ref={canvas}
 							className={`share-canvas is-${format}${waiting ? " is-waiting" : ""}`}
 							role="img"
-							aria-label={describe(card)}
+							aria-label={`${describe(card)}${credits && ` ${credits}`}`}
 						/>
 					)}
 					{/* Always there, so screen readers announce the message when it comes. */}

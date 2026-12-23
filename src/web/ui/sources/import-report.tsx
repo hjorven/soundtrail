@@ -129,7 +129,7 @@ function FileLine({ f }: { f: FileResult }) {
 					{bad
 						? `${t("Not read")}: ${f.reason ?? ""}`
 						: f.status === "skipped"
-							? t("Not opened: not a zip, JSON or CSV file")
+							? (f.reason ?? t("Not opened: not a zip, JSON or CSV file"))
 							: counts(f)}
 				</span>
 				{f.errors > 0 && <span className="block import-bad">{problems(f)}</span>}

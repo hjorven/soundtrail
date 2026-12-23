@@ -5,6 +5,7 @@
 	grid-column: 1 / -1;
 }
 .set-group {
+	container: set-group / inline-size;
 	display: grid;
 	gap: 16px;
 }
@@ -44,9 +45,18 @@
 	display: grid;
 	grid-template-columns: repeat(4, 1fr);
 	gap: var(--mark-gap);
-	max-width: 320px;
-	height: 64px;
+	max-width: 20rem;
+	height: 4rem;
 	margin-top: 12px;
+}
+/* Large text in a narrow card: two and two, so the names stay apart. */
+@container set-group (max-width: 15rem) {
+	.set-bars {
+		grid-template-columns: repeat(2, minmax(max-content, 1fr));
+		grid-template-rows: repeat(2, 4rem);
+		row-gap: 12px;
+		height: auto;
+	}
 }
 .set-bars > * {
 	display: grid;
@@ -83,7 +93,7 @@
 .set-week {
 	display: grid;
 	grid-template-columns: repeat(7, 1fr);
-	max-width: 320px;
+	max-width: 20rem;
 	margin-top: 12px;
 	color: var(--sub);
 	font-size: 0.75rem;
