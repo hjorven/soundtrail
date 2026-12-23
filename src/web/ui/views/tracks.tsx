@@ -10,7 +10,7 @@ import { num } from "../components/format";
 import { type HalfLine, halfLine } from "../components/half-line";
 import { rowKeys } from "../components/row-keys";
 import { SongShapes } from "../components/shapes";
-import { itemKey, tonesFor, useStat, useSupports } from "../data";
+import { itemKey, tonesFor, usePeriodBefore, useStat, useSupports } from "../data";
 import { Enter, useFlip } from "../fx/motion";
 import { setParams, useRoute } from "../route";
 import {
@@ -169,17 +169,18 @@ function FilterBar({
 	/** How many songs of the period before the service hands out, when there were more. */
 	cutAt?: number;
 }) {
+	const before = usePeriodBefore();
 	const label = { all: t("All"), new: t("New"), up: t("Moved up") };
-	const left = filter !== "all" && counts ? { n: num(counts[filter]), of: num(of) } : undefined;
+	const left = filter !== "all" && counts ? { before, n: num(counts[filter]), of: num(of) } : undefined;
 	let says = "";
 	if (left && filter === "new")
 		says = counts?.new
-			? t("No plays in the period before: {n} of {of}.", left)
-			: t("None of these songs is new: you played all of them in the period before.");
+			? t("No plays {before}: {n} of {of}.", left)
+			: t("None of these songs is new: you played all of them {before}.", { before });
 	if (left && filter === "up")
 		says = counts?.up
-			? t("Higher than in the period before: {n} of {of}.", left)
-			: t("None of these songs is higher than in the period before.");
+			? t("Higher than {before}: {n} of {of}.", left)
+			: t("None of these songs is higher than {before}.", { before });
 	if (left && cutAt) says += ` ${t("Songs that were not in the top {n} then carry no mark.", { n: num(cutAt) })}`;
 	return (
 		<div className="list-filter">

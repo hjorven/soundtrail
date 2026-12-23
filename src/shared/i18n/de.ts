@@ -1346,19 +1346,17 @@ export const DE: Record<string, string> = {
 	"{n} others climbed as far.": "{n} weitere stiegen genauso weit.",
 	"Show songs": "Songs zeigen",
 	"Moved up": "Aufsteiger",
-	"No plays in the period before: {n} of {of}.": "Ohne Play im Zeitraum davor: {n} von {of}.",
-	"Higher than in the period before: {n} of {of}.": "Weiter oben als im Zeitraum davor: {n} von {of}.",
-	"None of these songs is new: you played all of them in the period before.":
-		"Keiner dieser Songs ist neu: Alle liefen schon im Zeitraum davor.",
-	"None of these songs is higher than in the period before.":
-		"Keiner dieser Songs steht weiter oben als im Zeitraum davor.",
+	"No plays {before}: {n} of {of}.": "Ohne Play {before}: {n} von {of}.",
+	"Higher than {before}: {n} of {of}.": "Weiter oben als {before}: {n} von {of}.",
+	"None of these songs is new: you played all of them {before}.":
+		"Keiner dieser Songs ist neu: Alle liefen schon {before}.",
+	"None of these songs is higher than {before}.": "Keiner dieser Songs steht weiter oben als {before}.",
 	"Songs that were not in the top {n} then carry no mark.":
 		"Songs, die damals nicht in den Top {n} waren, haben keine Marke.",
 	"{n} is new.": "{n} ist neu.",
 	"{n} are new.": "{n} sind neu.",
 	"Not in the list anymore": "Nicht mehr dabei",
-	"In the top {n} the period before, not in the top {m} now.":
-		"Im Zeitraum davor in den Top {n}, jetzt nicht mehr in den Top {m}.",
+	"In the top {n} {before}, not in the top {m} now.": "In den Top {n} {before}, jetzt nicht mehr in den Top {m}.",
 	"was number {n}": "war Platz {n}",
 	"places down": "Plätze runter",
 	"places up": "Plätze hoch",
@@ -1573,8 +1571,8 @@ export const DE: Record<string, string> = {
 	"The link holds your top 50 artists for {period} and how much you played each, your top genres, the dates, and your name if you enter one. Whoever has the link can read that.":
 		"Der Link enthält deine Top-50-Künstler aus dem Zeitraum {period} und wie viel du sie gehört hast, deine Top-Genres, den ersten und letzten Tag und deinen Namen, falls du einen eingibst. Wer den Link hat, kann das lesen.",
 	"Switch to {period}": "Zu {period} wechseln",
-	"Not in this list in the period before": "Im Zeitraum davor nicht in dieser Liste",
-	" in this list, not in the period before": " in dieser Liste, im Zeitraum davor nicht",
+	"Not in this list {before}": "War {before} nicht in dieser Liste",
+	" in this list, not {before}": " in dieser Liste, {before} nicht",
 	"Pick the zip as it is. No need to unpack it.": "Wähl die Zip-Datei einfach so aus. Entpacken ist nicht nötig.",
 	"{n} of {total} plays": "{n} von {total}\u00a0Plays",
 	"{n} is about the song": "{n} davon betrifft den Song",

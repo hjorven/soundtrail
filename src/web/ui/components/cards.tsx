@@ -9,7 +9,7 @@ import { hash } from "../../../shared/providers/demo/demo-art";
 import type { TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import type { RankMode } from "../../../shared/settings/registry";
 import type { Tone } from "../../brand";
-import { itemKey, toneOf, useSupports } from "../data";
+import { itemKey, toneOf, usePeriodBefore, useSupports } from "../data";
 import { SrOnly } from "./basics";
 import { duration, num, plays, shortDuration } from "./format";
 import { useHasArtists } from "./genre-artists";
@@ -362,15 +362,19 @@ export type Move = number | "new" | undefined;
 /** The column of ranks in a list of songs has room for three digits. */
 const MOVE_MAX = 999;
 
+function NewMark() {
+	const before = usePeriodBefore();
+	return (
+		<span className="move is-new" title={t("Not in this list {before}", { before })}>
+			{t("New")}
+			<SrOnly>{t(" in this list, not {before}", { before })}</SrOnly>
+		</span>
+	);
+}
+
 function MoveMark({ move, most, narrow }: { move: Move; most?: boolean; narrow?: boolean }) {
 	if (move === undefined || move === 0) return null;
-	if (move === "new")
-		return (
-			<span className="move is-new" title={t("Not in this list in the period before")}>
-				{t("New")}
-				<SrOnly>{t(" in this list, not in the period before")}</SrOnly>
-			</span>
-		);
+	if (move === "new") return <NewMark />;
 	const by = Math.abs(move);
 	const words = move > 0 ? tn(by, "place up", "places up") : tn(by, "place down", "places down");
 	const long = narrow && by > MOVE_MAX;

@@ -97,6 +97,8 @@ function useMeasured(): { days: string; n: number } {
 	const span = useSpan();
 	const since = useFirstPlay(!widened);
 	const { start, end } = measuredDays(shown, { first: span?.counts ?? span?.first ?? since, last: span?.last });
+	// Copies of different ages: no date fits them all.
+	if (shown.mixed) return { days: t("some numbers are older"), n: windowDays(win) };
 	return { days: spanText(start, end - 1), n: windowDays({ id: win.id, start, end }) };
 }
 

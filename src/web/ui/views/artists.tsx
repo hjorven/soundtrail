@@ -10,7 +10,7 @@ import { num } from "../components/format";
 import { GONE_FROM, gone, type Movement, movement } from "../components/moves";
 import { rowKeys } from "../components/row-keys";
 import { CardShapes, StageShapes } from "../components/shapes";
-import { itemKey, tonesFor, useStat } from "../data";
+import { itemKey, tonesFor, usePeriodBefore, useStat } from "../data";
 import { ArtistOrbit, orbitHint } from "../fx/artist-orbit";
 import { useFlip, useMotion } from "../fx/motion";
 import { apart, RankedCards } from "./ranked-artists";
@@ -65,10 +65,11 @@ function MovesLine({
 function Gone({ list }: { list: TopArtist[] }) {
 	const tones = tonesFor(list.map((a) => a.name));
 	const keys = rowKeys(list);
+	const before = usePeriodBefore();
 	return (
 		<Shelf title={t("Not in the list anymore")}>
 			<p className="note gone-note">
-				{t("In the top {n} the period before, not in the top {m} now.", { n: GONE_FROM, m: LIMIT })}
+				{t("In the top {n} {before}, not in the top {m} now.", { n: GONE_FROM, m: LIMIT, before })}
 			</p>
 			<ul className="gone">
 				{apart(list).map((a, i) => (
