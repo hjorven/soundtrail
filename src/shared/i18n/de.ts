@@ -133,7 +133,6 @@ export const DE: Record<string, string> = {
 	You: "Du",
 	"your friend": "der anderen Person",
 	"The other person": "Die andere Person",
-	"The period before": "Der Zeitraum davor",
 	"Show the time before": "Davor zeigen",
 	"Plays before": "Plays davor",
 	"Before: {days}. The light marks: {period}. Hours compare as a share of all plays.":
@@ -410,7 +409,7 @@ export const DE: Record<string, string> = {
 	"The backup has other settings. Which ones do you want to take over?":
 		"Im Backup stehen andere Einstellungen. Welche willst du übernehmen?",
 	"Now: {now}. In the backup: {saved}.": "Jetzt: {now}. Im Backup: {saved}.",
-	"Number 1 again, as in the period before.": "Wieder Platz 1, wie im Zeitraum davor.",
+	"Number 1 again, as it was {when}.": "Wieder Platz 1, wie schon {when}.",
 	"Take over": "Übernehmen",
 	"Keep mine": "Meine behalten",
 	"Your settings stay as they are.": "Deine Einstellungen bleiben, wie sie sind.",
@@ -587,7 +586,9 @@ export const DE: Record<string, string> = {
 	"in {year}": "im Jahr {year}",
 	"in {month}": "im {month}",
 	"on {date}": "am {date}",
+	"{when}, up to {time}": "{when}, bis {time} Uhr",
 	"from {days}": "vom {days}",
+	"yesterday up to {time}": "gestern bis {time} Uhr",
 	"Since {month}": "Seit {month}",
 	"{from} to {to}": "{from} bis {to}",
 	"My username": "Mein Name",
@@ -599,7 +600,7 @@ export const DE: Record<string, string> = {
 	new: "neu",
 	New: "Neu",
 	"New artists in 4 weeks": "Neue Künstler in 4 Wochen",
-	"New at number 1. Before that it was {name}.": "Neu auf Platz 1. Davor war es {name}.",
+	"New at number 1. Before that it was {name} ({when}).": "Neu auf Platz 1. Davor war es {name} ({when}).",
 	"New to ListenBrainz?": "Neu bei ListenBrainz?",
 	"New version ready.": "Neue Version bereit.",
 	"New version ready. It loads after the import.": "Neue Version bereit. Sie lädt nach dem Import.",
@@ -721,6 +722,10 @@ export const DE: Record<string, string> = {
 		"Dieser Zeitraum hat zu wenige Plays für deinen Hörstil. Es braucht mindestens 20.",
 	"This period is too short for your listening style. It takes at least 7 days and 20 plays.":
 		"Dieser Zeitraum ist zu kurz für deinen Hörstil. Es braucht mindestens 7 Tage und 20\u00a0Plays.",
+	"Your data covers only one day of this period.": "Deine Daten decken nur einen Tag dieses Zeitraums ab.",
+	"Your data covers only {n} days of this period.": "Deine Daten decken nur {n} Tage dieses Zeitraums ab.",
+	"Your listening style takes at least 7 days and 20 plays.":
+		"Dein Hörstil braucht mindestens 7 Tage und 20\u00a0Plays.",
 	"There isn't enough data yet for your listening style. It takes at least 7 days and 20 plays.":
 		"Für deinen Hörstil fehlen noch Daten. Er braucht mindestens 7 Tage und 20\u00a0Plays.",
 	"Nothing here for this period yet.": "Für diesen Zeitraum gibt es hier noch nichts.",
@@ -807,6 +812,7 @@ export const DE: Record<string, string> = {
 	Plays: "Plays",
 	"Plays per song in 4 weeks": "Plays pro Song in 4 Wochen",
 	"Plays in the 4 weeks after": "Plays in den 4 Wochen danach",
+	"Plays since then": "Plays seitdem",
 	"Plays, all time": "Plays, gesamte Zeit",
 	"Podcast episode": "Podcast-Folge",
 	"Podcast show": "Podcast",
@@ -1019,8 +1025,7 @@ export const DE: Record<string, string> = {
 	Start: "Start",
 	"Stopped at": "Beendet am",
 	"Story 9:16": "Story 9:16",
-	"Straight to number 1, without a single play in the period before.":
-		"Direkt auf Platz 1, ohne einen einzigen Play im Zeitraum davor.",
+	"Straight to number 1, without a single play {when}.": "Direkt auf Platz 1, ohne einen einzigen Play {when}.",
 	Sunday: "Sonntag",
 	TV: "Fernseher",
 	"Thanks for listening": "Danke fürs Zuhören",

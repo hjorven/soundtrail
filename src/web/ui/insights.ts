@@ -5,7 +5,7 @@
  * guessed, and nothing repeats a tile. A rule reads the rounded number on screen, so the two never disagree. Every sentence brings the numbers that prove it.
  */
 import { formatHour, formatShare, genreTitle } from "../../app/format";
-import { longDate, solid } from "../../shared/i18n/dates";
+import { dateRange, longDate, solid } from "../../shared/i18n/dates";
 import { LOCALE, t, tn } from "../../shared/i18n/i18n";
 import {
 	GENRE_DOTS,
@@ -15,9 +15,10 @@ import {
 	STYLE_PLAYS,
 	type StyleNumbers,
 } from "../../shared/providers/local/habits";
-import { spanText, type TimeSpan, windowDays } from "../../shared/providers/periods";
+import { freePeriod, spanText, type TimeSpan, windowDays } from "../../shared/providers/periods";
 import type { Buckets, Summary, TopArtist, TopGenre } from "../../shared/providers/types";
 import { formatClock, num } from "./components/format";
+import { periodWhen } from "./period-words";
 import { busiestHour } from "./winner";
 
 /* ---------------- the listening style ---------------- */
@@ -150,11 +151,13 @@ function fromTotals({ summary: s, top, hourly, genreCount, genres }: StyleInput)
 
 /**
  * Why there can't be a style yet, whatever the numbers are: the period has too few days, or too
- * few plays, or that is all the data there is (`allTime`). Null when there is enough.
+ * few plays, that is all the data there is (`allTime`), or the data covers too little of it
+ * (`part`). Null when there is enough.
  */
-export function tooLittle({ summary: s }: StyleInput, allTime = false): "days" | "plays" | "data" | null {
+export function tooLittle({ summary: s }: StyleInput, allTime = false): "days" | "plays" | "data" | "part" | null {
 	if (!s || s.plays === 0) return null;
 	const days = s.windowDays < STYLE_DAYS;
+	if (!days && s.knownDays !== undefined && s.knownDays < STYLE_DAYS) return "part";
 	if (!days && s.plays >= STYLE_PLAYS) return null;
 	return allTime ? "data" : days ? "days" : "plays";
 }
@@ -182,6 +185,16 @@ export function noStyle(input: StyleInput, win: { id: string; end: number }, sou
 			return t("This period has too few plays for your listening style. It takes at least 20.");
 		case "data":
 			return t("There isn't enough data yet for your listening style. It takes at least 7 days and 20 plays.");
+		case "part": {
+			const n = input.summary?.knownDays ?? 0;
+			const covered = tn(
+				n,
+				"Your data covers only one day of this period.",
+				"Your data covers only {n} days of this period.",
+				num(n),
+			);
+			return `${covered} ${t("Your listening style takes at least 7 days and 20 plays.")}`;
+		}
 	}
 	const cut = hoursCut(input, win.end);
 	if (cut) {
@@ -462,6 +475,10 @@ export interface TopChange {
 	other: string;
 	/** The list of back then is complete, so a missing name means no plays. */
 	complete: boolean;
+	/** The days it was compared with. While a period runs they end at this time of day. */
+	span: TimeSpan;
+	/** They are yesterday. */
+	yesterday?: boolean;
 }
 
 const date = (d: Date, year = false) => longDate(d, { year: year ? "always" : "never" });
@@ -475,6 +492,20 @@ function daysFromTo({ start, end }: TimeSpan): { from: string; to: string } {
 	const [a, b] = [new Date(start), new Date(end - 1)];
 	return { from: solid(date(a, a.getFullYear() !== b.getFullYear())), to: solid(date(b, true)) };
 }
+
+/** The days compared with: "in October 2026", "from Nov 1 to 10, 2026, up to 11:00 am", "yesterday up to 11:00 am". */
+export function comparedWhen({ span, yesterday }: Pick<TopChange, "span" | "yesterday">, h24: boolean): string {
+	const [first, last] = [new Date(span.start), new Date(span.end - 1)];
+	if (new Date(span.end).setHours(0, 0, 0, 0) === span.end) return periodWhen(freePeriod(span.start, span.end - 1));
+	const time = formatClock(last, h24);
+	if (yesterday) return t("yesterday up to {time}", { time });
+	const days = dateRange(first, last);
+	const when =
+		first.toDateString() === last.toDateString() ? t("on {date}", { date: days }) : t("from {days}", { days });
+	return t("{when}, up to {time}", { when, time });
+}
+
+const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase(LOCALE) + text.slice(1);
 
 /** From this percentage on "half" would be too little said. */
 const MORE_THAN_HALF = 55;
@@ -522,7 +553,10 @@ export function statement(
 				rows: [
 					{ label: t("Last play before"), value: date(from, true) },
 					{ label: t("First play after"), value: date(to, true), on: true },
-					{ label: t("Plays in the 4 weeks after"), value: num(comeback.plays) },
+					{
+						label: comeback.open ? t("Plays since then") : t("Plays in the 4 weeks after"),
+						value: num(comeback.plays),
+					},
 				],
 				link: { href: artistPage(comeback.name), label: comeback.name },
 			},
@@ -581,20 +615,21 @@ export function statement(
 	if (change && plays >= STYLE_PLAYS) {
 		const { before, other, complete } = change;
 		const unheard = before === undefined && complete;
+		const when = comparedWhen(change, h24);
 		found.push({
 			weight: before === 1 ? 0.3 : unheard ? 0.7 : 0.6,
 			s: {
 				id: "top",
 				text:
 					before === 1
-						? t("Number 1 again, as in the period before.")
+						? t("Number 1 again, as it was {when}.", { when })
 						: unheard
-							? t("Straight to number 1, without a single play in the period before.")
-							: t("New at number 1. Before that it was {name}.", { name: other }),
+							? t("Straight to number 1, without a single play {when}.", { when })
+							: t("New at number 1. Before that it was {name} ({when}).", { name: other, when }),
 				rows: [
 					{ label: t("This period"), value: t("Number {n}", { n: 1 }), on: true },
 					{
-						label: t("The period before"),
+						label: upperFirst(when),
 						value: before ? t("Number {n}", { n: num(before) }) : unheard ? t("no plays") : t("not in the top 200"),
 					},
 				],
