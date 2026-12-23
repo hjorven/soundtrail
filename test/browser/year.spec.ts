@@ -143,7 +143,11 @@ test("roughly known hours are named as such, without a share", async ({ open }) 
 				oldest_listen_ts: from_ts,
 			},
 		};
-		const payload = all && what !== "listen-count" ? undefined : answers[what ?? ""];
+		// Of all time only the number of plays is known: it holds them all, so nothing is missing from the year.
+		if (all && what === "listening-activity")
+			answers[what] = { ...base, listening_activity: [{ from_ts, listen_count: 60_000 }] };
+		const known = !all || what === "listen-count" || what === "listening-activity";
+		const payload = known ? answers[what ?? ""] : undefined;
 		return payload ? route.fulfill({ headers, json: { payload } }) : route.fulfill({ status: 204, headers });
 	});
 	await app.page.reload();
