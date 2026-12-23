@@ -11,6 +11,7 @@ import { SrOnly } from "../components/basics";
 import { Icon } from "../components/icons";
 import { useAnyBusy } from "../data";
 import { type LinkNote, navigate, openedLink, type Route, useWaiting } from "../route";
+import { ServiceNote } from "../service-note";
 import { ImportNotice } from "../sources/import-report";
 import { StatusLine } from "../status-line";
 import { TimeRuler } from "../timeline";
@@ -165,7 +166,15 @@ function LanguageLink() {
 	);
 }
 
-export function Main({ route, count, dataEnd }: { route: Route; count: number | null; dataEnd: number | null }) {
+interface MainProps {
+	route: Route;
+	count: number | null;
+	dataEnd: number | null;
+	/** The Data trail page, filled by an export without music: it opens although there is no source. */
+	trailOnly: boolean;
+}
+
+export function Main({ route, count, dataEnd, trailOnly }: MainProps) {
 	const { providerId } = useApp();
 	const ref = useRef<HTMLElement>(null);
 	const first = useRef(true);
@@ -202,7 +211,7 @@ export function Main({ route, count, dataEnd }: { route: Route; count: number | 
 	// has run home, so the success is seen before the stats replace it.
 	const [holding, setHolding] = useState(false);
 	const connected = count !== null && hasAnySource(count);
-	const welcome = needsConnect(route.page) && count !== null && (!connected || holding);
+	const welcome = needsConnect(route.page) && count !== null && !trailOnly && (!connected || holding);
 	// To and from the connect screen (after an import far down on a phone, or into the sample
 	// data and back): start at the top, on the heading, because the pressed button is gone.
 	const wasWelcome = useRef(welcome);
@@ -216,7 +225,9 @@ export function Main({ route, count, dataEnd }: { route: Route; count: number | 
 	// The bar is there on every page, so titles stay in one place and the source can be switched
 	// anywhere. Sources and Settings open without a source too, and then there is nothing to switch.
 	const showBar =
-		!welcome && (count === null || hasAnySource(count) || (route.page !== "sources" && route.page !== "settings"));
+		!welcome &&
+		!trailOnly &&
+		(count === null || hasAnySource(count) || (route.page !== "sources" && route.page !== "settings"));
 	return (
 		<main ref={ref} id="main" className="panel main" tabIndex={-1}>
 			<LoadBar />
@@ -228,6 +239,7 @@ export function Main({ route, count, dataEnd }: { route: Route; count: number | 
 				<LinkNotice note={route.note} />
 			)}
 			{!welcome && <StatusLine page={route.page} />}
+			{!welcome && <ServiceNote page={route.page} />}
 			{!welcome && !NO_PERIOD.has(route.page) && <TimeRuler />}
 			<PageView
 				key={welcome ? "welcome" : "page"}

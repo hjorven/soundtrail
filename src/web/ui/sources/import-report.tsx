@@ -2,8 +2,15 @@
 import { useEffect, useRef, useState } from "react";
 import { longDate } from "../../../shared/i18n/dates";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
-import { applySettings, type FileResult, type RestoredName, type SettingDifference } from "../../../shared/io/import";
-import { asksListenBrainz } from "../../../shared/io/web-choices";
+import {
+	applySettings,
+	type FileResult,
+	type ImportResult,
+	type RestoredName,
+	type SettingDifference,
+} from "../../../shared/io/import";
+import { asksListenBrainz, CHOICES, isChoice, readChoice } from "../../../shared/io/web-choices";
+import { getSetting } from "../../../shared/settings/registry";
 import { num } from "../components/format";
 import { startLookup } from "../components/genre-lookup";
 import { Icon } from "../components/icons";
@@ -12,6 +19,7 @@ import { entryProblemText, leftOutText } from "../import-errors";
 import { type ImportOutcome, markSeen, stopImport, useImportState } from "../import-store";
 import { yearList } from "../import-years";
 import { coversSend, genresSend } from "./sends";
+import { reloadPage } from "./upkeep";
 
 /** Files up to here are listed right away; Spotify's zip can hold dozens. */
 const SHOW_FILES = 4;
@@ -121,7 +129,7 @@ function FileLine({ f }: { f: FileResult }) {
 					{bad
 						? `${t("Not read")}: ${f.reason ?? ""}`
 						: f.status === "skipped"
-							? t("Not opened: not a zip, JSON or CSV file")
+							? (f.reason ?? t("Not opened: not a zip, JSON or CSV file"))
 							: counts(f)}
 				</span>
 				{f.errors > 0 && <span className="block import-bad">{problems(f)}</span>}
@@ -176,7 +184,7 @@ export function ImportReport({ outcome }: { outcome: ImportOutcome }) {
 				) : (
 					<ul>{good.map(line)}</ul>
 				))}
-			<BackupSettings key={outcome.text} restored={r.settingsRestored} left={r.settingsLeft} />
+			<BackupSettings key={outcome.id} result={r} />
 		</div>
 	);
 }
@@ -256,21 +264,33 @@ function effectText(d: SettingDifference): string | null {
 	return null;
 }
 
-function BackupSettings({ restored, left }: { restored: RestoredName[]; left: SettingDifference[] }) {
-	const asked = left.filter((d) => settingLabel(d.name));
-	const back = restored.map(settingLabel).filter(Boolean);
+/** What holds right now: a switch may have been used since the import. */
+const valueNow = (name: RestoredName): unknown =>
+	isChoice(name) ? (readChoice(name) ?? CHOICES[name].standard) : getSetting(name);
+
+/** What was decided about an import's settings. The report comes back with its page, the question doesn't. */
+const answers = new WeakMap<ImportResult, string>();
+
+function BackupSettings({ result }: { result: ImportResult }) {
+	const asked = result.settingsLeft.filter((d) => settingLabel(d.name) && valueNow(d.name) !== d.saved);
+	const back = result.settingsRestored.map(settingLabel).filter(Boolean);
 	// What sends something or changes the numbers starts unticked: only the user turns that on.
 	const [chosen, setChosen] = useState(() => new Set(asked.filter((d) => !effectText(d)).map((d) => d.name)));
-	const [answer, setAnswer] = useState("");
+	const [answer, setAnswer] = useState(answers.get(result) ?? "");
+	const settle = (text: string) => {
+		answers.set(result, text);
+		setAnswer(text);
+	};
 	const apply = () => {
 		const list = asked.filter((d) => chosen.has(d.name));
 		applySettings(list);
-		setAnswer(
+		settle(
 			tn(list.length, "{n} setting taken from the backup.", "{n} settings taken from the backup.", num(list.length)),
 		);
 		// Every text is picked once at start, so another language needs the page to load again.
-		if (chosen.has("language")) return location.reload();
-		if (list.some((d) => d.name === "genresViaStatsFm" && d.saved === true)) startLookup();
+		const lookUp = list.some((d) => d.name === "genresViaStatsFm" && d.saved === true);
+		if (list.some((d) => d.name === "language")) return reloadPage(lookUp);
+		if (lookUp) startLookup();
 		refreshAll();
 	};
 	return (
@@ -297,7 +317,7 @@ function BackupSettings({ restored, left }: { restored: RestoredName[]; left: Se
 								<strong>{settingLabel(d.name)}</strong>
 								<span className="block">
 									{t("Now: {now}. In the backup: {saved}.", {
-										now: settingValue(d.name, d.current),
+										now: settingValue(d.name, valueNow(d.name)),
 										saved: settingValue(d.name, d.saved),
 									})}
 								</span>
@@ -312,7 +332,7 @@ function BackupSettings({ restored, left }: { restored: RestoredName[]; left: Se
 						<button
 							type="button"
 							className="btn-outline is-small"
-							onClick={() => setAnswer(t("Your settings stay as they are."))}
+							onClick={() => settle(t("Your settings stay as they are."))}
 						>
 							{t("Keep mine")}
 						</button>

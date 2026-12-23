@@ -30,14 +30,21 @@ const LOAD: Record<PageCode, () => Promise<Draw>> = {
 	genre: () => import("../genre").then((m) => (p) => <m.GenreView name={p.route.params.get("name") ?? ""} />),
 	times: () => import("../views/times").then((m) => () => <m.TimesView />),
 	history: () => import("../views/history").then((m) => () => <m.HistoryView />),
-	artist: () => import("../artist").then((m) => (p) => <m.ArtistView name={p.route.params.get("name") ?? ""} />),
+	artist: () =>
+		import("../artist").then((m) => ({ route: { params } }) => (
+			<m.ArtistView name={params.get("name") ?? ""} id={params.get("id") ?? undefined} />
+		)),
 	track: () =>
 		import("../track").then((m) => ({ route: { params } }) => (
 			<m.TrackView name={params.get("name") ?? ""} artist={params.get("artist") ?? ""} />
 		)),
 	album: () =>
 		import("../album").then((m) => ({ route: { params } }) => (
-			<m.AlbumView name={params.get("name") ?? ""} artist={params.get("artist") ?? ""} />
+			<m.AlbumView
+				name={params.get("name") ?? ""}
+				artist={params.get("artist") ?? ""}
+				id={params.get("id") ?? undefined}
+			/>
 		)),
 	year: () => import("../year").then((m) => () => <m.YearView />),
 	share: () => import("../share/view").then((m) => () => <m.ShareView />),

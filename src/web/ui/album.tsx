@@ -8,7 +8,7 @@ import type { AlbumDetail } from "../../shared/providers/local/album-detail";
 import type { TopAlbum, TopTrack } from "../../shared/providers/types";
 import { sameArtist } from "./artist-core";
 import { Loaded } from "./components/basics";
-import { ArtistName, trackHref, useMeasure } from "./components/cards";
+import { ArtistName, albumHref, trackHref, useMeasure } from "./components/cards";
 import { num } from "./components/format";
 import { DetailShapes } from "./components/shapes";
 import { itemKey, useDetail, useStat } from "./data";
@@ -23,14 +23,15 @@ import {
 	useShownPeriod,
 } from "./detail";
 import { DetailTiles, ListTiles } from "./detail-tiles";
+import { pickNamed, SameName, sameCredit } from "./same-name";
 
-export function AlbumView({ name, artist }: { name: string; artist: string }) {
+export function AlbumView({ name, artist, id }: { name: string; artist: string; id?: string }) {
 	if (!name.trim())
 		return <NothingPicked title={t("Album")}>{t("No album picked. Open one from Albums.")}</NothingPicked>;
-	return <AlbumPage key={`${name}|${artist}`.toLowerCase()} name={name} artist={artist} />;
+	return <AlbumPage key={`${name}|${artist}|${id}`.toLowerCase()} name={name} artist={artist} id={id} />;
 }
 
-function AlbumPage({ name, artist }: { name: string; artist: string }) {
+function AlbumPage({ name, artist, id }: { name: string; artist: string; id?: string }) {
 	const list = useStat<TopAlbum[]>("topAlbums", { limit: TOP });
 	const detail = useDetail<AlbumDetail>("album", name, artist);
 	const tracks = useStat<TopTrack[]>("topTracks", { limit: 100, off: detail.supported });
@@ -39,14 +40,14 @@ function AlbumPage({ name, artist }: { name: string; artist: string }) {
 	const d = detail.data;
 	const missing = useMissing(list, d, detail.supported);
 	// A song names its guests, the album it is on often doesn't.
-	const theirs = (x: TopAlbum) => sameArtist(x.artistName, artist) || sameArtist(mainArtist(x.artistName), artist);
-	const top = list.data?.find((x) => sameArtist(x.name, name) && theirs(x));
+	const theirs = (x: TopAlbum) => sameCredit(x.artistName, artist) || sameArtist(mainArtist(x.artistName), artist);
+	const { top, namesakes, unsure } = pickNamed(list.data, id, (x) => sameArtist(x.name, name) && theirs(x));
 	const title = d?.name ?? top?.name ?? name;
 	const by = d?.artistName ?? top?.artistName ?? artist;
-	const own = d?.image ?? top?.image;
+	const cover = d?.image ?? top?.image;
 	const looked = useLookedUpArt(
 		{ kind: "album", name: title, artist: by },
-		!detail.supported && !own && list.status !== "loading",
+		!detail.supported && !cover && list.status !== "loading",
 	);
 	const line = top
 		? [t("#{rank} of your albums ({period})", { rank: top.rank, period }), measure(top)].filter(Boolean).join(" · ")
@@ -57,7 +58,7 @@ function AlbumPage({ name, artist }: { name: string; artist: string }) {
 				list="albums"
 				kind={t("Album")}
 				name={title}
-				image={own ?? looked}
+				image={cover ?? looked}
 				spotify={{ uri: d?.uri ?? top?.uri, query: `${title} ${by}` }}
 			>
 				<p className="detail-by">
@@ -66,6 +67,9 @@ function AlbumPage({ name, artist }: { name: string; artist: string }) {
 				{(line || list.status === "loading") && <p className="hero-meta">{line || " "}</p>}
 			</DetailHead>
 			<div className="content artist-page">
+				{unsure && (
+					<SameName kind="album" shown={!!top} others={namesakes} href={(x) => albumHref(x.name, x.artistName, x.id)} />
+				)}
 				<Loaded
 					q={detail}
 					empty={(x) => x === null}
@@ -89,14 +93,33 @@ function AlbumPage({ name, artist }: { name: string; artist: string }) {
 						{list.data && <ListTiles x={top} period={list.old?.of} />}
 						<Loaded q={tracks} skeleton={<div className="skeleton chart" />}>
 							{(all) => (
-								<Songs items={all.filter((x) => !!x.albumName && sameArtist(x.albumName, title) && ofArtist(x, by))}>
-									{t("Its songs in your top 100")}
-								</Songs>
+								<ItsSongs
+									items={all.filter(
+										(x) =>
+											!!x.albumName &&
+											sameArtist(x.albumName, title) &&
+											ofArtist(x, by) &&
+											!namesakes.some((o) => o.id && o.id === x.albumId),
+									)}
+									unsure={(x) => namesakes.length > 0 && (!x.albumId || x.albumId !== (top?.id ?? id))}
+								/>
 							)}
 						</Loaded>
 					</>
 				)}
 			</div>
+		</>
+	);
+}
+
+/** Where two albums share the name and the source doesn't say which one a song is on, it can be on either. */
+function ItsSongs({ items, unsure }: { items: TopTrack[]; unsure: (x: TopTrack) => boolean }) {
+	return (
+		<>
+			<Songs items={items}>{t("Its songs in your top 100")}</Songs>
+			{items.some(unsure) && (
+				<p className="note">{t("Several albums have this name, so some of these songs can be on another one.")}</p>
+			)}
 		</>
 	);
 }

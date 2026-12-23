@@ -212,3 +212,112 @@ test("a trail saved without months and without its entries is shown, and asks fo
 	await expect(app.page.locator(".dt-lanes .dt-span")).toHaveCount(2);
 	await expect(app.page.locator(".dt-lanes-note a")).toHaveAttribute("href", /#\/sources\?add=import$/);
 });
+
+/** 47 devices: 42 phones with a model and two plays each, five systems with three. */
+const manyDevices = () =>
+	[
+		...Array.from({ length: 84 }, (_, i) => `Android OS 13 API 33 (Maker, Phone ${i % 42})`),
+		...Array.from({ length: 15 }, (_, i) => ["windows", "osx", "linux", "playstation", "xbox"][i % 5]),
+	].map((platform, i) => entry(START + i * HOUR, `Song ${i % 7}`, "A", 200_000, { platform }));
+
+test("with more devices than the list holds, the page counts all and says which it lists", async ({ open }) => {
+	const app = await open({ with: "nothing", motion: "off", size: PHONE });
+	await trailOf(app, manyDevices());
+	const page = app.page;
+	await expect(page.locator(".data-trail .stats").first()).toContainText("42 named by model");
+	const panel = page.locator("figure", { has: page.locator(".dt-lanes") });
+	await expect(panel).toContainText("Only the 40 most used of 47 devices are listed here and in the table.");
+	await panel.getByRole("button", { name: "Show the 40 most used" }).click();
+	await expect(panel.locator(".dt-lanes .dt-lane")).toHaveCount(40);
+});
+
+test("a file that names every model doesn't speak of others", async ({ open }) => {
+	const app = await open({ with: "nothing", motion: "off" });
+	await trailOf(app, plays(10, 0, "DE", { platform: "iOS 17.4 (iPhone14,5)" }));
+	const panel = app.page.locator("figure", { has: app.page.locator(".dt-lanes") });
+	await expect(panel).toContainText("Your entries name the exact model: iPhone 13, iOS 17.4.");
+	await expect(panel).not.toContainText("Others only");
+});
+
+for (const size of [
+	{ width: 320, height: 568 },
+	{ width: 568, height: 320 },
+	{ width: 640, height: 360 },
+	{ width: 844, height: 390 },
+])
+	test(`eleven years of lanes keep their gaps at ${size.width} x ${size.height}`, async ({ open }) => {
+		const app = await open({ with: "nothing", motion: "off", size });
+		// Two months with plays, one without, from January 2015 to December 2025.
+		const rows = Array.from({ length: 132 }, (_, m) => m)
+			.filter((m) => m % 3 !== 2)
+			.map((m) => entry(Date.UTC(2015, m, 15, 12), `Song ${m % 7}`, "A", 200_000, { platform: "osx" }));
+		await trailOf(app, rows);
+		const seen = await app.page.locator(".dt-lanes .dt-lane").evaluate((lane) => {
+			const spans = [...lane.querySelectorAll(".dt-span")].map((s) => s.getBoundingClientRect());
+			const years = [...document.querySelectorAll(".dt-lane-ticks > span")].map((s) => s.getBoundingClientRect());
+			return {
+				pieces: spans.length,
+				gap: Math.min(...spans.slice(1).map((s, i) => s.left - spans[i].right)),
+				years: years.length,
+				apart: Math.min(...years.slice(1).map((y, i) => y.left - years[i].right)),
+			};
+		});
+		expect(seen.pieces).toBe(44);
+		expect(seen.gap).toBeGreaterThan(0.5);
+		expect(seen.years).toBeGreaterThan(2);
+		expect(seen.apart).toBeGreaterThan(4);
+	});
+
+test("long country names are there in full", async ({ open }) => {
+	const app = await open({ with: "nothing", motion: "off", locale: "de-DE" });
+	await trailOf(app, [...plays(30, 0, "AE"), ...plays(20, 4, "BA"), ...plays(10, 8, "DE")]);
+	const names = app.page.locator(".dt-place-name");
+	await expect(names.first()).toHaveText("Vereinigte Arabische Emirate");
+	const cut = await names.evaluateAll((all) => all.filter((n) => n.scrollWidth > n.clientWidth).length);
+	expect(cut).toBe(0);
+});
+
+test("the map is silent while it is drawn, and a phone ticks at the country with most plays", async ({ open }) => {
+	const app = await open({
+		with: "nothing",
+		motion: "on",
+		localStorage: { "soundtrail:sound": "on" },
+		before: () => {
+			const w = window as unknown as { notes: number; ticks: number };
+			w.notes = 0;
+			w.ticks = 0;
+			const start = AudioBufferSourceNode.prototype.start;
+			AudioBufferSourceNode.prototype.start = function (...args) {
+				w.notes++;
+				return start.apply(this, args);
+			};
+			Object.defineProperty(Navigator.prototype, "vibrate", { value: () => !!++w.ticks });
+			// Only a touch screen ticks.
+			const ask = window.matchMedia.bind(window);
+			window.matchMedia = (query) => ask(query === "(pointer: coarse)" ? "all" : query);
+		},
+	});
+	await trailOf(app, [...plays(30, 0, "DE"), ...plays(5, 4, "EE")]);
+	const page = app.page;
+	const count = () =>
+		page.evaluate(() => {
+			const { notes, ticks } = window as unknown as { notes: number; ticks: number };
+			return [notes, ticks];
+		});
+	const [germany, estonia] = [page.locator(".dt-place").nth(0), page.locator(".dt-place").nth(1)];
+	await page.locator(".dt-map").evaluate((el) => el.classList.add("fx-in"));
+	const before = await count();
+	await germany.dispatchEvent("click");
+	await expect(germany).toHaveAttribute("aria-pressed", "true");
+	expect(await count()).toEqual(before);
+	await germany.dispatchEvent("click");
+
+	await page.locator(".dt-map").evaluate((el) => el.classList.remove("fx-in", "fx-wait"));
+	await germany.dispatchEvent("click");
+	await expect.poll(async () => (await count())[0]).toBeGreaterThan(before[0]);
+	const [notes, ticks] = await count();
+	expect(ticks).toBe(before[1] + 1);
+	await estonia.dispatchEvent("click");
+	await expect.poll(async () => (await count())[0]).toBeGreaterThan(notes);
+	expect((await count())[1]).toBe(ticks);
+});

@@ -14,13 +14,14 @@ import { useEffect, useRef, useState } from "react";
 import { formatShare, genreTitle } from "../../app/format";
 import { useApp } from "../../app/state";
 import { type PhotoCredit, photoCredit } from "../../shared/enrichment/art";
+import { mainArtist } from "../../shared/enrichment/art-match";
 import { t } from "../../shared/i18n/i18n";
 import { periodLabel } from "../../shared/providers/periods";
 import type { ArtistDetail, TopArtist, TopTrack } from "../../shared/providers/types";
 import { isBy, sameArtist } from "./artist-core";
 import { YourTrail } from "./artist-trail";
 import { Loaded, SrOnly } from "./components/basics";
-import { Art, albumHref, trackHref, useMeasure } from "./components/cards";
+import { Art, albumHref, artistHref, trackHref, useMeasure } from "./components/cards";
 import { ago, duration, num, plays } from "./components/format";
 import { DetailShapes } from "./components/shapes";
 import { itemKey, useArtistDetail, useStat } from "./data";
@@ -34,6 +35,7 @@ import {
 	useMissing,
 	useShownPeriod,
 } from "./detail";
+import { pickNamed, SameName, sameCredit } from "./same-name";
 import { Tile } from "./views/shared";
 
 /** Most photos on Wikimedia Commons ask for the photographer and the licence to be named. */
@@ -72,21 +74,24 @@ function Credit({ image }: { image: string }) {
 	);
 }
 
-export function ArtistView({ name }: { name: string }) {
+export function ArtistView({ name, id }: { name: string; id?: string }) {
 	if (!name.trim())
 		return <NothingPicked title={t("Artist")}>{t("No artist picked. Open one from Artists.")}</NothingPicked>;
 	// Another artist is another page: nothing of the one before stays.
-	return <ArtistPage key={name.trim().toLowerCase()} name={name.trim()} />;
+	return <ArtistPage key={`${name.trim()}|${id}`.toLowerCase()} name={name.trim()} id={id} />;
 }
 
-function ArtistPage({ name }: { name: string }) {
+function ArtistPage({ name, id }: { name: string; id?: string }) {
 	const artists = useStat<TopArtist[]>("topArtists", { limit: TOP });
 	const tracks = useStat<TopTrack[]>("topTracks", { limit: 100 });
 	const detail = useArtistDetail<ArtistDetail | null>(name);
 	const measure = useMeasure();
 	const list = artists.data;
-	const at = list?.findIndex((a) => sameArtist(a.name, name)) ?? -1;
-	const top = list?.[at];
+	const { top, namesakes, unsure } = pickNamed(list, id, (a) => sameCredit(a.name, name));
+	/** A song by someone else of this name. */
+	const byNamesake = (x: TopTrack) =>
+		sameArtist(mainArtist(x.artistName), name) && namesakes.some((o) => o.id && o.id === x.artistId);
+	const at = list && top ? list.indexOf(top) : -1;
 	// What an earlier period said about the artist still holds.
 	const seen = useRef<TopArtist>();
 	if (top)
@@ -124,6 +129,7 @@ function ArtistPage({ name }: { name: string }) {
 				{(meta || artists.status === "loading") && <p className="hero-meta">{meta || " "}</p>}
 			</DetailHead>
 			<div className="content artist-page">
+				{unsure && <SameName kind="artist" shown={!!top} others={namesakes} href={(x) => artistHref(x.name, x.id)} />}
 				<Loaded
 					q={detail}
 					empty={(x) => x === null}
@@ -137,7 +143,7 @@ function ArtistPage({ name }: { name: string }) {
 						<h2 className="artist-h2">{t("Their tracks in your top 100")}</h2>
 						<Loaded q={tracks} skeleton={<div className="skeleton chart" />}>
 							{(all) => {
-								const theirs = all.filter((x) => isBy(x, { name, uri: about?.uri })).slice(0, 10);
+								const theirs = all.filter((x) => isBy(x, { name, uri: about?.uri }) && !byNamesake(x)).slice(0, 10);
 								return theirs.length ? (
 									<Ranking items={theirs.map((x) => ({ ...x, key: itemKey(x), href: trackHref(x) }))} covers />
 								) : (
@@ -208,7 +214,7 @@ function WholeStory({ d, artist }: { d: ArtistDetail; artist: string }) {
 function Neighbours({ before, after }: { before?: TopArtist; after?: TopArtist }) {
 	if (!before && !after) return null;
 	const link = (a: TopArtist, side: "is-before" | "is-after") => (
-		<a className={`artist-next ${side}`} href={`#/artist?name=${encodeURIComponent(a.name)}`}>
+		<a className={`artist-next ${side}`} href={artistHref(a.name, a.id)}>
 			<Art src={a.image} name={a.name} round />
 			<span>
 				<span className="artist-next-rank">{t("Rank {n}", { n: a.rank })}</span>

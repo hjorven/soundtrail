@@ -13,7 +13,7 @@ import { useSyncExternalStore } from "react";
 import { isDemoOn, setDemo } from "../../shared/providers/demo/demo-provider";
 import { ANY_WINDOW_SOURCES, canShow, freeDays, PERIOD_IDS, type PeriodId } from "../../shared/providers/periods";
 import { activeProviderId, PROVIDERS } from "../../shared/providers/registry";
-import { getSetting, setSetting } from "../../shared/settings/registry";
+import { getSetting, onSettingChange, setSetting } from "../../shared/settings/registry";
 import { haptic } from "./fx/motion";
 import { rememberPicture } from "./shell/page-change";
 import { NO_PERIOD, PAGES, type Page } from "./shell/routes";
@@ -49,6 +49,8 @@ export interface Route {
 	params: URLSearchParams;
 	/** The id of the history entry: it changes with every navigation, not with a choice on the page. */
 	visit: string;
+	/** How far along this tab's history that entry is. */
+	at: number;
 	/** Set on Back, Forward and a reload: where this entry was left. */
 	place: Place | null;
 	note: LinkNote | null;
@@ -85,7 +87,7 @@ export function addressOf(page: Page, params: URLSearchParams): string {
 }
 
 /** Parameters that make it another page (another artist, song, genre or friend) rather than another look at the same one. */
-const CONTENT = ["name", "artist", "t"];
+const CONTENT = ["name", "artist", "id", "t"];
 
 /** Whether a link leads to what is already open: it asks for nothing that isn't there. */
 export function isSameView(link: string, here: Pick<Address, "page" | "params">): boolean {
@@ -180,13 +182,17 @@ const PLACES_KEY = "soundtrail:places";
 /** More steps back than this start at the top again. */
 const MAX_PLACES = 60;
 
-let route: Route = { page: "", params: new URLSearchParams(), visit: "", place: null, note: null };
+let route: Route = { page: "", params: new URLSearchParams(), visit: "", at: 0, place: null, note: null };
 let places = new Map<string, Place>();
 /** The last link clicked on this page. */
 let opened: { link: string; nth: number; el: Element } | undefined;
 /** Set while a way-back link is followed: the period chosen by now stays. */
 let keepPeriod = false;
 let started = false;
+/** Where the browser is in the history: ahead of `route.at` while the next page loads or a sheet is open. */
+let at = 0;
+/** The chosen periods as this tab knows them. What is stored can be the choice of another tab. */
+let periods: Record<string, string> = {};
 /** What the open page wants to find again, asked when it is left. */
 let toKeep: (() => unknown) | null = null;
 /** Closes the open sheet or menu, while there is one. */
@@ -206,6 +212,8 @@ const isHeld = (state: unknown) => (state as { held?: boolean } | null)?.held ==
 
 /** The step out of a sheet's entry is on its way; a second one would leave the page. */
 let steppingOut = false;
+/** A sheet opened during that step gets its entry afterwards: the step would take a new one away. */
+let enterAfter: (() => void) | null = null;
 
 /**
  * Leaves the entry of a sheet that is no longer open, for the entry of the page below it. Otherwise
@@ -224,16 +232,20 @@ function stepOut(): void {
  */
 export function sheetOpened(close: () => void, ownEntry: boolean): () => void {
 	held = close;
-	if (ownEntry)
+	const enter = () => {
 		try {
-			history.pushState({ visit: route.visit, held: true }, "");
-			steppingOut = false;
+			history.pushState({ visit: route.visit, at: at + 1, held: true }, "");
+			at++;
 		} catch {
 			// Too many changes for Safari: Back leaves the page, as without a sheet.
 		}
+	};
+	if (ownEntry && steppingOut) enterAfter = enter;
+	else if (ownEntry) enter();
 	return () => {
 		if (held !== close) return;
 		held = null;
+		enterAfter = null;
 		if (isHeld(history.state)) stepOut();
 	};
 }
@@ -242,6 +254,7 @@ export function sheetOpened(close: () => void, ownEntry: boolean): () => void {
 function letGo(): void {
 	const close = held;
 	held = null;
+	enterAfter = null;
 	close?.();
 }
 
@@ -249,7 +262,7 @@ function writeAddress(): void {
 	try {
 		const url = `${location.pathname}${location.search}${addressOf(route.page, route.params)}`;
 		// The entry of a sheet keeps its mark: Forward or a reload can come back to it without the sheet.
-		history.replaceState({ visit: route.visit, ...(isHeld(history.state) && { held: true }) }, "", url);
+		history.replaceState({ visit: route.visit, at, ...(isHeld(history.state) && { held: true }) }, "", url);
 	} catch {
 		// Safari allows 100 changes in 30 seconds. The page is right all the same, and the next change writes it.
 	}
@@ -308,10 +321,12 @@ function readPlaces(): Map<string, Place> {
 
 /** Where the open page leads back to. Without the period: that one is chosen for all pages. */
 function wayBack(to: Page): Pick<Route, "from" | "steps"> {
-	if (route.page === "artist" && to === "artist") return { from: route.from, steps: (route.steps ?? 0) + 1 };
+	// More than one where a page was left before it had loaded.
+	const steps = at - route.at;
+	if (route.page === "artist" && to === "artist") return { from: route.from, steps: (route.steps ?? 0) + steps };
 	const params = new URLSearchParams(route.params);
 	params.delete("period");
-	return { from: addressOf(route.page, params), steps: 1 };
+	return { from: addressOf(route.page, params), steps };
 }
 
 /**
@@ -321,11 +336,15 @@ function wayBack(to: Page): Pick<Route, "from" | "steps"> {
 export function goBack(): boolean {
 	if (!route.from || !route.steps) return false;
 	keepPeriod = true;
-	history.go(-route.steps);
+	// A step out of a sheet that is on its way comes first.
+	const by = route.at - route.steps - (steppingOut ? at - 1 : at);
+	// Back was pressed before and that page is still loading: nothing to add, and go(0) would reload.
+	if (by) history.go(by);
 	return true;
 }
 
 const visitOf = (state: unknown) => (state as { visit?: string } | null)?.visit;
+const atOf = (state: unknown) => (state as { at?: number } | null)?.at;
 
 /** `load` gives null for a page that can be shown at once, otherwise its code on the way. */
 export function waitForPages(load: (page: Page) => Promise<unknown> | null): void {
@@ -350,6 +369,12 @@ function wait(): boolean {
 		setWaiting(false);
 		arrive(true);
 	};
+	try {
+		// Left before it is shown, the entry still knows where it is.
+		history.replaceState({ ...history.state, at }, "");
+	} catch {
+		// Too many changes for Safari: only the way back from here can be off.
+	}
 	setWaiting(true);
 	code.then(go, go);
 	return true;
@@ -361,15 +386,23 @@ const onAddress = () => arrive();
 function arrive(waited = false): void {
 	// The browser reports a step twice (popstate, hashchange); an entry that was seen before has an id.
 	const known = visitOf(history.state);
+	at = atOf(history.state) ?? (started ? at + 1 : 0);
+	const stepped = steppingOut;
 	if (!isHeld(history.state)) {
 		steppingOut = false;
-		if (held) letGo();
+		if (held && !(enterAfter && known === route.visit)) letGo();
 	}
 	if (started && known === route.visit) {
+		// The way back ended here after all. A step out of a sheet can still be followed by it.
+		if (!stepped) keepPeriod = false;
 		// Forward into the entry of a sheet that was closed.
 		if (isHeld(history.state) && !held) stepOut();
 		// Back from a sheet: what was chosen in it isn't in the address below it yet.
 		else if (location.hash !== addressOf(route.page, route.params) || isHeld(history.state)) writeAddress();
+		if (!isHeld(history.state)) {
+			enterAfter?.();
+			enterAfter = null;
+		}
 		return;
 	}
 	if (!waited && wait()) return;
@@ -383,9 +416,8 @@ function arrive(waited = false): void {
 	const { page, params, period, note } = follow(parseAddress(location.hash), PROVIDERS[id]);
 	// The period is set before the page is shown, so nothing is loaded for the one before. On a
 	// reload without a period of your own, the address only holds the one the app had picked.
-	const saved = getSetting("periodByProvider");
-	const picked = !keep && (started || !known || saved[id] !== undefined);
-	if (period && picked && saved[id] !== period) setSetting("periodByProvider", { ...saved, [id]: period });
+	const picked = !keep && (started || !known || periods[id] !== undefined);
+	if (period && picked && periods[id] !== period) setSetting("periodByProvider", { ...periods, [id]: period });
 
 	if (started) {
 		if (page !== route.page) haptic();
@@ -396,6 +428,7 @@ function arrive(waited = false): void {
 		page,
 		params,
 		visit: known ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+		at,
 		place,
 		...(place ? { from: place.from, steps: place.steps } : started ? wayBack(page) : undefined),
 		note,
@@ -474,6 +507,10 @@ export function startRoute(): void {
 	// The page is filled after the browser would have scrolled; Main does it instead.
 	history.scrollRestoration = "manual";
 	places = readPlaces();
+	periods = getSetting("periodByProvider");
+	onSettingChange("periodByProvider", (v) => {
+		periods = v;
+	});
 	if (parseAddress(location.hash).params.get("demo") === "1") setDemo(true);
 	arrive();
 	started = true;
@@ -521,7 +558,7 @@ export function navigate(link: string): void {
 		// The new page takes the sheet's entry, so Back leads straight to the page below it.
 		if (same) history.back();
 		else {
-			history.replaceState(null, "", link);
+			history.replaceState({ at }, "", link);
 			arrive();
 		}
 	} else if (!same) location.hash = link;

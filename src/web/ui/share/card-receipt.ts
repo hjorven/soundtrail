@@ -37,15 +37,24 @@ const COLUMNS = 34;
 /** In a narrow box the type stays small enough for this many. */
 const LEAST_COLUMNS = 22;
 
+/** No name takes more lines than this. */
+const MOST_LINES = 3;
+
 /** What the slip leaves out, step by step, when its box is too small for everything. */
 const LEVELS = [
-	{ nameLines: 3, artists: true, extras: true },
+	{ nameLines: MOST_LINES, artists: true, extras: true },
 	{ nameLines: 2, artists: true, extras: true },
 	{ nameLines: 1, artists: true, extras: true },
 	{ nameLines: 1, artists: true, extras: false },
 	{ nameLines: 1, artists: false, extras: true },
 	{ nameLines: 1, artists: false, extras: false },
 ];
+
+/** Lines that single entries get on top of what the level allows, by their place in the list. */
+interface Extra {
+	names: number[];
+	artists: number[];
+}
 
 /**
  * A till receipt on a paper slip: line items, totals, and a row of trail dots
@@ -84,8 +93,10 @@ export function drawReceipt(
 		if (lines.length && Math.abs(lines[lines.length - 1] - bottom) < 1) return;
 		lines.push(bottom);
 	};
-	// Everything is laid out twice: once to measure at a size, once to draw.
-	const run = (size: number, level: (typeof LEVELS)[number], paint: boolean, top: number) => {
+	/** Song names that the last layout had to cut. */
+	let cut = 0;
+	// Everything is laid out several times: to measure at a size, and at last to draw.
+	const run = (size: number, level: (typeof LEVELS)[number], paint: boolean, top: number, extra?: Extra) => {
 		const { pad, slipW, sx, tooth } = metrics(size);
 		const left = sx + pad;
 		const right = sx + slipW - pad;
@@ -108,6 +119,7 @@ export function drawReceipt(
 			mark(y + size * 0.3);
 		};
 		ctx.fillStyle = NIGHT;
+		cut = 0;
 		// Head.
 		y += size * 1.2;
 		text("SOUNDTRAIL", sx + slipW / 2, "center", 700, size * 1.3);
@@ -127,7 +139,9 @@ export function drawReceipt(
 			const valueW = it.value === undefined ? 0 : ctx.measureText(`  ${it.value}`).width;
 			const num = numbered(i);
 			const indent = ctx.measureText(num).width;
-			const [name, ...more] = clamp(ctx, upper(it.name), inner - valueW - indent, level.nameLines);
+			const full = upper(it.name);
+			const [name, ...more] = clamp(ctx, full, inner - valueW - indent, level.nameLines + (extra?.names[i] ?? 0));
+			if ((more[more.length - 1] ?? name)?.endsWith("…") && !full.endsWith("…")) cut++;
 			text(num + (name ?? ""), left, "left");
 			if (it.value !== undefined) text(it.value, right, "right");
 			for (const part of more) {
@@ -137,7 +151,10 @@ export function drawReceipt(
 			if (it.sub && level.artists) {
 				y += small * 1.2;
 				ctx.font = mono(400, small);
-				text(fit(ctx, it.sub, inner - indent), left + indent, "left", 400, small);
+				clamp(ctx, it.sub, inner - indent, 1 + (extra?.artists[i] ?? 0)).forEach((part, n) => {
+					if (n) y += small * 1.15;
+					text(part, left + indent, "left", 400, small);
+				});
 			}
 		});
 		y += lh * 0.8;
@@ -149,8 +166,10 @@ export function drawReceipt(
 			text(fit(ctx, upper(label), room), left, "left", 700);
 			text(value, right, "right", 700);
 		}
-		y += lh * 0.8;
-		rule();
+		if (r.totals.length) {
+			y += lh * 0.8;
+			rule();
+		}
 		// Where a barcode would be: the trail, dots of the same size at uneven steps.
 		y += lh * 0.8;
 		if (paint) {
@@ -176,22 +195,27 @@ export function drawReceipt(
 	};
 
 	const smallest = SMALLEST * u;
-	/** Names on one line: from `from` down, the largest size at which the fewest of them are cut. */
-	const fewestCut = (from: number) => {
-		const cut = (size: number) => {
-			const { slipW, pad } = metrics(size);
-			const wide = (x: string) => ctx.measureText(x).width;
-			return r.items.filter(
-				(it, i) => wide(numbered(i) + upper(it.name)) > slipW - 2 * pad - (it.value ? wide(`  ${it.value}`) : 0),
-			).length;
+	/** The slip at a size. Room to spare goes to names that are cut, the first place first; then to their artists. */
+	const settle = (size: number, level: (typeof LEVELS)[number]) => {
+		const extra: Extra = { names: r.items.map(() => 0), artists: r.items.map(() => 0) };
+		let h = run(size, level, false, by);
+		const give = (lines: number[], most: number) => {
+			for (let i = 0; i < lines.length; i++)
+				while (lines[i] < most) {
+					lines[i]++;
+					const next = run(size, level, false, by, extra);
+					// No taller: the name was whole already.
+					if (next > h && next <= bh) h = next;
+					else {
+						lines[i]--;
+						break;
+					}
+				}
 		};
-		let best = from;
-		let least = cut(from);
-		for (let size = from - u; least && size >= smallest; size -= u) {
-			const n = cut(size);
-			if (n < least) [best, least] = [size, n];
-		}
-		return best;
+		give(extra.names, MOST_LINES - level.nameLines);
+		if (level.artists) give(extra.artists, 1);
+		run(size, level, false, by, extra);
+		return { size, extra, h, cut };
 	};
 	let size = smallest;
 	let level = LEVELS[LEVELS.length - 1];
@@ -203,9 +227,15 @@ export function drawReceipt(
 		const columns = Math.max(LEAST_COLUMNS, ...r.totals.map(([label, value]) => label.length + value.length + 2));
 		while (size > smallest && !roomFor(size, columns)) size = Math.max(smallest, size - u);
 		while (size > smallest && run(size, level, false, by) > bh) size = Math.max(smallest, size - u);
-		if (level.nameLines === 1) size = fewestCut(size);
 	}
-	const h = run(size, level, false, by);
+	let slip = settle(size, level);
+	// Smaller type, down to the smallest, where fewer names are cut with it.
+	for (let s = size - u; slip.cut && s >= smallest; s -= u) {
+		const next = settle(s, level);
+		if (next.cut < slip.cut) slip = next;
+	}
+	const { extra, h } = slip;
+	size = slip.size;
 	const { slipW, sx, tooth } = metrics(size);
 	const top = by + Math.max(0, (bh - h) / 2);
 
@@ -228,7 +258,7 @@ export function drawReceipt(
 	ctx.fill();
 
 	ctx.textBaseline = "alphabetic";
-	run(size, level, true, top);
+	run(size, level, true, top, extra);
 	ctx.textAlign = "left";
 	// The torn bottom edge comes out last.
 	lines.push(top + h);

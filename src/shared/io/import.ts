@@ -4,7 +4,8 @@
  * within 90 seconds of it (Spotify's export and the tracker disagree on the
  * exact start by a few seconds). Two rows of Spotify's own export are only the
  * same play when they ran at the same time: a short song on repeat starts again
- * within 90 seconds, but never before the play before it has ended.
+ * within 90 seconds, but never before the play before it has ended. Next to a play the tracker
+ * recorded, the song on repeat is told apart by the entry that fits that play better.
  */
 
 import { IS_WEB } from "../constants/env";
@@ -16,8 +17,16 @@ import { bulkAddPlayEvents, forEachPlayEventChunk } from "../storage/play-events
 import type { PlayEvent } from "../types/play-event";
 import { unknownArtist } from "../util/unknown-artist";
 import { DataTrailCollector, type TrailLedger } from "./data-trail";
-import { ImportFormatError, ImportLimitError, type LeftOut, type Parsed, parseImport } from "./formats";
+import {
+	ImportFormatError,
+	ImportLimitError,
+	type LeftOut,
+	NotHistoryError,
+	type Parsed,
+	parseImport,
+} from "./formats";
 import { pacer } from "./pause";
+import { noLimits, type PlayLimits, widen } from "./play-limits";
 import { uriMaker } from "./synthetic-uris";
 import { readTrail } from "./trail-backup";
 import { cleanEvent } from "./validate";
@@ -35,13 +44,18 @@ export const MAX_FILE_BYTES = 300 * 1024 * 1024;
 const SAME_PLAY_MS = 90_000;
 /** Spotify notes the end of a play to the second, so two in a row can seem to overlap this much. */
 const ROUNDING_MS = 1000;
+/** Spotify and the tracker note the same moment up to this far apart. */
+const CLOCKS_MS = 5000;
 
 /** What became of one file: a picked file, or a history file inside the zip. */
 export interface FileResult {
 	name: string;
-	/** "skipped": not a kind of file that holds plays (Spotify's ReadMe PDF, a picture), so it wasn't opened. */
+	/**
+	 * "skipped": not a kind of file that holds plays (Spotify's ReadMe PDF, a picture), so it wasn't
+	 * opened. Or a .json beside the history that holds something else, then with a reason.
+	 */
 	status: "read" | "failed" | "skipped";
-	/** Why it failed, as a sentence in the page's language. */
+	/** Why it failed or was passed over, as a sentence in the page's language. */
 	reason?: string;
 	/** Rows stored from it, skips included. */
 	imported: number;
@@ -87,6 +101,10 @@ export interface ImportResult {
 	imported: number;
 	/** Of `imported`, rows shorter than the play threshold: stored, but not counted as plays. */
 	skips: number;
+	/** Of the new plays, those from private sessions. */
+	privatePlays: number;
+	/** The longest skip and the shortest play among the stored rows. */
+	limits: PlayLimits;
 	duplicates: number;
 	ignored: number;
 	/** Entries that couldn't be read, plus one for every file that couldn't. `files` tells them apart. */
@@ -152,6 +170,8 @@ const emptyResult = (format = ""): ImportResult => ({
 	format,
 	imported: 0,
 	skips: 0,
+	privatePlays: 0,
+	limits: noLimits(),
 	duplicates: 0,
 	ignored: 0,
 	errors: 0,
@@ -171,6 +191,11 @@ function addTo(total: ImportResult, one: ImportResult): void {
 	total.format ||= one.format;
 	total.imported += one.imported;
 	total.skips += one.skips;
+	total.privatePlays += one.privatePlays;
+	total.limits = {
+		longestSkip: Math.max(total.limits.longestSkip, one.limits.longestSkip),
+		shortestPlay: Math.min(total.limits.shortestPlay, one.limits.shortestPlay),
+	};
 	total.duplicates += one.duplicates;
 	total.ignored += one.ignored;
 	total.errors += one.errors;
@@ -193,20 +218,32 @@ const bucketKey = (uri: string, t: number) => `${uri}|${Math.floor(t / SAME_PLAY
 const isExported = (e: PlayEvent) =>
 	e.durationMs === 0 && e.artistUri.startsWith("listening-stats:") && e.endedAt - e.startedAt === e.playedMs;
 
-/** `a` and `b` start less than 90 s apart. */
-const isSamePlay = (a: Stored, b: Stored) =>
-	!(a.exported && b.exported) ||
-	a.startedAt === b.startedAt ||
-	Math.min(a.endedAt, b.endedAt) - Math.max(a.startedAt, b.startedAt) > ROUNDING_MS;
+/** Every row of the song that starts less than 90 s from `t`. */
+function near(index: Index, uri: string, t: number): Stored[] {
+	const b = Math.floor(t / SAME_PLAY_MS);
+	return [b - 1, b, b + 1]
+		.flatMap((k) => index.get(`${uri}|${k}`) ?? [])
+		.filter((s) => Math.abs(s.startedAt - t) < SAME_PLAY_MS);
+}
 
-function isDuplicate(index: Index, e: PlayEvent): boolean {
+/** How long both ran at the same time, in ms; negative is the gap between them. */
+const overlap = (a: Stored, b: Stored) => Math.min(a.endedAt, b.endedAt) - Math.max(a.startedAt, b.startedAt);
+
+/** `a` is stored, `b` arrives, and they start less than 90 s apart. `arriving`: everything that came with `b`. */
+function isSamePlay(a: Stored, b: Stored, uri: string, arriving: Index): boolean {
+	const exports = a.exported && b.exported;
+	if (a.startedAt === b.startedAt || overlap(a, b) > (exports ? ROUNDING_MS : CLOCKS_MS)) return true;
+	if (exports) return false;
+	// They hardly ran at the same time. If another entry fits the stored play better, `b` is the one before or after it.
+	const apart = Math.abs(a.startedAt - b.startedAt);
+	return !near(arriving, uri, a.startedAt).some(
+		(c) => Math.abs(c.startedAt - a.startedAt) < apart && overlap(a, c) > 0,
+	);
+}
+
+function isDuplicate(index: Index, e: PlayEvent, arriving: Index): boolean {
 	const row = { startedAt: e.startedAt, endedAt: e.endedAt, exported: isExported(e) };
-	const b = Math.floor(e.startedAt / SAME_PLAY_MS);
-	for (const k of [b - 1, b, b + 1]) {
-		const near = index.get(`${e.trackUri}|${k}`);
-		if (near?.some((s) => Math.abs(s.startedAt - e.startedAt) < SAME_PLAY_MS && isSamePlay(s, row))) return true;
-	}
-	return false;
+	return near(index, e.trackUri, e.startedAt).some((s) => isSamePlay(s, row, e.trackUri, arriving));
 }
 
 function remember(index: Index, e: PlayEvent): void {
@@ -261,7 +298,7 @@ async function storeRows(
 	const clean: { e: PlayEvent; file: FileResult }[] = [];
 	let i = 0;
 	for (const f of parsed.files) {
-		const file = fileResult(f.name, f.error ? "failed" : "read", f.error);
+		const file = fileResult(f.name, f.error ? "failed" : f.passed ? "skipped" : "read", f.error ?? f.passed);
 		file.ignored = f.ignored;
 		file.leftOut = f.leftOut;
 		res.files.push(file);
@@ -307,6 +344,13 @@ async function storeRows(
 		signal?.throwIfAborted();
 		for (const r of rows) if (!seen.has(exactKey(r))) remember(index, r);
 	});
+	// Only needed next to plays that are already here.
+	const arriving: Index = new Map();
+	if (index.size)
+		for (const { e } of clean) {
+			if (pacing.due()) await breathe();
+			remember(arriving, e);
+		}
 
 	// The 90 s window only applies against rows already saved (the same play
 	// tracked live and then imported from Spotify starts a little apart). Inside
@@ -316,7 +360,7 @@ async function storeRows(
 	for (const row of clean) {
 		if (pacing.due()) await breathe();
 		const exact = exactKey(row.e);
-		if (seen.has(exact) || isDuplicate(index, row.e)) {
+		if (seen.has(exact) || isDuplicate(index, row.e, arriving)) {
 			res.duplicates++;
 			row.file.duplicates++;
 			continue;
@@ -333,7 +377,11 @@ async function storeRows(
 		res.imported += await bulkAddPlayEvents(slice.map((row) => row.e));
 		for (const { e, file } of slice) {
 			file.imported++;
-			if (e.type !== "skip") continue;
+			widen(res.limits, e);
+			if (e.type !== "skip") {
+				if (e.incognito) res.privatePlays++;
+				continue;
+			}
 			file.skips++;
 			res.skips++;
 		}
@@ -510,6 +558,11 @@ export async function importFiles(files: FileLike[], options: ImportOptions = {}
 			firstError ??= err;
 			if (err instanceof ImportLimitError) trailComplete = false;
 			const reason = err instanceof Error ? err.message : String(err);
+			if (err instanceof NotHistoryError && files.length > 1) {
+				total.files.push(fileResult(file.name, "skipped", reason));
+				progress.done(file.size);
+				continue;
+			}
 			total.files.push(fileResult(file.name, "failed", reason));
 			total.errors++;
 			if (total.errorDetails.length < 5) total.errorDetails.push(`${file.name}: ${reason}`);

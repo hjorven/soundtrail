@@ -1,7 +1,7 @@
 /** Everything one album's page shows, from the plays themselves: totals, months, and every song of it that was heard. */
 import type { ArtistDetail } from "../types";
-import { addRows, emptyAggregate, ranked } from "./aggregate";
-import { artistDetailOf, nameKey, type ReadAll, readPlays } from "./artist-detail";
+import { addRows, creditKey, emptyAggregate, nameKey, ranked } from "./aggregate";
+import { artistDetailOf, type ReadAll, readPlays } from "./artist-detail";
 
 export interface AlbumDetail extends Omit<ArtistDetail, "albums" | "genres"> {
 	name: string;
@@ -16,8 +16,8 @@ export async function readAlbum(
 	now?: number,
 ): Promise<AlbumDetail | null> {
 	const title = nameKey(name);
-	const by = nameKey(artist);
-	const h = await readPlays(read, (e) => nameKey(e.albumName) === title && nameKey(e.artistName) === by);
+	const by = creditKey(artist);
+	const h = await readPlays(read, (e) => nameKey(e.albumName) === title && creditKey(e.artistName) === by);
 	const detail = title ? artistDetailOf(h, now) : null;
 	if (!detail) return null;
 	const { albums: _, ...rest } = detail;

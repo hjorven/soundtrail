@@ -1,7 +1,6 @@
 /** Settings: the two lookups, and a list of every service this browser talks to and what it gets. */
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useReducer, useRef, useState } from "react";
 import { useSetting } from "../../../app/hooks/useSetting";
-import { forgetSource } from "../../../app/query/cache";
 import { useQuery } from "../../../app/query/useQuery";
 import { type ArtStatus, artStatus, searchArtAgain, watchArt } from "../../../shared/enrichment/art";
 import { clearLookupResult, statsFmGenresAllowed } from "../../../shared/enrichment/artists";
@@ -11,7 +10,7 @@ import { isConnected } from "../../../shared/providers/registry";
 import { allArtistRecords } from "../../../shared/storage/artists";
 import { num } from "../components/format";
 import { GenreLookup, startLookup } from "../components/genre-lookup";
-import { DATA_CHANGED, errorText, refreshAll } from "../data";
+import { DATA_CHANGED, errorText } from "../data";
 import { Enter } from "../fx/motion";
 import { HISTORY_FACTS } from "./options";
 import { Card, ConfirmButton } from "./parts";
@@ -151,7 +150,7 @@ function stops(covers: boolean, genres: boolean, kept: boolean | undefined, comp
 			on: genres,
 			gets: [
 				t("Names of your artists, for genres and photos."),
-				statsfm && t("Your stats.fm username and the period you look at."),
+				statsfm && t("Your stats.fm username, the period you look at and your time zone."),
 			]
 				.filter(Boolean)
 				.join(" "),
@@ -236,6 +235,12 @@ export function OutboundCard() {
 	const [genres, setGenres] = useSetting("genresViaStatsFm");
 	const [covers, setCovers] = useSetting("coverLookup");
 	const [msg, setMsg] = useState<{ ok: boolean; text: string }>();
+	// Accounts connected or left in another tab.
+	const [, drawAgain] = useReducer((n: number) => n + 1, 0);
+	useEffect(() => {
+		window.addEventListener("storage", drawAgain);
+		return () => window.removeEventListener("storage", drawAgain);
+	}, []);
 	const forced = isConnected("statsfm");
 	const status = useRef<HTMLParagraphElement>(null);
 	useEffect(() => clearLookupResult, []);
@@ -267,10 +272,7 @@ export function OutboundCard() {
 						label={t("Load covers and artist photos")}
 						hint={`${coversSend(genres || forced)} ${coversStay()}`}
 						checked={covers}
-						onChange={(v) => {
-							setCovers(v);
-							if (v) refreshAll();
-						}}
+						onChange={setCovers}
 					/>
 					{covers && <PictureStatus />}
 				</div>
@@ -292,8 +294,6 @@ export function OutboundCard() {
 						confirm={t("Delete the genres and pictures found so far?")}
 						onConfirm={async () => {
 							try {
-								// Lists kept in memory hold the addresses too.
-								await forgetSource("local");
 								await deleteLookups();
 								setMsg({ ok: true, text: t("Genres and pictures are deleted from this browser.") });
 							} catch (err) {

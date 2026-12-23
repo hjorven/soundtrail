@@ -18,7 +18,7 @@ import { parseJson, TooManyEntriesError } from "./json-slices";
 import { type Pacer, pacer } from "./pause";
 import { type UriMaker, uriMaker } from "./synthetic-uris";
 import { uriOk } from "./validate";
-import { isZip, needsPassword, ZIP_LIMITS, ZipError, ZipLimitError, zipEntries, zipReader } from "./zip";
+import { isZip, needsPassword, ZIP_LIMITS, type ZipEntry, ZipError, ZipLimitError, zipEntries, zipReader } from "./zip";
 
 /** Far above any real history (200 entries a day for 27 years), but a crafted file stops here. */
 export const MAX_ENTRIES = 2_000_000;
@@ -40,6 +40,8 @@ export interface ParsedFile {
 	leftOut?: LeftOut;
 	/** Why it couldn't be read, in the page's language. */
 	error?: string;
+	/** Why it was passed over: it holds something else than listening. No error. */
+	passed?: string;
 }
 
 export interface Parsed {
@@ -55,11 +57,18 @@ export interface Parsed {
 }
 
 export class ImportFormatError extends Error {}
+/** A readable file that holds something else. Beside a history that is no problem. */
+export class NotHistoryError extends ImportFormatError {
+	constructor() {
+		super(notHistory());
+	}
+}
 /** Too much data to read. Unlike a broken file, it may have left half of its entries in the data trail's collector. */
 export class ImportLimitError extends ImportFormatError {}
 
 const tooMany = () =>
 	new ImportLimitError(t("This file has over {n} million entries, more than this app will read.", { n: 2 }));
+const notHistory = () => t("Soundtrail doesn't recognise this file.");
 const isSyntaxError = (e: unknown) => e instanceof SyntaxError;
 
 /** The result for a file that isn't a zip. */
@@ -218,10 +227,13 @@ async function fromSpotify(
 }
 
 const SPOTIFY = "Spotify streaming history";
-// "endsong_0 (1).json" is what a browser calls a second download, and some programs save it as ".json.txt".
-const SPOTIFY_FILE = /(^|\/)(Streaming_History_Audio_|endsong_\d)[^/]*\.json[^/]*$/i;
+// "endsong_0 (1).json" is what a browser calls a second download, "Copy of endsong_0.json" what a file
+// manager calls a copy, and some programs save it as ".json.txt". "._endsong_0.json" is macOS's own.
+const SPOTIFY_FILE = /(^|\/)(?!\.)[^/]*(Streaming_History_Audio_|endsong_\d)[^/]*\.json[^/]*$/i;
 /** Video plays aren't imported as plays, but their entries carry the same device, country and IP fields. */
-const SPOTIFY_VIDEO_FILE = /(^|\/)Streaming_History_Video_[^/]*$/i;
+const SPOTIFY_VIDEO_FILE = /(^|\/)(?!\.)[^/]*Streaming_History_Video_[^/]*$/i;
+/** Any other name: what is in the file decides. */
+const OTHER_JSON = /(^|\/)(?!\.)[^/]*\.json(\.txt)?$/i;
 /** "Account data": StreamingHistory0.json, StreamingHistory_music_0.json. */
 const SHORT_HISTORY_FILE = /(^|\/)StreamingHistory(_[a-z]+_)?\d+\.json$/i;
 
@@ -232,35 +244,59 @@ const shortHistory = () =>
 		),
 	);
 
-/** Every history file in the zip. One that can't be read is reported and the others still count. */
+const isBackup = (v: unknown): boolean =>
+	!!v && typeof v === "object" && (v as Record<string, unknown>).format === "listening-stats";
+const isShortHistory = (list: unknown[]): boolean =>
+	list.some((r) => r && typeof r === "object" && "endTime" in r && "msPlayed" in r);
+
+/** What to say about a .json in the zip that has no name of Spotify's and no entries of its history. */
+function whyNot(json: unknown): Pick<ParsedFile, "error" | "passed"> {
+	if (isBackup(json)) return { error: t("This is a backup from Soundtrail. Unpack the zip and pick this file.") };
+	if (Array.isArray(json) && isShortHistory(json)) return { error: shortHistory().message };
+	return { passed: notHistory() };
+}
+
+/** Why a zip brought nothing, when no file in it has a name of Spotify's. */
+function nothingInZip(names: string[], files: ParsedFile[]): ImportFormatError {
+	if (names.some((n) => SHORT_HISTORY_FILE.test(n))) return shortHistory();
+	if (names.some((n) => /\.zip$/i.test(n)))
+		return new ImportFormatError(t("There is another zip inside this zip. Unpack it once and pick the zip inside."));
+	const bad = files.find((f) => f.error);
+	if (bad) return new ImportFormatError(`${bad.name}: ${bad.error}`);
+	return new ImportFormatError(
+		t('No streaming history found in the zip. Request "Extended streaming history" from Spotify.'),
+	);
+}
+
+/**
+ * Every history file in the zip, renamed ones too. One that can't be read is reported and the
+ * others still count; a .json that is no history is named with the reason.
+ */
 async function parseZip(
 	data: ArrayBuffer,
 	spotify: Omit<SpotifyOptions, "video">,
 	onProgress?: (file: string, share: number) => void,
 ): Promise<Parsed> {
 	const all = zipEntries(data);
-	const history = all.filter((e) => SPOTIFY_FILE.test(e.name) || SPOTIFY_VIDEO_FILE.test(e.name));
+	const isNamed = (e: ZipEntry) => SPOTIFY_FILE.test(e.name) || SPOTIFY_VIDEO_FILE.test(e.name);
+	const history = all.filter(isNamed);
+	const others = all.filter((e) => OTHER_JSON.test(e.name) && !isNamed(e));
 	if (history.length > ZIP_LIMITS.maxEntries)
 		throw new ImportLimitError(
 			t("The zip has {n} history files; at most {max} are read.", { n: history.length, max: ZIP_LIMITS.maxEntries }),
 		);
-	if (history.length > 0 && history.every((e) => e.encrypted)) throw new ImportFormatError(needsPassword());
-	if (history.length === 0) {
-		if (all.some((e) => SHORT_HISTORY_FILE.test(e.name))) throw shortHistory();
-		if (all.some((e) => /\.zip$/i.test(e.name)))
-			throw new ImportFormatError(t("There is another zip inside this zip. Unpack it once and pick the zip inside."));
-		throw new ImportFormatError(
-			t('No streaming history found in the zip. Request "Extended streaming history" from Spotify.'),
-		);
-	}
+	const wanted = history.length > 0 ? history : others;
+	if (wanted.length > 0 && wanted.every((e) => e.encrypted)) throw new ImportFormatError(needsPassword());
+	// That many are somebody's project, not an export: they are named, not opened.
+	const opened = history.length + others.length <= ZIP_LIMITS.maxEntries ? [...history, ...others] : history;
 	const out: Parsed = { format: SPOTIFY, rows: [], files: [], ignored: 0 };
 	const read = zipReader(data);
-	const bytes = history.reduce((sum, e) => sum + e.compressedSize, 0) || 1;
+	const bytes = opened.reduce((sum, e) => sum + e.compressedSize, 0) || 1;
 	let done = 0;
 	let left = MAX_ENTRIES;
 	// One file at a time: its text is dropped before the next is unpacked.
-	for (const e of history) {
-		const name = e.name.slice(e.name.lastIndexOf("/") + 1);
+	for (const e of opened) {
+		const name = baseName(e);
 		onProgress?.(name, done / bytes);
 		done += e.compressedSize;
 		const file: ParsedFile = { name, rows: 0, ignored: 0 };
@@ -270,14 +306,20 @@ async function parseZip(
 			list = await parseJson(await read(e), left, spotify.pause);
 		} catch (err) {
 			if (err instanceof ZipLimitError) throw new ImportLimitError(err.message);
-			if (err instanceof TooManyEntriesError) throw tooMany();
-			if (err instanceof ZipError) file.error = err.message;
+			if (err instanceof TooManyEntriesError) {
+				if (isNamed(e)) throw tooMany();
+				file.error = tooMany().message;
+			} else if (err instanceof ZipError) file.error = err.message;
 			else if (isSyntaxError(err)) file.error = t("The file isn't valid JSON. It may be cut off.");
 			else throw err;
 			continue;
 		}
+		if (!isNamed(e) && !(Array.isArray(list) && list.some(isSpotifyRecord))) {
+			Object.assign(file, whyNot(list));
+			continue;
+		}
 		if (!Array.isArray(list)) {
-			file.error = t("Soundtrail doesn't recognise this file.");
+			file.error = notHistory();
 			continue;
 		}
 		left -= list.length;
@@ -288,8 +330,28 @@ async function parseZip(
 		file.leftOut = part.leftOut;
 		out.ignored += part.ignored;
 	}
-	if (out.files.every((f) => f.error)) throw new ImportFormatError(`${out.files[0].name}: ${out.files[0].error}`);
+	if (opened === history)
+		for (const e of others) out.files.push({ name: baseName(e), rows: 0, ignored: 0, passed: notHistory() });
+	if (out.files.every((f) => f.error || f.passed)) {
+		if (history.length > 0) throw new ImportFormatError(`${out.files[0].name}: ${out.files[0].error}`);
+		throw nothingInZip(
+			all.map((e) => e.name),
+			out.files,
+		);
+	}
 	return out;
+}
+
+const baseName = (e: ZipEntry) => e.name.slice(e.name.lastIndexOf("/") + 1);
+
+/** The first bytes of a 7z and of a rar archive. */
+const PACKED = [
+	[0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c],
+	[0x52, 0x61, 0x72, 0x21, 0x1a, 0x07],
+];
+function isPacked(data: ArrayBuffer): boolean {
+	const head = new Uint8Array(data, 0, Math.min(6, data.byteLength));
+	return PACKED.some((magic) => magic.every((b, i) => head[i] === b));
 }
 
 export async function parseImport(
@@ -302,6 +364,8 @@ export async function parseImport(
 	const pause = pacer();
 	const spotify = { skipBelowMs, collector: opts.collector ?? null, uris: uriMaker(), pause };
 	if (data.byteLength === 0) throw new ImportFormatError(t("The file is empty."));
+	if (isPacked(data))
+		throw new ImportFormatError(t("Soundtrail can't open this archive. Unpack it and pick the files inside."));
 	const lower = name.toLowerCase();
 	if (lower.endsWith(".zip") || isZip(data)) {
 		try {
@@ -342,8 +406,8 @@ export async function parseImport(
 			return single(name, SPOTIFY, rows, ignored, leftOut);
 		}
 		// "Account data" (StreamingHistory_music_0.json): only a year, and no ids to match plays by.
-		if (json.some((r) => r && typeof r === "object" && "endTime" in r && "msPlayed" in r)) throw shortHistory();
+		if (isShortHistory(json)) throw shortHistory();
 		return single(name, "Listening Stats JSON", json);
 	}
-	throw new ImportFormatError(t("Soundtrail doesn't recognise this file."));
+	throw new NotHistoryError();
 }

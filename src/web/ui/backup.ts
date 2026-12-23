@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from "react";
 import { buildCsvExport, buildJsonExport, HistoryChangedError, saveFile } from "../../shared/io/export";
 import { dateKey } from "../../shared/providers/periods";
+import { trailEntries } from "../../shared/storage/data-trail";
 import { withLock } from "../../shared/storage/idb";
 import { countPlayEvents } from "../../shared/storage/play-events";
 import { holdUpdate } from "./shell/hold-update";
@@ -31,8 +32,9 @@ export const useBackupState = (): BackupKind | null =>
 	}, backupState);
 
 async function save(kind: BackupKind): Promise<void> {
-	// Another tab was just deleting: an empty file helps nobody.
-	if ((await countPlayEvents()) === 0) throw new HistoryChangedError();
+	// Another tab was just deleting: an empty file helps nobody. An export without music still has its data trail.
+	const nothing = (await countPlayEvents()) === 0 && (kind === "csv" || !(await trailEntries()).entries);
+	if (nothing) throw new HistoryChangedError();
 	const date = dateKey(Date.now());
 	if (kind === "json")
 		saveFile(JSON.stringify(await buildJsonExport()), `soundtrail-backup-${date}.json`, "application/json");

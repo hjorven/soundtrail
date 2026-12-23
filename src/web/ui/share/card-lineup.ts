@@ -1,6 +1,6 @@
 /** Share card: the festival lineup. */
 import { softName } from "../components/soft-name";
-import { characters, fit, font, type Palette } from "./canvas";
+import { characters, endLine, fit, font, type Palette } from "./canvas";
 
 /** Width of a text at a weight and size, in px. */
 export type Measure = (text: string, weight: number, size: number) => number;
@@ -54,6 +54,9 @@ function partsOf(word: string): { parts: string[]; syllables: boolean } {
 	return word.length < VERY_LONG_WORD ? whole : { parts: softName(word).split("\u00ad"), syllables: true };
 }
 
+/** Where a word that doesn't fit into its line may be divided: after a hyphen of its own as well. */
+const piecesOf = (word: string) => partsOf(word).parts.flatMap((part) => part.split(/(?<=-)/));
+
 /** Words to lines of at most `max` px. Only a single word wider than that is divided, with a hyphen. */
 function breakAt(name: string, max: number, width: (text: string) => number): string[] {
 	const lines: string[] = [];
@@ -70,16 +73,16 @@ function breakAt(name: string, max: number, width: (text: string) => number): st
 		const hyphen = CJK.test(word) ? "" : "-";
 		line = "";
 		const add = (piece: string, last: boolean) => {
-			if (line && width(line + piece + (last ? "" : hyphen)) > max) {
-				lines.push(line + hyphen);
+			if (line && width(last ? line + piece : endLine(line + piece, hyphen)) > max) {
+				lines.push(endLine(line, hyphen));
 				line = "";
 			}
 			line += piece;
 		};
-		const { parts } = partsOf(word);
+		const parts = piecesOf(word);
 		parts.forEach((part, i) => {
 			const last = i === parts.length - 1;
-			if (width(part + (last ? "" : hyphen)) <= max) add(part, last);
+			if (width(last ? part : endLine(part, hyphen)) <= max) add(part, last);
 			else for (const c of characters(part)) add(c, false);
 		});
 	}
@@ -91,8 +94,13 @@ function breakAt(name: string, max: number, width: (text: string) => number): st
 function breakName(name: string, max: number, width: (text: string) => number): string[] {
 	let best = breakAt(name, max, width);
 	if (best.length === 1) return best;
-	const longest = Math.max(...name.split(" ").map(width));
-	const floor = longest <= max ? longest : max / 2;
+	const words = name.split(" ");
+	const longest = Math.max(...words.map(width));
+	// Narrower than its parts a word would be divided anywhere ("OneRe-" and "public").
+	const parts = words.flatMap((word) =>
+		piecesOf(word).map((part, i, all) => width(i < all.length - 1 ? endLine(part, "-") : part)),
+	);
+	const floor = longest <= max ? longest : Math.max(max / 2, ...parts.filter((w) => w <= max));
 	for (let w = max * 0.96; w >= floor; w -= max * 0.04) {
 		const lines = breakAt(name, w, width);
 		if (lines.length > best.length) break;

@@ -97,11 +97,11 @@ test("a real import leaves every year of its files read", async () => {
 const named = (name: string) => ({ name }) as File;
 const names = (files: File[]) => files.map((f) => f.name);
 
-test("from a folder only the history is taken, or else whatever could be one", () => {
+test("from a folder the history is taken and every other .json, which may be a renamed one, or else whatever could be one", () => {
 	const audio = "Streaming_History_Audio_2021_0.json";
 	assert.deepEqual(
 		names(historyIn(["Userdata.json", "ReadMe.pdf", `._${audio}`, "endsong_1.json", audio].map(named))),
-		["endsong_1.json", audio],
+		["endsong_1.json", audio, "Userdata.json"],
 	);
 	assert.deepEqual(names(historyIn(["backup.json", "photo.png", "a.zip"].map(named))), ["a.zip", "backup.json"]);
 	assert.deepEqual(historyIn([named("photo.png")]), []);

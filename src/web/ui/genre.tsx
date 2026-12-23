@@ -6,27 +6,29 @@
  * period is its Mint stretch, as on an artist's page. Only sources that keep the plays can draw
  * it; the others say so, and show what their top lists know.
  */
-import type { CSSProperties } from "react";
+import { type CSSProperties, useEffect } from "react";
 import { formatShare, genreTitle } from "../../app/format";
 import { useApp } from "../../app/state";
+import { clearLookupResult } from "../../shared/enrichment/artists";
 import { monthYear } from "../../shared/i18n/dates";
 import { t } from "../../shared/i18n/i18n";
 import { periodLabel } from "../../shared/providers/periods";
 import type { GenreDetail, TopArtist, TopGenre, TopTrack } from "../../shared/providers/types";
 import type { RankMode } from "../../shared/settings/registry";
 import { isBy, stretchOf, trailOf } from "./artist-core";
-import { Line, stepName, useGlide } from "./artist-trail";
+import { Line, openEnd, soFar, stepName, useGlide } from "./artist-trail";
 import { Loaded, Shelf } from "./components/basics";
-import { type Columns, genreHref, RowHeader, TrackRow } from "./components/cards";
+import { type Columns, genreHref, RowHeader, TrackRow, tiedForFirst } from "./components/cards";
 import { ChartFigure } from "./components/charts";
 import { duration, num, plays, upTo } from "./components/format";
 import { ALL_GENRES, hasGenre, relatedGenres, useGenreArtists } from "./components/genre-artists";
-import { GenreLookup, useGenresDuringLookup } from "./components/genre-lookup";
+import { GenreLookup, useGenresDuringLookup, useLookup } from "./components/genre-lookup";
 import { rowKeys } from "./components/row-keys";
 import { CardShapes, SongShapes, TileShapes } from "./components/shapes";
 import { genreTones, toneOf, tonesFor, useGenreDetail, useShownDays, useStat, useSupports } from "./data";
 import { BackLink, NothingPicked } from "./detail";
 import { Enter, useFlip, useMotion } from "./fx/motion";
+import { allPlaysOf } from "./genre-core";
 import { RankedCards } from "./views/ranked-artists";
 import { EmptyPeriod, Page, RankSwitch, Tile, Unavailable, useShownKey } from "./views/shared";
 import { soleWinner } from "./winner";
@@ -35,7 +37,8 @@ const ARTISTS = 50;
 const SONGS = 10;
 
 export function GenreView({ name }: { name: string }) {
-	const genre = name.trim();
+	// Genres are written small; an address typed by hand may not be.
+	const genre = name.trim().toLowerCase();
 	if (!genre) return <NothingPicked title={t("Genre")}>{t("No genre picked. Open one from Genres.")}</NothingPicked>;
 	return <GenrePage key={genre} genre={genre} />;
 }
@@ -45,6 +48,7 @@ function GenrePage({ genre }: { genre: string }) {
 	const ok = useSupports("topGenres");
 	const days = useShownDays();
 	useGenresDuringLookup();
+	useEffect(() => clearLookupResult, []);
 	return (
 		<Page
 			title={genreTitle(genre)}
@@ -61,22 +65,24 @@ function GenrePage({ genre }: { genre: string }) {
 function Story({ genre }: { genre: string }) {
 	const { provider } = useApp();
 	const detail = useGenreDetail(genre);
+	const { running } = useLookup();
 	const { q: artists, whole } = useGenreArtists();
 	const title = genreTitle(genre);
 	const tagged = hasGenre(genre);
 	// Nothing of it at all: a link from someone else, or its artists aren't looked up yet.
-	if (detail.data === null && !detail.refreshing)
-		return (
-			<>
-				<p className="note">{t("None of your artists are tagged {genre}.", { genre: title })}</p>
-				<GenreLookup />
-			</>
-		);
+	// A running lookup counts again and again; the page doesn't change to and fro with it.
+	const nothing = detail.data === null && (!detail.refreshing || running);
 	const none = !!artists.data && !artists.old && !artists.data.some(tagged);
 	return (
 		<>
-			<Numbers genre={genre} artists={whole ? artists.data?.filter(tagged).length : undefined} />
-			{none && (
+			{nothing ? (
+				<p className="note">{t("None of your artists are tagged {genre}.", { genre: title })}</p>
+			) : (
+				<Numbers genre={genre} artists={whole ? artists.data?.filter(tagged).length : undefined} />
+			)}
+			{/* In one place on both pages, so its button keeps the focus when the first artist is found. */}
+			<GenreLookup below={!nothing} />
+			{!nothing && none && (
 				<p className="note detail-note">
 					{artists.data?.length === 0 ? (
 						<EmptyPeriod />
@@ -87,7 +93,7 @@ function Story({ genre }: { genre: string }) {
 					)}
 				</p>
 			)}
-			{detail.supported ? (
+			{nothing ? null : detail.supported ? (
 				<section className="shelf">
 					<Loaded q={detail} skeleton={<div className="skeleton is-rest" aria-hidden="true" />}>
 						{(d) => d && <Months d={d} />}
@@ -100,7 +106,7 @@ function Story({ genre }: { genre: string }) {
 					})}
 				</p>
 			)}
-			{!none && (
+			{!nothing && !none && (
 				<>
 					<Songs genre={genre} artists={artists.data?.filter(tagged)} />
 					<Artists genre={genre} />
@@ -149,12 +155,16 @@ function Months({ d }: { d: GenreDetail }) {
 	const { window: win } = useApp();
 	const motion = useMotion();
 	const trail = trailOf(d);
-	const all = trailOf({ ...d, months: d.months.map((m) => ({ key: m.key, count: m.of })) });
+	const all = allPlaysOf(d);
+	const open = openEnd(d, trail);
 	const peak = soleWinner(trail.counts);
 	const end = Math.max(d.dataUntil ?? Date.now(), d.lastPlayAt);
 	const stretch = useGlide(stretchOf(trail, win, d.firstPlayAt, end), motion);
-	const said = (count: number, of: number) =>
-		count ? t("{plays}, {share} of all", { plays: plays(count), share: formatShare(count / of) }) : plays(0);
+	const said = (count: number, of: number, isOpen: boolean) =>
+		count
+			? t("{plays}, {share} of all", { plays: soFar(plays(count), isOpen), share: formatShare(count / of) })
+			: plays(0);
+	const step = (i: number) => `${stepName(trail, i)}: ${said(trail.counts[i], all[i], i === open.step)}`;
 	const most =
 		peak < 0
 			? undefined
@@ -167,20 +177,15 @@ function Months({ d }: { d: GenreDetail }) {
 			title={trail.size === 1 ? t("Plays per month") : t("Plays per quarter")}
 			summary={[most, d.dataUntil !== undefined && upTo(d.dataUntil)].filter(Boolean).join(" · ") || undefined}
 			head={[t("Month"), t("Plays")]}
-			rows={d.months.map((m) => [monthYear(new Date(`${m.key}-01T00:00`)), said(m.count, m.of)])}
+			rows={d.months.map((m, i) => [monthYear(new Date(`${m.key}-01T00:00`)), said(m.count, m.of, i === open.month)])}
 		>
 			{trail.counts.length > 1 ? (
 				<Enter hold={2000}>
-					<Line
-						trail={trail}
-						stretch={stretch}
-						peak={peak}
-						tip={(i) => `${stepName(trail, i)}: ${said(trail.counts[i], all.counts[i])}`}
-					/>
+					<Line trail={trail} stretch={stretch} peak={peak} tip={step} />
 				</Enter>
 			) : (
 				// One month is no line.
-				<p className="note">{`${stepName(trail, 0)}: ${said(trail.counts[0], all.counts[0])}`}</p>
+				<p className="note">{step(0)}</p>
 			)}
 		</ChartFigure>
 	);
@@ -208,6 +213,7 @@ function Songs({ genre, artists }: { genre: string; artists?: TopArtist[] }) {
 					};
 					const measure = (x: TopTrack) => (byTime ? x.durationMs : x.count) ?? 0;
 					const top = Math.max(...list.map(measure));
+					const tied = tiedForFirst(list.map(measure));
 					const tones = tonesFor(list.map((x) => x.name));
 					const keys = rowKeys(list);
 					return (
@@ -220,6 +226,7 @@ function Songs({ genre, artists }: { genre: string; artists?: TopArtist[] }) {
 										t={{ ...x, rank: i + 1 }}
 										cols={cols}
 										tone={tones[i]}
+										tied={tied}
 										// Without counts (stats.fm Free) the bars step down by position.
 										share={top > 0 ? measure(x) / top : 1 - i / list.length}
 									/>

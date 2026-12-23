@@ -11,6 +11,9 @@
  * artists in the same proportions; 0% means no artist in common. It is the
  * same number from both sides, so two friends always see the same score.
  *
+ * Plays are the measure on both sides, whatever the lists are sorted by: a ListenBrainz profile
+ * has nothing else, and shares of plays say nothing about shares of time.
+ *
  * A source that only tells the order (stats.fm without Plus) has no shares. Then
  * the place in the list counts, on both sides: the same list is still 100%.
  *
@@ -31,6 +34,10 @@ import {
 	type WeekStart,
 	yearWindow,
 } from "../../shared/providers/periods";
+import type { RankMode } from "../../shared/settings/registry";
+
+/** What both sides are ranked and counted by. */
+export const MEASURE: RankMode = "streams";
 
 export interface Taste {
 	/** Display name the sender chose, if any. */
@@ -46,6 +53,8 @@ export interface Taste {
 	sample?: boolean;
 	/** Only the order is known; the counts are stand-ins made from it (see `rankWeight`). */
 	ranks?: boolean;
+	/** From a link whose artists were picked by listening time, as links could be before `MEASURE`. */
+	byTime?: boolean;
 	artists: [name: string, count: number][];
 	genres: [name: string, count: number][];
 }
@@ -60,6 +69,9 @@ export const rankWeight = (index: number): number => Math.max(1, MAX_ARTISTS - i
 
 /** Links from before `ranks` was in them: 50, 49, 48 ... all the way down is no one's listening. */
 const looksRanked = (list: [string, number][]) => list.length >= 5 && list.every(([, c], i) => c === rankWeight(i));
+
+/** By plays no artist has more than the one before, so this list was sorted by something else. */
+const looksByTime = (list: [string, number][]) => list.some(([, c], i) => i > 0 && c > list[i - 1][1]);
 
 /* ---------------- Link encoding ---------------- */
 
@@ -130,6 +142,10 @@ export function decodeTaste(text: string): Taste | null {
 		}
 		if (body.s === 1) out.sample = true;
 		if (body.r === 1 || looksRanked(artists)) out.ranks = true;
+		else if (looksByTime(artists)) {
+			out.byTime = true;
+			artists.sort((a, b) => b[1] - a[1]);
+		}
 		return out;
 	} catch {
 		return null;
@@ -267,6 +283,22 @@ export function spanOf(w: PeriodWindow, dataUntil?: number): Span {
 export function spanOfList(w: PeriodWindow, fetchedAt: number, weekStart: WeekStart, dataUntil?: number): Span {
 	const older = dateKey(fetchedAt) < dateKey(w.end - 1);
 	return spanOf(older ? periodWindow(w.id, fetchedAt, weekStart) : w, dataUntil);
+}
+
+/**
+ * The days a ListenBrainz profile's numbers cover, in UTC as it counts them. `to_ts` is where the
+ * calendar period ends, often still ahead; the numbers only go as far as `last_updated`.
+ */
+export function statsSpan(
+	period: PeriodId,
+	{ from_ts, to_ts, last_updated }: { from_ts?: number; to_ts?: number; last_updated?: number },
+	now: number,
+): Span {
+	if (!from_ts || !to_ts || to_ts <= from_ts) return { period };
+	const day = (ts: number) => new Date(ts * 1000).toISOString().slice(0, 10);
+	const counted = Math.min(to_ts - 1, now / 1000, last_updated || Number.POSITIVE_INFINITY);
+	const to = day(Math.max(from_ts, counted));
+	return period === "all-time" ? { period, to } : { period, from: day(from_ts), to };
 }
 
 /** Days in both spans as a share of the days in either; undefined when a link doesn't say its days. */

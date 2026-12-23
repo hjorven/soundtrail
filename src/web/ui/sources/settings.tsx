@@ -44,7 +44,11 @@ function BackupFirst({ save }: { save: () => Promise<boolean> }) {
 	);
 }
 
-function backupText(trail: TrailInBackup): string {
+function backupText(trail: TrailInBackup, entries: number): string {
+	if (entries === 0)
+		return t(
+			"The backup holds your settings and the data trail with devices, countries and shortened IP addresses. Import it under Sources to bring them back.",
+		);
 	if (trail === "whole")
 		return t(
 			"The backup holds your plays, your settings and the data trail with devices, countries and shortened IP addresses. Import it under Sources to bring them back.",
@@ -78,6 +82,8 @@ function DataCard({
 	const entries = plays + skips;
 	const trail = stored?.trail ?? "none";
 	const none = counted && !entries;
+	// An export without music leaves only the data trail, and a backup takes that along.
+	const canSave = entries > 0 || (counted && trail === "whole");
 	const making = useBackupState();
 	const attempt = async (run: () => Promise<unknown>): Promise<boolean> => {
 		setMsg(undefined);
@@ -96,7 +102,7 @@ function DataCard({
 		});
 		return saved;
 	};
-	const first = entries > 0 && <BackupFirst save={() => backup("json")} />;
+	const first = canSave && <BackupFirst save={() => backup("json")} />;
 	const span = stored?.span;
 	const question =
 		plays > 0 && span
@@ -115,8 +121,8 @@ function DataCard({
 			{stored && <StoredFacts plays={plays} skips={skips} stored={stored} again={again} />}
 			<div className="source-row">
 				<span className="muted source-text">
-					{entries > 0
-						? backupText(trail)
+					{canSave
+						? backupText(trail, entries)
 						: none
 							? t("No plays are imported right now, so there is nothing to save.")
 							: t("Download your imported plays.")}
@@ -127,7 +133,7 @@ function DataCard({
 							key={kind}
 							type="button"
 							className="btn-outline is-small"
-							disabled={!entries}
+							disabled={kind === "csv" ? !entries : !canSave}
 							aria-disabled={making !== null}
 							onClick={() => making === null && backup(kind)}
 						>
@@ -193,6 +199,9 @@ function DataCard({
 	);
 }
 
+/** What the last count found, and as of which write: deleting is a write, too. */
+let lastCount = { at: 0, any: false };
+
 export function SettingsView() {
 	const show = useRoute().params.get("show");
 	const [count, , skips] = usePlayCount();
@@ -201,7 +210,11 @@ export function SettingsView() {
 	const plays = count ?? 0;
 	// Until the plays are counted, the time of the last import tells: the switch for private sessions
 	// is there from the start, so nothing moves down and a link to it leads there at once.
-	const imported = count === null ? lastWriteAt() > 0 : plays + skips > 0;
+	const wrote = lastWriteAt();
+	const imported = count !== null ? plays + skips > 0 : wrote === lastCount.at ? lastCount.any : wrote > 0;
+	useEffect(() => {
+		if (count !== null && !failed) lastCount = { at: lastWriteAt(), any: count + skips > 0 };
+	}, [count, skips, failed]);
 	return (
 		<>
 			<header className="page-head">

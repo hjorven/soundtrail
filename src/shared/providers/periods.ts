@@ -89,6 +89,9 @@ function addDays(d: Date, n: number): Date {
 	return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 }
 
+/** Midnight after the day of a time, or 1 am where a clock change skips midnight. */
+const endOfDay = (ms: number): number => addDays(new Date(ms), 1).getTime();
+
 /** The same time of day on another date; a day the month doesn't have becomes its last one. */
 function sameTime(ms: number, move: (d: Date) => Date): number {
 	const d = new Date(ms);
@@ -127,6 +130,12 @@ function previousOf(id: PeriodId, start: number, end: number): TimeSpan | undefi
 	const from = startOfDay(move(new Date(start))).getTime();
 	return { start: from, end: Math.max(from + 1, Math.min(sameTime(end, move), start)) };
 }
+
+/** Whether a span stops in the middle of a day: what a running period is compared with ends at this time of day. */
+export const endsMidDay = (s: TimeSpan): boolean => endOfDay(s.end - 1) !== s.end;
+
+/** The same span with the whole of its last day. */
+export const wholeDays = (s: TimeSpan): TimeSpan => ({ start: s.start, end: endOfDay(s.end - 1) });
 
 /** The window up to where the data ends, compared with the same stretch of the period before. */
 export function windowUpTo(w: PeriodWindow, end: number): PeriodWindow {
