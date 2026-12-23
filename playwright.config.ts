@@ -1,10 +1,10 @@
 /**
  * Browser tests (test/browser): the built web app in real browsers. Run: pnpm build:web && pnpm test:browser
- * Everything runs in Chromium, the short run through the app and the way Back also in Firefox and WebKit (Safari's engine).
+ * Everything runs in Chromium, the short run through the app and the way Back and the address also in Firefox and WebKit (Safari's engine).
  */
 import { defineConfig, devices } from "@playwright/test";
 
-const EVERYWHERE = ["smoke.spec.ts", "back.spec.ts"];
+const EVERYWHERE = ["smoke.spec.ts", "back.spec.ts", "address.spec.ts"];
 
 export default defineConfig({
 	testDir: "test/browser",
