@@ -74,7 +74,6 @@ test("weeks begin on the chosen day everywhere, and there are always 26 whole on
 			daysTo(now, length, () => 1),
 			start,
 			null,
-			now,
 		);
 		assert.equal(new Date(`${shown[0].date}T00:00`).getDay(), start === "sunday" ? 0 : 1);
 		const weeks = weeksOf(shown, start);
@@ -91,7 +90,6 @@ test("a list saved with the other start of the week is cut to whole weeks", () =
 		daysTo(now, 25 * 7 + 3, () => 1),
 		"monday",
 		null,
-		now,
 	);
 	assert.equal(new Date(`${shown[0].date}T00:00`).getDay(), 1);
 });
@@ -100,7 +98,7 @@ test("days before the data begins and after it ends are no days without music", 
 	const now = at(2026, 12, 22, 12);
 	const span = { first: at(2026, 12, 9, 20), last: at(2026, 12, 18, 9) };
 	const days = daysTo(now, calendarDays("monday", now), (d) => (d === "2026-12-09" || d === "2026-12-18" ? 3 : 0));
-	const shown = calendarOf(days, "monday", span, now);
+	const shown = calendarOf(days, "monday", span);
 	// 9 to 18 December: ten days that are known, eight of them silent.
 	assert.equal(shown.filter((d) => !d.outside).length, 10);
 	const weeks = weeksOf(shown, "monday");
@@ -109,7 +107,7 @@ test("days before the data begins and after it ends are no days without music", 
 		[undefined, 3, 3, undefined],
 	);
 	// Last entry this morning: today isn't over, so nothing is outside at the end.
-	const fresh = calendarOf(days, "monday", { ...span, last: at(2026, 12, 22, 9) }, now);
+	const fresh = calendarOf(days, "monday", { ...span, last: at(2026, 12, 22, 9) });
 	assert.equal(fresh[fresh.length - 1].outside, undefined);
 });
 
@@ -122,7 +120,6 @@ test("an export that ended long ago shows the 26 weeks up to its end", () => {
 		daysTo(now, days, (d) => (d <= "2024-11-30" ? 2 : 0)),
 		"monday",
 		span,
-		now,
 	);
 	// 30 November 2024 was a Saturday, so its week runs from 25 November to 1 December.
 	assert.equal(shown.length, 182);

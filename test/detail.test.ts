@@ -98,7 +98,7 @@ test("private sessions left out: they aren't counted, but the data still reaches
 		startedAt: now - ago * DAY,
 		...more,
 	});
-	const all = [row(50, { incognito: true }), row(40), row(12), row(0.1, { incognito: true })];
+	const all = [row(50, { incognito: true }), row(40), row(12), row(0, { incognito: true })];
 	const { artistDetail, trackDetail, albumDetail } = makeHistoryProvider(
 		{ ...store, forEachPlayEventChunk: async (_from, _to, onChunk) => onChunk(all) },
 		"local",

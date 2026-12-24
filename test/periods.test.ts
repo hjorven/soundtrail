@@ -119,9 +119,13 @@ test("an export that ends 18 days ago shows no drop", async () => {
 });
 
 test("an export from this morning or last night isn't called old", async () => {
-	for (const last of [at(2026, 12, 22, 11), at(2026, 12, 21, 21)]) {
+	// Not old, but after last night's nobody knows about the 22nd: it is no day without music.
+	for (const [last, days] of [
+		[at(2026, 12, 22, 11), 22],
+		[at(2026, 12, 21, 21), 21],
+	]) {
 		const s = await history(daily([2024, 1, 1], last)).summary(ask("this-month", at(2026, 12, 22, 12)));
-		assert.deepEqual([s.dataUntil, s.windowDays], [undefined, 22]);
+		assert.deepEqual([s.dataUntil, s.windowDays], [undefined, days]);
 	}
 });
 

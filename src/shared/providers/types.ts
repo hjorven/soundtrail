@@ -122,7 +122,8 @@ export interface Summary {
 	newArtists?: number;
 	/**
 	 * Set when the data ends more than a day before the window does (an older export): the
-	 * time of its last entry. Days and the previous window then count up to there only.
+	 * time of its last entry, for the places that say how old the numbers are. Days and the previous window
+	 * count up to the last entry however recent it is.
 	 */
 	dataUntil?: number;
 	/**
@@ -258,7 +259,7 @@ export interface ArtistDetail {
 	lastTrack?: string;
 	/** The first play is about as old as the data itself, so it may not have been the first. */
 	startsWithData?: boolean;
-	/** The last entry of the whole history, when it ends more than a day ago (an older export). */
+	/** The last entry of the whole history, when it ends on an earlier day than today (an export). */
 	dataUntil?: number;
 	/** The first entry of the whole history: nothing is known about the time before it. */
 	dataFrom?: number;
