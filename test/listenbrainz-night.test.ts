@@ -165,5 +165,5 @@ test("without the first play nobody knows when a year that has just begun begins
 	assert.equal(await all(), undefined);
 	// The plays of an earlier year settle it for this one.
 	assert.equal(beganAt({ plays: 5, windowDays: 400 }, new Date(NOW)), at(2025, 11, 19));
-	assert.equal(beganAt({ plays: 0, windowDays: 1 }, new Date(NOW)), undefined);
+	assert.equal(beganAt({ plays: 0, windowDays: 400 }, new Date(NOW)), undefined);
 });
