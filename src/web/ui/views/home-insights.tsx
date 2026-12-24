@@ -9,6 +9,7 @@ import type { Buckets, Summary, TopArtist, TopGenre } from "../../../shared/prov
 import type { RankMode } from "../../../shared/settings/registry";
 import { useUpdateNote } from "../components/basics";
 import { MIN_PLAYS } from "../components/format";
+import { ALL_GENRES } from "../components/genre-artists";
 import { Icon } from "../components/icons";
 import { ShapeText } from "../components/shapes";
 import { fitOf, itemKey, type Query, sourceInSentence, useStat } from "../data";
@@ -45,9 +46,9 @@ function useBefore(): Query<TopArtist[]> {
 	});
 }
 
-/** The days `before` is about: up to the time it was asked for, or to where the data ends. */
-function spanBefore(win: PeriodWindow, before: Query<TopArtist[]>, dataUntil: number | undefined) {
-	return dataUntil === undefined ? (before.span ?? win.previous) : windowUpTo(win, dataUntil + 1).previous;
+/** The days `before` is about: up to the time it was asked for, or to the last entry of an import. */
+function spanBefore(win: PeriodWindow, before: Query<TopArtist[]>, last: number | undefined) {
+	return last === undefined ? (before.span ?? win.previous) : windowUpTo(win, last + 1).previous;
 }
 
 /** Level in what the list is ranked by, plays or listening time. */
@@ -87,7 +88,7 @@ export function Insights() {
 	const artists = useStat<TopArtist[]>("topArtists", { limit: SHELF });
 	// The same hours as the "Busiest hour" tile below, so the style can't contradict it.
 	const hourly = useStat<Buckets>("hourly", { window: win });
-	const genres = useStat<TopGenre[]>("topGenres", { limit: 10 });
+	const genres = useStat<TopGenre[]>("topGenres", { limit: ALL_GENRES });
 	const habits = useStat<Habits>("habits");
 	const before = useBefore();
 
@@ -109,7 +110,7 @@ export function Insights() {
 	const between = parts.some((q) => q.old) || (gaps.apart && fitOf(parts) === "waiting");
 	if (!between) lastStyle.current = { about, style };
 	// Only once every input is in, so nothing flips while the page loads.
-	const span = spanBefore(win, before, summary.data?.dataUntil);
+	const span = spanBefore(win, before, summary.data?.lastEntryAt);
 	const change = topChange(artists.data ?? [], before.data, rank, span, win.id === "today");
 	const fresh: Said | undefined = ready
 		? {

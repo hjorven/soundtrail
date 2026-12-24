@@ -212,7 +212,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 
 		async summary(a): Promise<Summary> {
 			const [agg, idx] = await Promise.all([forWindow(a), allTimeIndex()]);
-			const { window: win, previous, dataUntil } = comparable(a.window, idx);
+			const { window: win, previous, dataUntil, lastEntryAt } = comparable(a.window, idx);
 			const prev = previous && (await aggregateRange(previous.start, stableEnd(previous.end)));
 			const canTell = canTellNew(a.window, idx.firstPlayAt);
 			let newArtists: number | undefined = canTell ? 0 : undefined;
@@ -240,6 +240,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				knownDays: idx.firstPlayAt === undefined ? undefined : knownDays(win, idx.firstPlayAt),
 				firstPlayAt: a.window.id === "all-time" ? idx.firstPlayAt : undefined,
 				dataUntil,
+				lastEntryAt,
 				streak: streakFrom(new Set(idx.daily.keys()), Date.now()),
 				streakToday: idx.daily.has(dateKey(Date.now())),
 				skipRate: total ? agg.skips / total : 0,

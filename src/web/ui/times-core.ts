@@ -81,8 +81,8 @@ export function beforeOf(
 	data: { firstPlayAt: number | undefined; lastEntryAt: number | undefined },
 ): TimeSpan | undefined {
 	const previous = win.previous ?? periodWindow(win.id, win.end - 1).previous;
-	const before = comparable({ ...win, previous }, data).previous;
-	return before && wholeDays(before);
+	const { window, previous: covered } = comparable({ ...win, previous }, data);
+	return covered && window.previous && wholeDays(window.previous);
 }
 
 /**

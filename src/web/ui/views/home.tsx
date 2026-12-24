@@ -11,7 +11,7 @@ import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "
 import { focusHeading } from "../a11y";
 import { Loaded, NoteSlot, Shelf, SrOnly, useNoteSlot, useUpdateNote } from "../components/basics";
 import { Art, artistHref } from "../components/cards";
-import { duration, formatDelta, formatHour, MIN_PLAYS, num, upTo } from "../components/format";
+import { duration, endsBefore, formatDelta, formatHour, MIN_PLAYS, num, upTo, upToTime } from "../components/format";
 import { LookupNote, useLookupGap } from "../components/genre-lookup";
 import { ShapeText, TileShapes } from "../components/shapes";
 import { softName } from "../components/soft-name";
@@ -265,6 +265,9 @@ function StatTiles() {
 			{(s) => {
 				const delta = s.durationMs !== undefined ? formatDelta(s.durationMs, s.previousDurationMs, comparedId) : null;
 				const until = s.dataUntil ? upTo(s.dataUntil) : undefined;
+				// The comparison ends there too, and nothing else on the page says when that was.
+				const short =
+					delta && endsBefore(s.lastEntryAt, summary.span?.end ?? win.end) ? upToTime(s.lastEntryAt, h24) : undefined;
 				const peak = busiestHour(hourly.data);
 				// Every tile is built first, so the last one can stretch over the
 				// columns its row would leave empty (4 across, 3 on small laptops, 2 on phones).
@@ -277,7 +280,7 @@ function StatTiles() {
 							label={t("Listening time")}
 							value={duration(s.durationMs)}
 							sub={delta && (delta.flat ? delta.text : `${delta.up ? "↑" : "↓"} ${delta.text}`)}
-							note={until}
+							note={until ?? short}
 							tone={delta && !delta.flat ? (delta.up ? "up" : "down") : undefined}
 						/>,
 					);

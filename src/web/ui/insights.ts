@@ -93,7 +93,7 @@ export interface StyleInput {
 	top: TopArtist | undefined;
 	hourly: Buckets | undefined;
 	genreCount: number | undefined;
-	/** For the figure of a source that only has totals. */
+	/** All of them, for a source that only has totals: the one with the most plays can be far down when sorted by time. */
 	genres?: TopGenre[];
 	habits: Habits | undefined;
 }
@@ -193,20 +193,21 @@ function mostKnown({ share, known, tagged, pending }: NonNullable<StyleNumbers["
 
 /** Every genre with its share of the plays, whatever they are ranked by. Undefined when one has none. */
 function partsOf(genres: TopGenre[] | undefined, plays: number): GenrePart[] | undefined {
-	const parts = genres?.slice(0, GENRE_DOTS).map((g) => ({
-		name: g.name,
-		share: g.count === undefined ? (g.share ?? 0) : g.count / plays,
-	}));
-	return parts?.length && parts.every((g) => g.share > 0) ? parts.sort((a, b) => b.share - a.share) : undefined;
+	const parts = genres
+		?.map((g) => ({ name: g.name, share: g.count === undefined ? (g.share ?? 0) : g.count / plays }))
+		.sort((a, b) => b.share - a.share)
+		.slice(0, GENRE_DOTS);
+	return parts?.length && parts.every((g) => g.share > 0) ? parts : undefined;
 }
 
 /** The numbers from a source that only has totals. What depends on the length of the period needs about four weeks. */
 function fromTotals({ summary: s, top, hourly, genreCount, genres }: StyleInput): StyleNumbers | undefined {
 	if (!s || s.plays < STYLE_PLAYS || s.windowDays < STYLE_DAYS) return undefined;
 	const month = isMonth(s);
-	// The summary goes without its top genre when only that part of it failed; the list begins with the same one.
-	const first = genres?.[0];
-	const g = s.topGenre ?? (first && { ...first, playShare: first.count && first.count / s.plays, tagged: undefined });
+	// The rule is about plays. Sorted by time, the list and the summary begin with another genre.
+	const largest = partsOf(genres, s.plays);
+	const counted = !!genres?.length && genres.every((x) => x.count !== undefined);
+	const g = counted && largest ? { ...largest[0], playShare: undefined, tagged: undefined } : s.topGenre;
 	const share = g && (g.playShare ?? g.share);
 	const tagged = g?.tagged ?? 1;
 	return {
@@ -216,7 +217,7 @@ function fromTotals({ summary: s, top, hourly, genreCount, genres }: StyleInput)
 		perSong: month && s.uniqueTracks ? s.plays / s.uniqueTracks : undefined,
 		genre:
 			g && share && genreCount !== undefined && genreCount >= 8
-				? { name: g.name, share, known: share / tagged, tagged, largest: partsOf(genres, s.plays) }
+				? { name: g.name, share, known: share / tagged, tagged, largest }
 				: undefined,
 	};
 }

@@ -293,6 +293,9 @@ async function checkedActivity(w: PeriodWindow, atLeast: number, signal?: AbortS
 	return { activity, missing, removed, behind };
 }
 
+/** Each statistic is counted at its own time, the lists of one night an hour or two before the plays per day. */
+const countedAt = (p: { last_updated?: number } | undefined) => (p?.last_updated ? p.last_updated * 1000 : undefined);
+
 /** A top list as ListenBrainz counted it, for a window with at least `atLeast` plays. */
 async function statsList<T extends { payload: { from_ts: number } }>(
 	what: string,
@@ -474,6 +477,11 @@ async function statsSummary(a: QueryArgs, atLeast: number): Promise<Summary> {
 			: undefined,
 	]);
 	const fits = (p: { payload: { from_ts: number } } | null) => !!p && statsFit(w, p.payload.from_ts);
+	const playsAt = activity?.countedAt;
+	const mixed = [artists, recordings].some((p) => {
+		const at = fits(p) ? countedAt(p?.payload) : undefined;
+		return at !== undefined && playsAt !== undefined && utcKey(at / 1000) !== utcKey(playsAt / 1000);
+	});
 	const until =
 		!allTime && activity?.lastDay && dateKey(activity.lastDay) < lastDayKey(w) ? activity.lastDay : undefined;
 	const ages = [
@@ -490,7 +498,13 @@ async function statsSummary(a: QueryArgs, atLeast: number): Promise<Summary> {
 		firstPlayAt,
 		dataUntil: until,
 		service: ages.length
-			? { countedAt: Math.min(...ages), missing: missing || undefined, removed: removed || undefined }
+			? {
+					countedAt: Math.min(...ages),
+					playsAt,
+					mixed: mixed || undefined,
+					missing: missing || undefined,
+					removed: removed || undefined,
+				}
 			: undefined,
 	};
 }
@@ -541,7 +555,7 @@ export const listenBrainzProvider: Provider = {
 	async topTracks(a): Promise<TopTrack[]> {
 		const { plays, atLeast } = await everyListen(a.window, a.signal);
 		if (plays) return trackRows(plays, a);
-		const { recordings } = await statsList<LbRecordingsPayload>("recordings", a, atLeast);
+		const { recordings, last_updated } = await statsList<LbRecordingsPayload>("recordings", a, atLeast);
 		return mergeTracks(
 			(recordings ?? []).map((t, i) => ({
 				rank: i + 1,
@@ -555,6 +569,7 @@ export const listenBrainzProvider: Provider = {
 				albumUri: t.release_mbid ? lbUri("release", t.release_mbid) : undefined,
 				image: caaImage(t.caa_release_mbid, t.caa_id),
 				count: t.listen_count,
+				countedAt: countedAt({ last_updated }),
 			})),
 			a,
 		);
@@ -573,7 +588,7 @@ export const listenBrainzProvider: Provider = {
 				})),
 				a,
 			);
-		const { artists } = await statsList<LbArtistsPayload>("artists", a, atLeast);
+		const { artists, last_updated } = await statsList<LbArtistsPayload>("artists", a, atLeast);
 		return mergeSame(
 			(artists ?? []).map((ar, i) => ({
 				rank: i + 1,
@@ -581,6 +596,7 @@ export const listenBrainzProvider: Provider = {
 				uri: lbUri("artist", ar.artist_mbid, ar.artist_name),
 				name: ar.artist_name,
 				count: ar.listen_count,
+				countedAt: countedAt({ last_updated }),
 			})),
 			a,
 		);
@@ -590,7 +606,7 @@ export const listenBrainzProvider: Provider = {
 		const { plays, atLeast } = await everyListen(a.window, a.signal);
 		if (plays) return mergeSame(tally(plays.map((l) => l.album).filter((x) => x !== null)).map(strip), a);
 		// Release groups, so editions of one album count together (as on listenbrainz.org).
-		const { release_groups } = await statsList<LbReleaseGroupsPayload>("release-groups", a, atLeast);
+		const { release_groups, last_updated } = await statsList<LbReleaseGroupsPayload>("release-groups", a, atLeast);
 		return mergeSame(
 			(release_groups ?? []).map((g, i) => ({
 				rank: i + 1,
@@ -600,6 +616,7 @@ export const listenBrainzProvider: Provider = {
 				artistName: g.artist_name,
 				image: caaImage(g.caa_release_mbid, g.caa_id),
 				count: g.listen_count,
+				countedAt: countedAt({ last_updated }),
 			})),
 			a,
 		);

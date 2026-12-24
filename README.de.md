@@ -49,7 +49,7 @@ Diagramme liest du mit der Maus, dem Finger oder den Pfeiltasten.
 
 ### So werden Plays gezählt
 
-Im Spotify-Export ist ein Play alles, was du 30 Sekunden oder länger gehört hast. stats.fm, Last.fm und ListenBrainz zählen Plays nach ihren eigenen Regeln. Kürzere Einträge werden als übersprungen gespeichert und getrennt gezählt. Ein Import mit 43.000 Einträgen kann deshalb weniger Plays zeigen als Einträge; der Bericht nach dem Import und die Seite Quellen nennen die Zahl der übersprungenen. Die Hörzeit zählt die Plays zusammen. Podcast-Folgen, Musikvideos und andere Einträge ohne Songnamen lässt der Import weg. Ein Song zählt nach Titel und Künstler, Single und Albumversion sind also ein Song. Plays aus Private Sessions zählen mit, außer du schaltest das in den Einstellungen ab.
+Im Spotify-Export ist ein Play alles, was du 30 Sekunden oder länger gehört hast. stats.fm, Last.fm und ListenBrainz zählen Plays nach ihren eigenen Regeln. Kürzere Einträge werden als übersprungen gespeichert und getrennt gezählt. Ein Import mit 43.000 Einträgen kann deshalb weniger Plays zeigen als Einträge; der Bericht nach dem Import und die Seite Quellen nennen die Zahl der übersprungenen. Die Hörzeit zählt die Plays zusammen. Podcast-Folgen, Musikvideos und andere Einträge ohne Songnamen lässt der Import weg. Ein Song zählt nach Titel und Künstler, Single und Albumversion sind also ein Song. Endet ein Export mitten am Tag, zählt auch der Zeitraum davor nur bis zu diesem Punkt, damit die fehlenden Stunden nicht wie ein Rückgang aussehen. Plays aus Private Sessions zählen mit, außer du schaltest das in den Einstellungen ab.
 
 ## Einstellungen
 

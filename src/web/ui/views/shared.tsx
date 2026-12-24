@@ -31,7 +31,7 @@ export function useShownSummary(): { q: Query<Summary>; comparedId: string } {
 	const { source, periodId } = useApp();
 	const q = useStat<Summary>("summary");
 	const shown = useShownKey(q, `${source}|${periodId}`).split("|").pop() as string;
-	return { q, comparedId: comparisonId(shown, q.data?.dataUntil, q.span?.end) };
+	return { q, comparedId: comparisonId(shown, q.data?.dataUntil, q.span?.end, q.data?.lastEntryAt) };
 }
 
 /**

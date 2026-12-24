@@ -1,5 +1,13 @@
 /** Numbers, durations and dates as text, in the UI language. */
-import { comparisonId, formatClock, formatDelta, formatHour, MIN_PLAYS, percentFits } from "../../../app/format";
+import {
+	comparisonId,
+	endsBefore,
+	formatClock,
+	formatDelta,
+	formatHour,
+	MIN_PLAYS,
+	percentFits,
+} from "../../../app/format";
 import { longDate, shortDate } from "../../../shared/i18n/dates";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 
@@ -42,9 +50,13 @@ export function ago(time: number): string {
 	return shortDate(time);
 }
 
-export { comparisonId, formatClock, formatDelta, formatHour, MIN_PLAYS, percentFits };
+export { comparisonId, endsBefore, formatClock, formatDelta, formatHour, MIN_PLAYS, percentFits };
 
 /** "Up to December 4": the day the data ends, with the year when it isn't this one. */
 export const upTo = (time: number): string => t("Up to {date}", { date: longDate(time, { year: "other" }) });
+
+/** "Up to December 22, 11:55 am": for data that ends on the period's last day, or in the night before it. */
+export const upToTime = (time: number, h24: boolean): string =>
+	t("Up to {date}, {time}", { date: longDate(time, { year: "other" }), time: formatClock(time, h24) });
 
 export const plays = (n: number) => (n === 1 ? t("1 play") : t("{n} plays", { n: num(n) }));

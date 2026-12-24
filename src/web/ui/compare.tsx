@@ -218,7 +218,7 @@ function useMine({ window: own, days }: { window?: PeriodWindow; days?: string }
 	const held = useRef<{ key: string; source: string; taste: Taste }>(undefined);
 	const { data: list } = artists;
 	const tags = dataBeside(genres, artists);
-	const until = summary.data && countedUntil(summary.data);
+	const until = summary.data && countedUntil(summary.data, list?.[0]?.countedAt);
 	const service = summary.old ? undefined : summary.data?.service;
 	const incomplete = !!(service?.missing || service?.removed);
 	const sample = providerId === "demo";
@@ -518,23 +518,28 @@ function Problem({ error, onRetry, reveal = false }: { error: unknown; onRetry: 
 /**
  * Every artist you have played, by normalized name. `complete` when the source knows all your
  * plays; an online source only hands out its most played, so there "never" can't be said.
+ * `service`: the list is ListenBrainz's own, of all time whatever period is in the bar.
  */
 function useHeard() {
 	const { provider, providerId, source } = useApp();
 	const own = isOwnHistory(providerId);
 	const fn = provider.topArtists;
-	const q = useQuery<string[]>(
+	const q = useQuery<{ names: string[]; service?: Summary["service"] }>(
 		fn ? `web:${source}:heard` : null,
 		async (signal) => {
-			const window = periodWindow("all-time");
-			const list = await fn?.call(provider, { window, rank: MEASURE, limit: own ? EVERYONE : ONLINE_MOST, signal });
-			return (list ?? []).map((a) => a.name);
+			const all = { window: periodWindow("all-time"), rank: MEASURE, limit: own ? EVERYONE : ONLINE_MOST, signal };
+			// Only the summary knows what ListenBrainz's own list lacks. Without it nothing is said about your history.
+			const [list, sum] = await Promise.all([
+				fn?.call(provider, all),
+				providerId === "listenbrainz" ? provider.summary?.(all) : undefined,
+			]);
+			return { names: (list ?? []).map((a) => a.name), service: sum?.service };
 		},
 		{ persist: false },
 	);
-	const names = useMemo(() => q.data && new Set(q.data.map(normName)), [q.data]);
+	const names = useMemo(() => q.data && new Set(q.data.names.map(normName)), [q.data]);
 	const loading = !!fn && (q.superseded || (q.data === undefined && q.status !== "error"));
-	return { names, complete: own, loading };
+	return { names, service: q.data?.service, complete: own, loading };
 }
 
 /** Why the place counts, when one side only knows the order. */
@@ -772,6 +777,9 @@ function FriendResult({
 						/>
 					)}
 				</div>
+			)}
+			{result.onlyTheirs.length > 0 && !heard.loading && (
+				<OtherServiceNote page="compare" sides={[{ service: heard.service, lists: true }]} />
 			)}
 			{result.sharedGenres.length > 0 && (
 				<p className="cmp-genres">

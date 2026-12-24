@@ -23,6 +23,7 @@ import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { Buckets, Summary, TopAlbum, TopArtist, TopGenre, TopTrack } from "../../../shared/providers/types";
 import { Choice, SrOnly } from "../components/basics";
 import { duration, formatClock, formatHour, num } from "../components/format";
+import { ALL_GENRES } from "../components/genre-artists";
 import { LookupNote, useCoverage } from "../components/genre-lookup";
 import { dataBeside, daysText, errorText, fitOf, type Query, sourceInSentence, useReportBusy, useStat } from "../data";
 import { useLite, useMotion } from "../fx/motion";
@@ -176,7 +177,7 @@ export function ShareView() {
 	const artists = useStat<TopArtist[]>("topArtists", { limit: 16, window: yearWin });
 	const tracks = useStat<TopTrack[]>("topTracks", { limit: 10, window: yearWin });
 	const albums = useStat<TopAlbum[]>("topAlbums", { limit: 10, window: yearWin });
-	const genres = useStat<TopGenre[]>("topGenres", { limit: 10, window: yearWin });
+	const genres = useStat<TopGenre[]>("topGenres", { limit: ALL_GENRES, window: yearWin });
 	const summary = useStat<Summary>("summary", { window: yearWin });
 	const hourly = useStat<Buckets>("hourly", { window: yearWin });
 	const habits = useStat<Habits>("habits", { window: yearWin });
@@ -284,7 +285,16 @@ export function ShareView() {
 	const hours = dataBeside(hourly, needs);
 	const style = dataBeside(habits, needs);
 	// A guessed last day would go out with the picture.
-	const noEnd = dated && endUnknown(providerId, win.id, summary, needs);
+	const noEnd =
+		dated &&
+		endUnknown(
+			providerId,
+			win.id,
+			summary,
+			needs,
+			[artists, tracks, albums].filter((q) => [needs, ...also, ...uses].includes(q)).map((q) => q.data),
+			["persona", "numbers", "receipt"].includes(chosen),
+		);
 	const { done = 0, total = 0 } = coverage.data ?? {};
 	// The top genre can still become another one.
 	const someGenres = coverage.supported && (coverage.data === undefined || done < total);
@@ -322,7 +332,11 @@ export function ShareView() {
 		// The line starts like a sentence: "Über Spotify-Export · …", not "über".
 		const footer = line.charAt(0).toLocaleUpperCase(LOCALE) + line.slice(1);
 		const base = {
-			kicker: periodText(cardWin, { firstPlayAt: summary.data?.firstPlayAt, dataUntil: sum?.dataUntil }),
+			kicker: periodText(cardWin, {
+				firstPlayAt: summary.data?.firstPlayAt,
+				// Data from last night isn't old, but its last day was yesterday.
+				dataUntil: sum?.dataUntil ?? (cardWin.id === "all-time" ? undefined : sum?.lastEntryAt),
+			}),
 			footer,
 			gap,
 		};
