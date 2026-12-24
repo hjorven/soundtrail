@@ -49,7 +49,7 @@ Charts can be read with the mouse, a finger or the arrow keys.
 
 ### How plays are counted
 
-In a Spotify export, a play is anything you listened to for 30 seconds or longer. stats.fm, Last.fm and ListenBrainz count plays by their own rules. Shorter entries are kept as skips and counted separately, so an import of 43,000 entries can show fewer plays than entries; the report after the import and the Sources page say how many were skips. Listening time adds up the plays. Podcast episodes, music videos and other entries without a song name are left out of a Spotify export. A song counts by title and artist, so its single and its album version are one song. Plays from private sessions count unless you switch that off in Settings.
+In a Spotify export, a play is anything you listened to for 30 seconds or longer. stats.fm, Last.fm and ListenBrainz count plays by their own rules. Shorter entries are kept as skips and counted separately, so an import of 43,000 entries can show fewer plays than entries; the report after the import and the Sources page say how many were skips. Listening time adds up the plays. Podcast episodes, music videos and other entries without a song name are left out of a Spotify export. A song counts by title and artist, so its single and its album version are one song. When an export ends in the middle of a day, the time before is counted up to the same point too, so the missing hours don't look like a drop. Plays from private sessions count unless you switch that off in Settings.
 
 ## Settings
 

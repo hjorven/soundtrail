@@ -211,7 +211,7 @@ export function useShownDays(always = false): string {
 export function usePeriodBefore(): string {
 	const { window: win, providerId } = useApp();
 	const { data } = useStat<Summary>("summary", { off: providerId !== "local" });
-	return periodBefore(win, data?.dataUntil);
+	return periodBefore(win, data?.dataUntil, data?.lastEntryAt);
 }
 
 /** One provider query for the current source and period (or a given window). */

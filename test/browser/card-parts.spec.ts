@@ -168,6 +168,53 @@ for (const [name, account] of [
 	});
 }
 
+test("stats.fm sorted by time: a genre with a third of the plays is no genre hopping", async ({ open }) => {
+	// Plays of 1,000, seconds per play: ambient has the most time, pop the most plays.
+	const GENRES: [string, number, number][] = [
+		["ambient", 140, 600],
+		["pop", 340, 150],
+		...["rock", "jazz", "folk", "soul", "punk", "house"].map((g): [string, number, number] => [g, 80, 150]),
+	];
+	const account: Account = {
+		...statsFm,
+		answer: (url) => {
+			const byTime = url.searchParams.get("orderBy") === "TIME";
+			const items = url.pathname.endsWith("/top/genres")
+				? [...GENRES]
+						.sort((a, b) => (byTime ? b[1] * b[2] - a[1] * a[2] : b[1] - a[1]))
+						.map(([tag, n, s], i) => ({
+							position: i + 1,
+							streams: n,
+							playedMs: n * s * 1000,
+							genre: { tag },
+						}))
+				: url.pathname.endsWith("/top/artists")
+					? Array.from({ length: 20 }, (_, i) => ({
+							position: i + 1,
+							streams: 50 - i,
+							playedMs: 50_000 - i,
+							artist: { id: i + 1, name: `Band ${i}`, genres: [] },
+						}))
+					: undefined;
+			return items ? { items } : statsFm.answer(url);
+		},
+	};
+	const { page } = await start(open, account);
+	const styles = new Set<string>();
+	for (const by of ["Plays", "Time"]) {
+		await openPage(page, "artists?period=all-time");
+		await page.locator("#main").getByRole("radio", { name: by, exact: true }).check({ force: true });
+		await openPage(page, "?period=all-time");
+		await expect(page.locator(".insights")).toContainText("Your type: ");
+		await expect(page.locator(".insights")).not.toContainText("Genre Hopper");
+		styles.add((await page.locator(".insights").textContent()) ?? "");
+		await openPage(page, "share?what=persona&period=all-time");
+		await expect(card(page)).not.toHaveAttribute("aria-label", /Genre Hopper/);
+	}
+	// The order of the lists doesn't change who you are.
+	expect(styles.size).toBe(1);
+});
+
 /* ---------------- ListenBrainz's own statistics ---------------- */
 
 const day = (m: number, d: number, y = 2026) => Date.UTC(y, m - 1, d) / 1000;

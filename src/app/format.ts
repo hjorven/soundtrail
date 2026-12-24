@@ -95,6 +95,8 @@ const PREVIOUS_LABEL: Record<string, string> = {
 	"last-6-months": t("the 6 months before"),
 	"this-year": t("this point last year"),
 	part: t("the matching days before"),
+	"part-today": t("the same part of yesterday"),
+	"part-day": t("the same part of the day before"),
 	day: t("the day before"),
 	"day-so-far": t("the day before, up to this time of day"),
 };
@@ -109,6 +111,8 @@ const NOTHING_BEFORE: Record<string, string> = {
 	"last-6-months": t("nothing in the 6 months before"),
 	"this-year": t("nothing by this point last year"),
 	part: t("nothing on the matching days before"),
+	"part-today": t("nothing in the same part of yesterday"),
+	"part-day": t("nothing in the same part of the day before"),
 	day: t("nothing the day before"),
 	"day-so-far": t("nothing the day before, up to this time of day"),
 };
@@ -132,13 +136,25 @@ function nothingBefore(key: string): string {
 		: t("nothing in the {n} days before", { n });
 }
 
+/** An imported history that ends this little before a period does reaches as good as to its end. */
+const NEARLY_NOW = 3_600_000;
+
+/** Whether the data ends clearly before `end`, so "this time yesterday" would name another time than the one counted to. */
+export const endsBefore = (lastEntryAt: number | undefined, end: number): lastEntryAt is number =>
+	lastEntryAt !== undefined && end - lastEntryAt > NEARLY_NOW;
+
 /**
  * How the comparison of a period is named. When the data ends inside a period with a
  * fixed length, only that part is compared, so it can't be called "the 4 weeks before".
  * Days that were still running at `now` are compared up to the same time of day, and that is said.
+ * `lastEntryAt`: as in Summary, for data that ends on the period's last day or the one before.
  */
-export function comparisonId(periodId: string, dataUntil?: number, now = Date.now()): string {
+export function comparisonId(periodId: string, dataUntil?: number, now = Date.now(), lastEntryAt?: number): string {
 	const days = freeDays(periodId);
+	if (dataUntil === undefined && endsBefore(lastEntryAt, now)) {
+		if (periodId === "today") return "part-today";
+		return days && days.first.getTime() === days.last.getTime() ? "part-day" : "part";
+	}
 	if (dataUntil !== undefined && (days || periodId.startsWith("last-"))) return "part";
 	if (!days) return periodId;
 	// A link can name days that are still to come: only those until now are counted, and compared.
@@ -151,8 +167,8 @@ export function comparisonId(periodId: string, dataUntil?: number, now = Date.no
  * Where the ranks before come from, as part of a sentence: "in the period before". A period that is
  * still running is compared up to the same point: November up to the 22nd, not all of it.
  */
-export function periodBefore(w: PeriodWindow, dataUntil?: number): string {
-	if (dataUntil !== undefined) return t("on the matching days before");
+export function periodBefore(w: PeriodWindow, dataUntil?: number, lastEntryAt?: number): string {
+	if (dataUntil !== undefined || endsBefore(lastEntryAt, w.end)) return t("on the matching days before");
 	return w.previous && endsMidDay(w.previous)
 		? t("in the period before, up to the same point")
 		: t("in the period before");

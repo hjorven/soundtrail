@@ -183,6 +183,37 @@ test("you against you: the note is there once, whatever period is in the bar", a
 	await expect(noteOf(page)).toContainText(says);
 });
 
+for (const [name, account, says] of [
+	["an import", IMPORT, /At least \d{3} of your plays aren't in there yet/],
+	["a deletion", DELETION, /At least 400 deleted plays are still in there/],
+] as const)
+	test(`"To try" reads all time, so after ${name} it says what is wrong with that, in every period`, async ({
+		open,
+	}) => {
+		const app = await open({ with: "nothing", motion: "off", localStorage: connected });
+		const { page } = app;
+		await start(app, account);
+		const note = page.locator("#main p").filter({ hasText: says });
+		const link = (artist: string) => {
+			const taste = { v: 1, n: "Lena", p: "this-month", f: "2026-12-01", u: "2026-12-23" };
+			return Buffer.from(
+				JSON.stringify({
+					...taste,
+					a: [
+						["Band", 300],
+						[artist, 200],
+					],
+					g: [],
+				}),
+			).toString("base64url");
+		};
+		for (const period of ["this-month", "last-4-weeks", "this-year"]) {
+			await openPage(page, `compare?period=${period}&t=${link("Newcomer")}`);
+			await expect(page.locator(".cmp-result"), period).toContainText("Newcomer");
+			await expect(note, period).toHaveCount(1);
+		}
+	});
+
 for (const [locale, friend, copy, sample] of [
 	[
 		"en-US",

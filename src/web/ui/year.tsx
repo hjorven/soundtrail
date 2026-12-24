@@ -67,9 +67,9 @@ import { tabBarHeight } from "./shell/scroll";
 import { useShownKey } from "./views/shared";
 import { MIN_FOR_WINNER } from "./winner";
 import {
+	beganAt,
 	biggestDays,
 	countedFrom,
-	daysAgo,
 	daysIn,
 	daysSince,
 	firstMonth,
@@ -268,7 +268,7 @@ export function YearView() {
 	const lastWin = useYearWindow(thisYear - 1);
 	const lastSummary = useStat<Summary>("summary", { window: lastWin, off: !pastOk || ownHistory });
 	const firstPlayAt = pastOk ? allTime.data?.firstPlayAt : undefined;
-	const begunAt = fromAllTime && allTime.data?.plays ? daysAgo(allTime.data.windowDays - 1) : firstPlayAt;
+	const begunAt = fromAllTime ? allTime.data && beganAt(allTime.data) : firstPlayAt;
 	const firstYear = firstPlayAt === undefined ? thisYear : new Date(firstPlayAt).getFullYear();
 	const beginAsked = allTime.data !== undefined || allTime.status === "error";
 	const history = useDaily<DayCount[]>(daysSince(firstYear), { off: !ownHistory || !beginAsked });
@@ -542,7 +542,7 @@ export function YearView() {
 					: tn(s.plays, "time that year.", "times that year.")) + from;
 		else if (before) {
 			// Up to the same day where this year isn't over, or the data ends earlier.
-			const until = s.dataUntil ?? (current ? (summary.span?.end ?? Date.now()) - 1 : undefined);
+			const until = s.dataUntil ?? (current ? (s.lastEntryAt ?? (summary.span?.end ?? Date.now()) - 1) : undefined);
 			const last = { year: year - 1, date: until === undefined ? "" : dayMonth(until) };
 			const diff = s.durationMs - before;
 			// Under an hour, or one percent, is no difference anyone would hear.

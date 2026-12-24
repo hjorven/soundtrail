@@ -277,10 +277,20 @@ const localDate = (key: string) => new Date(`${key}T12:00:00`);
 
 /**
  * Where the counted plays end, when that is before today: with the data, or with the last time the
- * service counted. Its days are UTC days, so that time stands for noon of its UTC date.
+ * service counted. Its days are UTC days, so that time stands for noon of its UTC date. A list counted at
+ * another time (`listAt`) than the plays per day, which say where the data ends, ends as many days earlier or later.
  */
-export function countedUntil({ dataUntil, service }: Pick<Summary, "dataUntil" | "service">): number | undefined {
-	if (!service) return dataUntil;
+export function countedUntil(
+	{ dataUntil, lastEntryAt, service }: Pick<Summary, "dataUntil" | "lastEntryAt" | "service">,
+	listAt?: number,
+): number | undefined {
+	if (!service) return dataUntil ?? lastEntryAt;
+	const playsAt = service.playsAt;
+	if (dataUntil !== undefined && listAt !== undefined && playsAt !== undefined) {
+		const end = new Date(dataUntil);
+		const days = Math.floor(listAt / DAY) - Math.floor(playsAt / DAY);
+		if (days) return end.setDate(end.getDate() + days);
+	}
 	const d = new Date(service.countedAt - 1);
 	const noon = new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12).getTime();
 	return Math.min(noon, dataUntil ?? Number.POSITIVE_INFINITY);

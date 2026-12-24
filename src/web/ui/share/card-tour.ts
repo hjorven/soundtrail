@@ -83,7 +83,7 @@ export async function loadTour(
 	// Only a history kept in this browser can end early.
 	if ((provider.id === "local" || provider.id === "demo") && !empty()) {
 		const window = yearWindow(tour.year, now);
-		tour.dataUntil = (await provider.summary?.({ window, rank, limit: 1, signal }))?.dataUntil;
+		tour.dataUntil = (await provider.summary?.({ window, rank, limit: 1, signal }))?.lastEntryAt;
 	}
 	return tour;
 }

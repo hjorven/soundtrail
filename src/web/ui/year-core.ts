@@ -1,6 +1,6 @@
 /** The calendar arithmetic behind "Your year", kept apart from the page so it can be tested. */
 import { dateKey } from "../../shared/providers/periods";
-import type { Buckets, DayCount, MonthCount } from "../../shared/providers/types";
+import type { Buckets, DayCount, MonthCount, Summary } from "../../shared/providers/types";
 import { soleWinner } from "./winner";
 
 /**
@@ -16,6 +16,20 @@ export function daysSince(year: number, now = new Date()): number {
 /** The start of the day that many days before today. */
 export const daysAgo = (days: number, now = new Date()): number =>
 	new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).getTime();
+
+/**
+ * When the plays of all time begin (ms). Without the first play a service may still have named its year, and
+ * the days then count from 1 January: enough for the years after it, but in that very year nobody knows.
+ */
+export function beganAt(
+	{ plays, windowDays, firstPlayAt }: Pick<Summary, "plays" | "windowDays" | "firstPlayAt">,
+	now = new Date(),
+): number | undefined {
+	if (!plays) return undefined;
+	// West of UTC the service's 1 January is still 31 December.
+	const thisYear = new Date(daysAgo(windowDays - 2, now)).getFullYear() >= now.getFullYear();
+	return firstPlayAt === undefined && thisYear ? undefined : daysAgo(windowDays - 1, now);
+}
 
 export const daysIn = (year: number): number =>
 	Math.round((Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86_400_000);

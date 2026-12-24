@@ -27,6 +27,8 @@ interface Ranked {
 	rank: number;
 	count?: number;
 	durationMs?: number;
+	/** The service's own statistics: when it counted this list (ms). Each list is counted at its own time. */
+	countedAt?: number;
 	/** The list ends here because there is no more, not because the service hands out no more. Unset: not known. */
 	whole?: boolean;
 }
@@ -123,6 +125,12 @@ export interface Summary {
 	 * time of its last entry. Days and the previous window then count up to there only.
 	 */
 	dataUntil?: number;
+	/**
+	 * Imported history only: the time of its last entry, when that is in the window, however recent. Nobody
+	 * knows what was played after it, so the previous window counts up to the same point, and a date that
+	 * leaves the page ends with its day.
+	 */
+	lastEntryAt?: number;
 	activeDays?: number;
 	/** Days in the window so far (for "6 of 7 days"). */
 	windowDays: number;
@@ -150,6 +158,10 @@ export interface Summary {
 	 */
 	service?: {
 		countedAt: number;
+		/** When the plays per day were counted, which say where the data ends. The rest is counted at its own time. */
+		playsAt?: number;
+		/** The number of artists or songs was counted on another UTC day than the plays, so it reaches up to another one. */
+		mixed?: boolean;
 		/** Older plays that aren't in them, at least: an import takes the service up to two weeks. Of all time, whatever the period. */
 		missing?: number;
 		/** Deleted plays that are still in them, at least, for as long. Never together with `missing`. */
