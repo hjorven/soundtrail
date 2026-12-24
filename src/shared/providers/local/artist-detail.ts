@@ -7,6 +7,7 @@ import type { PlayEvent } from "../../types/play-event";
 import { dateKey } from "../periods";
 import { type ArtistDetail, isPlayableUri } from "../types";
 import { creditKey, isPlay, nameKey } from "./aggregate";
+import { endsOnEarlierDay } from "./coverage";
 import { leavesOutPrivate } from "./private-plays";
 
 const DAY = 86_400_000;
@@ -76,11 +77,11 @@ export function monthKeys(from: number, to: number): string[] {
 }
 
 /**
- * An export ends somewhere; the months after it are unknown, not quiet. The desktop app records
+ * An export ends somewhere; the days and months after it are unknown, not quiet. The desktop app records
  * plays as they happen, so there they were quiet.
  */
 export const dataEnd = (lastEntryAt: number | undefined, now: number): number | undefined =>
-	IS_WEB && lastEntryAt !== undefined && now - lastEntryAt > DAY ? lastEntryAt : undefined;
+	IS_WEB && lastEntryAt !== undefined && endsOnEarlierDay(lastEntryAt, now) ? lastEntryAt : undefined;
 
 export function artistDetailOf(h: ArtistPlays, now = Date.now()): ArtistDetail | null {
 	const { plays } = h;

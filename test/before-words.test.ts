@@ -74,7 +74,8 @@ function weekly(until: number) {
 test("the time before has the numbers of the same days picked on the ruler", async () => {
 	const { count, data } = weekly(at(2026, 12, 21, 23));
 	const win = periodWindow("last-4-weeks", NOW);
-	const before = beforeOf(win, data);
+	// A skip this morning, so today is one of the days.
+	const before = beforeOf(win, { ...data, lastEntryAt: NOW - HOUR });
 	assert.ok(before);
 	// 28 October to 24 November off the calendar, both of them whole.
 	assert.deepEqual(before, { start: at(2026, 10, 28), end: at(2026, 11, 25) });
@@ -187,8 +188,9 @@ test("a short period is measured over the days there is data for", () => {
 		18,
 	);
 	assert.equal(measuredDays(win, { first: at(2026, 12, 1, 9), last }).start, at(2026, 12, 1, 9));
-	// A quiet evening is no end of the data.
-	assert.equal(measuredDays(win, { last: NOW - 20 * HOUR }).end, NOW + 1);
+	// Midnight is where the data ends, not a day later: nobody knows about this morning yet.
+	assert.equal(measuredDays(win, { last: NOW - 7 * HOUR }).end, NOW + 1);
+	assert.equal(measuredDays(win, { last: NOW - 20 * HOUR }).end, NOW - 20 * HOUR + 1);
 	// Nothing at all in these days: they are still the ones that were looked at.
 	assert.equal(measuredDays(win, { last: at(2024, 1, 1) }), win);
 	assert.equal(measuredDays(win, { first: NOW + HOUR }), win);
@@ -208,15 +210,15 @@ test("a week that is over is not called running", () => {
 	assert.equal(runningWeek([], NOW), -1);
 });
 
-test("a day without music is no end of the data until more than a day has passed", () => {
+test("a day without entries is outside the data from its first hour on, a quiet one with a skip is not", () => {
 	const days: DayCount[] = Array.from({ length: 9 }, (_, i) => ({
 		date: `2026-12-${14 + i}`,
 		count: i < 8 ? 1 : 0,
 		durationMs: 0,
 	}));
-	const today = (last: number) =>
-		calendarOf(days, "monday", { first: at(2026, 1, 1), last }, at(2026, 12, 22, 20)).pop();
-	assert.equal(today(at(2026, 12, 21, 21))?.outside, undefined);
+	const today = (last: number) => calendarOf(days, "monday", { first: at(2026, 1, 1), last }).pop();
+	assert.equal(today(at(2026, 12, 22, 0, 5))?.outside, undefined);
+	assert.equal(today(at(2026, 12, 21, 23, 55))?.outside, true);
 	assert.equal(today(at(2026, 12, 21, 19))?.outside, true);
 });
 

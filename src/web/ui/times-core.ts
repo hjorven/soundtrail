@@ -1,5 +1,5 @@
 /** Listening times, the part without a page: weeks, averages per weekday, calendar steps, the hour dial. */
-import { comparable } from "../../shared/providers/local/coverage";
+import { comparable, endsOnEarlierDay } from "../../shared/providers/local/coverage";
 import {
 	dateKey,
 	type PeriodWindow,
@@ -87,11 +87,11 @@ export function beforeOf(
 
 /**
  * The days of a window there is data for: from the first play, up to the last entry when the data ends
- * more than a day before the window does. The window itself when it lies outside the data.
+ * on an earlier day than the window does. The window itself when it lies outside the data.
  */
 export function measuredDays(win: TimeSpan, data: { first?: number; last?: number }): TimeSpan {
 	const start = Math.max(win.start, data.first ?? 0);
-	const end = data.last !== undefined && win.end - data.last > DAY ? data.last + 1 : win.end;
+	const end = data.last !== undefined && endsOnEarlierDay(data.last, win.end - 1) ? data.last + 1 : win.end;
 	return start < end ? { start, end } : win;
 }
 
@@ -119,19 +119,14 @@ export function calendarAsk(start: WeekStart, span: Span | null, now = Date.now(
 
 /**
  * The days on show: whole weeks from the first day of a week, 26 at most, with everything outside the
- * data marked. The end only counts as one when it is more than a day old (as in coverage.ts).
+ * data marked.
  */
-export function calendarOf(
-	days: readonly DayCount[],
-	start: WeekStart,
-	span: Span | null,
-	now = Date.now(),
-): CalendarDay[] {
+export function calendarOf(days: readonly DayCount[], start: WeekStart, span: Span | null): CalendarDay[] {
 	const from = days.findIndex((d) => intoWeek(midnight(d.date).getDay(), start) === 0);
 	const shown = days.slice(Math.max(0, from), Math.max(0, from) + WEEKS * 7);
 	if (!span) return shown;
 	const first = dateKey(span.first);
-	const last = now - span.last > DAY ? dateKey(span.last) : "9999";
+	const last = dateKey(span.last);
 	return shown.map((d) =>
 		d.count === 0 && (d.date < first || d.date > last) ? { ...d, unknown: true, outside: true } : d,
 	);

@@ -4,7 +4,7 @@
  * change in listening.
  */
 import { IS_WEB } from "../../constants/env";
-import { type PeriodWindow, type TimeSpan, windowUpTo } from "../periods";
+import { dateKey, type PeriodWindow, type TimeSpan, windowUpTo } from "../periods";
 
 const DAY = 86_400_000;
 
@@ -13,8 +13,14 @@ export interface Coverage {
 	lastEntryAt: number | undefined;
 }
 
+/**
+ * Whether the data ends on an earlier day than the one of `at`. The days after its last entry are unknown, not
+ * days without music, from the first midnight on; what is left of its last day belongs to that day.
+ */
+export const endsOnEarlierDay = (lastEntryAt: number, at: number): boolean => dateKey(lastEntryAt) < dateKey(at);
+
 export interface Comparable {
-	/** The window, up to where the data ends. */
+	/** The window, up to the last entry when the data ends on an earlier day: only days it can speak for count. */
 	window: PeriodWindow;
 	/** The span to compare it with, up to the point the data reaches; undefined when the history doesn't cover it. */
 	previous?: TimeSpan;
@@ -29,7 +35,10 @@ export function comparable(w: PeriodWindow, { firstPlayAt, lastEntryAt }: Covera
 	const inside = IS_WEB && lastEntryAt !== undefined && lastEntryAt >= w.start && lastEntryAt < w.end;
 	const upTo = inside ? windowUpTo(w, lastEntryAt + 1) : w;
 	const ended = inside && w.end - lastEntryAt > DAY;
-	const known = { window: ended ? upTo : w, dataUntil: ended ? lastEntryAt : undefined };
+	const known = {
+		window: inside && endsOnEarlierDay(lastEntryAt, w.end - 1) ? upTo : w,
+		dataUntil: ended ? lastEntryAt : undefined,
+	};
 	const last = inside ? { lastEntryAt } : {};
 	const prev = upTo.previous;
 	if (!prev || firstPlayAt === undefined) return { ...known, ...last };

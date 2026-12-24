@@ -52,7 +52,7 @@ def expected(zone: str, clock: str) -> dict:
         "this-month": (at(month), end, at(months_back(month, 1)), same(months_back(ends, 1))),
         "last-month": (at(months_back(month, 1)), at(month), at(months_back(month, 2)), at(months_back(month, 1))),
         "last-4-weeks": (at(four), end, at(four - 4 * week), same(ends - 4 * week)),
-        "last-6-months": (at(half), end, at(half - timedelta(days=days)), at(half)),
+        "last-6-months": (at(half), end, at(half - timedelta(days=days)), same(ends - timedelta(days=days))),
         "this-year": (at(year), end, at(months_back(year, 12)), same(year_ago)),
     }
     # Data that ends before a period does says nothing about it: then all of the time before counts, up to now.

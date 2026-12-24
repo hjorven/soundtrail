@@ -2,7 +2,8 @@
  * Time windows, computed in local time. Every window is [start, end) in Unix
  * ms; "previous" is what it is compared with ("12% more than ..."): for a
  * running week, month or year the same stretch of the one before, up to the
- * same date and time; for the rolling periods the days right before.
+ * same date and time; for the rolling periods the days right before. Data that
+ * ends inside a period cuts both at the same point (`windowUpTo`).
  */
 import { dateRange, monthYear, solid } from "../i18n/dates";
 import { t } from "../i18n/i18n";
@@ -107,8 +108,11 @@ function sameTime(ms: number, move: (d: Date) => Date): number {
 	).getTime();
 }
 
-/** What [start, end) of a period is compared with. By calendar, not by length: leap days and clock changes shift nothing. */
-function previousOf(id: PeriodId, start: number, end: number): TimeSpan | undefined {
+/**
+ * What [start, end) of a period is compared with. By calendar, not by length: leap days and clock changes shift
+ * nothing. `cut`: the data ends there, so the last day is only a part of one and is compared with the same part.
+ */
+function previousOf(id: PeriodId, start: number, end: number, cut = false): TimeSpan | undefined {
 	const back: Partial<Record<string, (d: Date) => Date>> = {
 		today: (d) => addDays(d, -1),
 		"this-week": (d) => addDays(d, -7),
@@ -119,10 +123,10 @@ function previousOf(id: PeriodId, start: number, end: number): TimeSpan | undefi
 	};
 	// Months differ in length, so the same dates half a year earlier would leave days out
 	// in between: as many days as the period has, ending where it starts.
-	if (id === "last-6-months")
-		return { start: addDays(new Date(start), -windowDays({ id, start, end })).getTime(), end: start };
+	const half = id === "last-6-months";
 	// The same number of days, right before.
-	const days = freeDays(id) ? windowDays({ id, start, end }) : 0;
+	const days = half || freeDays(id) ? windowDays({ id, start, end }) : 0;
+	if (half && !cut) return { start: addDays(new Date(start), -days).getTime(), end: start };
 	const move = days ? (d: Date) => addDays(d, -days) : back[id];
 	if (!move) return undefined;
 	// A period begins where its day does. Where a clock change skips midnight that is 1 am,
@@ -140,7 +144,7 @@ export const wholeDays = (s: TimeSpan): TimeSpan => ({ start: s.start, end: endO
 /** The window up to where the data ends, compared with the same stretch of the period before. */
 export function windowUpTo(w: PeriodWindow, end: number): PeriodWindow {
 	if (end >= w.end || end <= w.start) return w;
-	return { ...w, end, previous: w.previous && previousOf(w.id, w.start, end) };
+	return { ...w, end, previous: w.previous && previousOf(w.id, w.start, end, true) };
 }
 
 export function periodWindow(id: PeriodId, now: number = Date.now(), weekStart: WeekStart = "monday"): PeriodWindow {

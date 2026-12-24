@@ -868,13 +868,14 @@ export function YearView() {
 			});
 		}
 
-		// Where the data begins within this year, everything counts from that day on.
+		// Where the data begins within this year, everything counts from that day on, and up to the day it ends.
+		const dataEnd = s.dataUntil ?? s.lastEntryAt;
 		const {
 			days: dayList,
 			months: fromDays,
 			complete,
 			from: loadedFrom,
-		} = yearDays(daily.data ?? [], year, s.dataUntil, begunAt);
+		} = yearDays(daily.data ?? [], year, dataEnd, begunAt);
 		const months = monthly.data ? yearMonths(monthly.data, year) : fromDays;
 		const firstDay = countedFrom(months, loadedFrom);
 		const since = firstDay && dayMonth(dateOf(firstDay).getTime());
@@ -911,9 +912,7 @@ export function YearView() {
 				body: (
 					<div className="st-center">
 						<p className="st-kicker st-in">{t("Your year as a trail")}</p>
-						{(allMonths || from >= 0) && (
-							<YearTrail months={months} year={year} dataUntil={s.dataUntil} begins={begins} />
-						)}
+						{(allMonths || from >= 0) && <YearTrail months={months} year={year} dataUntil={dataEnd} begins={begins} />}
 						{(missing || counted) && (
 							<p className="st-small st-in" style={{ "--i": 5 } as CSSProperties}>
 								{missing || counted}
@@ -1007,7 +1006,7 @@ export function YearView() {
 						<p className="st-lead is-wide st-in" style={{ "--i": 1 } as CSSProperties}>
 							{sentence}
 						</p>
-						<StyleLanes months={styles.months} year={year} dataUntil={s.dataUntil} begins={begins} />
+						<StyleLanes months={styles.months} year={year} dataUntil={dataEnd} begins={begins} />
 						{note && (
 							<p className="st-small st-in" style={{ "--i": 7 } as CSSProperties}>
 								{note}

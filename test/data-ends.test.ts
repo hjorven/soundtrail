@@ -159,10 +159,11 @@ test("the morning after, dates that leave the page end with the last day there i
 });
 
 test("the light marks of the listening times keep comparing whole days", () => {
-	// The bars count 22 December as a day, so the time before has as many days: 28 October to 24 November.
+	// The data ends on 21 December, the bars count up to there, so the time before has as many whole days:
+	// 28 October to 23 November.
 	const data = { firstPlayAt: at(2025, 1, 1), lastEntryAt: at(2026, 12, 21, 23) };
 	assert.deepEqual(beforeOf(periodWindow("last-4-weeks", at(2026, 12, 22, 8)), data), {
 		start: at(2026, 10, 28),
-		end: at(2026, 11, 25),
+		end: at(2026, 11, 24),
 	});
 });
