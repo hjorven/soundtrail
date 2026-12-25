@@ -19,6 +19,11 @@ const PROVIDERS = "src/shared/providers";
 const IO = "src/shared/io";
 const UI = "src/web/ui";
 const RULES = [
+	[`${UI}/report-core.ts`, 'text.replace(/#\\/([a-z]*)\\?[^\\s"\')]*/gi, "#/$1")', "text"],
+	[`${UI}/report-core.ts`, "return scrubText(clean, secrets);", "return clean;"],
+	[`${UI}/report-core.ts`, "times: last.times + 1", "times: 1"],
+	[`${UI}/report-core.ts`, ".slice(-MOST_FAULTS)", ""],
+	[`${UI}/news-seen.ts`, "seen < NEWEST", "false"],
 	[`${UI}/charts-core.ts`, '${live ? "live:" : ""}', ""],
 	[`${UI}/charts-core.ts`, "if (x.uri) keys.add(x.uri);", "keys.add(x.uri ?? '');"],
 	[`${UI}/charts-core.ts`, '[credit, ...credit.split(", ")]', "[credit]"],

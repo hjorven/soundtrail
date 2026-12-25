@@ -55,7 +55,7 @@ In a Spotify export, a play is anything you listened to for 30 seconds or longer
 
 ## Settings
 
-Under "Options": language (follows the browser: English, German, Spanish, French, Italian, Dutch, Polish or Portuguese), 24-hour clock, first day of the week, Animations (also turns off the short tick on phones), Sound (off by default: charts play a soft plucked note while you read them) and whether private sessions count. "What leaves this device" lists every service with what it gets, and has the switches for genre lookups and for covers and artist photos. Under "Your data": a backup (JSON) or spreadsheet (CSV) of your imported plays, deleting the Spotify export, and a reset of everything Soundtrail keeps in the browser.
+Under "Options": language (follows the browser: English, German, Spanish, French, Italian, Dutch, Polish or Portuguese), 24-hour clock, first day of the week, Animations (also turns off the short tick on phones), Sound (off by default: charts play a soft plucked note while you read them) and whether private sessions count. "What's new" lists the latest additions. "What leaves this device" lists every service with what it gets, and has the switches for genre lookups and for covers and artist photos. Under "Your data": a backup (JSON) or spreadsheet (CSV) of your imported plays, deleting the Spotify export, and a reset of everything Soundtrail keeps in the browser.
 
 Keyboard and screen readers work throughout, and the system's reduced-motion setting is respected. After the first visit the app also opens without a network.
 

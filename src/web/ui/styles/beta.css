@@ -30,3 +30,56 @@
 .beta-note + .footer {
 	margin-top: 16px;
 }
+
+/* ---------- details for a report, and What's new ---------- */
+
+.beta-note .link {
+	color: var(--text);
+	font-size: inherit;
+}
+.report-said {
+	display: block;
+	margin-top: 8px;
+}
+.beta-note pre {
+	max-height: 14rem;
+	margin: 8px 0 0;
+	padding: 10px 12px;
+	overflow: auto;
+	border-radius: 6px;
+	background: var(--bg);
+	color: var(--text);
+	font-size: 0.75rem;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	user-select: all;
+}
+.news {
+	display: grid;
+	gap: 14px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.news li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 10px;
+}
+.news li > :last-child {
+	flex-basis: 100%;
+	color: var(--sub);
+}
+.news a {
+	color: var(--text);
+	text-decoration: underline;
+}
+.news-dot {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	margin-left: 6px;
+	border-radius: 50%;
+	background: var(--accent);
+}

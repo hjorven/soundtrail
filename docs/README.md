@@ -97,6 +97,7 @@ What removes it:
 
 - "Disconnect" deletes a saved connection in both places, everything kept from that source, and the pictures found so far (they are looked up again when a page needs them).
 - "Delete Spotify export" removes the plays with their copies, the data trail, the genres and the pictures that were looked up. "Reset" removes everything above except the app's own files.
+- **What's new** ([`news.tsx`](../src/web/ui/sources/news.tsx)) holds the last handful of additions. With a new one, add it on top, drop the oldest and set `NEWEST` in [`news-seen.ts`](../src/web/ui/news-seen.ts). The details for a bug report come from [`report-core.ts`](../src/web/ui/report-core.ts): names and keys are taken out there.
 - The Settings page exports a JSON backup or the plays as CSV; the Sources page imports both again. The backup holds plays, settings (animations, sound and who you last compared with included) and the data trail's entries (field `trail`: cut addresses and their codes, never the key). On import it never switches on a lookup, the language, another play threshold or a ListenBrainz name to compare with by itself; it asks. The CSV has a last column "Private Session" when any play is private.
 - After an import the app asks the browser to keep its storage (`navigator.storage.persist`).
 

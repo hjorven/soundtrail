@@ -1709,4 +1709,25 @@ export const NL: Record<string, string> = {
 	"List copied.": "Lijst gekopieerd.",
 	"This browser doesn't allow copying here.": "Deze browser staat kopiëren hier niet toe.",
 	"Source: {source}": "Bron: {source}",
+	"Copy details for the report": "Gegevens voor de melding kopiëren",
+	"Copied. This is all that is in it:": "Gekopieerd. Dit is alles wat erin staat:",
+	"Copying isn't allowed here. Select this text and copy it by hand:":
+		"Kopiëren mag hier niet. Selecteer deze tekst en kopieer hem zelf:",
+	"What's new": "Wat is er nieuw",
+	" (not seen yet)": " (nog niet gezien)",
+	"What people on stats.fm play most, and how much of it you know.":
+		"Wat mensen op stats.fm het meest spelen, en hoeveel je daarvan kent.",
+	"Take your top songs, artists, albums or genres along as text.":
+		"Neem je topnummers, artiesten, albums of genres mee als tekst.",
+	"Details for a bug report": "Gegevens voor een foutmelding",
+	"At the bottom of every page: one click copies what helps to find the fault.":
+		"Onder aan elke pagina: één klik kopieert wat helpt om de fout te vinden.",
+	"Eight languages": "Acht talen",
+	"Spanish, French, Italian, Dutch, Polish and Portuguese joined English and German. Choose under Options.":
+		"Bij Engels en Duits kwamen Spaans, Frans, Italiaans, Nederlands, Pools en Portugees. Kiezen kan onder Opties.",
+	"A page for every genre": "Een pagina voor elk genre",
+	"With its share, its songs and its artists.": "Met zijn aandeel, nummers en artiesten.",
+	"New and moved up": "Nieuw en gestegen",
+	"Narrow your songs to what is new or has climbed.": "Beperk je nummers tot wat nieuw is of is gestegen.",
+	"All changes on GitHub": "Alle wijzigingen op GitHub",
 };

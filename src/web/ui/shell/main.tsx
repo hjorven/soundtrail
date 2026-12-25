@@ -11,6 +11,8 @@ import { announce, focusHeading } from "../a11y";
 import { SrOnly } from "../components/basics";
 import { Icon } from "../components/icons";
 import { useAnyBusy } from "../data";
+import { hasNews } from "../news-seen";
+import { ReportDetails } from "../report";
 import { type LinkNote, navigate, openedLink, type Route, useWaiting } from "../route";
 import { ServiceNote } from "../service-note";
 import { ImportNotice } from "../sources/import-report";
@@ -177,6 +179,22 @@ interface MainProps {
 	trailOnly: boolean;
 }
 
+/** Drawn again with every page change, so the mark goes once Settings has shown the news. */
+function NewsLink() {
+	const fresh = hasNews();
+	return (
+		<a href="#/settings?show=news">
+			{t("What's new")}
+			{fresh && (
+				<>
+					<i className="news-dot" aria-hidden="true" />
+					<SrOnly>{t(" (not seen yet)")}</SrOnly>
+				</>
+			)}
+		</a>
+	);
+}
+
 export function Main({ route, count, dataEnd, trailOnly }: MainProps) {
 	const { providerId } = useApp();
 	const ref = useRef<HTMLElement>(null);
@@ -253,14 +271,15 @@ export function Main({ route, count, dataEnd, trailOnly }: MainProps) {
 			/>
 			<ScrollHint reset={route.visit} />
 			{/* Beta notice on every page: what it is, and where problems go. */}
-			<p className="beta-note">
+			<div className="beta-note">
 				<strong>{t("Soundtrail is in beta.")}</strong> {t("Things can be wrong or break. If something looks off,")}{" "}
 				<a href={`https://github.com/${BRAND.repo}/issues/new/choose`} target="_blank" rel="noreferrer noopener">
 					{t("report it on GitHub")}
 					<SrOnly>{t(" (opens in a new tab)")}</SrOnly>
 				</a>
 				{t(". It takes a minute and helps a lot.")}
-			</p>
+				<ReportDetails />
+			</div>
 			<footer className="footer">
 				<span>
 					{BRAND.name} {BRAND.version} {t("is built on")}{" "}
@@ -268,7 +287,7 @@ export function Main({ route, count, dataEnd, trailOnly }: MainProps) {
 					<NewTabLink href="https://github.com/Xndr2">Xndr</NewTabLink>{" "}
 					{t("(MIT). Thanks for the groundwork. Not affiliated with Spotify.")}
 				</span>
-				{welcome && <LanguageLinks />}
+				{welcome ? <LanguageLinks /> : <NewsLink />}
 				<a className="footer-code" href={`https://github.com/${BRAND.repo}`} target="_blank" rel="noreferrer noopener">
 					{t("Code on GitHub")}
 					<Icon name="external" size={14} />

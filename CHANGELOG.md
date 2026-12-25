@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### New
+- **What's new:** a list of the latest additions in Settings, linked at the bottom of every page. A dot marks what you haven't seen. ([#159](https://github.com/hjorven/soundtrail/pull/159))
+- **Details for a bug report:** one click under every page copies the version, page, period, source, browser and the last errors, and shows what it copied. No account names, keys or anything you played, and nothing is sent. ([#159](https://github.com/hjorven/soundtrail/pull/159))
 - **World charts:** the 50 songs, artists and albums that people on stats.fm play most, today, in the last 4 weeks, 6 months or of all time, with your own plays beside each ("You know 8 of 50"). Only stats.fm users are counted, and the page says so ([#158](https://github.com/hjorven/soundtrail/pull/158)).
 - **Copy list:** Tracks, Artists, Albums, Genres and World charts can be copied as text, with period and source. A narrowed list of tracks copies only what is left ([#158](https://github.com/hjorven/soundtrail/pull/158)).
 - **Six more languages:** Spanish, French, Italian, Dutch, Polish and Portuguese (Brazil), next to English and German. The app follows the browser, and Settings and the first page can switch. Only the language in use is downloaded, and it works offline ([#156](https://github.com/hjorven/soundtrail/pull/156)).
