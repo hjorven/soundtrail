@@ -73,6 +73,10 @@ h1:focus {
 		grid-auto-flow: column;
 		grid-auto-columns: 3.25rem;
 	}
+	/* "New" is a longer word in most languages ("Nouveau"). */
+	:root:not(:lang(en), :lang(de)) .rank-list:not(.wc-list) .row {
+		grid-template-columns: 2.5rem 40px minmax(0, 1fr) !important;
+	}
 	.rank-list .row .is-time {
 		display: none;
 	}

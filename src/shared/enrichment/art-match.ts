@@ -50,11 +50,11 @@ export function artKey(w: Pick<ArtWant, "kind" | "name" | "artist" | "album" | "
 	return id ? `track:${id}` : `track:${plain(w.artist ?? "")}|${plain(w.album ?? "")}|${plain(w.name)}`;
 }
 
-/** The same name, however it is written; names made of symbols only match themselves. */
-export function sameName(a: string, b: string): boolean {
-	const loose = (s: string) => norm(s.replace(/&|\s\+\s/g, " and ")) || plain(s);
-	return loose(a) === loose(b);
-}
+/** One form for every way a name is written; names made of symbols stay themselves. */
+export const looseName = (s: string): string => norm(s.replace(/&|\s\+\s/g, " and ")) || plain(s);
+
+/** The same name, however it is written. */
+export const sameName = (a: string, b: string): boolean => looseName(a) === looseName(b);
 
 /** "Daft Punk feat. Pharrell Williams" without the guest. */
 export const mainArtist = (s: string): string =>

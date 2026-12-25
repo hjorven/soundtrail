@@ -28,7 +28,7 @@ const CHIP: Record<FixedPeriod, string> = {
 const chipText = (p: PeriodId) => CHIP[p as FixedPeriod] ?? periodLabel(p);
 
 /** No card to share: Share itself, and the pages without stats of a period or a year. */
-const NO_SHARE = new Set<Page>(["share", "sources", "settings", "datatrail"]);
+const NO_SHARE = new Set<Page>(["share", "sources", "settings", "datatrail", "charts"]);
 
 function SourceSwitch({ count, dataEnd }: { count: number | null; dataEnd: number | null }) {
 	const { providerId, setProvider } = useApp();

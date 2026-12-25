@@ -30,6 +30,28 @@ function musicBrainz(url: URL): unknown {
 	};
 }
 
+/** World charts of stats.fm: the first three are in the made-up export (history.ts), the third by its remaster. */
+function chart(kind: string) {
+	const ids = (n: number) => ({ spotify: [`chart${n}`.padEnd(22, "x")] });
+	const image = "https://i.scdn.co/image/chart";
+	const items = Array.from({ length: 60 }, (_, i) => {
+		const artist = i < 3 ? `Artist ${i}` : `Star ${i}`;
+		const name = i < 3 ? `Song ${i} of ${i + 5}${i === 2 ? " - 2011 Remaster" : ""}` : `Hit ${i}`;
+		const artists = [{ id: i, name: artist, image }];
+		const streams = 12_345_678 - i * 100_000;
+		if (kind === "artists")
+			return { position: i + 1, streams, artist: { id: i, name: artist, image, externalIds: ids(i) } };
+		if (kind === "albums")
+			return { position: i + 1, streams, album: { id: i, name, image, artists, externalIds: ids(i) } };
+		return {
+			position: i + 1,
+			streams,
+			track: { id: i, name, artists, albums: [{ id: i, name: "Album", image }], externalIds: ids(i) },
+		};
+	});
+	return { items };
+}
+
 /** As Commons answers since autumn 2026: scaled pictures have a server of their own. */
 const PHOTO = {
 	thumburl:
@@ -48,11 +70,14 @@ const ANSWERS: Record<string, (url: URL) => unknown> = {
 	"commons.wikimedia.org": () => ({
 		query: { pages: { 1: { imageinfo: [PHOTO] } } },
 	}),
-	"api.stats.fm": (url) => ({
-		items: {
-			artists: [{ name: url.searchParams.get("query"), genres: ["pop"], image: "https://i.scdn.co/image/photo" }],
-		},
-	}),
+	"api.stats.fm": (url) =>
+		url.pathname.includes("/charts/top/")
+			? chart(url.pathname.split("/").pop() ?? "")
+			: {
+					items: {
+						artists: [{ name: url.searchParams.get("query"), genres: ["pop"], image: "https://i.scdn.co/image/photo" }],
+					},
+				},
 	"api.listenbrainz.org": (url) => {
 		if (url.pathname.endsWith("/listen-count")) return { payload: { count: 300 } };
 		if (url.pathname.includes("/search/users")) return { users: [{ user_name: url.searchParams.get("search_term") }] };

@@ -10,12 +10,12 @@ import { rowKeys } from "../components/row-keys";
 import { CardShapes } from "../components/shapes";
 import { itemKey, tonesFor, useStat, useSupports } from "../data";
 import { useFlip } from "../fx/motion";
+import { ListTools } from "./copy-list";
 import {
 	EmptyPeriod,
 	isEmpty,
 	moveOf,
 	Page,
-	RankSwitch,
 	shelfCount,
 	Unavailable,
 	useGridColumns,
@@ -68,9 +68,12 @@ export function AlbumGrid({ limit, shelf }: { limit: number; shelf?: boolean }) 
 export function AlbumsView() {
 	const ok = useSupports("topAlbums");
 	// The same request as the grid's: with nothing in the list there is nothing to rank.
-	const none = useStat<TopAlbum[]>("topAlbums", { limit: LIMIT }).data?.length === 0;
+	const q = useStat<TopAlbum[]>("topAlbums", { limit: LIMIT });
 	return (
-		<Page title={t("Albums")} aside={ok && !none && <RankSwitch />}>
+		<Page
+			title={t("Albums")}
+			aside={ok && q.data?.length !== 0 && <ListTools q={q} list={q.data} title={t("Albums")} />}
+		>
 			{ok ? <AlbumGrid limit={LIMIT} /> : <Unavailable what={t("albums")} />}
 		</Page>
 	);

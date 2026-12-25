@@ -13,6 +13,7 @@ import { SongShapes } from "../components/shapes";
 import { itemKey, tonesFor, usePeriodBefore, useStat, useSupports } from "../data";
 import { Enter, useFlip } from "../fx/motion";
 import { setParams, useRoute } from "../route";
+import { ListTools } from "./copy-list";
 import {
 	EmptyPeriod,
 	isEmpty,
@@ -21,7 +22,6 @@ import {
 	moveOf,
 	Page,
 	passes,
-	RankSwitch,
 	usePreviousRanks,
 	useShownKey,
 } from "./shared";
@@ -220,9 +220,19 @@ function HalfMark({ half, songs }: { half: NonNullable<HalfLine>; songs: number 
 
 export function TracksView() {
 	// The same request as the list's: with nothing in the list there is nothing to rank.
-	const none = useStat<TopTrack[]>("topTracks", { limit: LIMIT }).data?.length === 0;
+	const q = useStat<TopTrack[]>("topTracks", { limit: LIMIT });
+	const prev = usePreviousRanks("topTracks", LIMIT);
+	const show = useRoute().params.get("show");
+	const filter = moveFilters(prev).find((f) => f === show) ?? "all";
+	// As on the page: a filtered list needs the marks.
+	const list =
+		show && prev === undefined ? undefined : q.data?.filter((x) => passes(filter, moveOf(prev, itemKey(x), x.rank)));
+	const label = { all: undefined, new: t("New"), up: t("Moved up") }[filter];
 	return (
-		<Page title={t("Tracks")} aside={!none && <RankSwitch />}>
+		<Page
+			title={t("Tracks")}
+			aside={q.data?.length !== 0 && <ListTools q={q} list={list} title={t("Tracks")} filter={label} />}
+		>
 			<TrackList limit={LIMIT} />
 		</Page>
 	);

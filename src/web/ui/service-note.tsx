@@ -76,6 +76,8 @@ export const SHOWS: Record<Page, "period" | "year" | null> = {
 	genre: null,
 	history: null,
 	datatrail: null,
+	// All time, whatever the period: the page says it beside its own list.
+	charts: null,
 	// No numbers from it.
 	sources: null,
 	settings: null,

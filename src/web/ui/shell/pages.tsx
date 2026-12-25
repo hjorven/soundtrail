@@ -48,6 +48,7 @@ const LOAD: Record<PageCode, () => Promise<Draw>> = {
 		)),
 	year: () => import("../year").then((m) => () => <m.YearView />),
 	share: () => import("../share/view").then((m) => () => <m.ShareView />),
+	charts: () => import("../views/charts").then((m) => () => <m.ChartsView />),
 	compare: () =>
 		import("../compare").then((m) => ({ route: { params }, connected }) => (
 			<m.CompareView key={params.get("t") ?? ""} connected={connected} code={params.get("t")} />
