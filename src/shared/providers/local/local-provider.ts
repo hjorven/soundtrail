@@ -9,7 +9,7 @@ import { IS_WEB } from "../../constants/env";
 import { t } from "../../i18n/i18n";
 import { getSetting, type ProviderId } from "../../settings/registry";
 import { allArtistRecords } from "../../storage/artists";
-import { countTrackPlays, lastWriteAt } from "../../storage/play-events";
+import { countTrackPlays } from "../../storage/play-events";
 import type { ArtistRecord, PlayEvent } from "../../types/play-event";
 import { dateKey, PERIOD_IDS, windowDays } from "../periods";
 import {
@@ -32,17 +32,17 @@ import {
 	streakFrom,
 } from "./aggregate";
 import { readAlbum } from "./album-detail";
-import { artistDetailOf, readArtist } from "./artist-detail";
-import { canTellNew, comparable } from "./coverage";
+import { artistDetailOf, type ReadAll, readArtist } from "./artist-detail";
+import { canTellNew, comparable, latest } from "./coverage";
 import { rowsInHand, timelineOf } from "./daily";
 import { genreDetailOf, readMonths, tracksOf } from "./genre-detail";
 import { genreStats } from "./genre-stats";
 import { emptyLog, habitsOf, knownDays, logPlay, type PlayLog } from "./habits";
 import { daysLikeToday, MemoryLog } from "./memories";
+import { historyStamp, knownUntil, oneHistory } from "./one-history";
 import { playDots } from "./plays";
 import { counted, leavesOutPrivate, privateStamp } from "./private-plays";
 import { silences } from "./silence";
-import { storedHistory } from "./stored-history";
 import { readTrack } from "./track-detail";
 
 /**
@@ -50,7 +50,8 @@ import { readTrack } from "./track-detail";
  * source is a generated year of sample plays held in memory.
  */
 export interface HistoryStore {
-	lastWriteAt(): number;
+	/** Changes whenever the rows do. */
+	lastWriteAt(): string | number;
 	forEachPlayEventChunk(
 		start: number,
 		end: number,
@@ -61,12 +62,22 @@ export interface HistoryStore {
 	allArtistRecords(): Promise<Map<string, ArtistRecord>>;
 	/** When the newest entry started, where that is known without reading the rows. */
 	newestStart?(): Promise<number | undefined>;
+	/** Set when plays without a listening time are among the rows: up to when a day without a play had no music. */
+	knownUntil?(): number | undefined;
 }
 
 const idbStore: HistoryStore = {
-	...storedHistory,
-	lastWriteAt,
-	countTrackPlays,
+	...oneHistory,
+	lastWriteAt: historyStamp,
+	knownUntil,
+	async countTrackPlays(uri, start = 0, end = Number.MAX_SAFE_INTEGER) {
+		if (knownUntil() === undefined) return countTrackPlays(uri, start, end);
+		let n = 0;
+		await oneHistory.forEachPlayEventChunk(start, end, (rows) => {
+			for (const e of rows) if (e.trackUri === uri && isPlay(e)) n++;
+		});
+		return n;
+	},
 	allArtistRecords,
 };
 
@@ -92,7 +103,8 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 	const inHand = rowsInHand(store);
 
 	function freshCache(): void {
-		const stamp = `${store.lastWriteAt()}|${privateStamp()}`;
+		const until = store.knownUntil?.();
+		const stamp = `${store.lastWriteAt()}|${privateStamp()}|${until === undefined ? "" : dateKey(until)}`;
 		if (stamp !== cacheStamp) {
 			cacheStamp = stamp;
 			windowCache.clear();
@@ -104,8 +116,14 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 	}
 
 	/** For the detail pages: they leave private sessions out themselves and still see where the data ends. */
-	const readAll: HistoryStore["forEachPlayEventChunk"] = (start, end, onChunk) =>
-		store.forEachPlayEventChunk(start, end, onChunk);
+	const readAll: ReadAll = Object.assign(
+		(start: number, end: number, onChunk: (rows: PlayEvent[]) => void) =>
+			store.forEachPlayEventChunk(start, end, onChunk),
+		{ knownUntil: () => store.knownUntil?.() },
+	);
+	/** Every play has a listening time. */
+	const timed = () => store.knownUntil?.() === undefined;
+	const time = (ms: number) => (timed() ? ms : undefined);
 	const readCounted: HistoryStore["forEachPlayEventChunk"] = (start, end, onChunk) =>
 		store.forEachPlayEventChunk(start, end, (rows) => onChunk(counted(rows)));
 
@@ -161,7 +179,13 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		return previous ? aggregateRange(previous.start, stableEnd(previous.end)) : emptyAggregate();
 	}
 
-	function allTimeIndex(): Promise<AllTimeIndex> {
+	/** The index with how far the data reaches now: ListenBrainz can have been asked again without a new play. */
+	async function allTimeIndex(): Promise<AllTimeIndex> {
+		const idx = await wholeIndex();
+		return { ...idx, lastEntryAt: latest(idx.lastEntryAt, store.knownUntil?.()) };
+	}
+
+	function wholeIndex(): Promise<AllTimeIndex> {
 		freshCache();
 		if (!indexCache) {
 			indexCache = (async () => {
@@ -208,7 +232,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 		name,
 		periods: [...PERIOD_IDS],
 		perItemCounts: () => true,
-		rankByMinutes: () => true,
+		rankByMinutes: timed,
 
 		async summary(a): Promise<Summary> {
 			const [agg, idx] = await Promise.all([forWindow(a), allTimeIndex()]);
@@ -229,8 +253,8 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 			return {
 				plays: agg.plays,
 				privatePlays: agg.privatePlays,
-				durationMs: agg.durationMs,
-				previousDurationMs: prev?.durationMs,
+				durationMs: time(agg.durationMs),
+				previousDurationMs: prev && time(prev.durationMs),
 				previousPlays: prev?.plays,
 				uniqueTracks: agg.tracks.size,
 				uniqueArtists: agg.artists.size,
@@ -243,7 +267,8 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				lastEntryAt,
 				streak: streakFrom(new Set(idx.daily.keys()), Date.now()),
 				streakToday: idx.daily.has(dateKey(Date.now())),
-				skipRate: total ? agg.skips / total : 0,
+				// ListenBrainz has no skips, so they would be a share of something else.
+				skipRate: timed() ? (total ? agg.skips / total : 0) : undefined,
 				topGenre: topGenre && {
 					name: topGenre.name,
 					share: topGenre.share,
@@ -268,7 +293,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				albumUri: t.albumUri,
 				image: t.image,
 				count: t.count,
-				durationMs: t.ms,
+				durationMs: time(t.ms),
 			}));
 		},
 
@@ -282,7 +307,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 					uri: r.uri,
 					name: r.name,
 					count: r.count,
-					durationMs: r.ms,
+					durationMs: time(r.ms),
 					image: rec?.imageUrl ?? undefined,
 					genres: rec?.genres,
 				};
@@ -299,7 +324,7 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 				image: r.image,
 				trackUri: r.trackUri,
 				count: r.count,
-				durationMs: r.ms,
+				durationMs: time(r.ms),
 			}));
 		},
 
@@ -427,4 +452,8 @@ export function makeHistoryProvider(store: HistoryStore, id: ProviderId, name: s
 	};
 }
 
-export const localProvider: Provider = makeHistoryProvider(idbStore, "local", IS_WEB ? t("Spotify export") : "Local");
+const NAME = IS_WEB ? t("Spotify export") : "Local";
+export const localProvider: Provider = makeHistoryProvider(idbStore, "local", NAME);
+Object.defineProperty(localProvider, "name", {
+	get: () => (knownUntil() === undefined ? NAME : t("Spotify export and ListenBrainz")),
+});

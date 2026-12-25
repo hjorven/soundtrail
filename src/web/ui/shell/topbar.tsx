@@ -10,7 +10,7 @@ import { Icon } from "../components/icons";
 import { useAnyBusy } from "../data";
 import { leaveLink, navigate, shareLink, shareYear, useRoute } from "../route";
 import { PickMenu } from "../sheet";
-import { available, SOURCE_IDS, sourceDetail, sourceName } from "./active-source";
+import { available, SOURCE_IDS, shortSourceName, sourceDetail, sourceName } from "./active-source";
 import { NO_PERIOD, type Page } from "./routes";
 
 /** Short labels; the page heading carries the full name ("Last 4 weeks"). */
@@ -51,7 +51,7 @@ function SourceSwitch({ count, dataEnd }: { count: number | null; dataEnd: numbe
 			<span className="source-btn-icon" aria-hidden="true">
 				<Icon name="sources" size={18} />
 			</span>
-			<span className="source-btn-name">{sourceName(providerId)}</span>
+			<span className="source-btn-name">{shortSourceName(providerId)}</span>
 		</PickMenu>
 	);
 }

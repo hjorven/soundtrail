@@ -10,6 +10,7 @@ import { clearLookupResult, lookupState, shareLookups, stopLookup } from "../../
 import { CHOICES } from "../../../shared/io/web-choices";
 import { disconnect, fallbackSource, refreshStatsFm } from "../../../shared/providers/connections";
 import { setDemo } from "../../../shared/providers/demo/demo-provider";
+import { forgetListens } from "../../../shared/providers/local/listens";
 import { markPrivatePlays } from "../../../shared/providers/local/private-plays";
 import {
 	getSetting,
@@ -31,7 +32,8 @@ type News =
 	| { what: "deleted" }
 	| { what: "disconnected"; id: Account }
 	| { what: "reset" }
-	| { what: "lookups" };
+	| { what: "lookups" }
+	| { what: "joined" };
 
 const channel = openChannel("soundtrail-data");
 const tell = (news: News) => channel?.postMessage(news);
@@ -58,11 +60,22 @@ export async function deleteImport(): Promise<void> {
 /** Disconnects an account and drops what was saved from it. */
 export async function leaveAccount(id: Account): Promise<void> {
 	disconnect(id);
+	if (id === "listenbrainz") {
+		await forgetListens();
+		await forgetSource("local");
+	}
 	await forgetSource(id);
 	await clearPictures();
 	forgetPlaces();
 	refreshAll();
 	tell({ what: "disconnected", id });
+}
+
+/** The plays from ListenBrainz were added to the export, or taken out again. */
+export function sourcesJoined(): void {
+	sourcesChanged(null);
+	refreshAll();
+	tell({ what: "joined" });
 }
 
 /** Forgets genres and pictures found so far; the plays stay. */
@@ -127,6 +140,10 @@ async function hear(news: News): Promise<void> {
 		return refreshAll();
 	}
 	if (news.what === "lookups") return dropLookups();
+	if (news.what === "joined") {
+		sourcesChanged(null);
+		return refreshAll();
+	}
 	if (news.what === "deleted") {
 		// This tab may have been looking up genres and covers for the plays: once more, now that it stopped.
 		await stopLookup("here");

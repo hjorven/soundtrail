@@ -19,6 +19,10 @@ export interface Coverage {
  */
 export const endsOnEarlierDay = (lastEntryAt: number, at: number): boolean => dateKey(lastEntryAt) < dateKey(at);
 
+/** The later of two moments that can both be unknown. */
+export const latest = (a: number | undefined, b: number | undefined): number | undefined =>
+	a === undefined || b === undefined ? a : Math.max(a, b);
+
 export interface Comparable {
 	/** The window, up to the last entry when the data ends on an earlier day: only days it can speak for count. */
 	window: PeriodWindow;

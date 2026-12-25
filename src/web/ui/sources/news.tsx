@@ -19,6 +19,12 @@ interface News {
 export const NEWS: News[] = [
 	{
 		day: "2026-12-26",
+		title: t("One history from both"),
+		text: t("Join your Spotify export and ListenBrainz. Every play counts once."),
+		href: "#/sources",
+	},
+	{
+		day: "2026-12-26",
 		title: t("World charts"),
 		text: t("What people on stats.fm play most, and how much of it you know."),
 		href: "#/charts",
@@ -44,12 +50,6 @@ export const NEWS: News[] = [
 		title: t("A page for every genre"),
 		text: t("With its share, its songs and its artists."),
 		href: "#/genres",
-	},
-	{
-		day: "2026-12-23",
-		title: t("New and moved up"),
-		text: t("Narrow your songs to what is new or has climbed."),
-		href: "#/tracks",
 	},
 ];
 

@@ -1,6 +1,7 @@
 /** From when to when the stored history reaches, for naming what a backup holds and a delete removes. */
 import { getV2Db, PLAY_EVENTS, playIndex } from "../../storage/v2-db";
 import type { PlayEvent } from "../../types/play-event";
+import { joined, knownUntil } from "./one-history";
 import { counted } from "./private-plays";
 
 /**
@@ -28,4 +29,18 @@ export async function storedSpan(): Promise<{ first: number; last: number; count
 		end("next", (row) => counted([row]).length > 0),
 	]);
 	return first === null || last === null ? null : { first, last, counts };
+}
+
+/** The same for the history the pages show, with the plays from ListenBrainz when they are part of it. */
+export async function historySpan(): Promise<{ first: number; last: number; counts: number | null } | null> {
+	const [span, all] = await Promise.all([storedSpan(), joined()]);
+	const until = knownUntil();
+	if (!span || !all || until === undefined) return span;
+	const first = all.added[0]?.startedAt ?? Number.POSITIVE_INFINITY;
+	const counts = Math.min(span.counts ?? Number.POSITIVE_INFINITY, first);
+	return {
+		first: Math.min(span.first, first),
+		last: Math.max(span.last, until),
+		counts: Number.isFinite(counts) ? counts : null,
+	};
 }

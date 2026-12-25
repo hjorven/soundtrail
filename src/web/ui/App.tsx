@@ -26,6 +26,7 @@ import { BottomNav, Sidebar } from "./shell/navigation";
 import { isPageReady, loadOtherPages, loadPage, type PageCode } from "./shell/pages";
 import { itemOf, NO_PERIOD, needsConnect, PAGES } from "./shell/routes";
 import { UpdateNotice } from "./shell/update";
+import { useFreshListens } from "./sources/join";
 import { usePlayCount } from "./sources/play-count";
 
 /** True once the code of the first page is there, or can't be had. From then on route.ts waits for the next ones. */
@@ -77,6 +78,7 @@ function Shell() {
 	const [count, recount] = usePlayCount();
 	const dataEnd = useDataEnd(count);
 	useLiveRefresh();
+	useFreshListens();
 	useArtRefresh();
 	// CSS-only motion (the "Updating" dots) follows the same switch.
 	const motion = useMotion();

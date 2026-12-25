@@ -7,7 +7,7 @@ test("a new entry is marked in the footer until Settings showed it", async ({ op
 	await expect(link.locator(".news-dot")).toBeVisible();
 	await link.click();
 	await expect(page.getByRole("heading", { name: "What's new" })).toBeInViewport();
-	await expect(page.locator(".news li").first()).toContainText("World charts");
+	await expect(page.locator(".news li").first()).toContainText("One history from both");
 	await page.locator(".news a", { hasText: "Copy list" }).click();
 	await expect(page).toHaveURL(/#\/tracks/);
 	await expect(link.locator(".news-dot")).toHaveCount(0);

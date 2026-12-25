@@ -11,6 +11,7 @@
  */
 import { V3_PREFIX } from "../constants/storage-keys";
 import { ART_DB_NAME, resetArtMemory } from "../enrichment/art";
+import { forgetListens } from "../providers/local/listens";
 import { MIRROR_DB_NAME } from "./credential-mirror";
 import { clearDataTrail } from "./data-trail";
 import { forgetFastHistory } from "./fast-history";
@@ -55,6 +56,7 @@ export async function clearImported(): Promise<void> {
 	await clearPlayEvents();
 	await forgetFastHistory();
 	await clearDataTrail();
+	await forgetListens();
 	await clearLookups();
 	// A copy of the plays from the very first start, for the desktop app only.
 	await deleteDb(BACKUP_DB_NAME);

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../../../app/state";
 import { newestEntryAt } from "../../../shared/providers/local/newest-entry";
+import { knownUntil } from "../../../shared/providers/local/one-history";
 
 const DAY = 86_400_000;
 
@@ -25,5 +26,6 @@ export function useDataEnd(count: number | null): number | null {
 			current = false;
 		};
 	}, [count]);
-	return end !== null && now - end > DAY ? end : null;
+	const until = end === null ? null : Math.max(end, knownUntil() ?? 0);
+	return until !== null && now - until > DAY ? until : null;
 }

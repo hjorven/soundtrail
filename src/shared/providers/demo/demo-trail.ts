@@ -48,7 +48,7 @@ const breathe = () => new Promise<void>((done) => setTimeout(done, 0));
 let cache: { trail: Promise<DataTrail | null>; builtFor: number } | null = null;
 
 export function demoDataTrail(): Promise<DataTrail | null> {
-	const stamp = demoStore.lastWriteAt();
+	const stamp = Number(demoStore.lastWriteAt());
 	if (cache && cache.builtFor === stamp) return cache.trail;
 	const trail = build(stamp);
 	cache = { trail, builtFor: stamp };

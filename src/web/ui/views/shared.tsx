@@ -215,7 +215,7 @@ export function RankSwitch() {
 		? undefined
 		: providerId === "statsfm"
 			? t("Time needs stats.fm Plus")
-			: t("{source} doesn't record time", { source: provider.name });
+			: t("{source} doesn't record time", { source: providerId === "local" ? "ListenBrainz" : provider.name });
 	return (
 		<Choice
 			variant="segmented"

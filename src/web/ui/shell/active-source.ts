@@ -2,6 +2,7 @@
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { readLastFmConfig } from "../../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/client";
+import { isJoined } from "../../../shared/providers/local/listens";
 import { isConnected, PROVIDERS } from "../../../shared/providers/registry";
 import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
 import type { ProviderId } from "../../../shared/settings/registry";
@@ -9,8 +10,12 @@ import type { ProviderId } from "../../../shared/settings/registry";
 export const SOURCE_IDS: ProviderId[] = ["listenbrainz", "statsfm", "lastfm", "local", "demo"];
 
 export function sourceName(id: ProviderId): string {
-	return id === "local" ? t("Spotify export") : PROVIDERS[id].name;
+	return PROVIDERS[id].name;
 }
+
+/** For the button on top, where a phone has little room beside the period. */
+export const shortSourceName = (id: ProviderId): string =>
+	id === "local" && isJoined() ? t("Both sources") : sourceName(id);
 
 export function sourceDetail(id: ProviderId, count: number | null): string {
 	if (id === "statsfm") return `@${readStatsFmConfig()?.username ?? ""}`;

@@ -1734,7 +1734,30 @@ export const ES: Record<string, string> = {
 		"Al inglés y al alemán se sumaron el español, francés, italiano, neerlandés, polaco y portugués. Se elige en Opciones.",
 	"A page for every genre": "Una página para cada género",
 	"With its share, its songs and its artists.": "Con su porcentaje, sus canciones y sus artistas.",
-	"New and moved up": "Nuevas y en ascenso",
-	"Narrow your songs to what is new or has climbed.": "Reduce tus canciones a las que son nuevas o han subido.",
 	"All changes on GitHub": "Todos los cambios en GitHub",
+	"Spotify export and ListenBrainz": "Exportación de Spotify y ListenBrainz",
+	"Between {from} and {to} neither has any plays.": "Entre el {from} y el {to} ninguna de las dos tiene escuchas.",
+	"Import your Spotify export first.": "Importa primero tu exportación de Spotify.",
+	"Connect ListenBrainz first.": "Conecta primero ListenBrainz.",
+	"One history from both": "Un solo historial de los dos",
+	"The Spotify export holds your past, ListenBrainz every play since. Together they are one history in which each play counts once.":
+		"La exportación de Spotify guarda tu pasado y ListenBrainz cada escucha desde entonces. Juntas forman un solo historial en el que cada escucha cuenta una vez.",
+	"ListenBrainz gets your username and is asked for all your plays there. They are copied into this browser.":
+		"ListenBrainz recibe tu nombre de usuario y se le piden todas tus escuchas. Se copian en este navegador.",
+	"Add plays from ListenBrainz to the Spotify export":
+		"Añadir las escuchas de ListenBrainz a la exportación de Spotify",
+	"ListenBrainz doesn't say how long you listened, so the joined history only counts plays. Switched off, your listening time is back.":
+		"ListenBrainz no dice cuánto tiempo escuchaste, así que el historial conjunto solo cuenta escuchas. Si lo desactivas, vuelve tu tiempo de escucha.",
+	"Loading your plays": "Cargando tus escuchas",
+	"{n} play comes from ListenBrainz alone.": "{n} escucha viene solo de ListenBrainz.",
+	"{n} plays come from ListenBrainz alone.": "{n} escuchas vienen solo de ListenBrainz.",
+	"{n} is in your export as well and counts once.": "{n} también está en tu exportación y cuenta una vez.",
+	"{n} are in your export as well and count once.": "{n} también están en tu exportación y cuentan una vez.",
+	"{n} play so far": "{n} escucha hasta ahora",
+	"{n} plays so far": "{n} escuchas hasta ahora",
+	"For one history from both it is asked for all your plays.":
+		"Para el historial conjunto se le piden todas tus escuchas.",
+	"Both sources": "Ambas fuentes",
+	"Join your Spotify export and ListenBrainz. Every play counts once.":
+		"Une tu exportación de Spotify y ListenBrainz. Cada escucha cuenta una vez.",
 };

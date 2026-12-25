@@ -1,5 +1,6 @@
 /** What Settings has to know about the imported history, from one pass over its fast copy. */
 import { isPlay } from "./aggregate";
+import { joined } from "./one-history";
 import { storedHistory } from "./stored-history";
 
 export interface HistoryFacts {
@@ -17,5 +18,7 @@ export async function historyFacts(): Promise<HistoryFacts> {
 			if (e.albumArt) facts.pictures = true;
 		}
 	});
+	// Pictures of the plays from ListenBrainz come with them.
+	facts.pictures ||= !!(await joined())?.added.some((e) => e.albumArt);
 	return facts;
 }

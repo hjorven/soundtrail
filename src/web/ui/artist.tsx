@@ -167,13 +167,13 @@ function WholeStory({ d, artist }: { d: ArtistDetail; artist: string }) {
 		<>
 			<div className="stats">
 				<Tile label={t("Plays, all time")} value={num(d.plays)} />
-				<Tile label={t("Listening time, all time")} value={duration(d.durationMs)} />
+				{d.durationMs > 0 && <Tile label={t("Listening time, all time")} value={duration(d.durationMs)} />}
 				{d.timeShare !== undefined && <Tile label={t("Of all your listening time")} value={formatShare(d.timeShare)} />}
 				{now ? (
 					<Tile
 						label={periodLabel(periodId)}
 						value={byTime && now.count ? duration(now.durationMs) : plays(now.count)}
-						sub={now.count ? (byTime ? plays(now.count) : duration(now.durationMs)) : undefined}
+						sub={now.count && now.durationMs ? (byTime ? plays(now.count) : duration(now.durationMs)) : undefined}
 					/>
 				) : (
 					d.lastPlayAt !== undefined && <Tile label={t("Last played")} value={<span>{ago(d.lastPlayAt)}</span>} />

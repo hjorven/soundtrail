@@ -6,7 +6,7 @@ import { useQuery } from "../../../app/query/useQuery";
 import { useApp } from "../../../app/state";
 import { longDate, monthName, shortDate } from "../../../shared/i18n/dates";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
-import { storedSpan } from "../../../shared/providers/local/stored-span";
+import { historySpan } from "../../../shared/providers/local/stored-span";
 import {
 	dateKey,
 	periodLabel,
@@ -58,7 +58,7 @@ function useSpan(): Span | null {
 		if (!local) return setSpan(null);
 		let live = true;
 		const read = () =>
-			storedSpan().then(
+			historySpan().then(
 				(s) => live && setSpan(s),
 				// Without an answer the charts simply don't say where the data ends.
 				() => {},

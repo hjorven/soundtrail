@@ -7,7 +7,7 @@ import type { PlayEvent } from "../../types/play-event";
 import { dateKey } from "../periods";
 import { type ArtistDetail, isPlayableUri } from "../types";
 import { creditKey, isPlay, nameKey } from "./aggregate";
-import { endsOnEarlierDay } from "./coverage";
+import { endsOnEarlierDay, latest } from "./coverage";
 import { leavesOutPrivate } from "./private-plays";
 
 const DAY = 86_400_000;
@@ -18,7 +18,11 @@ const DATA_START_DAYS = 30;
 const MAX_TRACKS = 10;
 const MAX_ALBUMS = 8;
 
-export type ReadAll = (start: number, end: number, onChunk: (rows: PlayEvent[]) => void) => Promise<void>;
+export interface ReadAll {
+	(start: number, end: number, onChunk: (rows: PlayEvent[]) => void): Promise<void>;
+	/** As in HistoryStore. */
+	knownUntil?(): number | undefined;
+}
 
 export interface ArtistPlays {
 	/** The artist's plays, oldest first. */
@@ -54,6 +58,7 @@ export async function readPlays(read: ReadAll, isTheirs: (e: PlayEvent) => boole
 			if (isTheirs(e)) out.plays.push(e);
 		}
 	});
+	out.lastEntryAt = latest(out.lastEntryAt, read.knownUntil?.());
 	out.plays.sort((a, b) => a.startedAt - b.startedAt);
 	return out;
 }
