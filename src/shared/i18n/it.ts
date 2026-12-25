@@ -1714,4 +1714,9 @@ export const IT: Record<string, string> = {
 		"Qui conta solo chi usa stats.fm, non il mondo intero. I tuoi ascolti sono quelli di sempre.",
 	"{source} isn't answering, so your plays are missing here.":
 		"{source} non risponde, quindi qui mancano i tuoi ascolti.",
+	"Copy list": "Copia elenco",
+	Copied: "Copiato",
+	"List copied.": "Elenco copiato.",
+	"This browser doesn't allow copying here.": "Questo browser non permette di copiare qui.",
+	"Source: {source}": "Fonte: {source}",
 };

@@ -1,5 +1,6 @@
 /** Genres page and grid. */
 import { useEffect, useRef, useState } from "react";
+import { formatShare, genreTitle } from "../../../app/format";
 import { useApp } from "../../../app/state";
 import { clearLookupResult } from "../../../shared/enrichment/artists";
 import { t } from "../../../shared/i18n/i18n";
@@ -12,7 +13,8 @@ import { GenreLookup, useGenresDuringLookup, useLookup } from "../components/gen
 import { GenreShapes, StageShapes } from "../components/shapes";
 import { genreTones, useStat, useSupports } from "../data";
 import { INK_HINT, InkGenres } from "../fx/ink-genres";
-import { isEmpty, Page, RankSwitch, Unavailable, useGridColumns, useShownKey } from "./shared";
+import { ListTools } from "./copy-list";
+import { isEmpty, Page, Unavailable, useGridColumns, useShownKey } from "./shared";
 
 /** So many show at first. */
 const FIRST = 50;
@@ -117,10 +119,25 @@ function GenreHint() {
 
 export function GenresView() {
 	const ok = useSupports("topGenres");
+	const q = useStat<TopGenre[]>("topGenres", { limit: ALL_GENRES });
+	const { running } = useLookup();
 	useGenresDuringLookup();
 	useEffect(() => clearLookupResult, []);
 	return (
-		<Page title={t("Genres")} aside={ok && <RankSwitch />}>
+		<Page
+			title={t("Genres")}
+			aside={
+				ok && (
+					<ListTools
+						q={q}
+						// While artists are looked up the shares still change.
+						list={running ? undefined : q.data?.slice(0, FIRST).map((g) => ({ ...g, name: genreTitle(g.name) }))}
+						title={t("Genres")}
+						value={(g) => (g.share === undefined ? null : formatShare(g.share))}
+					/>
+				)
+			}
+		>
 			{ok ? (
 				<>
 					<InkPanel />

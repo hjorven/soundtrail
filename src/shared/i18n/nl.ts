@@ -1704,4 +1704,9 @@ export const NL: Record<string, string> = {
 		"Hier tellen alleen mensen die stats.fm gebruiken, niet de hele wereld. Jouw plays zijn die van altijd.",
 	"{source} isn't answering, so your plays are missing here.":
 		"{source} antwoordt niet, daarom ontbreken jouw plays hier.",
+	"Copy list": "Lijst kopiëren",
+	Copied: "Gekopieerd",
+	"List copied.": "Lijst gekopieerd.",
+	"This browser doesn't allow copying here.": "Deze browser staat kopiëren hier niet toe.",
+	"Source: {source}": "Bron: {source}",
 };

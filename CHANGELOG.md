@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### New
+- **World charts:** the 50 songs, artists and albums that people on stats.fm play most, today, in the last 4 weeks, 6 months or of all time, with your own plays beside each ("You know 8 of 50"). Only stats.fm users are counted, and the page says so.
+- **Copy list:** Tracks, Artists, Albums, Genres and World charts can be copied as text, with period and source. A narrowed list of tracks copies only what is left.
 - **Six more languages:** Spanish, French, Italian, Dutch, Polish and Portuguese (Brazil), next to English and German. The app follows the browser, and Settings and the first page can switch. Only the language in use is downloaded, and it works offline ([#156](https://github.com/hjorven/soundtrail/pull/156)).
 - **A page for every genre:** its share, songs, artists and, with a Spotify export, its months as one line ([#118](https://github.com/hjorven/soundtrail/pull/118)).
 - **The time before:** a button on Listening times shows how you listened in the period before, held or tapped (Spotify export and sample data) ([#117](https://github.com/hjorven/soundtrail/pull/117)).

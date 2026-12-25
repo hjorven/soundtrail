@@ -1717,4 +1717,9 @@ export const DE: Record<string, string> = {
 		"Gezählt werden nur Menschen, die stats.fm nutzen, nicht die ganze Welt. Deine Plays sind die aus der gesamten Zeit.",
 	"{source} isn't answering, so your plays are missing here.":
 		"{source} antwortet nicht, darum fehlen hier deine Plays.",
+	"Copy list": "Liste kopieren",
+	Copied: "Kopiert",
+	"List copied.": "Liste kopiert.",
+	"This browser doesn't allow copying here.": "Dieser Browser erlaubt das Kopieren hier nicht.",
+	"Source: {source}": "Quelle: {source}",
 };

@@ -57,3 +57,21 @@
 		transform: scale(0);
 	}
 }
+
+/* ---------- Beside the title of a list: copy it, and the order it is in ---------- */
+
+.list-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 16px;
+}
+.copy-list {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+}
+.copy-list .note {
+	margin: 0;
+}

@@ -22,12 +22,14 @@ import { Art, albumHref, artistHref, trackHref } from "../components/cards";
 import { num } from "../components/format";
 import { Icon } from "../components/icons";
 import { SongShapes } from "../components/shapes";
+import { listText } from "../copy-core";
 import { errorText, spotifyHref, tonesFor, useReportBusy, useStat } from "../data";
 import { Enter } from "../fx/motion";
 import { setParams, useRoute } from "../route";
 import { OtherServiceNote } from "../service-note";
 import { asOf } from "../status-line";
 import { useRunningWindow } from "../year-window";
+import { CopyButton } from "./copy-list";
 import { Page } from "./shared";
 
 const LIMIT = 50;
@@ -183,7 +185,21 @@ export function ChartsView() {
 	const demo = providerId === "demo";
 	const missing = known && (own.complete ? t("no plays of yours") : t("not among your most played"));
 	return (
-		<Page title={t("World charts")} kicker="stats.fm">
+		<Page
+			title={t("World charts")}
+			kicker="stats.fm"
+			aside={
+				chart.data && (
+					<CopyButton
+						text={listText(
+							[t("World charts"), KIND[kind], RANGE[range]],
+							chart.data.map((r) => ({ rank: r.rank, name: r.name, artist: r.artists?.join(", ") })),
+							[t("Source: {source}", { source: "stats.fm" })],
+						)}
+					/>
+				)
+			}
+		>
 			<div className="wc-choices">
 				<Choice
 					variant="segmented"
