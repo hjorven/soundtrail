@@ -18,6 +18,7 @@
  * - The slides are solid colour fields (Night, Panel, a data tone, Mint for
  *   the last one), like the share cards. No gradients.
  */
+
 import {
 	type CSSProperties,
 	type KeyboardEvent,
@@ -37,6 +38,7 @@ import { longDate, solid, weekdayName } from "../../shared/i18n/dates";
 import { t, tn } from "../../shared/i18n/i18n";
 import { distinctDemoArt } from "../../shared/providers/demo/demo-art";
 import type { Habits } from "../../shared/providers/local/habits";
+import { isJoined } from "../../shared/providers/local/listens";
 import { ANY_WINDOW_SOURCES, dateKey, monthWindow, type PeriodWindow } from "../../shared/providers/periods";
 import type { Buckets, DayCount, Summary, TopArtist, TopGenre, TopTrack, YearNews } from "../../shared/providers/types";
 import type { Tone } from "../brand";
@@ -1309,7 +1311,7 @@ export function YearView() {
 				</NoteSlot.Provider>
 				<p className="muted">
 					{/* "from your Spotify export": the import is yours, and needs its article. */}
-					{providerId === "local"
+					{providerId === "local" && !isJoined()
 						? coarse
 							? t("{year} from your Spotify export. Tap or swipe to go through it.", { year })
 							: t("{year} from your Spotify export. Tap or use the arrow keys.", { year })

@@ -31,7 +31,7 @@ const REFRESH_MS = 2000;
 const COVERAGE = "web:local:lookup-coverage";
 
 /** What is counted by genre, on the Genres page and on that of one genre. */
-const BY_GENRE = /^web:local:(topGenres|topArtists|topTracks|genre):/;
+const BY_GENRE = /^web:local(?:@[^:]*)?:(topGenres|topArtists|topTracks|genre):/;
 
 /** The page fills while the lookup runs: what is on screen is counted again every two seconds. */
 export function useGenresDuringLookup(): void {

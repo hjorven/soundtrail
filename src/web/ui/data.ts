@@ -71,7 +71,7 @@ export interface Query<T> extends QueryResult<T> {
 	supported: boolean;
 }
 
-const OWN_KEYS = /^web:(local|demo):/;
+const OWN_KEYS = /^web:(local|demo)[@:]/;
 
 /** Runs up to now, so tomorrow's window of the same period replaces it. Finished spans stay what they are. */
 const isRunning = (w: PeriodWindow) => !w.comparedWith && w.end > Date.now() - 2 * 60_000;

@@ -1727,7 +1727,29 @@ export const NL: Record<string, string> = {
 		"Bij Engels en Duits kwamen Spaans, Frans, Italiaans, Nederlands, Pools en Portugees. Kiezen kan onder Opties.",
 	"A page for every genre": "Een pagina voor elk genre",
 	"With its share, its songs and its artists.": "Met zijn aandeel, nummers en artiesten.",
-	"New and moved up": "Nieuw en gestegen",
-	"Narrow your songs to what is new or has climbed.": "Beperk je nummers tot wat nieuw is of is gestegen.",
 	"All changes on GitHub": "Alle wijzigingen op GitHub",
+	"Spotify export and ListenBrainz": "Spotify-export en ListenBrainz",
+	"Between {from} and {to} neither has any plays.": "Tussen {from} en {to} heeft geen van beide plays.",
+	"Import your Spotify export first.": "Importeer eerst je Spotify-export.",
+	"Connect ListenBrainz first.": "Verbind eerst ListenBrainz.",
+	"One history from both": "Eén geschiedenis uit beide",
+	"The Spotify export holds your past, ListenBrainz every play since. Together they are one history in which each play counts once.":
+		"De Spotify-export bevat je verleden, ListenBrainz elke play sindsdien. Samen zijn ze één geschiedenis waarin elke play één keer telt.",
+	"ListenBrainz gets your username and is asked for all your plays there. They are copied into this browser.":
+		"ListenBrainz krijgt je gebruikersnaam en wordt om al je plays daar gevraagd. Ze worden naar deze browser gekopieerd.",
+	"Add plays from ListenBrainz to the Spotify export": "Plays van ListenBrainz aan de Spotify-export toevoegen",
+	"ListenBrainz doesn't say how long you listened, so the joined history only counts plays. Switched off, your listening time is back.":
+		"ListenBrainz zegt niet hoelang je hebt geluisterd, dus de gezamenlijke geschiedenis telt alleen plays. Zet je dit uit, dan is je luistertijd terug.",
+	"Loading your plays": "Je plays worden geladen",
+	"{n} play comes from ListenBrainz alone.": "{n} play komt alleen van ListenBrainz.",
+	"{n} plays come from ListenBrainz alone.": "{n} plays komen alleen van ListenBrainz.",
+	"{n} is in your export as well and counts once.": "{n} staat ook in je export en telt één keer.",
+	"{n} are in your export as well and count once.": "{n} staan ook in je export en tellen één keer.",
+	"{n} play so far": "{n} play tot nu toe",
+	"{n} plays so far": "{n} plays tot nu toe",
+	"For one history from both it is asked for all your plays.":
+		"Voor de gezamenlijke geschiedenis wordt om al je plays gevraagd.",
+	"Both sources": "Beide bronnen",
+	"Join your Spotify export and ListenBrainz. Every play counts once.":
+		"Voeg je Spotify-export en ListenBrainz samen. Elke play telt één keer.",
 };

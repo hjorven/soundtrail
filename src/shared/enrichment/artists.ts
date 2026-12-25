@@ -13,13 +13,12 @@ import { IS_WEB } from "../constants/env";
 import { EVENTS, listen } from "../constants/events";
 import { getJson, HttpError } from "../net/http";
 import { isPlay } from "../providers/local/aggregate";
+import { historyStamp, oneHistory } from "../providers/local/one-history";
 import { counted, privateStamp } from "../providers/local/private-plays";
-import { storedHistory } from "../providers/local/stored-history";
 import { isConnected } from "../providers/registry";
 import { getSetting, onSettingChange } from "../settings/registry";
 import { allArtistRecords, putArtistRecords } from "../storage/artists";
 import { openChannel } from "../storage/channel";
-import { lastWriteAt } from "../storage/play-events";
 import type { ArtistRecord } from "../types/play-event";
 import { canLookUp, SPOTIFY_ARTIST } from "../util/unknown-artist";
 import { norm } from "./art";
@@ -83,7 +82,7 @@ type Range = { start: number; end: number };
 /** Artists that can be looked up, with their plays in the range. Skips never show up in a genre, so they don't count. */
 async function tallyArtists(start: number, end: number): Promise<Map<string, Tally>> {
 	const out = new Map<string, Tally>();
-	await storedHistory.forEachPlayEventChunk(start, end, (rows) => {
+	await oneHistory.forEachPlayEventChunk(start, end, (rows) => {
 		for (const e of counted(rows)) {
 			if (!isPlay(e)) continue;
 			const seen = out.get(e.artistUri);
@@ -105,7 +104,7 @@ listen(EVENTS.PLAY_RECORDED, () => {
 
 /** Every artist in the history. Reading all plays takes a moment, so it's kept until the plays change. */
 function allArtists(): Promise<Map<string, Tally>> {
-	const stamp = `${lastWriteAt()}|${privateStamp()}`;
+	const stamp = `${historyStamp()}|${privateStamp()}`;
 	if (allTime?.stamp !== stamp) {
 		const tally = tallyArtists(0, Number.MAX_SAFE_INTEGER);
 		allTime = { stamp, tally };

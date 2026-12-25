@@ -6,6 +6,7 @@ import { type ArtStatus, artStatus, searchArtAgain, watchArt } from "../../../sh
 import { clearLookupResult, statsFmGenresAllowed } from "../../../shared/enrichment/artists";
 import { t, tn } from "../../../shared/i18n/i18n";
 import { historyFacts } from "../../../shared/providers/local/history-facts";
+import { isJoined } from "../../../shared/providers/local/listens";
 import { isConnected } from "../../../shared/providers/registry";
 import { allArtistRecords } from "../../../shared/storage/artists";
 import { num } from "../components/format";
@@ -170,7 +171,12 @@ function stops(
 			on: listenbrainz || !!asked.listenbrainz,
 			// Compare asks for the other person's stats without an account of your own.
 			state: listenbrainz ? undefined : t("Only on Compare"),
-			gets: t("Your username there and the period you look at. On Compare, the username you enter."),
+			gets: [
+				t("Your username there and the period you look at. On Compare, the username you enter."),
+				isJoined() && t("For one history from both it is asked for all your plays."),
+			]
+				.filter(Boolean)
+				.join(" "),
 		},
 		{
 			id: "lastfm",

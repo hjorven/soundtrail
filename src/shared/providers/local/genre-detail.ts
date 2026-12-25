@@ -7,6 +7,7 @@ import type { ArtistRecord } from "../../types/play-event";
 import type { GenreDetail } from "../types";
 import { type Aggregate, artistNameKey, isPlay, isStandIn, type TrackRow } from "./aggregate";
 import { dataEnd, monthKeys, type ReadAll } from "./artist-detail";
+import { latest } from "./coverage";
 import { leavesOutPrivate } from "./private-plays";
 
 type Records = Map<string, Pick<ArtistRecord, "genres">>;
@@ -66,6 +67,7 @@ export async function readMonths(read: ReadAll): Promise<MonthIndex> {
 			a.months.set(month, (a.months.get(month) ?? 0) + 1);
 		}
 	});
+	out.lastEntryAt = latest(out.lastEntryAt, read.knownUntil?.());
 	return out;
 }
 

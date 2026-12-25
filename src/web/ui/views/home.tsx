@@ -1,9 +1,11 @@
 /** Home. */
+
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { genreTitle } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useApp } from "../../../app/state";
 import { t, tn } from "../../../shared/i18n/i18n";
+import { isJoined } from "../../../shared/providers/local/listens";
 import { forgetAnswers } from "../../../shared/providers/once";
 import { isOver, type PeriodId, periodLabel } from "../../../shared/providers/periods";
 import { forgetPlays } from "../../../shared/providers/play-log";
@@ -260,7 +262,7 @@ function StatTiles() {
 			q={early ? { ...summary, data: undefined } : summary}
 			empty={(s) => s.plays === 0}
 			emptyText={<EmptyPeriod />}
-			skeleton={<TileShapes n={TILES[providerId] ?? 9} />}
+			skeleton={<TileShapes n={providerId === "local" && isJoined() ? 7 : (TILES[providerId] ?? 9)} />}
 		>
 			{(s) => {
 				const delta = s.durationMs !== undefined ? formatDelta(s.durationMs, s.previousDurationMs, comparedId) : null;

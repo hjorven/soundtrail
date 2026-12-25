@@ -11,6 +11,7 @@ import { t } from "../../../shared/i18n/i18n";
 import { SrOnly } from "../components/basics";
 import { LastFmCard, ListenBrainzCard, StatsFmCard } from "./accounts";
 import { ImportCard } from "./import";
+import { OneHistoryCard } from "./one-history";
 import { usePlayCount } from "./play-count";
 
 export function SourcesView({ focus }: { focus?: string }) {
@@ -31,6 +32,7 @@ export function SourcesView({ focus }: { focus?: string }) {
 				<StatsFmCard focus={focus === "statsfm"} />
 				<LastFmCard focus={focus === "lastfm"} />
 				<ImportCard count={count} skips={skips} focus={focus === "import"} />
+				<OneHistoryCard count={count} />
 				<SampleData />
 			</div>
 		</>

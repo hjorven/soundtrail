@@ -9,6 +9,7 @@ import { addBreadcrumb } from "../shared/errors/log";
 import { isDemoOn, setDemo } from "../shared/providers/demo/demo-provider";
 import { readLastFmConfig } from "../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../shared/providers/listenbrainz/client";
+import { listensNote } from "../shared/providers/local/listens";
 import { newestPlayAt } from "../shared/providers/local/newest-play";
 import {
 	canShow,
@@ -67,7 +68,10 @@ function sourceKey(id: ProviderId): string {
 				? readLastFmConfig()?.username
 				: id === "listenbrainz"
 					? readListenBrainzConfig()?.username
-					: "";
+					: // With the plays from ListenBrainz it is another history.
+						id === "local"
+						? listensNote()?.user
+						: "";
 	return account ? `${id}@${account.toLowerCase()}` : id;
 }
 

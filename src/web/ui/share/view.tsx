@@ -8,6 +8,7 @@
  * too, because most places you post a picture also want a sentence.
  * Colours are the brand's solid ones; covers come from the source.
  */
+
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatShare, genreTitle } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
@@ -17,6 +18,7 @@ import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
 import { readLastFmConfig } from "../../../shared/providers/lastfm/client";
 import { readListenBrainzConfig } from "../../../shared/providers/listenbrainz/client";
 import type { Habits } from "../../../shared/providers/local/habits";
+import { isJoined } from "../../../shared/providers/local/listens";
 import { dayInYear } from "../../../shared/providers/local/memories";
 import { ANY_WINDOW_SOURCES, dateKey, periodLabel } from "../../../shared/providers/periods";
 import { readStatsFmConfig } from "../../../shared/providers/statsfm/client";
@@ -325,7 +327,7 @@ export function ShareView() {
 		const from = [
 			who ? `@${who}` : null,
 			// There is room for one of the two.
-			gap ?? (providerId === "local" ? t("via Spotify export") : t("via {source}", { source: via })),
+			gap ?? (providerId === "local" && !isJoined() ? t("via Spotify export") : t("via {source}", { source: via })),
 			"soundtrail.jorven.de",
 		];
 		const line = from.filter(Boolean).join(" · ");
