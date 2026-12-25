@@ -11,7 +11,7 @@ import { clearPlayEvents } from "../src/shared/storage/play-events";
 import { albumHref, artistHref } from "../src/web/ui/components/cards";
 import { itemKey } from "../src/web/ui/data";
 import { isSameView, parseAddress } from "../src/web/ui/route";
-import { pickNamed, sameCredit } from "../src/web/ui/same-name";
+import { isNamesakes, pickNamed, sameCredit } from "../src/web/ui/same-name";
 import { entry, file } from "./helpers";
 
 const DAY = 86_400_000;
@@ -107,6 +107,38 @@ test("a link finds its own entry among several of one name, an old one says it c
 		pickNamed(undefined, "statsfm-1", () => true),
 		{ top: undefined, namesakes: [], unsure: false },
 	);
+});
+
+test("without ids the exact credit decides, and a link without an id means the entry without one", () => {
+	const lastFm: { id?: string; name: string; artistName: string; rank: number }[] = [
+		{ name: "Nebel", artistName: "Edda feat. Kontra", rank: 2 },
+		{ name: "Nebel", artistName: "Edda", rank: 3 },
+	];
+	const open = (artist: string) =>
+		pickNamed(
+			lastFm,
+			undefined,
+			(x) => x.artistName.startsWith("Edda"),
+			(x) => x.artistName === artist,
+		).top?.rank;
+	assert.deepEqual([open("Edda"), open("Edda feat. Kontra"), open("Else")], [3, 2, 2]);
+	// ListenBrainz: some plays of the album aren't matched to one.
+	const mixed: { id?: string; name: string; rank: number }[] = [
+		{ id: "mbid-a", name: "Weezer", rank: 2 },
+		{ name: "Weezer", rank: 6 },
+	];
+	const pick = (id?: string) => pickNamed(mixed, id, () => true).top?.rank;
+	assert.deepEqual([pick(), pick("mbid-a")], [6, 2]);
+	// Their songs: one without an id is on the entry without one.
+	assert.deepEqual(
+		[isNamesakes(undefined, [mixed[1]], mixed[0]), isNamesakes("mbid-a", [mixed[1]], mixed[0])],
+		[true, false],
+	);
+	assert.deepEqual(
+		[isNamesakes("mbid-a", [mixed[0]], mixed[1]), isNamesakes(undefined, [mixed[0]], mixed[1])],
+		[true, false],
+	);
+	assert.equal(isNamesakes(undefined, [lastFm[0]], lastFm[1]), false);
 });
 
 test("the address tells two of one name apart; without an id it is as before", () => {

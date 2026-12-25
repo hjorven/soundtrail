@@ -23,7 +23,7 @@ import {
 	useShownPeriod,
 } from "./detail";
 import { DetailTiles, ListTiles } from "./detail-tiles";
-import { pickNamed, SameName, sameCredit } from "./same-name";
+import { isNamesakes, pickNamed, SameName, sameCredit } from "./same-name";
 
 export function AlbumView({ name, artist, id }: { name: string; artist: string; id?: string }) {
 	if (!name.trim())
@@ -41,7 +41,12 @@ function AlbumPage({ name, artist, id }: { name: string; artist: string; id?: st
 	const missing = useMissing(list, d, detail.supported);
 	// A song names its guests, the album it is on often doesn't.
 	const theirs = (x: TopAlbum) => sameCredit(x.artistName, artist) || sameArtist(mainArtist(x.artistName), artist);
-	const { top, namesakes, unsure } = pickNamed(list.data, id, (x) => sameArtist(x.name, name) && theirs(x));
+	const { top, namesakes, unsure } = pickNamed(
+		list.data,
+		id,
+		(x) => sameArtist(x.name, name) && theirs(x),
+		(x) => sameCredit(x.artistName, artist),
+	);
 	const title = d?.name ?? top?.name ?? name;
 	const by = d?.artistName ?? top?.artistName ?? artist;
 	const cover = d?.image ?? top?.image;
@@ -68,7 +73,7 @@ function AlbumPage({ name, artist, id }: { name: string; artist: string; id?: st
 			</DetailHead>
 			<div className="content artist-page">
 				{unsure && (
-					<SameName kind="album" shown={!!top} others={namesakes} href={(x) => albumHref(x.name, x.artistName, x.id)} />
+					<SameName kind="album" top={top} others={namesakes} href={(x) => albumHref(x.name, x.artistName, x.id)} />
 				)}
 				<Loaded
 					q={detail}
@@ -99,7 +104,7 @@ function AlbumPage({ name, artist, id }: { name: string; artist: string; id?: st
 											!!x.albumName &&
 											sameArtist(x.albumName, title) &&
 											ofArtist(x, by) &&
-											!namesakes.some((o) => o.id && o.id === x.albumId),
+											!isNamesakes(x.albumId, namesakes, top),
 									)}
 									unsure={(x) => namesakes.length > 0 && (!x.albumId || x.albumId !== (top?.id ?? id))}
 								/>

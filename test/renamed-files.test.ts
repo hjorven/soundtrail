@@ -114,11 +114,11 @@ test("more .json files than are ever opened: all are named, and the history is r
 	assert.equal(r.files.filter((f) => f.status === "skipped").length, 250);
 });
 
-test("a folder gives its other .json files along, so none is left out in silence", async () => {
+test("a folder gives its other files along, so none is left out in silence", async () => {
 	const renamed = `Kopie von ${AUDIO}2022_0.json`;
 	const names = ["2021.json", "ReadMe.pdf", `._${AUDIO}2023.json`, renamed, `${AUDIO}2023.json`, "old.zip"];
 	const found = historyIn(names.map((name) => ({ name }) as File)).map((f) => f.name);
-	assert.deepEqual(found.sort(), ["2021.json", renamed, `${AUDIO}2023.json`].sort());
+	assert.deepEqual(found.sort(), ["2021.json", renamed, `${AUDIO}2023.json`, "old.zip"].sort());
 
 	const r = await importFiles([
 		file("2021.json", plays(2021, 3)),
@@ -133,6 +133,38 @@ test("a folder gives its other .json files along, so none is left out in silence
 	assert.deepEqual([r.files[1].reason, r.errors], [UNKNOWN, 0]);
 	// Alone it is what was picked, so it has to be said out loud.
 	await assert.rejects(importFile(file("Userdata.json", profile)), (e: Error) => e.message === UNKNOWN);
+});
+
+test("a zip and a CSV beside the history are read, what they repeat counts once, and foreign ones are named", async () => {
+	const csv = [
+		"Track,Artist,Album,Duration (ms),Played (ms),Started At,Ended At",
+		...[1, 2, 3, 4].map((d) => `Song,A,Album,200000,200000,2020-01-0${d}T10:00:00Z,2020-01-0${d}T10:03:20Z`),
+	].join("\n");
+	const r = await importFiles([
+		file("budget.csv", "Month,Rent\nMay,900"),
+		file("holiday.zip", zip([["beach.jpg", "no history"]])),
+		file("own.csv", csv),
+		file(
+			"spotify.zip",
+			zip([
+				[`${AUDIO}2022.json`, plays(2022, 3)],
+				[`${AUDIO}2023.json`, plays(2023, 2)],
+			]),
+		),
+		file(`${AUDIO}2023.json`, plays(2023, 2)),
+	]);
+	assert.deepEqual(
+		r.files.map((f) => [f.name, f.status, f.imported, f.duplicates]),
+		[
+			["budget.csv", "failed", 0, 0],
+			["holiday.zip", "failed", 0, 0],
+			["own.csv", "read", 4, 0],
+			[`${AUDIO}2022.json`, "read", 3, 0],
+			[`${AUDIO}2023.json`, "read", 2, 0],
+			[`${AUDIO}2023.json`, "read", 0, 2],
+		],
+	);
+	assert.ok(r.files[0].reason && r.files[1].reason);
 });
 
 test("7z and rar are told apart from a broken file", async () => {

@@ -9,6 +9,9 @@
  *
  * Spotify only names the end of a play and how long it was heard. After a long pause the start worked
  * out from that is far from the one the tracker saw, so the two are also compared by their end.
+ *
+ * The tracker's times come from the computer's clock. When that is wrong, the plays both know around the
+ * same time say by how much (clock-offset.ts), and the two are compared without that difference.
  */
 
 import { IS_WEB } from "../constants/env";
@@ -19,6 +22,7 @@ import { keepStorage } from "../storage/persist";
 import { bulkAddPlayEvents, forEachPlayEventChunk } from "../storage/play-events";
 import type { PlayEvent } from "../types/play-event";
 import { unknownArtist } from "../util/unknown-artist";
+import { clockOffsets, type OffsetAt, type Pair } from "./clock-offset";
 import { DataTrailCollector, type TrailLedger } from "./data-trail";
 import {
 	ImportFormatError,
@@ -215,7 +219,11 @@ function addTo(total: ImportResult, one: ImportResult): void {
  * duplicate check only looks at a few tiny buckets instead of every play of that track (a file
  * with a million plays of one song must not freeze Spotify).
  */
-type Stored = Pick<PlayEvent, "startedAt" | "endedAt"> & { exported: boolean };
+type Stored = Pick<PlayEvent, "startedAt" | "endedAt"> & {
+	exported: boolean;
+	/** How far the computer's clock was ahead when this was recorded; 0 for Spotify's own. */
+	ahead: number;
+};
 interface Index {
 	starts: Map<string, Stored[]>;
 	/** Stays empty while only entries of Spotify's export are compared: those never need it. */
@@ -227,61 +235,64 @@ const emptyIndex = (): Index => ({ starts: new Map(), ends: new Map() });
 const isExported = (e: PlayEvent) =>
 	e.durationMs === 0 && e.artistUri.startsWith("listening-stats:") && e.endedAt - e.startedAt === e.playedMs;
 
-/** Every row of the song that starts less than 90 s from `t`. */
-function near(index: Index, uri: string, t: number): Stored[] {
+/** Begin and end on Spotify's clock. */
+const startOf = (s: Stored) => s.startedAt - s.ahead;
+const endOf = (s: Stored) => s.endedAt - s.ahead;
+
+/** Every row of the song that starts less than 90 s from `row`. */
+function near(index: Index, uri: string, row: Stored): Stored[] {
+	const t = startOf(row);
 	const b = Math.floor(t / SAME_PLAY_MS);
 	return [b - 1, b, b + 1]
 		.flatMap((k) => index.starts.get(`${uri}|${k}`) ?? [])
-		.filter((s) => Math.abs(s.startedAt - t) < SAME_PLAY_MS);
+		.filter((s) => Math.abs(startOf(s) - t) < SAME_PLAY_MS);
 }
 
-/** Every row of the song that ends within 5 s of `t`. */
-function endingNear(index: Index, uri: string, t: number): Stored[] {
-	const b = Math.floor(t / CLOCKS_MS);
+/** Every row of the song that ends within 5 s of `row`. */
+function endingNear(index: Index, uri: string, row: Stored): Stored[] {
+	const b = Math.floor(endOf(row) / CLOCKS_MS);
 	return [b - 1, b, b + 1]
 		.flatMap((k) => index.ends.get(`${uri}|${k}`) ?? [])
-		.filter((s) => endsApart(s, { endedAt: t }) <= CLOCKS_MS);
+		.filter((s) => endsApart(s, row) <= CLOCKS_MS);
 }
 
-const endsApart = (a: Pick<Stored, "endedAt">, b: Pick<Stored, "endedAt">) => Math.abs(a.endedAt - b.endedAt);
+const startsApart = (a: Stored, b: Stored) => Math.abs(startOf(a) - startOf(b));
+const endsApart = (a: Stored, b: Stored) => Math.abs(endOf(a) - endOf(b));
 
 /** How long both ran at the same time, in ms; negative is the gap between them. */
-const overlap = (a: Stored, b: Stored) => Math.min(a.endedAt, b.endedAt) - Math.max(a.startedAt, b.startedAt);
+const overlap = (a: Stored, b: Stored) => Math.min(endOf(a), endOf(b)) - Math.max(startOf(a), startOf(b));
 
 /** `a` is stored, `b` arrives, and they start less than 90 s apart. `arriving`: everything that came with `b`. */
 function isSamePlay(a: Stored, b: Stored, uri: string, index: Index, arriving: Index): boolean {
 	const exports = a.exported && b.exported;
-	if (a.startedAt === b.startedAt || overlap(a, b) > (exports ? ROUNDING_MS : CLOCKS_MS)) return true;
+	if (startsApart(a, b) === 0 || overlap(a, b) > (exports ? ROUNDING_MS : CLOCKS_MS)) return true;
 	if (exports) return false;
 	// One began as the other ended: the song on repeat.
 	if (overlap(a, b) > -CLOCKS_MS && endsApart(a, b) > CLOCKS_MS) return false;
 	// They hardly ran at the same time. If another entry fits the stored play better, `b` is the one before or after it.
-	const apart = Math.abs(a.startedAt - b.startedAt);
+	const apart = startsApart(a, b);
 	// With a closer stored play, `a` is only the one before or after that.
-	if (near(index, uri, b.startedAt).some((s) => Math.abs(s.startedAt - b.startedAt) < apart)) return false;
-	return !near(arriving, uri, a.startedAt).some(
-		(c) => Math.abs(c.startedAt - a.startedAt) < apart && overlap(a, c) > -CLOCKS_MS,
-	);
+	if (near(index, uri, b).some((s) => startsApart(s, b) < apart)) return false;
+	return !near(arriving, uri, a).some((c) => startsApart(c, a) < apart && overlap(a, c) > -CLOCKS_MS);
 }
 
 /** They end together, and nothing else that came with `b` ends closer to `a`: the same play, however long it was paused. */
 function isSameEnd(a: Stored, b: Stored, uri: string, arriving: Index): boolean {
 	if (a.exported && b.exported) return false;
 	const apart = endsApart(a, b);
-	return !endingNear(arriving, uri, a.endedAt).some((c) => endsApart(a, c) < apart);
+	return !endingNear(arriving, uri, a).some((c) => endsApart(a, c) < apart);
 }
 
-const storedOf = (e: PlayEvent): Stored => ({
-	startedAt: e.startedAt,
-	endedAt: e.endedAt,
-	exported: isExported(e),
-});
+function storedOf(e: PlayEvent, aheadAt?: OffsetAt): Stored {
+	const exported = isExported(e);
+	return { startedAt: e.startedAt, endedAt: e.endedAt, exported, ahead: exported ? 0 : (aheadAt?.(e.startedAt) ?? 0) };
+}
 
-function isDuplicate(index: Index, e: PlayEvent, arriving: Index): boolean {
-	const row = storedOf(e);
+function isDuplicate(index: Index, e: PlayEvent, arriving: Index, aheadAt?: OffsetAt): boolean {
+	const row = storedOf(e, aheadAt);
 	return (
-		near(index, e.trackUri, e.startedAt).some((s) => isSamePlay(s, row, e.trackUri, index, arriving)) ||
-		endingNear(index, e.trackUri, e.endedAt).some((s) => isSameEnd(s, row, e.trackUri, arriving))
+		near(index, e.trackUri, row).some((s) => isSamePlay(s, row, e.trackUri, index, arriving)) ||
+		endingNear(index, e.trackUri, row).some((s) => isSameEnd(s, row, e.trackUri, arriving))
 	);
 }
 
@@ -291,10 +302,39 @@ function put(map: Map<string, Stored[]>, key: string, row: Stored): void {
 	else map.set(key, [row]);
 }
 
-function remember(index: Index, e: PlayEvent, byEnd: boolean): void {
-	const row = storedOf(e);
-	put(index.starts, `${e.trackUri}|${Math.floor(e.startedAt / SAME_PLAY_MS)}`, row);
-	if (byEnd) put(index.ends, `${e.trackUri}|${Math.floor(e.endedAt / CLOCKS_MS)}`, row);
+function remember(index: Index, uri: string, row: Stored, byEnd: boolean): void {
+	put(index.starts, `${uri}|${Math.floor(startOf(row) / SAME_PLAY_MS)}`, row);
+	if (byEnd) put(index.ends, `${uri}|${Math.floor(endOf(row) / CLOCKS_MS)}`, row);
+}
+
+/**
+ * The same play recorded and in Spotify's export, as far as there is no doubt: near the one there is only the
+ * other. A song on repeat doesn't count, it would fit the round before as well.
+ */
+function pairOf(index: Index, uri: string, row: Stored, arriving: Index): Pair | null {
+	const others = (of: Index, x: Stored) => near(of, uri, x).filter((s) => s.exported !== x.exported);
+	const [twin, second] = others(index, row);
+	if (!twin || second || others(arriving, twin).length > 1) return null;
+	const [mine, theirs] = row.exported ? [twin, row] : [row, twin];
+	// By the end, which a pause doesn't move.
+	return { at: mine.startedAt, ahead: mine.endedAt - theirs.endedAt };
+}
+
+/** The same rows, recorded ones by the clock they turned out to have. */
+async function onOneClock(
+	{ starts, ends }: Index,
+	aheadAt: OffsetAt,
+	breathe: () => Promise<void>,
+	due: () => boolean,
+): Promise<Index> {
+	const index = emptyIndex();
+	for (const [key, rows] of starts) {
+		if (due()) await breathe();
+		const uri = key.slice(0, key.lastIndexOf("|"));
+		for (const row of rows)
+			remember(index, uri, row.exported ? row : { ...row, ahead: aheadAt(row.startedAt) }, ends.size > 0);
+	}
+	return index;
 }
 
 /** Rows per transaction: small enough that handing them to the database doesn't hold up the page. */
@@ -386,22 +426,38 @@ async function storeRows(
 	}
 	res.first = min;
 	res.last = max;
-	const index = emptyIndex();
-	await forEachPlayEventChunk(min - LONGEST_PAUSE_MS, Math.max(max, lastEnd) + SAME_PLAY_MS, (rows) => {
+	let index = emptyIndex();
+	await forEachPlayEventChunk(min - LONGEST_PAUSE_MS, Math.max(max, lastEnd) + 2 * SAME_PLAY_MS, (rows) => {
 		signal?.throwIfAborted();
 		for (const r of rows) {
 			// Over before the first entry began.
-			if (r.startedAt < min - SAME_PLAY_MS && r.endedAt < min - CLOCKS_MS) continue;
-			if (!seen.has(exactKey(r))) remember(index, r, recorded || !isExported(r));
+			if (r.startedAt < min - SAME_PLAY_MS && r.endedAt < min - SAME_PLAY_MS) continue;
+			if (!seen.has(exactKey(r))) remember(index, r.trackUri, storedOf(r), recorded || !isExported(r));
 		}
 	});
 	// Only needed next to plays that are already here.
-	const arriving = emptyIndex();
+	let arriving = emptyIndex();
+	const byEnd = index.ends.size > 0;
 	if (index.starts.size)
 		for (const { e } of clean) {
 			if (pacing.due()) await breathe();
-			remember(arriving, e, index.ends.size > 0);
+			remember(arriving, e.trackUri, storedOf(e), byEnd);
 		}
+	// Where something recorded meets an export, the clocks are compared first, and then the plays.
+	let aheadAt: OffsetAt | undefined;
+	if (byEnd) {
+		const pairs: Pair[] = [];
+		for (const { e } of clean) {
+			if (pacing.due()) await breathe();
+			const pair = pairOf(index, e.trackUri, storedOf(e), arriving);
+			if (pair) pairs.push(pair);
+		}
+		aheadAt = clockOffsets(pairs, CLOCKS_MS);
+		if (aheadAt) {
+			index = await onOneClock(index, aheadAt, breathe, pacing.due);
+			arriving = await onOneClock(arriving, aheadAt, breathe, pacing.due);
+		}
+	}
 
 	// The 90 s window and the end only count against rows already saved (the same play
 	// tracked live and then imported from Spotify starts a little apart). Inside
@@ -411,7 +467,7 @@ async function storeRows(
 	for (const row of clean) {
 		if (pacing.due()) await breathe();
 		const exact = exactKey(row.e);
-		if (seen.has(exact) || isDuplicate(index, row.e, arriving)) {
+		if (seen.has(exact) || isDuplicate(index, row.e, arriving, aheadAt)) {
 			res.duplicates++;
 			row.file.duplicates++;
 			continue;

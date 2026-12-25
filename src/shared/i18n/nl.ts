@@ -1569,10 +1569,10 @@ export const NL: Record<string, string> = {
 	"#{rank} of your tracks ({period})": "Nr. {rank} van je nummers ({period})",
 	"#{rank} of your albums ({period})": "Nr. {rank} van je albums ({period})",
 	"#{rank} of your artists ({period})": "Nr. {rank} van je artiesten ({period})",
-	"Several albums in your top 50 have this name. This is the one that ranks highest. Also there:":
-		"Meerdere albums in je top 50 heten zo. Dit is het hoogste. Ook daar:",
-	"Several artists in your top 50 have this name. This is the one that ranks highest. Also there:":
-		"Meerdere artiesten in je top 50 heten zo. Dit is de hoogste. Ook daar:",
+	"Several albums in your top 50 have this name. This is #{rank}. Also there:":
+		"Meerdere albums in je top 50 heten zo. Dit is nr. {rank}. Ook daar:",
+	"Several artists in your top 50 have this name. This is #{rank}. Also there:":
+		"Meerdere artiesten in je top 50 heten zo. Dit is nr. {rank}. Ook daar:",
 	"In your top 50 there is an album with the same name, maybe another edition:":
 		"In je top 50 staat een album met dezelfde naam, misschien een andere uitgave:",
 	"In your top 50 there is another artist with the same name:":

@@ -1,6 +1,7 @@
 /** A play with a long pause, recorded by the desktop app and named in Spotify's export: once, in any order. */
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { clockOffsets } from "../src/shared/io/clock-offset";
 import { importFile, importFiles } from "../src/shared/io/import";
 import { allPlayEvents, clearPlayEvents, countPlaysAndSkips } from "../src/shared/storage/play-events";
 import { at, entry, file } from "./helpers";
@@ -96,6 +97,67 @@ test("the paused play at the edge: the export begins or ends in the pause", asyn
 	await everyWay([backup([...before, early]), file("a.json", [e])], async (way) => {
 		assert.deepEqual(await countPlaysAndSkips(), { plays: 3, skips: 0 }, way);
 	});
+});
+
+/** 100 plays of 7 songs, 3 minutes each; every tenth was paused for 5 minutes. `ahead`: the computer's clock. */
+function longEvening(ahead: (i: number) => number, from = START) {
+	const own: object[] = [];
+	const spotify: object[] = [];
+	for (let i = 0, t = from; i < 100; i++) {
+		const pause = i % 10 === 4 ? 5 * MIN : 0;
+		// Both note the end a little differently every time.
+		own.push(recorded(t + ahead(i) + (i % 3) * 400, `Song ${i % 7}`, 3 * MIN, pause));
+		spotify.push(exported(t, `Song ${i % 7}`, 3 * MIN, pause));
+		t += 3 * MIN + pause;
+	}
+	return { own, spotify };
+}
+
+test("the computer's clock is wrong: paused plays still count once", async () => {
+	for (const seconds of [-60, -30, -7, 0, 4, 7, 30, 60]) {
+		const { own, spotify } = longEvening(() => seconds * 1000);
+		await everyWay([backup(own), file("a.json", spotify)], async (way) => {
+			assert.deepEqual(await countPlaysAndSkips(), { plays: 100, skips: 0 }, `${seconds} s, ${way}`);
+			assert.equal(await heardMs(), 300 * MIN, `${seconds} s, ${way}`);
+		});
+	}
+});
+
+test("a clock that was wrong for a while, and plays from the phone that only the export knows", async () => {
+	const parts = [0, 40_000, -20_000].map((ahead, i) => longEvening(() => ahead, START + i * 10 * DAY));
+	const phone = parts.flatMap((_, i) =>
+		Array.from({ length: 30 }, (_, k) => exported(START + (i * 10 + 5) * DAY + k * 3 * MIN, `Song ${k % 7}`, 3 * MIN)),
+	);
+	await everyWay(
+		[backup(parts.flatMap((p) => p.own)), file("a.json", [...parts.flatMap((p) => p.spotify), ...phone])],
+		async (way) => assert.equal((await countPlaysAndSkips()).plays, 390, way),
+	);
+});
+
+test("a short try right before each play says nothing about the clock", async () => {
+	const own: object[] = [];
+	const spotify: object[] = [];
+	for (let i = 0; i < 10; i++) {
+		const t = START + i * 20 * MIN;
+		const pause = i % 5 === 2 ? 5 * MIN : 0;
+		own.push(recorded(t, `Song ${i}`, 10_000), recorded(t + 15_000, `Song ${i}`, 200_000, pause));
+		// The file with the tries is missing.
+		spotify.push(exported(t + 15_000, `Song ${i}`, 200_000, pause));
+	}
+	await everyWay([backup(own), file("a.json", spotify)], async (way) =>
+		assert.deepEqual(await countPlaysAndSkips(), { plays: 10, skips: 10 }, way),
+	);
+});
+
+test("the clocks are only set apart where several plays agree", () => {
+	const pairs = (n: number, ahead: number, from = 0) =>
+		Array.from({ length: n }, (_, i) => ({ at: from + i * 1000, ahead: ahead + (i % 3) * 100 }));
+	assert.equal(clockOffsets(pairs(4, 30_000), 5000), undefined);
+	assert.equal(clockOffsets(pairs(5, 30_000), 5000)?.(0), 30_100);
+	const both = clockOffsets([...pairs(20, 0), ...pairs(20, 30_000, 100_000)], 5000);
+	assert.deepEqual([both?.(2000), both?.(500_000)], [100, 30_100]);
+	const scattered = Array.from({ length: 12 }, (_, i) => ({ at: i, ahead: i * 7000 }));
+	assert.equal(clockOffsets(scattered, 5000)?.(6), 0);
 });
 
 test("the same song later, or another one at that moment, is a play of its own", async () => {
