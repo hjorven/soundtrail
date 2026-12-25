@@ -418,3 +418,41 @@ test("a card that lacks an answer says what went wrong, not that there is nothin
 	await expect(card(page)).toHaveAttribute("aria-label", /Nova/);
 	await expect(download(page)).toBeEnabled();
 });
+
+for (const [where, ms] of [
+	["?period=this-year", 20 * MIN],
+	["compare?period=this-year", 8 * HOUR],
+] as const)
+	test(`Your year is there at once after a sleep on ${where}`, async ({ open }) => {
+		const { page, net } = await start(open, "export");
+		await openPage(page, where);
+		await asleep(page, net, ms);
+		await page.locator('a[href*="#/year"]:visible').first().click();
+		// The clock stands still here, so nothing that waits for the next minute can come.
+		await expect.poll(() => page.locator(".story-seg").count()).toBeGreaterThan(1);
+	});
+
+test("an export open for days says where its data ends, as one just loaded does", async ({ open }) => {
+	const { page, net } = await start(open, "export");
+	for (const where of ["track?name=Song%201&artist=Kite", "artist?name=Kite"]) {
+		await openPage(page, where);
+		await expect(page.locator("#main")).not.toContainText("Up to December 23");
+		await expect(page.locator(".data-end")).toHaveCount(0);
+		// Over midnight, and then into the new year.
+		for (const days of [1, 9]) {
+			await asleep(page, net, days * 24 * HOUR);
+			await settled(page);
+			const words = () => page.evaluate(() => document.querySelector("#main")?.textContent);
+			const open = await words();
+			expect(open).toContain("Up to December 23");
+			await expect(page.locator(".data-end")).toHaveCount(1);
+			await page.reload();
+			await settled(page);
+			await expect.poll(words).toBe(open);
+		}
+		await page.clock.setSystemTime(NOON);
+		net.now = NOON;
+		await page.reload();
+		await settled(page);
+	}
+});

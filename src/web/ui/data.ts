@@ -319,13 +319,20 @@ export function useMonthly(win: PeriodWindow, opts: { off?: boolean } = {}): Que
 /** How far the current walk through a source's plays has come; null when nothing is being paged. */
 export const useLoadProgress = () => useSyncExternalStore(onLoadProgress, loadProgress);
 
+/**
+ * Part of the key of what is told up to today: after midnight it is another question. An export then ends
+ * on an earlier day, and a month that is over is no longer the running one.
+ */
+const useToday = (): string => dateKey(useApp().now);
+
 /** One artist, all time (sources that keep the plays themselves). */
 export function useArtistDetail<T>(name: string): Query<T> {
 	const { provider, source } = useApp();
+	const today = useToday();
 	const fn = provider.artistDetail;
 	return useSourceQuery<T>(
 		"artistDetail",
-		`web:${source}:artist:${name.trim().toLowerCase()}`,
+		`web:${source}:artist:${name.trim().toLowerCase()}:${today}`,
 		fn && name.trim() ? (signal) => fn.call(provider, { name, signal }) as Promise<T> : null,
 		`${source}:artist:${name.trim().toLowerCase()}`,
 	);
@@ -334,13 +341,14 @@ export function useArtistDetail<T>(name: string): Query<T> {
 /** One song or album, all time (the same sources). */
 export function useDetail<T>(kind: "track" | "album", name: string, artist: string): Query<T | null> {
 	const { provider, source } = useApp();
+	const today = useToday();
 	const fn = (kind === "track" ? provider.trackDetail : provider.albumDetail) as
 		| ((a: { name: string; artist: string; signal?: AbortSignal }) => Promise<T | null>)
 		| undefined;
 	const id = `${kind}:${JSON.stringify([name.trim().toLowerCase(), artist.trim().toLowerCase()])}`;
 	return useSourceQuery<T | null>(
 		`${kind}Detail`,
-		`web:${source}:${id}`,
+		`web:${source}:${id}:${today}`,
 		fn && name.trim() ? (signal) => fn.call(provider, { name, artist, signal }) : null,
 		`${source}:${id}`,
 	);
@@ -349,9 +357,15 @@ export function useDetail<T>(kind: "track" | "album", name: string, artist: stri
 /** When one genre was heard, all time (the same sources). */
 export function useGenreDetail(name: string): Query<GenreDetail | null> {
 	const { provider, source } = useApp();
+	const today = useToday();
 	const fn = provider.genreDetail;
 	const id = `${source}:genre:${name}`;
-	return useSourceQuery("genreDetail", `web:${id}`, fn ? (signal) => fn.call(provider, { name, signal }) : null, id);
+	return useSourceQuery(
+		"genreDetail",
+		`web:${id}:${today}`,
+		fn ? (signal) => fn.call(provider, { name, signal }) : null,
+		id,
+	);
 }
 
 export function useSupports(q: Parameters<typeof supports>[1]): boolean {

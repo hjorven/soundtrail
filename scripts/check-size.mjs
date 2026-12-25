@@ -8,7 +8,7 @@ import { gzipSync } from "node:zlib";
 
 // js: the start, the connect page of a first visit and the largest file of texts. The other pages load when
 // they are opened, so a new one hardly counts here.
-const LIMITS_KB = { js: 209, css: 26.5 };
+const LIMITS_KB = { js: 209.5, css: 26.5 };
 
 const size = (f) => gzipSync(readFileSync(`dist-web/${f}`), { level: 9 }).length;
 const html = readFileSync("dist-web/index.html", "utf8");

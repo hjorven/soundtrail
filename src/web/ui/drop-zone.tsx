@@ -38,20 +38,18 @@ export function holdDrops(on: boolean): void {
 const DATA_FILE = /\.(json|csv|zip)(\.txt)?$/i;
 /** Some programs save it as ".json.txt", and a copy is called "Copy of ..."; the import reads that, too. */
 const HISTORY_FILE = /(Streaming_?History|endsong_)[^/]*\.json[^/]*$/i;
-const JSON_FILE = /\.json(\.txt)?$/i;
 /** A folder that was dropped by mistake can hold a whole disk. */
 const MAX_ENTRIES = 5000;
 
 /**
- * What a folder has to offer: Spotify's history files and every other .json, which may be a renamed
- * one (the report names those that aren't), or else everything that could be a history.
+ * What a folder has to offer: Spotify's history files and everything else that could be a history, such as
+ * a renamed .json, a zip or a CSV beside them. The report names those that aren't, and no play counts twice.
  */
 export function historyIn(files: File[]): File[] {
 	// macOS puts a "._name.json" beside files on foreign disks.
-	const seen = files.filter((f) => !f.name.startsWith("."));
-	const data = seen.filter((f) => DATA_FILE.test(f.name));
-	const history = seen.filter((f) => HISTORY_FILE.test(f.name) || JSON_FILE.test(f.name));
-	return (seen.some((f) => HISTORY_FILE.test(f.name)) ? history : data).sort((a, b) => a.name.localeCompare(b.name));
+	return files
+		.filter((f) => !f.name.startsWith(".") && (HISTORY_FILE.test(f.name) || DATA_FILE.test(f.name)))
+		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Every file in a folder and the folders inside it, or null when there are too many. What can't be opened is left out. */
