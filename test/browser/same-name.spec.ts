@@ -116,3 +116,44 @@ test("two artists of one name: each card opens its own page with its own songs",
 	await openPage(page, "artist?name=Nova&period=all-time");
 	await expect(page.locator(".note", { hasText: "Several artists" })).toBeVisible();
 });
+
+test("Last.fm has no ids: the album with a guest and the one without open from their own cards", async ({ open }) => {
+	const { page, context } = await open({ with: "nothing" });
+	const album = (name: string, artist: string, plays: number) => ({
+		name,
+		artist: { name: artist, "#text": artist },
+		playcount: `${plays}`,
+	});
+	const albums = [album("Else", "Mara", 900), album("Nebel", "Edda feat. Kontra", 500), album("Nebel", "Edda", 300)];
+	await context.route("https://ws.audioscrobbler.com/**", (route) => {
+		const attr = { total: "1700", totalPages: "1" };
+		return route.fulfill({
+			json: {
+				user: { name: "mo", playcount: "1700", registered: { unixtime: "1500000000" } },
+				topalbums: { album: albums, "@attr": attr },
+				topartists: { artist: [], "@attr": attr },
+				toptracks: { track: [], "@attr": attr },
+				recenttracks: { track: [], "@attr": attr },
+			},
+			headers: { "access-control-allow-origin": "*" },
+		});
+	});
+	await page.evaluate(() => {
+		localStorage.setItem("listening-stats:lastfm-provider", JSON.stringify({ username: "mo", apiKey: "a".repeat(32) }));
+		localStorage.setItem("listening-stats:active-provider", "lastfm");
+	});
+	await page.reload();
+	await settled(page);
+	for (const [at, rank, plays] of [
+		[0, 2, 500],
+		[1, 3, 300],
+	] as const) {
+		await openPage(page, "albums?period=all-time");
+		await page.locator("#main .card-link", { hasText: "Nebel" }).nth(at).click();
+		await expect(line(page)).toContainText(new RegExp(`#${rank} .*${plays}\\splays`));
+	}
+	// The other one is a click away, also without an id.
+	const note = page.locator(".note", { hasText: "This is #3." });
+	await note.getByRole("link", { name: /#2 Nebel/ }).click();
+	await expect(line(page)).toContainText(/#2 .*500\splays/);
+});

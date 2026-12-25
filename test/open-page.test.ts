@@ -128,6 +128,37 @@ test("own numbers are counted again without a word, unless an import comes in be
 	off();
 });
 
+test("a request from before the device woke up is followed by one up to now, at once", async () => {
+	const key = "web:p3:sum";
+	let end = 100;
+	const answers: (() => void)[] = [];
+	const off = subscribe(key, () => {});
+	const release = ensure(
+		key,
+		() => {
+			const until = end;
+			return new Promise<number>((r) => answers.push(() => r(until)));
+		},
+		false,
+		undefined,
+		() => ({ span: { start: 0, end }, copySpan: () => null }),
+	);
+	end = 200;
+	const behind = (k: string, e: Entry, asked: TimeSpan) => k === key && asked.end > (e.span?.end ?? 0);
+	renew(behind);
+	answers[0]();
+	await new Promise((r) => setTimeout(r, 20));
+	assert.equal(answers.length, 2);
+	answers[1]();
+	await quiet(key);
+	assert.deepEqual([getEntry(key).data, getEntry(key).span?.end], [200, 200]);
+	// It is up to date now: nothing more to ask.
+	renew(behind);
+	assert.equal(answers.length, 2);
+	release();
+	off();
+});
+
 /** An answer about 22 December up to `hour`, asked about at 6 pm. */
 const NOW = at(2026, 12, 22, 18);
 const DAY = { start: at(2026, 12, 22), end: NOW };

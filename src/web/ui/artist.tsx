@@ -35,7 +35,7 @@ import {
 	useMissing,
 	useShownPeriod,
 } from "./detail";
-import { pickNamed, SameName, sameCredit } from "./same-name";
+import { isNamesakes, pickNamed, SameName, sameCredit } from "./same-name";
 import { Tile } from "./views/shared";
 
 /** Most photos on Wikimedia Commons ask for the photographer and the licence to be named. */
@@ -90,7 +90,7 @@ function ArtistPage({ name, id }: { name: string; id?: string }) {
 	const { top, namesakes, unsure } = pickNamed(list, id, (a) => sameCredit(a.name, name));
 	/** A song by someone else of this name. */
 	const byNamesake = (x: TopTrack) =>
-		sameArtist(mainArtist(x.artistName), name) && namesakes.some((o) => o.id && o.id === x.artistId);
+		sameArtist(mainArtist(x.artistName), name) && isNamesakes(x.artistId, namesakes, top);
 	const at = list && top ? list.indexOf(top) : -1;
 	// What an earlier period said about the artist still holds.
 	const seen = useRef<TopArtist>();
@@ -129,7 +129,7 @@ function ArtistPage({ name, id }: { name: string; id?: string }) {
 				{(meta || artists.status === "loading") && <p className="hero-meta">{meta || " "}</p>}
 			</DetailHead>
 			<div className="content artist-page">
-				{unsure && <SameName kind="artist" shown={!!top} others={namesakes} href={(x) => artistHref(x.name, x.id)} />}
+				{unsure && <SameName kind="artist" top={top} others={namesakes} href={(x) => artistHref(x.name, x.id)} />}
 				<Loaded
 					q={detail}
 					empty={(x) => x === null}

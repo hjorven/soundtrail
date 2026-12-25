@@ -175,3 +175,33 @@ test("the way back to a compare link is on the connect screen, too", async ({ op
 	await page.getByRole("link", { name: "Compare with Lena" }).click();
 	await expect(page.locator(".cmp-legend")).toContainText("Lena");
 });
+
+test("a folder with a zip and a CSV beside the history: what can't be read is named", async ({ open }) => {
+	const { page } = await open({ with: "nothing" });
+	await settled(page);
+	await page.evaluate(
+		([name, text]) => {
+			const files = [new File([text], name), new File(["Month,Rent\nMay,900"], "budget.csv")];
+			const entries = files.map((f) => ({
+				isDirectory: false,
+				name: f.name,
+				file: (done: (f: File) => void) => done(f),
+			}));
+			const parts = [entries, []];
+			const folder = {
+				isDirectory: true,
+				name: "Spotify",
+				createReader: () => ({ readEntries: (done: (e: object[]) => void) => done(parts.shift() ?? []) }),
+			};
+			DataTransferItem.prototype.webkitGetAsEntry = () => folder as unknown as FileSystemEntry;
+			const dataTransfer = new DataTransfer();
+			dataTransfer.items.add(new File([""], "Spotify"));
+			document.body.dispatchEvent(new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true }));
+		},
+		[JSON_NAME, plays(50)],
+	);
+	const landed = page.locator(".connect-landed");
+	await expect(landed.locator(".import-done-count")).toContainText("+50");
+	await expect(landed).toContainText("budget.csv");
+	await expect(landed).toContainText("This CSV isn't a play history export");
+});

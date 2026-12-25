@@ -1578,10 +1578,10 @@ export const IT: Record<string, string> = {
 	"#{rank} of your tracks ({period})": "N. {rank} tra i tuoi brani ({period})",
 	"#{rank} of your albums ({period})": "N. {rank} tra i tuoi album ({period})",
 	"#{rank} of your artists ({period})": "N. {rank} tra i tuoi artisti ({period})",
-	"Several albums in your top 50 have this name. This is the one that ranks highest. Also there:":
-		"Diversi album nella tua top 50 si chiamano così. Questo è quello più in alto. Ci sono anche:",
-	"Several artists in your top 50 have this name. This is the one that ranks highest. Also there:":
-		"Diversi artisti nella tua top 50 si chiamano così. Questo è quello più in alto. Ci sono anche:",
+	"Several albums in your top 50 have this name. This is #{rank}. Also there:":
+		"Diversi album nella tua top 50 si chiamano così. Questo è il n. {rank}. Ci sono anche:",
+	"Several artists in your top 50 have this name. This is #{rank}. Also there:":
+		"Diversi artisti nella tua top 50 si chiamano così. Questo è il n. {rank}. Ci sono anche:",
 	"In your top 50 there is an album with the same name, maybe another edition:":
 		"Nella tua top 50 c'è un album con lo stesso nome, forse un'altra edizione:",
 	"In your top 50 there is another artist with the same name:":

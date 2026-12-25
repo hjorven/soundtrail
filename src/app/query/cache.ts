@@ -235,12 +235,16 @@ export function invalidate(
 /**
  * Asks again for what is on screen and matches, without a word: for data in this browser, whose answer
  * is there at once. `asked` is the time the question is about by now, `entry.span` that of the answer.
+ * A request that runs already was perhaps asked before the device woke up, so its answer is looked at too.
  */
 export function renew(match: (key: string, entry: Entry, asked: TimeSpan) => boolean): void {
 	for (const [key, s] of slots) {
-		if (s.listeners.size === 0 || s.inflight) continue;
-		const asked = newestAsker(s)?.asked?.()?.span;
-		if (asked && match(key, s.entry, asked)) void run(key, true);
+		const look = () => {
+			const asked = newestAsker(s)?.asked?.()?.span;
+			if (asked && s.listeners.size > 0 && match(key, s.entry, asked)) void run(key, true);
+		};
+		if (s.inflight) void s.inflight.then(look);
+		else look();
 	}
 }
 
