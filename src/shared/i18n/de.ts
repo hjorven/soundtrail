@@ -1722,4 +1722,25 @@ export const DE: Record<string, string> = {
 	"List copied.": "Liste kopiert.",
 	"This browser doesn't allow copying here.": "Dieser Browser erlaubt das Kopieren hier nicht.",
 	"Source: {source}": "Quelle: {source}",
+	"Copy details for the report": "Angaben für die Meldung kopieren",
+	"Copied. This is all that is in it:": "Kopiert. Mehr als das steht nicht darin:",
+	"Copying isn't allowed here. Select this text and copy it by hand:":
+		"Kopieren ist hier nicht erlaubt. Markiere diesen Text und kopiere ihn von Hand:",
+	"What's new": "Was ist neu",
+	" (not seen yet)": " (noch nicht angesehen)",
+	"What people on stats.fm play most, and how much of it you know.":
+		"Was die Menschen auf stats.fm am meisten hören, und wie viel davon du kennst.",
+	"Take your top songs, artists, albums or genres along as text.":
+		"Nimm deine Top-Songs, Künstler, Alben oder Genres als Text mit.",
+	"Details for a bug report": "Angaben für eine Fehlermeldung",
+	"At the bottom of every page: one click copies what helps to find the fault.":
+		"Unten auf jeder Seite: Ein Klick kopiert, was beim Finden des Fehlers hilft.",
+	"Eight languages": "Acht Sprachen",
+	"Spanish, French, Italian, Dutch, Polish and Portuguese joined English and German. Choose under Options.":
+		"Zu Englisch und Deutsch kamen Spanisch, Französisch, Italienisch, Niederländisch, Polnisch und Portugiesisch. Die Auswahl steht unter Optionen.",
+	"A page for every genre": "Eine Seite für jedes Genre",
+	"With its share, its songs and its artists.": "Mit Anteil, Songs und Künstlern.",
+	"New and moved up": "Neue und Aufsteiger",
+	"Narrow your songs to what is new or has climbed.": "Zeig bei den Songs nur, was neu oder gestiegen ist.",
+	"All changes on GitHub": "Alle Änderungen auf GitHub",
 };

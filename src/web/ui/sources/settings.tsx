@@ -9,6 +9,7 @@ import { num } from "../components/format";
 import { errorText } from "../data";
 import { useCountError, useImportState } from "../import-store";
 import { useRoute } from "../route";
+import { NewsCard } from "./news";
 import { OptionsCard } from "./options";
 import { OutboundCard } from "./outbound";
 import { Card, ConfirmButton } from "./parts";
@@ -237,6 +238,7 @@ export function SettingsView() {
 					again={again}
 					focus={show === "data"}
 				/>
+				<NewsCard focus={show === "news"} />
 			</div>
 		</>
 	);

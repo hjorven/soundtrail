@@ -6,12 +6,14 @@ import "./shim";
 import { createRoot } from "react-dom/client";
 import { LANG } from "../shared/i18n/i18n";
 import { WebApp } from "./ui/App";
+import { watchFaults } from "./ui/report";
 import { watchForUpdates } from "./ui/shell/update";
 import { startUpkeep } from "./ui/sources/upkeep";
 
 // Screen readers and hyphenation follow the language the texts are in.
 document.documentElement.lang = LANG;
 
+watchFaults();
 const el = document.getElementById("app");
 if (el) createRoot(el).render(<WebApp />);
 startUpkeep();

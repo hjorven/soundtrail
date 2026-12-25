@@ -55,7 +55,7 @@ Im Spotify-Export ist ein Play alles, was du 30 Sekunden oder länger gehört ha
 
 ## Einstellungen
 
-Unter „Optionen“: Sprache (folgt dem Browser: Deutsch, Englisch, Spanisch, Französisch, Italienisch, Niederländisch, Polnisch oder Portugiesisch), 24-Stunden-Uhr, erster Tag der Woche, Animationen (schaltet auch das kurze Vibrieren am Handy ab), Ton (standardmäßig aus: Diagramme spielen einen leisen gezupften Ton, während du sie liest) und ob Private Sessions mitzählen. „Was dieses Gerät verlässt“ zählt jeden Dienst auf und was er bekommt; dort sind auch die Schalter für Genres sowie für Cover und Künstlerfotos. Unter „Deine Daten“: ein Backup (JSON) oder eine Tabelle (CSV) deiner importierten Plays, das Löschen des Spotify-Exports und das Zurücksetzen von allem, was Soundtrail im Browser speichert.
+Unter „Optionen“: Sprache (folgt dem Browser: Deutsch, Englisch, Spanisch, Französisch, Italienisch, Niederländisch, Polnisch oder Portugiesisch), 24-Stunden-Uhr, erster Tag der Woche, Animationen (schaltet auch das kurze Vibrieren am Handy ab), Ton (standardmäßig aus: Diagramme spielen einen leisen gezupften Ton, während du sie liest) und ob Private Sessions mitzählen. „Was ist neu“ nennt die neuesten Funktionen. „Was dieses Gerät verlässt“ zählt jeden Dienst auf und was er bekommt; dort sind auch die Schalter für Genres sowie für Cover und Künstlerfotos. Unter „Deine Daten“: ein Backup (JSON) oder eine Tabelle (CSV) deiner importierten Plays, das Löschen des Spotify-Exports und das Zurücksetzen von allem, was Soundtrail im Browser speichert.
 
 Bedienbar mit Tastatur und Screenreader, und die Systemeinstellung für reduzierte Bewegung wird beachtet. Nach dem ersten Besuch startet die App auch ohne Netz.
 
