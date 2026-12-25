@@ -1688,4 +1688,20 @@ export const NL: Record<string, string> = {
 	"Only the {n} most used of {total} devices are listed here and in the table.":
 		"Hier en in de tabel staan alleen de {n} meest gebruikte van {total} apparaten.",
 	"Show the latest {n}": "Toon de nieuwste {n}",
+	"World charts": "Wereldcharts",
+	"Only on World charts": "Alleen bij Wereldcharts",
+	"On World charts, which chart you open.": "Bij Wereldcharts welke lijst je opent.",
+	"Plays on stats.fm: ": "Plays op stats.fm: ",
+	"Your plays: ": "Jouw plays: ",
+	"You know {n} of {of}.": "Je kent er {n} van de {of}.",
+	"{n} of {of} are among your {most} most played.": "{n} van de {of} staan in jouw top {most}.",
+	"no plays of yours": "geen plays van jou",
+	"not among your most played": "niet bij jouw meest gespeelde",
+	"What to show": "Wat je ziet",
+	"The sample data is made up, so none of these names are in it.":
+		"De voorbeeldgegevens zijn verzonnen, dus geen van deze namen komt erin voor.",
+	"Only people who use stats.fm are counted here, not the whole world. Your plays are those of all time.":
+		"Hier tellen alleen mensen die stats.fm gebruiken, niet de hele wereld. Jouw plays zijn die van altijd.",
+	"{source} isn't answering, so your plays are missing here.":
+		"{source} antwoordt niet, daarom ontbreken jouw plays hier.",
 };

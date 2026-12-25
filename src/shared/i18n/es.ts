@@ -1695,4 +1695,20 @@ export const ES: Record<string, string> = {
 	"Only the {n} most used of {total} devices are listed here and in the table.":
 		"Aquí y en la tabla solo aparecen los {n} más usados de {total} dispositivos.",
 	"Show the latest {n}": "Ver las {n} más recientes",
+	"World charts": "Éxitos mundiales",
+	"Only on World charts": "Solo en Éxitos mundiales",
+	"On World charts, which chart you open.": "En Éxitos mundiales, qué lista abres.",
+	"Plays on stats.fm: ": "Escuchas en stats.fm: ",
+	"Your plays: ": "Tus escuchas: ",
+	"You know {n} of {of}.": "Conoces {n} de {of}.",
+	"{n} of {of} are among your {most} most played.": "{n} de {of} están entre lo que más escuchas (top {most}).",
+	"no plays of yours": "ninguna escucha tuya",
+	"not among your most played": "no está entre lo que más escuchas",
+	"What to show": "Qué mostrar",
+	"The sample data is made up, so none of these names are in it.":
+		"Los datos de ejemplo son inventados, así que ninguno de estos nombres aparece en ellos.",
+	"Only people who use stats.fm are counted here, not the whole world. Your plays are those of all time.":
+		"Aquí solo cuentan quienes usan stats.fm, no el mundo entero. Tus escuchas son las de siempre.",
+	"{source} isn't answering, so your plays are missing here.":
+		"{source} no responde, por eso faltan aquí tus escuchas.",
 };

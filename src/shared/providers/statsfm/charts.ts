@@ -20,6 +20,8 @@ export interface ChartRow {
 	uri: string;
 	name: string;
 	subtitle: string;
+	/** Tracks and albums: everyone credited. */
+	artists?: string[];
 	/** Extra line: genres for artists, label and year for albums. */
 	detail?: string;
 	image?: string;
@@ -55,6 +57,7 @@ export async function fetchChart(
 				uri: spotifyUri("track", t.externalIds?.spotify),
 				name: t.name,
 				subtitle: t.artists.map((a) => a.name).join(", "),
+				artists: t.artists.map((a) => a.name),
 				image: t.albums[0]?.image ?? undefined,
 				albumName: t.albums[0]?.name,
 				streams,
@@ -78,6 +81,7 @@ export async function fetchChart(
 			uri: spotifyUri("album", b.externalIds?.spotify),
 			name: b.name,
 			subtitle: b.artists?.map((x) => x.name).join(", ") ?? "",
+			artists: b.artists?.map((x) => x.name),
 			detail: albumDetail(b as SfmAlbum & { label?: string; releaseDate?: number }),
 			image: b.image ?? undefined,
 			streams,

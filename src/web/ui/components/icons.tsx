@@ -34,6 +34,8 @@ const ICONS = {
 	table: "M3 5h18v14H3ZM3 10h18M3 15h18M9 5v14",
 	// Compare: two rings that overlap, like the page's showpiece.
 	compare: "M3 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0ZM9 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0Z",
+	// World charts: a globe.
+	charts: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18",
 	// Your year: the logo's trail, ending in a ring.
 	year: "M20 4h-9a4 4 0 0 0 0 8h3a4 4 0 0 1 0 8H9M4.5 20a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z",
 	// Data trail: an eye, for what someone else sees of you.
@@ -46,6 +48,7 @@ export type IconName = keyof typeof ICONS;
 
 /** Icons whose filled variant would hide their own detail (clock hands, lines) stay outline. */
 const NO_FILL = new Set<IconName>([
+	"charts",
 	"compare",
 	"year",
 	"history",

@@ -122,9 +122,15 @@ interface Stop {
 	gets: string;
 }
 
-function stops(covers: boolean, genres: boolean, kept: boolean | undefined, compared: boolean): Stop[] {
+function stops(
+	covers: boolean,
+	genres: boolean,
+	kept: boolean | undefined,
+	asked: ReturnType<typeof useRequests>,
+): Stop[] {
 	const statsfm = isConnected("statsfm");
 	const listenbrainz = isConnected("listenbrainz");
+	const charts = !!asked.statsfm;
 	return [
 		{
 			id: "spotify",
@@ -147,10 +153,13 @@ function stops(covers: boolean, genres: boolean, kept: boolean | undefined, comp
 		{
 			id: "statsfm",
 			name: "stats.fm",
-			on: genres,
+			on: genres || charts,
+			// The charts are public: they are asked for without an account and without the lookup.
+			state: genres ? undefined : t("Only on World charts"),
 			gets: [
 				t("Names of your artists, for genres and photos."),
 				statsfm && t("Your stats.fm username, the period you look at and your time zone."),
+				t("On World charts, which chart you open."),
 			]
 				.filter(Boolean)
 				.join(" "),
@@ -158,7 +167,7 @@ function stops(covers: boolean, genres: boolean, kept: boolean | undefined, comp
 		{
 			id: "listenbrainz",
 			name: "ListenBrainz",
-			on: listenbrainz || compared,
+			on: listenbrainz || !!asked.listenbrainz,
 			// Compare asks for the other person's stats without an account of your own.
 			state: listenbrainz ? undefined : t("Only on Compare"),
 			gets: t("Your username there and the period you look at. On Compare, the username you enter."),
@@ -173,7 +182,7 @@ function stops(covers: boolean, genres: boolean, kept: boolean | undefined, comp
 			id: "pictures",
 			name: t("Picture servers of these services"),
 			// The genre lookup brings artist photos along.
-			on: covers || genres || listenbrainz || isConnected("lastfm") || kept,
+			on: covers || genres || charts || listenbrainz || isConnected("lastfm") || kept,
 			gets: [
 				t("The address of every picture you see."),
 				!covers && kept && t("Pictures already found or brought along by an import still load."),
@@ -201,7 +210,7 @@ function Trail({ covers, genres }: { covers: boolean; genres: boolean }) {
 	const items = (
 		<>
 			<li className="out-here">{t("This browser")}</li>
-			{stops(covers, genres, kept, !!requests.listenbrainz).map((s, i) => {
+			{stops(covers, genres, kept, requests).map((s, i) => {
 				const n = requests[s.id] ?? 0;
 				return (
 					<li key={s.id} className={s.on ? "is-on" : undefined} style={{ "--i": i + 1 } as CSSProperties}>

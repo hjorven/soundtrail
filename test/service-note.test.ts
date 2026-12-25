@@ -14,7 +14,7 @@ const plain = (s: string | undefined) => s?.replace(/\u00a0/g, " ");
 test("every page says what is wrong with its numbers, but for those that show none of the service's", () => {
 	assert.deepEqual(Object.keys(SHOWS).sort(), Object.keys(PAGES).sort());
 	const without = Object.entries(SHOWS).flatMap(([page, shows]) => (shows ? [] : [page]));
-	assert.deepEqual(without.sort(), ["datatrail", "genre", "genres", "history", "settings", "sources"]);
+	assert.deepEqual(without.sort(), ["charts", "datatrail", "genre", "genres", "history", "settings", "sources"]);
 	assert.equal(SHOWS.year, "year");
 });
 
