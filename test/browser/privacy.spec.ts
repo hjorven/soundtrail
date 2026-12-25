@@ -36,6 +36,23 @@ function stored(page: Page): Promise<string> {
 const hosts = (app: App) => [...new Set(app.sent.map((s) => s.host))].sort();
 const text = (app: App) => JSON.stringify(app.sent);
 
+/** World charts ask for a public list by design: checked by itself, so nothing else may ask in its shadow. */
+const QUIET = {
+	sample: PAGES.sample.filter((p) => p !== "charts"),
+	export: PAGES.export.filter((p) => p !== "charts"),
+};
+/** What World charts add: the open chart and its pictures, with nothing about the plays. */
+async function onlyTheChart(app: App): Promise<void> {
+	const before = app.sent.length;
+	await app.go("charts");
+	await app.page.waitForTimeout(1500);
+	const sent = app.sent.slice(before);
+	expect([...new Set(sent.map((s) => s.host))].sort()).toEqual(["api.stats.fm", "i.scdn.co"]);
+	expect(sent.filter((s) => s.host === "api.stats.fm").map((s) => s.url)).toEqual([
+		"https://api.stats.fm/api/v1/charts/top/tracks?range=weeks&limit=50",
+	]);
+}
+
 async function visitAll(app: App, pages: string[]): Promise<void> {
 	for (const p of pages) await app.go(p);
 }
@@ -46,16 +63,16 @@ test("a first visit and the sample data send nothing", async ({ open }) => {
 	expect(hosts(app)).toEqual([]);
 	await app.page.locator(".connect-demo button").click();
 	await app.page.locator(".demo-banner").waitFor();
-	await visitAll(app, PAGES.sample);
+	await visitAll(app, QUIET.sample);
 	await app.page.waitForTimeout(1500);
 	expect(hosts(app)).toEqual([]);
+	await onlyTheChart(app);
 	expect(app.blocked).toEqual([]);
 });
 
 test("a Spotify export: only names and ids go to the picture services, and no address is kept", async ({ open }) => {
 	const app = await open({ with: "export" });
-	const pages = PAGES.export;
-	await visitAll(app, pages);
+	await visitAll(app, QUIET.export);
 	// MusicBrainz gets one request a second at most, so give it a few.
 	await app.page.waitForTimeout(4000);
 	const allowed = [
@@ -104,9 +121,10 @@ test("with the picture search off, an export sends nothing", async ({ open }) =>
 	await app.page.locator(".topbar .source-btn").last().click();
 	await app.page.getByRole("menuitemradio", { name: /Spotify export/ }).click();
 	await expect(app.page.locator(".demo-banner")).toHaveCount(0);
-	await visitAll(app, PAGES.export);
+	await visitAll(app, QUIET.export);
 	await app.page.waitForTimeout(1500);
 	expect(hosts(app)).toEqual([]);
+	await onlyTheChart(app);
 });
 
 test("ListenBrainz: the account goes to ListenBrainz and nowhere else", async ({ open }) => {

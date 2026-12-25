@@ -15,6 +15,7 @@ export const PAGES = {
 	album: { label: t("Album"), icon: "albums" },
 	genres: { label: t("Genres"), icon: "genres" },
 	genre: { label: t("Genre"), icon: "genres" },
+	charts: { label: t("World charts"), icon: "charts" },
 	compare: { label: t("Compare"), icon: "compare" },
 	times: { label: t("Listening times"), icon: "rhythm" },
 	history: { label: t("History"), icon: "history" },
@@ -43,7 +44,7 @@ export function itemOf(page: Page, params: URLSearchParams): string | null {
 export const navPage = (page: Page): Page => LIST_OF[page] ?? page;
 
 /** Pages that show the same thing whatever the period: no period chips, no period in the link or the tab title. */
-export const NO_PERIOD = new Set<Page>(["sources", "settings", "history", "year", "datatrail"]);
+export const NO_PERIOD = new Set<Page>(["sources", "settings", "history", "year", "datatrail", "charts"]);
 
 /**
  * Without any source these pages show the connect screen, so nothing leads to an empty page.

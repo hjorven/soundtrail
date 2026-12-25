@@ -13,13 +13,13 @@ import { CardShapes, StageShapes } from "../components/shapes";
 import { itemKey, tonesFor, usePeriodBefore, useStat } from "../data";
 import { ArtistOrbit, orbitHint } from "../fx/artist-orbit";
 import { useFlip, useMotion } from "../fx/motion";
+import { ListTools } from "./copy-list";
 import { apart, RankedCards } from "./ranked-artists";
 import {
 	EmptyPeriod,
 	isEmpty,
 	moveOf,
 	Page,
-	RankSwitch,
 	shelfCount,
 	useGridColumns,
 	usePreviousRanks,
@@ -207,9 +207,9 @@ function OrbitPanel() {
 
 export function ArtistsView() {
 	// The same request as the grid's: with nothing in it there is nothing to rank.
-	const none = useStat<TopArtist[]>("topArtists", { limit: LIMIT }).data?.length === 0;
+	const q = useStat<TopArtist[]>("topArtists", { limit: LIMIT });
 	return (
-		<Page title={t("Artists")} aside={!none && <RankSwitch />}>
+		<Page title={t("Artists")} aside={q.data?.length !== 0 && <ListTools q={q} list={q.data} title={t("Artists")} />}>
 			<OrbitPanel />
 			<ArtistGrid limit={LIMIT} />
 		</Page>

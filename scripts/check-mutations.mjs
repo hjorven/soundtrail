@@ -19,6 +19,14 @@ const PROVIDERS = "src/shared/providers";
 const IO = "src/shared/io";
 const UI = "src/web/ui";
 const RULES = [
+	[`${UI}/charts-core.ts`, '${live ? "live:" : ""}', ""],
+	[`${UI}/charts-core.ts`, "if (x.uri) keys.add(x.uri);", "keys.add(x.uri ?? '');"],
+	[`${UI}/charts-core.ts`, '[credit, ...credit.split(", ")]', "[credit]"],
+	[`${UI}/charts-core.ts`, "looseName(mainArtist(credit))", "looseName(credit)"],
+	[`${UI}/charts-core.ts`, "a.rank - b.rank", "b.rank - a.rank"],
+	[`${UI}/charts-core.ts`, "counted ? all.reduce((sum, x) => sum + (x.count ?? 0), 0)", "counted ? all[0].count"],
+	[`${UI}/copy-core.ts`, "`${rank}. ", "`${lines.length}. "],
+
 	[`${PROVIDERS}/periods.ts`, "start = addDays(today, -27)", "start = addDays(today, -28)"],
 	[`${PROVIDERS}/periods.ts`, '"this-year": (d) => monthsBack(d, 12)', '"this-year": (d) => addDays(d, -365)'],
 	[`${PROVIDERS}/periods.ts`, "Math.min(d.getDate(), last)", "d.getDate()"],

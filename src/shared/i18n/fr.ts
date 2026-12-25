@@ -1708,4 +1708,24 @@ export const FR: Record<string, string> = {
 	"Only the {n} most used of {total} devices are listed here and in the table.":
 		"Seuls les {n} appareils les plus utilisés sur {total} figurent ici et dans le tableau.",
 	"Show the latest {n}": "Voir les {n} plus récentes",
+	"World charts": "Tops mondiaux",
+	"Only on World charts": "Seulement sur Tops mondiaux",
+	"On World charts, which chart you open.": "Sur Tops mondiaux, le classement que tu ouvres.",
+	"Plays on stats.fm: ": "Écoutes sur stats.fm : ",
+	"Your plays: ": "Tes écoutes : ",
+	"You know {n} of {of}.": "Tu en connais {n} sur {of}.",
+	"{n} of {of} are among your {most} most played.": "{n} sur {of} sont dans ton top {most}.",
+	"no plays of yours": "aucune écoute de ta part",
+	"not among your most played": "pas parmi tes plus écoutés",
+	"What to show": "Ce qui est affiché",
+	"The sample data is made up, so none of these names are in it.":
+		"Les données d'exemple sont inventées, aucun de ces noms n'y figure donc.",
+	"Only people who use stats.fm are counted here, not the whole world. Your plays are those of all time.":
+		"Seules les personnes qui utilisent stats.fm sont comptées ici, pas le monde entier. Tes écoutes sont celles de toujours.",
+	"{source} isn't answering, so your plays are missing here.": "{source} ne répond pas, tes écoutes manquent donc ici.",
+	"Copy list": "Copier la liste",
+	Copied: "Copiée",
+	"List copied.": "Liste copiée.",
+	"This browser doesn't allow copying here.": "Ce navigateur ne permet pas de copier ici.",
+	"Source: {source}": "Source : {source}",
 };

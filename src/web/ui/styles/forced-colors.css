@@ -13,6 +13,7 @@
 	.dt-dot,
 	.dt-line::before,
 	.lt-dots i,
+	.wc-trail i,
 	.busy-dots i,
 	.story-seg.is-past::before {
 		forced-color-adjust: none;
@@ -25,6 +26,7 @@
 	.dt-span.is-peak,
 	.dt-place.is-top .dt-place-dot,
 	.lt-dots i:last-child,
+	.wc-trail i.is-known,
 	.progress span,
 	.share-progress::before,
 	.load-bar span,

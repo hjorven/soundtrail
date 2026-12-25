@@ -19,6 +19,7 @@ const LISTS = [
 	"genres",
 	"times",
 	"history",
+	"charts",
 	"compare",
 	"datatrail",
 	"share",

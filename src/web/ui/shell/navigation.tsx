@@ -64,7 +64,7 @@ const GROUPS: { title?: string; pages: Page[] }[] = [
 	{ pages: ["", "year"] },
 	{ title: t("Your music"), pages: ["tracks", "artists", "albums", "genres"] },
 	{ title: t("When and where"), pages: ["times", "history", "datatrail"] },
-	{ title: t("With others"), pages: ["compare", "share"] },
+	{ title: t("With others"), pages: ["charts", "compare", "share"] },
 	{ pages: ["sources", "settings"] },
 ];
 

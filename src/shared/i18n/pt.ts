@@ -1692,4 +1692,25 @@ export const PT: Record<string, string> = {
 	"Only the {n} most used of {total} devices are listed here and in the table.":
 		"Só os {n} aparelhos mais usados de {total} estão aqui e na tabela.",
 	"Show the latest {n}": "Mostrar os {n} mais recentes",
+	"World charts": "Paradas mundiais",
+	"Only on World charts": "Só em Paradas mundiais",
+	"On World charts, which chart you open.": "Em Paradas mundiais, qual lista você abre.",
+	"Plays on stats.fm: ": "Plays no stats.fm: ",
+	"Your plays: ": "Seus plays: ",
+	"You know {n} of {of}.": "Você conhece {n} de {of}.",
+	"{n} of {of} are among your {most} most played.": "{n} de {of} estão no seu top {most}.",
+	"no plays of yours": "nenhum play seu",
+	"not among your most played": "não está entre os seus mais ouvidos",
+	"What to show": "O que mostrar",
+	"The sample data is made up, so none of these names are in it.":
+		"Os dados de exemplo são inventados, então nenhum destes nomes aparece neles.",
+	"Only people who use stats.fm are counted here, not the whole world. Your plays are those of all time.":
+		"Aqui só contam as pessoas que usam o stats.fm, não o mundo inteiro. Seus plays são os de sempre.",
+	"{source} isn't answering, so your plays are missing here.":
+		"{source} não responde, por isso seus plays faltam aqui.",
+	"Copy list": "Copiar lista",
+	Copied: "Copiada",
+	"List copied.": "Lista copiada.",
+	"This browser doesn't allow copying here.": "Este navegador não permite copiar aqui.",
+	"Source: {source}": "Fonte: {source}",
 };

@@ -1698,4 +1698,25 @@ export const IT: Record<string, string> = {
 	"Only the {n} most used of {total} devices are listed here and in the table.":
 		"Qui e nella tabella ci sono solo i {n} dispositivi più usati su {total}.",
 	"Show the latest {n}": "Mostra i {n} più recenti",
+	"World charts": "Top mondiali",
+	"Only on World charts": "Solo in Top mondiali",
+	"On World charts, which chart you open.": "In Top mondiali, quale classifica apri.",
+	"Plays on stats.fm: ": "Ascolti su stats.fm: ",
+	"Your plays: ": "I tuoi ascolti: ",
+	"You know {n} of {of}.": "Ne conosci {n} su {of}.",
+	"{n} of {of} are among your {most} most played.": "{n} su {of} sono nella tua top {most}.",
+	"no plays of yours": "nessun tuo ascolto",
+	"not among your most played": "non tra i tuoi più ascoltati",
+	"What to show": "Cosa mostrare",
+	"The sample data is made up, so none of these names are in it.":
+		"I dati di esempio sono inventati, quindi nessuno di questi nomi vi compare.",
+	"Only people who use stats.fm are counted here, not the whole world. Your plays are those of all time.":
+		"Qui conta solo chi usa stats.fm, non il mondo intero. I tuoi ascolti sono quelli di sempre.",
+	"{source} isn't answering, so your plays are missing here.":
+		"{source} non risponde, quindi qui mancano i tuoi ascolti.",
+	"Copy list": "Copia elenco",
+	Copied: "Copiato",
+	"List copied.": "Elenco copiato.",
+	"This browser doesn't allow copying here.": "Questo browser non permette di copiare qui.",
+	"Source: {source}": "Fonte: {source}",
 };
