@@ -29,7 +29,7 @@
 }
 /* Four tiles on an upright tablet are narrower than two on a phone: one step
    smaller, so a word like "Electronic" stays whole. */
-@container (max-width: 110px) {
+@container (max-width: 118px) {
 	.stat .stat-value {
 		font-size: 1.125rem;
 	}

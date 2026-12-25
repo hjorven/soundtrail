@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApp } from "../../../app/state";
 import { LANG, t } from "../../../shared/i18n/i18n";
+import { LANGS, LANGUAGES } from "../../../shared/i18n/languages";
 import { setDemo } from "../../../shared/providers/demo/demo-provider";
 import { periodLabel } from "../../../shared/providers/periods";
 import { setSetting } from "../../../shared/settings/registry";
@@ -142,27 +143,29 @@ function ScrollHint({ reset }: { reset: string }) {
 	);
 }
 
-/** The other language, for whoever lands here in the wrong one; with a source it is in Settings. */
-function LanguageLink() {
-	const other = LANG === "de" ? "en" : "de";
+/** The other languages, for whoever lands here in the wrong one; with a source it is in Settings. */
+function LanguageLinks() {
 	const held = useUpdateHeld();
 	return (
-		<>
-			<button
-				type="button"
-				className="link"
-				lang={other}
-				disabled={held}
-				onClick={() => {
-					setSetting("language", other);
-					// As in Settings: every text is picked once at start.
-					location.reload();
-				}}
-			>
-				{other === "de" ? "Deutsch" : "English"}
-			</button>
+		<div className="footer-langs">
+			{LANGS.filter((lang) => lang !== LANG).map((lang) => (
+				<button
+					key={lang}
+					type="button"
+					className="link"
+					lang={lang}
+					disabled={held}
+					onClick={() => {
+						setSetting("language", lang);
+						// As in Settings: every text is picked once at start.
+						location.reload();
+					}}
+				>
+					{LANGUAGES[lang].name}
+				</button>
+			))}
 			{held && <span>{languageHeld()}</span>}
-		</>
+		</div>
 	);
 }
 
@@ -265,7 +268,7 @@ export function Main({ route, count, dataEnd, trailOnly }: MainProps) {
 					<NewTabLink href="https://github.com/Xndr2">Xndr</NewTabLink>{" "}
 					{t("(MIT). Thanks for the groundwork. Not affiliated with Spotify.")}
 				</span>
-				{welcome && <LanguageLink />}
+				{welcome && <LanguageLinks />}
 				<a className="footer-code" href={`https://github.com/${BRAND.repo}`} target="_blank" rel="noreferrer noopener">
 					{t("Code on GitHub")}
 					<Icon name="external" size={14} />

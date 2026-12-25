@@ -78,6 +78,29 @@ test.describe("with its service worker", () => {
 			for (const p of ["genres", "share", "times"]) await go(p);
 		});
 
+	test("another language is one click away and opens without a server", async ({ open }) => {
+		const { page } = await open({ with: "nothing", serviceWorkers: "allow", site: own });
+		await page.locator(".footer-langs").getByRole("button", { name: "Polski" }).click();
+		await expect(page.locator("html")).toHaveAttribute("lang", "pl");
+		await stored(page);
+		// Only the language that is read is kept.
+		await expect
+			.poll(() =>
+				page.evaluate(async () => {
+					const found: string[] = [];
+					for (const name of await caches.keys())
+						for (const { url } of await (await caches.open(name)).keys())
+							found.push(...(/part-[a-z]{2}-/.exec(url) ?? []));
+					return found.sort().join();
+				}),
+			)
+			.toBe("part-de-,part-pl-");
+		await own.stop();
+		await page.reload();
+		await expect(page.locator("html")).toHaveAttribute("lang", "pl");
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Weź swoją muzykę ze sobą.");
+	});
+
 	test("a new release loads at a page change and keeps what is on screen", async ({ open }) => {
 		const { page, go } = await open({ serviceWorkers: "allow", site: own });
 		await stored(page);

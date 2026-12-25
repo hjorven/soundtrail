@@ -9,6 +9,8 @@ const WIDTHS = process.env.WIDTHS?.split(",").map(Number) ?? [
 	320, 332, 344, 360, 375, 390, 430, 480, 560, 561, 600, 601, 680, 744, 768, 820, 860, 900, 901, 912, 940, 960, 1000,
 	1024, 1060, 1100, 1101, 1133, 1180, 1199, 1200, 1280, 1366, 1440, 1536, 1920, 2560,
 ];
+/** The other languages get the narrow ones and one of each layout: only the length of their words differs. */
+const FEW = process.env.WIDTHS ? WIDTHS : [320, 390, 561, 768, 901, 1024, 1200, 1440];
 const HEIGHT = 800;
 /** The preview may only get narrower where the window is too low for it. */
 const PREVIEW = 260;
@@ -80,7 +82,7 @@ function misfits(preview: number): string[] {
 }
 
 for (const from of ["sample", "export"] as const)
-	for (const locale of ["en-US", "de-DE"])
+	for (const locale of ["en-US", "de-DE", "es-ES", "fr-FR", "it-IT", "nl-NL", "pl-PL", "pt-BR"])
 		test(`${from}, ${locale}`, async ({ open }) => {
 			test.setTimeout(180_000);
 			const { page, go } = await open({ with: from, locale, reducedMotion: "reduce" });
@@ -88,7 +90,7 @@ for (const from of ["sample", "export"] as const)
 			for (const p of PAGES[from]) {
 				await page.setViewportSize({ width: 1280, height: HEIGHT });
 				await go(p);
-				for (const width of WIDTHS) {
+				for (const width of /^(en|de)/.test(locale) ? WIDTHS : FEW) {
 					await page.setViewportSize({ width, height: HEIGHT });
 					// Sizes that a script measures follow in the next frames.
 					await page.evaluate(

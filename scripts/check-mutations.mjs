@@ -417,7 +417,7 @@ async function bundle(rule, outdir) {
 	const { metafile } = await esbuild.build({
 		metafile: true,
 		entryPoints: ["test/env.ts", ...tests.map((f) => `test/${f}`)],
-		inject: ["test/german.ts"],
+		inject: ["test/lines.ts"],
 		bundle: true,
 		platform: "node",
 		format: "esm",

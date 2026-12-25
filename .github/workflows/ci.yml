@@ -31,8 +31,8 @@ jobs:
       - name: Type check
         run: pnpm typecheck
 
-      # Every UI text needs its German line (src/shared/i18n/de.ts).
-      - name: German texts complete
+      # Every UI text needs its line in every language (src/shared/i18n).
+      - name: Translations complete
         run: pnpm check:i18n
 
       # Periods, import, duplicates, export, compare: in four time zones and both languages.

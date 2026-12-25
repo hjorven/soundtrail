@@ -3,7 +3,8 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import { formatHour, WEEKDAYS_LONG, WEEKDAYS_SHORT } from "../../../app/format";
 import { useSetting } from "../../../app/hooks/useSetting";
 import { useQuery } from "../../../app/query/useQuery";
-import { browserLang, LANG, t, tn } from "../../../shared/i18n/i18n";
+import { ALWAYS_24H, browserLang, LANG, t, tn } from "../../../shared/i18n/i18n";
+import { LANGS, LANGUAGES } from "../../../shared/i18n/languages";
 import { historyFacts } from "../../../shared/providers/local/history-facts";
 import type { Buckets } from "../../../shared/providers/types";
 import { defaultOf, resetSetting, type SettingValue } from "../../../shared/settings/registry";
@@ -97,7 +98,6 @@ function WeekDots({ days, first }: { days: number[] | undefined; first: "monday"
 export const HISTORY_FACTS = "web:local:history-facts";
 
 const BACK_KEY = "soundtrail:language-changed";
-const LANGUAGE_NAMES = { en: "English", de: "Deutsch" };
 
 /**
  * Every text is picked once at start, so another language needs a reload. A click switches at once.
@@ -135,7 +135,7 @@ function LanguageChoice() {
 		}
 		location.reload();
 	};
-	const automatic = t("Automatic ({language})", { language: LANGUAGE_NAMES[browserLang()] });
+	const automatic = t("Automatic ({language})", { language: LANGUAGES[browserLang()].name });
 	return (
 		<fieldset
 			ref={box}
@@ -163,13 +163,12 @@ function LanguageChoice() {
 				}}
 				unavailable={
 					held
-						? { values: (["auto", "en", "de"] as const).filter((v) => v !== language), reason: languageHeld() }
+						? { values: (["auto", ...LANGS] as const).filter((v) => v !== language), reason: languageHeld() }
 						: undefined
 				}
 				options={[
 					{ value: "auto", label: automatic },
-					{ value: "en", label: LANGUAGE_NAMES.en },
-					{ value: "de", label: LANGUAGE_NAMES.de },
+					...LANGS.map((value) => ({ value, label: LANGUAGES[value].name })),
 				]}
 			/>
 			<div className={picked === language ? "sr-only" : "set-pending"} role="status">
@@ -177,7 +176,7 @@ function LanguageChoice() {
 					<>
 						<span className="muted small">{t("Press Enter to switch. The page loads again.")}</span>
 						<button type="button" className="btn-outline is-small" disabled={held} onClick={() => use(picked)}>
-							{t("Switch to {language}", { language: LANGUAGE_NAMES[spoken(picked)] })}
+							{t("Switch to {language}", { language: LANGUAGES[spoken(picked)].name })}
 						</button>
 					</>
 				)}
@@ -201,7 +200,7 @@ function ResetOptions() {
 	const [h24, setH24] = useSetting("use24HourTime");
 	const [weekStart, setWeekStart] = useSetting("weekStart");
 	const [before, setBefore] = useState<Before>();
-	const ownClock = LANG !== "de" && h24 !== defaultOf("use24HourTime");
+	const ownClock = !ALWAYS_24H && h24 !== defaultOf("use24HourTime");
 	const ownWeek = weekStart !== defaultOf("weekStart");
 	const own = !motion || sound || ownClock || ownWeek;
 	if (!own && !before) return null;
@@ -311,7 +310,7 @@ export function OptionsCard({
 				</div>
 				<WithPreview
 					preview={
-						LANG !== "de" && (
+						!ALWAYS_24H && (
 							<p className="set-clock muted small">
 								{busiest >= 0 ? t("Your busiest hour:") : t("An hour in the evening:")}{" "}
 								<strong>{clocked ? <Roll key={clocked} text={time} /> : time}</strong>
@@ -322,14 +321,14 @@ export function OptionsCard({
 					<SwitchRow
 						label={t("24-hour clock")}
 						hint={
-							LANG === "de"
-								? t("German always uses the 24-hour clock.")
+							ALWAYS_24H
+								? t("This language always uses the 24-hour clock.")
 								: h24
 									? t("Hours read 18:00.")
 									: t("Hours read 6 pm.")
 						}
-						checked={h24 || LANG === "de"}
-						disabled={LANG === "de"}
+						checked={h24 || ALWAYS_24H}
+						disabled={ALWAYS_24H}
 						onChange={(v) => {
 							setH24(v);
 							setClocked((n) => n + 1);

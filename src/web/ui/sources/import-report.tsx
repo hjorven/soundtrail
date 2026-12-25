@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { longDate } from "../../../shared/i18n/dates";
 import { LOCALE, t, tn } from "../../../shared/i18n/i18n";
+import { LANGUAGES, type Lang } from "../../../shared/i18n/languages";
 import {
 	applySettings,
 	type FileResult,
@@ -228,6 +229,7 @@ function settingValue(name: RestoredName, v: unknown): string {
 		if (asksListenBrainz(v)) return `${v.slice(3)} (ListenBrainz)`;
 		return !v ? t("Nobody") : String(v).startsWith("me:") ? t("Yourself") : t("A friend's link");
 	}
+	if (name === "language" && v !== "auto") return LANGUAGES[v as Lang].name;
 	switch (v) {
 		case true:
 			return t("On");
@@ -235,10 +237,6 @@ function settingValue(name: RestoredName, v: unknown): string {
 			return t("Off");
 		case "auto":
 			return t("Automatic");
-		case "en":
-			return "English";
-		case "de":
-			return "Deutsch";
 		case "monday":
 			return t("Monday");
 		case "sunday":

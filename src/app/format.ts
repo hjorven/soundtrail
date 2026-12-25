@@ -1,7 +1,7 @@
 /** Display formatting. Plain functions, locale-aware through Intl. */
 import { IS_WEB } from "../shared/constants/env";
 import { weekdayName } from "../shared/i18n/dates";
-import { LANG, LOCALE, t } from "../shared/i18n/i18n";
+import { ALWAYS_24H, LOCALE, t } from "../shared/i18n/i18n";
 import { endsMidDay, freeDays, isOver, type PeriodWindow, windowDays } from "../shared/providers/periods";
 
 // The desktop app keeps the system locale; the web app follows its own language setting.
@@ -33,8 +33,7 @@ export function formatShortTime(ms: number): string {
 
 /** Two digits in the 24-hour clock ("09:26"), as few as possible in the other ("9:26 am"). */
 const two = (n: number) => String(n).padStart(2, "0");
-// German has no am/pm: the 24-hour clock is the only natural reading there.
-const counts24 = (use24h: boolean) => use24h || LANG === "de";
+const counts24 = (use24h: boolean) => use24h || ALWAYS_24H;
 const half = (hour: number) => (hour < 12 ? "am" : "pm");
 
 /** A whole hour: "09:00", "9 am". */

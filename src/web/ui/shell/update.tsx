@@ -3,7 +3,7 @@
  * the next page change loads it. Never in the middle of an import: then a line says so.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { t } from "../../../shared/i18n/i18n";
+import { LANG, t } from "../../../shared/i18n/i18n";
 import { onHoldChange, updateHeld } from "./hold-update";
 
 /** An open tab asks the server for a new release at most this often. */
@@ -40,6 +40,11 @@ export function watchForUpdates(): void {
 	const install = () => {
 		askedAt = Date.now();
 		sw.register("sw.js").catch(() => {});
+		// Its file was loaded before there was a worker to store it.
+		sw.ready.then(
+			(reg) => reg.active?.postMessage({ language: LANG }),
+			() => {},
+		);
 	};
 	// This file comes with import(), so the page has often finished loading before it runs.
 	if (document.readyState === "complete") install();

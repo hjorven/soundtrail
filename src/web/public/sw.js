@@ -8,6 +8,8 @@
  * - Everything else (index.html, manifest, icons): network first, so a new release
  *   shows up on the next visit. The stored copy steps in when the network is gone,
  *   the server fails (5xx) or doesn't answer in time.
+ * - A page names the file of its language once a worker runs (src/web/ui/shell/update.tsx). It is
+ *   stored then, and with every later release.
  * - Open tabs hear which files the new release has (src/web/ui/shell/update.tsx).
  * - The build writes this release's file names into FILES and a hash of their
  *   content into CACHE, so every release installs a fresh worker and cache.
@@ -15,19 +17,44 @@
 const PREFIX = "soundtrail-";
 const CACHE = "soundtrail-dev";
 const FILES = ["app.js", "app.css"];
+// One file per language beside English and German. Only those that were read are stored.
+const LANGUAGES = [];
 const TIMEOUT_MS = 3000;
 
 self.addEventListener("install", (e) => {
 	e.waitUntil(
-		caches
-			.open(CACHE)
-			.then((c) =>
-				c.addAll(
-					["./", ...FILES, "manifest.webmanifest", "icon-192.png"].map((u) => new Request(u, { cache: "no-cache" })),
-				),
-			)
+		readLanguages()
+			.then(async (read) => {
+				const c = await caches.open(CACHE);
+				await c.addAll(
+					["./", ...FILES, ...read, "manifest.webmanifest", "icon-192.png"].map(
+						(u) => new Request(u, { cache: "no-cache" }),
+					),
+				);
+			})
 			.then(() => self.skipWaiting()),
 	);
+});
+
+/** "part-es-": the start of the name stays the same in every release, the hash after it doesn't. */
+const languageOf = (url) => /\/(part-[a-z]{2}-)[^/]*$/.exec(url)?.[1];
+
+/** This release's files of the languages that an earlier release has stored. */
+async function readLanguages() {
+	const stored = new Set();
+	for (const key of (await caches.keys()).filter((k) => k.startsWith(PREFIX)))
+		for (const { url } of await (await caches.open(key)).keys()) stored.add(languageOf(url));
+	return LANGUAGES.filter((f) => stored.has(languageOf(f)));
+}
+
+self.addEventListener("message", (e) => {
+	const file = LANGUAGES.find((f) => languageOf(f) === `part-${e.data?.language}-`);
+	if (file)
+		e.waitUntil(
+			caches.open(CACHE).then(async (c) => {
+				if (!(await c.match(file))) await c.addAll([file]);
+			}),
+		);
 });
 
 self.addEventListener("activate", (e) => {

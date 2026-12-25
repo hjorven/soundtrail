@@ -53,7 +53,7 @@ In a Spotify export, a play is anything you listened to for 30 seconds or longer
 
 ## Settings
 
-Under "Options": language (follows the browser, English or German), 24-hour clock, first day of the week, Animations (also turns off the short tick on phones), Sound (off by default: charts play a soft plucked note while you read them) and whether private sessions count. "What leaves this device" lists every service with what it gets, and has the switches for genre lookups and for covers and artist photos. Under "Your data": a backup (JSON) or spreadsheet (CSV) of your imported plays, deleting the Spotify export, and a reset of everything Soundtrail keeps in the browser.
+Under "Options": language (follows the browser: English, German, Spanish, French, Italian, Dutch, Polish or Portuguese), 24-hour clock, first day of the week, Animations (also turns off the short tick on phones), Sound (off by default: charts play a soft plucked note while you read them) and whether private sessions count. "What leaves this device" lists every service with what it gets, and has the switches for genre lookups and for covers and artist photos. Under "Your data": a backup (JSON) or spreadsheet (CSV) of your imported plays, deleting the Spotify export, and a reset of everything Soundtrail keeps in the browser.
 
 Keyboard and screen readers work throughout, and the system's reduced-motion setting is respected. After the first visit the app also opens without a network.
 
@@ -109,7 +109,7 @@ pnpm build:web
 pnpm check:size
 ```
 
-`pnpm check` runs lint, type check, the German text check (`pnpm check:i18n`, every UI text needs a line in `src/shared/i18n/de.ts`), the core tests (`pnpm test`) and the Spicetify build. `pnpm check:size` fails when a first visit would have to download too much. CI runs the same steps.
+`pnpm check` runs lint, type check, the check of the translations (`pnpm check:i18n`, every UI text needs a line in each language file under `src/shared/i18n/`), the core tests (`pnpm test`) and the Spicetify build. `pnpm check:size` fails when a first visit would have to download too much. CI runs the same steps.
 
 ## Project structure
 
@@ -120,8 +120,8 @@ soundtrail/
 ├── src/shared/          Data layer from Listening Stats: providers, storage, import, periods
 ├── src/app/             The Listening Stats desktop dashboard; the web UI reuses its state and query cache
 ├── src/extension/       Spicetify play tracker from Listening Stats, not part of the web build
-├── test/                Core tests, run in four time zones and both languages
-├── scripts/             German text check, size check, a check of the core tests (check-mutations.mjs) and the generator for the world map data
+├── test/                Core tests, run in four time zones, in English and German, and a short part in every language
+├── scripts/             Check of the translations, size check, a check of the core tests (check-mutations.mjs) and the generator for the world map data
 ├── docs/                Developer notes, brand book, README images
 ├── build.mjs            esbuild script; --web writes the site to dist-web/
 └── install.sh, .ps1     Left over from Listening Stats: they install the Listening Stats Spicetify app, not Soundtrail
