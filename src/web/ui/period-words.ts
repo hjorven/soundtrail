@@ -10,6 +10,7 @@
  */
 import { monthYear, solid } from "../../shared/i18n/dates";
 import { LANG, LOCALE, t } from "../../shared/i18n/i18n";
+import { LANGUAGES } from "../../shared/i18n/languages";
 import {
 	type FixedPeriod,
 	freeDays,
@@ -30,9 +31,12 @@ export function periodInside(text: string): string {
 	return isDate(text) && !since ? text : lowerFirst(text);
 }
 
-/** "Back to this week". In German the label is quoted, because it can't be bent to fit the sentence. */
-export const periodQuoted = (text: string): string =>
-	LANG === "de" && !isDate(text) ? `„${text}“` : periodInside(text);
+/** "Back to this week". Outside English the label is quoted, because it can't be bent to fit the sentence. */
+export function periodQuoted(text: string): string {
+	const { quotes } = LANGUAGES[LANG];
+	const half = quotes.length / 2;
+	return LANG !== "en" && !isDate(text) ? quotes.slice(0, half) + text + quotes.slice(half) : periodInside(text);
+}
 
 const WHEN: Record<FixedPeriod, string> = {
 	today: t("today"),

@@ -1,18 +1,23 @@
-// Checks the German UI text: every literal passed to t() or tn() under src/ must have an entry in
-// src/shared/i18n/de.ts, and every entry there must still be used. The German lines are also read for
-// words the app says differently and for places where a line may break inside a number.
+// Checks the translated UI text: every literal passed to t() or tn() under src/ must have an entry in
+// every language file (src/shared/i18n/de.ts, es.ts, ...), and every entry there must still be used. All
+// lines are read for places where a line may break before %, the German ones also for words the app says
+// differently.
 // Run: node scripts/check-i18n.mjs
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = new URL("../src/", import.meta.url).pathname;
-const DE_FILE = join(ROOT, "shared/i18n/de.ts");
+const I18N = join(ROOT, "shared/i18n");
+const LANGS = [...readFileSync(join(I18N, "languages.ts"), "utf8").matchAll(/^\t([a-z]{2}): \{ name: /gm)]
+	.map((m) => m[1])
+	.filter((lang) => lang !== "en");
+const LINES = LANGS.map((lang) => join(I18N, `${lang}.ts`));
 
 function files(dir) {
 	return readdirSync(dir).flatMap((name) => {
 		const p = join(dir, name);
 		if (statSync(p).isDirectory()) return files(p);
-		return /\.tsx?$/.test(name) && p !== DE_FILE ? [p] : [];
+		return /\.tsx?$/.test(name) && !LINES.includes(p) ? [p] : [];
 	});
 }
 
@@ -46,7 +51,6 @@ const WORDS = [
 ];
 // A number and what it counts stay on one line: "\u00a0" between them, not a space.
 const LOOSE = [
-	[/ %/, "a space before %"],
 	[/(?:\d|\{\w+\}) Plays?(?![\p{L}-])/u, "a space between a number and Play(s)"],
 ];
 // "{num(n)} {t("plays")}": the words around the number belong in the text, so German can order them.
@@ -87,28 +91,38 @@ for (const file of files(ROOT)) {
 	}
 }
 
-const deSrc = readFileSync(DE_FILE, "utf8");
-const keys = new Set();
-const badPlaceholders = [];
-const wording = [];
+// "{n:utwory|utworów}" only picks a form, the number itself has to be there as {n}.
 const holes = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
-for (const m of deSrc.matchAll(new RegExp(String.raw`^\t(?:${STR}|([A-Za-z_$][\w$]*)):\s*${STR},?$`, "gm"))) {
-	const key = m[1] !== undefined ? unquote(m[1]) : m[2];
-	keys.add(key);
-	const german = unquote(m[3]);
-	if (holes(key) !== holes(german)) badPlaceholders.push(key);
-	for (const [bad, good] of WORDS) if (bad.test(german)) wording.push(`say "${good}": ${JSON.stringify(german)}`);
-	for (const [bad, what] of LOOSE) if (bad.test(german)) wording.push(`${what}, use \\u00a0: ${JSON.stringify(german)}`);
+const FORM = /\{(\w+):[^|{}]+\|[^|{}]+\}/g;
+const edges = (s) => `${/^\s/.test(s)}${/\s$/.test(s)}`;
+const problems = [];
+const say = (lang, what, text) => problems.push(`${lang}: ${what}: ${JSON.stringify(text)}`);
+let entries = 0;
+for (const [i, lang] of LANGS.entries()) {
+	const keys = new Set();
+	const src = readFileSync(LINES[i], "utf8");
+	for (const m of src.matchAll(new RegExp(String.raw`^\t(?:${STR}|([A-Za-z_$][\w$]*)):\s*${STR},?$`, "gm"))) {
+		const key = m[1] !== undefined ? unquote(m[1]) : m[2];
+		const text = unquote(m[3]);
+		if (keys.has(key)) say(lang, "text is there twice", key);
+		keys.add(key);
+		if (!text.trim()) say(lang, "empty text", key);
+		if (holes(key) !== holes(text)) say(lang, "other {placeholders} than the English text", key);
+		if (/[{}|]/.test(text.replace(FORM, "").replace(/\{\w+\}/g, ""))) say(lang, "a broken {placeholder}", text);
+		if (/ %/.test(text)) say(lang, "a space before %, use \\u00a0", text);
+		if (lang === "de") {
+			for (const [bad, good] of WORDS) if (bad.test(text)) say(lang, `say "${good}"`, text);
+			for (const [bad, what] of LOOSE) if (bad.test(text)) say(lang, `${what}, use \\u00a0`, text);
+		} else if (edges(key) !== edges(text)) say(lang, "other spaces at the ends", key);
+	}
+	for (const [k, f] of used) if (!keys.has(k)) say(lang, `missing text (${f})`, k);
+	for (const k of keys) if (!used.has(k)) say(lang, "unused text", k);
+	entries += keys.size;
 }
 
-const missing = [...used].filter(([k]) => !keys.has(k));
-const unused = [...keys].filter((k) => !used.has(k));
-for (const [k, f] of missing) console.error(`missing German text (${f}): ${JSON.stringify(k)}`);
-for (const k of unused) console.error(`unused German text: ${JSON.stringify(k)}`);
-for (const k of badPlaceholders) console.error(`German text has other {placeholders} than: ${JSON.stringify(k)}`);
+for (const p of problems) console.error(p);
 for (const at of dynamic) console.error(`t() needs a plain text, not an expression (${at})`);
-for (const w of wording) console.error(`German text: ${w}`);
 for (const at of glued) console.error(`a number beside t("plays") or t("days"), use tn() with {n} (${at})`);
 for (const at of counted) console.error(`"1 plays": a counted word needs a form for one, use tn() (${at})`);
-console.log(`${used.size} texts, ${missing.length} missing, ${unused.length} unused, ${dynamic.length} not plain, ${badPlaceholders.length} placeholder mismatches, ${wording.length + glued.length + counted.length} wording, ${keys.size} German entries`);
-if (missing.length || unused.length || dynamic.length || badPlaceholders.length || wording.length || glued.length || counted.length) process.exit(1);
+console.log(`${used.size} texts in ${LANGS.length} translations (${LANGS.join(", ")}), ${entries} entries, ${problems.length} problems, ${dynamic.length} not plain, ${glued.length + counted.length} wording`);
+if (problems.length || dynamic.length || glued.length || counted.length) process.exit(1);

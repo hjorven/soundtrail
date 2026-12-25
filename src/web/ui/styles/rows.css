@@ -121,6 +121,11 @@
 .rank-list .is-head .row-cell.is-measure {
 	color: inherit;
 }
+/* A word longer than its column ("Odtworzenia") reaches over the empty end of the titles, not off the page. */
+.rank-list .is-head .row-cell:not(.is-text) {
+	justify-self: end;
+	white-space: nowrap;
+}
 /* Phones have room for one number: the one the list is ranked by. */
 @media (max-width: 560px) {
 	.rank-list .row .row-cell:not(.is-measure) {

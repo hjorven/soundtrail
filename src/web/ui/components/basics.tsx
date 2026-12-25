@@ -196,8 +196,8 @@ export function Shelf({
 					{more && (
 						<a className="shelf-more" href={more}>
 							{t("Show all")}
-							{/* "Show all tracks"; German keeps the noun as it is: "Alle zeigen: Songs". */}
-							<SrOnly>{LANG === "de" ? `: ${title}` : ` ${title.toLowerCase()}`}</SrOnly>
+							{/* "Show all tracks"; the others keep the noun as it is: "Alle zeigen: Songs". */}
+							<SrOnly>{LANG !== "en" ? `: ${title}` : ` ${title.toLowerCase()}`}</SrOnly>
 							<Icon name="chevron" size={16} />
 						</a>
 					)}

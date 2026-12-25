@@ -1,14 +1,15 @@
 /**
  * Entry of the browser app: the language first, then the app (start.tsx). Labels are built when
- * their module loads, so on a German page the German lines have to be there before that.
+ * their module loads, so the lines of the page's language have to be there before that.
  */
 import "./ui/style.css";
-import { LANG, setGerman, t } from "../shared/i18n/i18n";
+import { LANG, setLines, t } from "../shared/i18n/i18n";
+import { LINES } from "./languages";
 
 async function open(): Promise<void> {
-	if (LANG === "de") {
+	if (LANG !== "en") {
 		try {
-			setGerman((await import("../shared/i18n/de")).DE);
+			setLines(await LINES[LANG]());
 		} catch {
 			// Without them the page is in English, which beats no page.
 		}

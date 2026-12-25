@@ -6,8 +6,17 @@ import { t } from "../i18n/i18n";
 
 export const unknownArtist = (): string => t("Unknown artist");
 
-/** In both languages, because the name was written in the one the app had back then. */
-const NAMES = new Set(["Unknown artist", "Unbekannter Künstler"]);
+/** In every language, because the name was written in the one the app had back then. */
+const NAMES = new Set([
+	"Unknown artist",
+	"Unbekannter Künstler",
+	"Artista desconocido",
+	"Artiste inconnu",
+	"Artista sconosciuto",
+	"Onbekende artiest",
+	"Nieznany wykonawca",
+	"Artista desconhecido",
+]);
 export const isUnknownArtist = (name: string): boolean => NAMES.has(name.trim());
 
 export const SPOTIFY_ARTIST = /^spotify:artist:[A-Za-z0-9]{22}$/;

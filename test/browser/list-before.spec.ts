@@ -57,6 +57,13 @@ function later(): { answer: Promise<void>; send: () => void } {
 	return { answer, send };
 }
 
+/** Last month, which late in a month ended about as long ago as the four weeks before the last four. */
+function isLastMonth({ ago, long }: { ago: number; long: number }): boolean {
+	const now = new Date();
+	const sinceThen = (now.getTime() - new Date(now.getFullYear(), now.getMonth(), 1).getTime()) / DAY;
+	return long < 100 && (ago < 24 || (long > 28.5 && Math.abs(ago - sinceThen) < 0.5));
+}
+
 /** Changes the period without waiting for the answers. */
 const period = (app: App, address: string) =>
 	app.page.evaluate((hash) => {
@@ -68,10 +75,10 @@ for (const what of ["tracks", "artists"])
 		const app = await open({ with: "export" });
 		const { page } = app;
 		const october = later();
-		await statsFm(app, ({ ago, long }) => {
-			if (long > 100 || ago < 24) return { from: 0 };
+		await statsFm(app, (days) => {
+			if (days.long > 100 || isLastMonth(days)) return { from: 0 };
 			// The four weeks before the last four: half of the songs weren't there.
-			if (ago < 29.5) return { from: 30 };
+			if (days.ago < 29.5 && days.long < 28.5) return { from: 30 };
 			// The month before last month is the same list, so no mark would be right.
 			return { from: 0, wait: october.answer };
 		});
@@ -103,9 +110,9 @@ test("a filtered list of the period before is pale and says so until the marks a
 	const app = await open({ with: "export" });
 	const { page } = app;
 	const slow = later();
-	await statsFm(app, ({ ago, long }) => {
-		if (long > 100) return ago < 1 ? { from: 10, plays: 900 } : { from: 0, plays: 900 };
-		return ago < 24 ? { from: 10, plays: 90 } : { from: 0, plays: 90, wait: slow.answer };
+	await statsFm(app, (days) => {
+		if (days.long > 100) return days.ago < 1 ? { from: 10, plays: 900 } : { from: 0, plays: 900 };
+		return isLastMonth(days) ? { from: 10, plays: 90 } : { from: 0, plays: 90, wait: slow.answer };
 	});
 	await app.go("tracks?period=last-6-months&show=up");
 	const list = page.locator(".loaded:has(> .rank-list)");

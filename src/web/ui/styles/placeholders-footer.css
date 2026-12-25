@@ -102,6 +102,15 @@
 	text-decoration: underline;
 }
 
+.footer-langs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 14px;
+}
+.footer-langs .link {
+	min-height: 24px;
+}
+
 .bottom-nav {
 	display: none;
 }

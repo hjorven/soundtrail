@@ -308,7 +308,7 @@ export const DE: Record<string, string> = {
 	"Genres come from looking up your artists. ": "Genres kommen aus dem Nachschlagen deiner Künstler. ",
 	"Get your API key at last.fm/api": "Hol dir deinen API-Key auf last.fm/api",
 	"Genres you share: ": "Gemeinsame Genres: ",
-	"German always uses the 24-hour clock.": "Auf Deutsch immer im 24-Stunden-Format.",
+	"This language always uses the 24-hour clock.": "Auf Deutsch immer im 24-Stunden-Format.",
 	"Hide table": "Tabelle ausblenden",
 	"Hide them": "Ausblenden",
 	History: "Verlauf",

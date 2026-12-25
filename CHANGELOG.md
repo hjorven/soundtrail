@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### New
+- **Six more languages:** Spanish, French, Italian, Dutch, Polish and Portuguese (Brazil), next to English and German. The app follows the browser, and Settings and the first page can switch. Only the language in use is downloaded, and it works offline ([#156](https://github.com/hjorven/soundtrail/pull/156)).
 - **A page for every genre:** its share, songs, artists and, with a Spotify export, its months as one line ([#118](https://github.com/hjorven/soundtrail/pull/118)).
 - **The time before:** a button on Listening times shows how you listened in the period before, held or tapped (Spotify export and sample data) ([#117](https://github.com/hjorven/soundtrail/pull/117)).
 - **All, New, Moved up:** Tracks can be narrowed to what is new or climbed. The rank stays ([#120](https://github.com/hjorven/soundtrail/pull/120)).

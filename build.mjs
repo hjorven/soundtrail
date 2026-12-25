@@ -231,16 +231,21 @@ if (process.argv.includes("--web")) {
 	// All pages are in it. The video encoder isn't: it costs nobody anything who never makes a video.
 	const encoder = Object.keys(metafile.outputs).filter((f) => metafile.outputs[f].entryPoint === "src/web/ui/mp4.ts");
 	if (encoder.length !== 1) throw new Error("Web build: the video encoder is not a file of its own.");
+	// The languages beside English and German wait too: the worker keeps the one that is read (sw.js).
+	const languages = Object.keys(metafile.outputs).filter((f) =>
+		/^src\/shared\/i18n\/(?!de)[a-z]{2}\.ts$/.test(metafile.outputs[f].entryPoint ?? ""),
+	);
 	const files = Object.keys(metafile.outputs)
-		.filter((f) => !f.endsWith(".map") && !encoder.includes(f))
+		.filter((f) => !f.endsWith(".map") && !encoder.includes(f) && !languages.includes(f))
 		.map(name)
 		.sort();
 	const release = createHash("sha256");
-	for (const f of ["index.html", ...files, "manifest.webmanifest", "icon-192.png"])
+	for (const f of ["index.html", ...files, ...languages.map(name).sort(), "manifest.webmanifest", "icon-192.png"])
 		release.update(f).update(readFileSync(join("dist-web", f)));
 	let sw = readFileSync("dist-web/sw.js", "utf8");
 	for (const [from, to] of [
 		['const FILES = ["app.js", "app.css"];', `const FILES = ${JSON.stringify(files)};`],
+		["const LANGUAGES = [];", `const LANGUAGES = ${JSON.stringify(languages.map(name).sort())};`],
 		['const CACHE = "soundtrail-dev";', `const CACHE = "soundtrail-${release.digest("hex").slice(0, 12)}";`],
 	]) {
 		if (!sw.includes(from)) throw new Error(`Web build: sw.js must contain ${from}`);

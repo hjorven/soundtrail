@@ -37,6 +37,7 @@
 	.shelf-more,
 	.chart-toggle,
 	.footer-code,
+	.footer-langs .link,
 	.back-link {
 		min-height: 44px;
 	}

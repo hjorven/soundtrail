@@ -53,7 +53,7 @@ Im Spotify-Export ist ein Play alles, was du 30 Sekunden oder länger gehört ha
 
 ## Einstellungen
 
-Unter „Optionen“: Sprache (folgt dem Browser, Deutsch oder Englisch), 24-Stunden-Uhr, erster Tag der Woche, Animationen (schaltet auch das kurze Vibrieren am Handy ab), Ton (standardmäßig aus: Diagramme spielen einen leisen gezupften Ton, während du sie liest) und ob Private Sessions mitzählen. „Was dieses Gerät verlässt“ zählt jeden Dienst auf und was er bekommt; dort sind auch die Schalter für Genres sowie für Cover und Künstlerfotos. Unter „Deine Daten“: ein Backup (JSON) oder eine Tabelle (CSV) deiner importierten Plays, das Löschen des Spotify-Exports und das Zurücksetzen von allem, was Soundtrail im Browser speichert.
+Unter „Optionen“: Sprache (folgt dem Browser: Deutsch, Englisch, Spanisch, Französisch, Italienisch, Niederländisch, Polnisch oder Portugiesisch), 24-Stunden-Uhr, erster Tag der Woche, Animationen (schaltet auch das kurze Vibrieren am Handy ab), Ton (standardmäßig aus: Diagramme spielen einen leisen gezupften Ton, während du sie liest) und ob Private Sessions mitzählen. „Was dieses Gerät verlässt“ zählt jeden Dienst auf und was er bekommt; dort sind auch die Schalter für Genres sowie für Cover und Künstlerfotos. Unter „Deine Daten“: ein Backup (JSON) oder eine Tabelle (CSV) deiner importierten Plays, das Löschen des Spotify-Exports und das Zurücksetzen von allem, was Soundtrail im Browser speichert.
 
 Bedienbar mit Tastatur und Screenreader, und die Systemeinstellung für reduzierte Bewegung wird beachtet. Nach dem ersten Besuch startet die App auch ohne Netz.
 
@@ -109,7 +109,7 @@ pnpm build:web
 pnpm check:size
 ```
 
-`pnpm check` führt Linting, Typprüfung, die Prüfung der deutschen Texte (`pnpm check:i18n`, jeder Text der Oberfläche braucht eine Zeile in `src/shared/i18n/de.ts`), die Kerntests (`pnpm test`) und den Spicetify-Build aus. `pnpm check:size` schlägt fehl, wenn ein erster Besuch zu viel laden müsste. Die CI macht dieselben Schritte.
+`pnpm check` führt Linting, Typprüfung, die Prüfung der Übersetzungen (`pnpm check:i18n`, jeder Text der Oberfläche braucht eine Zeile in jeder Sprachdatei unter `src/shared/i18n/`), die Kerntests (`pnpm test`) und den Spicetify-Build aus. `pnpm check:size` schlägt fehl, wenn ein erster Besuch zu viel laden müsste. Die CI macht dieselben Schritte.
 
 ## Aufbau
 
@@ -120,8 +120,8 @@ soundtrail/
 ├── src/shared/          Datenschicht aus Listening Stats: Provider, Speicher, Import, Zeiträume
 ├── src/app/             Das Desktop-Dashboard von Listening Stats; die Web-Oberfläche nutzt dessen State und Query-Cache
 ├── src/extension/       Spicetify-Tracker aus Listening Stats, nicht Teil des Web-Builds
-├── test/                Kerntests, laufen in vier Zeitzonen und beiden Sprachen
-├── scripts/             Prüfung der deutschen Texte, Größenprüfung, Gegenprobe der Kerntests (check-mutations.mjs) und der Generator für die Daten der Weltkarte
+├── test/                Kerntests, laufen in vier Zeitzonen, auf Englisch und Deutsch, ein kurzer Teil in jeder Sprache
+├── scripts/             Prüfung der Übersetzungen, Größenprüfung, Gegenprobe der Kerntests (check-mutations.mjs) und der Generator für die Daten der Weltkarte
 ├── docs/                Entwicklernotizen, Brand Book, Bilder für die README
 ├── build.mjs            esbuild-Skript; --web schreibt die Seite nach dist-web/
 └── install.sh, .ps1     Altlast aus Listening Stats: sie installieren die Spicetify-App Listening Stats, nicht Soundtrail

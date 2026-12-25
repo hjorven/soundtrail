@@ -15,6 +15,7 @@ interface Req {
 type Net = (url: string) => Promise<Response>;
 type Handler = (e: {
 	request?: Req;
+	data?: unknown;
 	waitUntil(p: Promise<unknown>): void;
 	respondWith(p: Promise<Response>): void;
 }) => void;
@@ -36,7 +37,8 @@ function browser() {
 			if (!stores.has(k)) stores.set(k, new Map());
 			return {
 				match: async (r: string | Req) => hit(k, r),
-				addAll: async (rs: Req[]) => {
+				keys: async () => [...(stores.get(k)?.keys() ?? [])].map((url) => ({ url })),
+				addAll: async (rs: (string | Req)[]) => {
 					const got = await Promise.all(rs.map(async (r) => [abs(r), await (await net(abs(r))).text()] as const));
 					for (const [url, body] of got) stores.get(k)?.set(url, body);
 				},
@@ -47,10 +49,9 @@ function browser() {
 	const worker = (release: string) => {
 		const on = new Map<string, Handler>();
 		runInNewContext(
-			SOURCE.replace('"soundtrail-dev"', `"soundtrail-${release}"`).replace(
-				'["app.js", "app.css"]',
-				`["app-${release}.js"]`,
-			),
+			SOURCE.replace('"soundtrail-dev"', `"soundtrail-${release}"`)
+				.replace('["app.js", "app.css"]', `["app-${release}.js"]`)
+				.replace("LANGUAGES = []", `LANGUAGES = ["assets/part-es-${release}.js", "assets/part-pl-${release}.js"]`),
 			{
 				URL,
 				Promise,
@@ -73,10 +74,11 @@ function browser() {
 				},
 			},
 		);
-		const send = async (type: string, request?: Req) => {
+		const send = async (type: string, request?: Req, data?: unknown) => {
 			let wait: Promise<unknown> | undefined;
 			on.get(type)?.({
 				request,
+				data,
 				waitUntil: (p) => (wait = p),
 				respondWith: (p) => (wait = p),
 			} as Parameters<Handler>[0]);
@@ -85,6 +87,7 @@ function browser() {
 		return {
 			install: () => send("install"),
 			activate: () => send("activate"),
+			read: (language: string) => send("message", undefined, { language }),
 			get: async (path: string, mode = "navigate") => {
 				const res = (await send("fetch", { url: SITE + path, method: "GET", mode })) as Response | undefined;
 				return res && `${res.status} ${await res.text()}`;
@@ -153,4 +156,20 @@ test("service worker: an update opens the new release, keeps the last one's file
 	assert.equal(JSON.stringify(messages.at(-1)), '{"release":["app-c.js"]}');
 	network(gone);
 	assert.equal(await worker("c").get(""), "200 c /");
+});
+
+test("service worker: only the language that is read is stored, and the next release brings it along", async () => {
+	const { sw, stores, worker, network } = await installed("a");
+	const texts = (release: string) =>
+		[...(stores.get(`soundtrail-${release}`)?.keys() ?? [])].filter((u) => u.includes("part-"));
+	assert.deepEqual(texts("a"), []);
+	for (const lang of ["en", "de", "es"]) await sw.read(lang);
+	assert.deepEqual(texts("a"), [`${SITE}assets/part-es-a.js`]);
+	network(says("b"));
+	const next = worker("b");
+	await next.install();
+	await next.activate();
+	assert.deepEqual(texts("b"), [`${SITE}assets/part-es-b.js`]);
+	network(gone);
+	assert.equal(await next.get("assets/part-es-b.js", "no-cors"), "200 b /assets/part-es-b.js");
 });

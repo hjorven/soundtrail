@@ -13,6 +13,7 @@
 import { IS_WEB } from "../constants/env";
 import { EVENTS, emit, listen } from "../constants/events";
 import { V2_KEYS, V3_PREFIX } from "../constants/storage-keys";
+import { LANGS, type Lang } from "../i18n/languages";
 import { readChoiceAt, writeChoiceAt } from "../storage/choice";
 
 interface Codec<T> {
@@ -207,8 +208,8 @@ export const SETTINGS = {
 	}),
 	language: def({
 		key: v3("language"),
-		default: "auto" as "auto" | "en" | "de",
-		codec: json(oneOf(["auto", "en", "de"] as const)),
+		default: "auto" as "auto" | Lang,
+		codec: json(oneOf(["auto", ...LANGS] as const)),
 	}),
 	weekStart: def({
 		key: v3("week-start"),

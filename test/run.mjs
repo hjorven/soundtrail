@@ -1,5 +1,6 @@
 // Core tests: bundles test/*.test.ts the way build.mjs builds the web app (__WEB__ = true) and runs
-// them with node:test in several time zones and both languages. Run: pnpm test
+// them with node:test in several time zones, in English and German. The other languages run words.test.ts.
+// Run: pnpm test
 // One combination only: TEST_TZ=UTC TEST_LANG=de pnpm test
 import { spawn } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -18,7 +19,7 @@ mkdirSync(out, { recursive: true });
 const tests = readdirSync(here).filter((f) => f.endsWith(".test.ts"));
 await esbuild.build({
 	entryPoints: [join(here, "env.ts"), ...tests.map((f) => join(here, f))],
-	inject: [join(here, "german.ts")],
+	inject: [join(here, "lines.ts")],
 	bundle: true,
 	platform: "node",
 	format: "esm",
@@ -34,11 +35,13 @@ const zones = process.env.TEST_TZ
 	? [process.env.TEST_TZ]
 	: ["Europe/Berlin", "America/New_York", "UTC", "Asia/Kolkata"];
 const langs = process.env.TEST_LANG ? [process.env.TEST_LANG] : ["en", "de"];
+// Every other language has the same code behind it, so only what it says is checked.
+const others = process.env.TEST_LANG || process.env.TEST_TZ ? [] : ["es", "fr", "it", "nl", "pl", "pt"];
 
-const run = (TZ, TEST_LANG) =>
+const run = (TZ, TEST_LANG, files = tests) =>
 	new Promise((resolve) => {
 		const args = ["--enable-source-maps", "--test", "--test-reporter=spec", "--import", join(out, "env.mjs")];
-		const child = spawn(process.execPath, [...args, ...tests.map((f) => join(out, f.replace(/\.ts$/, ".mjs")))], {
+		const child = spawn(process.execPath, [...args, ...files.map((f) => join(out, f.replace(/\.ts$/, ".mjs")))], {
 			env: { ...process.env, TZ, TEST_LANG },
 		});
 		let text = "";
@@ -63,4 +66,5 @@ for (const zone of zones) {
 	const results = await Promise.all(langs.map((lang) => run(zone, lang)));
 	ok &&= results.every(Boolean);
 }
+for (const lang of others) ok = (await run("UTC", lang, ["words.test.ts"])) && ok;
 process.exit(ok ? 0 : 1);
