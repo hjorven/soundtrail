@@ -283,7 +283,7 @@ const RULES = [
 	[`${IO}/import.ts`, "some((s) => isSameEnd(s, row, e.trackUri, arriving))", "some(() => false)"],
 	[`${IO}/import.ts`, "endsApart(a, c) < apart", "false"],
 	[`${IO}/import.ts`, "if (overlap(a, b) > -CLOCKS_MS && endsApart(a, b) > CLOCKS_MS) return false;", ""],
-	[`${IO}/import.ts`, "if (near(index, uri, b.startedAt).some((s) => Math.abs(s.startedAt - b.startedAt) < apart)) return false;", ""],
+	[`${IO}/import.ts`, "if (near(index, uri, b).some((s) => startsApart(s, b) < apart)) return false;", ""],
 	[`${IO}/import.ts`, "min - LONGEST_PAUSE_MS", "min - SAME_PLAY_MS"],
 	[`${IO}/import.ts`, "Math.max(max, lastEnd) + 2 * SAME_PLAY_MS", "max + SAME_PLAY_MS"],
 	[`${IO}/import.ts`, "recorded || !isExported(r)", "!isExported(r)"],

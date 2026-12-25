@@ -134,6 +134,21 @@ test("a clock that was wrong for a while, and plays from the phone that only the
 	);
 });
 
+test("a short try right before each play says nothing about the clock", async () => {
+	const own: object[] = [];
+	const spotify: object[] = [];
+	for (let i = 0; i < 10; i++) {
+		const t = START + i * 20 * MIN;
+		const pause = i % 5 === 2 ? 5 * MIN : 0;
+		own.push(recorded(t, `Song ${i}`, 10_000), recorded(t + 15_000, `Song ${i}`, 200_000, pause));
+		// The file with the tries is missing.
+		spotify.push(exported(t + 15_000, `Song ${i}`, 200_000, pause));
+	}
+	await everyWay([backup(own), file("a.json", spotify)], async (way) =>
+		assert.deepEqual(await countPlaysAndSkips(), { plays: 10, skips: 10 }, way),
+	);
+});
+
 test("the clocks are only set apart where several plays agree", () => {
 	const pairs = (n: number, ahead: number, from = 0) =>
 		Array.from({ length: n }, (_, i) => ({ at: from + i * 1000, ahead: ahead + (i % 3) * 100 }));
