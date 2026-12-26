@@ -232,6 +232,10 @@ export interface LbListen {
 			recording_mbid?: string;
 			release_mbid?: string;
 			release_group_mbid?: string;
+			/** The artists one by one, from Spotify among others. */
+			artist_names?: string[];
+			/** Who sent it: "listenbrainz" itself for a connected Spotify account. */
+			submission_client?: string;
 			spotify_id?: string;
 			spotify_album_id?: string;
 			spotify_artist_ids?: string[];

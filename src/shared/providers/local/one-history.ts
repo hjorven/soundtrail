@@ -6,11 +6,10 @@
  * of all plays, so with ListenBrainz no play has a listening time and everything is counted in plays.
  */
 
-import { mainArtist } from "../../enrichment/art-match";
 import { uriMaker } from "../../io/synthetic-uris";
 import { lastWriteAt } from "../../storage/play-events";
 import type { PlayEvent } from "../../types/play-event";
-import { ExportIndex, firstFrom, type Listen } from "./listen-match";
+import { ExportIndex, firstArtist, firstFrom, type Listen } from "./listen-match";
 import { listensNote, listensStamp, storedListens } from "./listens";
 import { markedStamp } from "./private-plays";
 import { storedHistory } from "./stored-history";
@@ -35,7 +34,7 @@ async function rowsOf(listens: readonly Listen[], index: ExportIndex): Promise<P
 		if (!row) {
 			const same = index.find(song)?.names;
 			const by = index.artistOf(song);
-			const artistName = same?.artistName ?? by?.name ?? song.credits?.[0] ?? mainArtist(song.artist);
+			const artistName = same?.artistName ?? by?.name ?? firstArtist(song);
 			const albumName = same?.albumName || song.album || "";
 			row = {
 				trackUri: same?.trackUri ?? song.uri ?? (await uris.track(song.name, artistName, albumName)),

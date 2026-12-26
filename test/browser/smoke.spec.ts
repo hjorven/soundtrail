@@ -78,6 +78,15 @@ test.describe("with its service worker", () => {
 			for (const p of ["genres", "share", "times"]) await go(p);
 		});
 
+	test("a page that loaded past the worker gets it all the same", async ({ open, browserName }) => {
+		test.skip(browserName !== "chromium", "only Chromium can load a page past its worker on request");
+		const { page, context } = await open({ serviceWorkers: "allow", site: own });
+		await stored(page);
+		const cdp = await context.newCDPSession(page);
+		await Promise.all([page.waitForEvent("load"), cdp.send("Page.reload", { ignoreCache: true })]);
+		await stored(page);
+	});
+
 	test("another language is one click away and opens without a server", async ({ open }) => {
 		const { page } = await open({ with: "nothing", serviceWorkers: "allow", site: own });
 		await page.locator(".footer-langs").getByRole("button", { name: "Polski" }).click();

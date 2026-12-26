@@ -128,7 +128,7 @@ export const PL: Record<string, string> = {
 		"Bliżej znaczy więcej odtworzeń. Przeciągnij, aby obrócić, i wybierz wykonawcę.",
 	"Code on GitHub": "Kod na GitHubie",
 	Colour: "Kolor",
-	Compare: "Porównanie",
+	Compare: "Porównaj",
 	"Compare our listening": "Porównaj naszą muzykę",
 	"Compare with someone else": "Porównaj z kimś innym",
 	"Close this comparison": "Zamknij to porównanie",
@@ -412,7 +412,7 @@ export const PL: Record<string, string> = {
 	Nobody: "Z nikim",
 	Yourself: "Ze sobą",
 	"A friend's link": "Link od kogoś innego",
-	"The Compare page then asks ListenBrainz about this name.": "Strona Porównanie zapyta wtedy ListenBrainz o tę nazwę.",
+	"The Compare page then asks ListenBrainz about this name.": "Strona Porównaj zapyta wtedy ListenBrainz o tę nazwę.",
 	"Then try again.": "Potem spróbuj ponownie.",
 	"Unknown artist": "Nieznany wykonawca",
 	"{n} setting taken from the backup.": "Przejęto {n} ustawienie z kopii zapasowej.",
@@ -967,7 +967,7 @@ export const PL: Record<string, string> = {
 	"Your stats.fm username, the period you look at and your time zone.":
 		"Twoja nazwa użytkownika stats.fm, oglądany okres i strefa czasowa.",
 	"Your username there and the period you look at. On Compare, the username you enter.":
-		"Twoja nazwa użytkownika w usłudze i oglądany okres. Na stronie Porównanie także wpisana nazwa.",
+		"Twoja nazwa użytkownika w usłudze i oglądany okres. Na stronie Porównaj także wpisana nazwa.",
 	"Your username there, your API key and the period you look at.":
 		"Twoja nazwa użytkownika w usłudze, klucz API i oglądany okres.",
 	"Picture servers of these services": "Serwery obrazów tych usług",
@@ -976,7 +976,7 @@ export const PL: Record<string, string> = {
 		"Obrazy już znalezione lub dołączone przez import nadal się wczytują.",
 	"Switched off, pictures already found still load from their servers.":
 		"Po wyłączeniu już znalezione obrazy nadal wczytują się ze swoich serwerów.",
-	"Only on Compare": "Tylko na stronie Porównanie",
+	"Only on Compare": "Tylko na stronie Porównaj",
 	"Every service also sees your IP address, as any website does. The requests are counted by your browser.":
 		"Każda usługa widzi też twój adres IP, jak każda strona. Zapytania liczy twoja przeglądarka.",
 	"{n} request this visit": "{n} zapytanie podczas tej wizyty",

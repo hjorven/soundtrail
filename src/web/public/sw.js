@@ -48,6 +48,8 @@ async function readLanguages() {
 }
 
 self.addEventListener("message", (e) => {
+	// A page that began to load while the worker took over the open tabs was left out.
+	if (e.data?.language) e.waitUntil(self.clients.claim());
 	const file = LANGUAGES.find((f) => languageOf(f) === `part-${e.data?.language}-`);
 	if (file)
 		e.waitUntil(

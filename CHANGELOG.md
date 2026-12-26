@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### New
-- **One history from a Spotify export and ListenBrainz:** a switch on Sources adds the plays only ListenBrainz has to your export. Every play counts once, also when the two name it differently or note another time. ListenBrainz doesn't record listening time, so the joined history counts plays only, and Soundtrail says so. New plays come in by themselves ([#160](https://github.com/hjorven/soundtrail/pull/160)).
+- **One history from a Spotify export and ListenBrainz:** a switch on Sources adds the plays only ListenBrainz has to your export. Every play counts once, also when the two name it differently or note another time. ListenBrainz doesn't record listening time, so the joined history counts plays only, and Soundtrail says so. New plays come in by themselves ([#160](https://github.com/hjorven/soundtrail/pull/160), [#161](https://github.com/hjorven/soundtrail/pull/161)).
 - **What's new:** a list of the latest additions in Settings, linked at the bottom of every page. A dot marks what you haven't seen ([#159](https://github.com/hjorven/soundtrail/pull/159)).
 - **Details for a bug report:** one click under every page copies the version, page, period, source, browser and the last errors, and shows what it copied. No account names, keys or anything you played, and nothing is sent ([#159](https://github.com/hjorven/soundtrail/pull/159)).
 - **World charts:** the 50 songs, artists and albums that people on stats.fm play most, today, in the last 4 weeks, 6 months or of all time, with your own plays beside each ("You know 8 of 50"). Only stats.fm users are counted, and the page says so ([#158](https://github.com/hjorven/soundtrail/pull/158)).
