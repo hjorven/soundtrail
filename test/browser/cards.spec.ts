@@ -27,6 +27,15 @@ for (const locale of ["de-DE", "en-US"])
 		expect(texts).toContainEqual(expect.stringMatching(locale === "de-DE" ? /um \d\d:00 Uhr$/ : /around \d+ [ap]m$/));
 	});
 
+for (const locale of ["es-ES", "fr-FR", "it-IT", "nl-NL", "pl-PL", "pt-BR"])
+	test(`the numbers card says every label whole, ${locale}`, async ({ open }) => {
+		const { page, go } = await open({ locale, motion: "off", before: keepTexts });
+		for (const format of ["story", "square", "wide"]) await go(`share?period=this-year&what=numbers&format=${format}`);
+		const texts = await drawn(page);
+		expect(texts.length).toBeGreaterThan(20);
+		expect(texts.filter((x) => x.endsWith("…"))).toEqual([]);
+	});
+
 test("the card names who took its photos", async ({ open }) => {
 	const app = await open({ with: "export", locale: "en-US", motion: "off", before: keepTexts });
 	// Firefox and Chromium don't take an SVG file for a card.

@@ -1,7 +1,7 @@
 /** Export and ListenBrainz as one history: every play once, whatever the two call it and whenever they say it was. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ExportIndex, type Listen, type ListenedSong } from "../src/shared/providers/local/listen-match";
+import { ExportIndex, firstArtist, type Listen, type ListenedSong } from "../src/shared/providers/local/listen-match";
 import type { PlayEvent } from "../src/shared/types/play-event";
 
 const MIN = 60_000;
@@ -99,6 +99,63 @@ test("two apps that send the same play count once", () => {
 	);
 });
 
+/** What Spotify, connected to ListenBrainz, sends: when a play ended, with the song's length. */
+const SPOTIFY = { sentBy: "listenbrainz", durationMs: 3 * MIN };
+const LASTFM = { sentBy: "lastfm" };
+
+test("one app that sends the beginning and one that sends the end count a play once", () => {
+	const twice = (m: number, name = "One") => [
+		listen(T + m * MIN, name, "Ann", LASTFM),
+		listen(T + (m + 3) * MIN, name, "Ann", SPOTIFY),
+	];
+	const inOrder = (l: Listen[]) => l.sort((a, b) => a.at - b.at);
+	assert.deepEqual(added([row(T, "One", "Ann")], twice(0)), []);
+	assert.deepEqual(added([], twice(0)), ["One 0"]);
+	// On repeat, in either order at the seam.
+	const loop = inOrder([0, 3, 6].flatMap((m) => twice(m)));
+	assert.deepEqual(added([], loop), ["One 0", "One 3", "One 6"]);
+	const beginFirst = [...loop].sort((x, y) => x.at - y.at || (x.song.sentBy === "lastfm" ? -1 : 1));
+	assert.deepEqual(added([], beginFirst), ["One 0", "One 3", "One 6"]);
+	// The other app missed the second play.
+	assert.deepEqual(added([], [...twice(0), twice(3)[1]]), ["One 0", "One 6"]);
+	assert.deepEqual(
+		added(
+			[0, 3, 6].map((m) => row(T + m * MIN, "One", "Ann")),
+			loop,
+		),
+		[],
+	);
+	// One app alone: every one is a play. So is the same song an hour later in the other app.
+	assert.equal(
+		added(
+			[],
+			[0, 3, 6].map((m) => listen(T + m * MIN, "One", "Ann", SPOTIFY)),
+		).length,
+		3,
+	);
+	assert.equal(added([], [listen(T, "One", "Ann", LASTFM), listen(T + 60 * MIN, "One", "Ann", SPOTIFY)]).length, 2);
+});
+
+test("a long pause between beginning and end doesn't make two plays of an entry", () => {
+	const paused = row(T + 40 * MIN, "One", "Ann");
+	const [begin, end] = [listen(T, "One", "Ann", LASTFM), listen(T + 43 * MIN, "One", "Ann", SPOTIFY)];
+	assert.deepEqual(added([paused], [begin, end]), []);
+	// The same app again at that time is a play of its own.
+	const again = listen(T + 42 * MIN, "One", "Ann", LASTFM);
+	assert.deepEqual(added([paused], [begin, again]), ["One 42"]);
+});
+
+test("another name at the end of a play is that play when Spotify sent it", () => {
+	const rows = [row(T, "夜に駆ける", "YOASOBI"), row(T + 3 * MIN, "アイドル", "YOASOBI")];
+	const ends = [
+		listen(T + 3 * MIN, "Yoru ni Kakeru", "YOASOBI", SPOTIFY),
+		listen(T + 6 * MIN, "Idol", "YOASOBI", SPOTIFY),
+	];
+	assert.deepEqual(added(rows, ends), []);
+	// Any other app says when a play began, and by then this one was over.
+	assert.deepEqual(added(rows.slice(0, 1), [listen(T + 3 * MIN, "Idol", "YOASOBI", LASTFM)]), ["Idol 3"]);
+});
+
 test("live is another recording", () => {
 	const id = { uri: "spotify:track:live" };
 	assert.deepEqual(added([row(T, "One", "Ann")], [listen(T + 30 * MIN, "One - Live", "Ann", id)]), ["One - Live 30"]);
@@ -112,5 +169,8 @@ test("songs and artists get the export's names, so each is one line in a list", 
 	assert.equal(index.artistOf({ name: "New", artist: "Tyler, The Creator" })?.name, "Tyler, The Creator");
 	assert.equal(index.artistOf({ name: "New", artist: "Ann, Bob" })?.name, "Ann");
 	assert.equal(index.artistOf({ name: "New", artist: "x", credits: ["Ann", "Bob"] })?.name, "Ann");
+	assert.equal(index.artistOf({ name: "New", artist: "Tyler, The Creator, Kali Uchis" })?.name, "Tyler, The Creator");
 	assert.equal(index.artistOf({ name: "New", artist: "Nobody" }), undefined);
+	assert.equal(firstArtist({ name: "New", artist: "Drake, 21 Savage", credits: ["Drake", "21 Savage"] }), "Drake");
+	assert.equal(firstArtist({ name: "New", artist: "Earth, Wind & Fire" }), "Earth, Wind & Fire");
 });

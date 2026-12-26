@@ -2,10 +2,10 @@
  * Which plays from ListenBrainz the Spotify export doesn't have yet, so that both together count every play once.
  *
  * Both write down the same listening in their own way: the export notes when a play ended and how long it ran
- * without its pauses, ListenBrainz when it began, and the names can differ by an edition note or a guest. A listen
- * is therefore matched with an entry of the export, one with one, first by song and then by the moment. Only what
- * finds no partner is added. When in doubt it is left out: a play that is missing is a smaller mistake than one
- * that counts twice.
+ * without its pauses. ListenBrainz has when it began from most apps but when it ended from Spotify, and with two
+ * apps connected both. The names can differ by an edition note or a guest. A listen is therefore matched with an
+ * entry of the export, one with one, first by song and then by the moment. Only what finds no partner is added.
+ * When in doubt it is left out: a play that is missing is a smaller mistake than one that counts twice.
  */
 import { looseName, mainArtist, titleParts } from "../../enrichment/art-match";
 import type { PlayEvent } from "../../types/play-event";
@@ -16,15 +16,17 @@ export interface ListenedSong {
 	uri?: string;
 	name: string;
 	artist: string;
-	/** The credited artists one by one, when ListenBrainz knows them. */
+	/** The artists one by one, as the app sent them or as MusicBrainz credits them. */
 	credits?: string[];
 	album?: string;
 	art?: string;
 	durationMs?: number;
+	/** The app or service that told ListenBrainz. */
+	sentBy?: string;
 }
 
 export interface Listen {
-	/** When it began (ms). */
+	/** When it began or, from some apps, ended (ms). */
 	at: number;
 	song: ListenedSong;
 }
@@ -36,8 +38,14 @@ type Names = Pick<PlayEvent, "trackUri" | "trackName" | "artistName" | "artistUr
 const SAME_SONG_MS = 3 * 3_600_000;
 /** ListenBrainz gets some plays a moment before the export has them begin. */
 const EARLY_MS = 30_000;
-/** Nobody hears a song twice within this time: two apps have sent the same play. */
+/** A connected Spotify account: its listens have the time a play ended, other apps send when it began. */
+const SENDS_THE_END = "listenbrainz";
+/** That end can be this long after the one in the export. */
+const AFTER_END_MS = 30_000;
+/** Nobody hears a song twice within this time: it was sent twice. */
 const SENT_TWICE_MS = 30_000;
+/** One app sends the beginning of a play, another its end: the song and a pause lie between the two. */
+const PAUSE_MS = 5 * 60_000;
 
 /** Title and artist without what is only written differently; "live" stays another recording. */
 export function songId(title: string, artist: string): string {
@@ -47,8 +55,35 @@ export function songId(title: string, artist: string): string {
 
 /** Who a listen can be by, the best guess first. */
 function artistsOf({ artist, credits }: ListenedSong): string[] {
-	// Spotify's names come as "First, Second"; the export only has the first.
-	return [...new Set([artist, credits?.[0] ?? "", mainArtist(artist), artist.split(", ")[0]])].filter(Boolean);
+	if (credits?.length) return [...new Set([artist, credits[0], mainArtist(artist)])];
+	// Spotify's names come as "First, Second"; the export only has the first. A name can have a comma of its own,
+	// so the longest comes first.
+	const names = artist.split(", ");
+	return [...new Set([artist, mainArtist(artist), ...names.map((_, i) => names.slice(0, -i || undefined).join(", "))])];
+}
+
+/** The one artist a song is listed under when the export doesn't know any of them. */
+export const firstArtist = ({ artist, credits }: ListenedSong): string => credits?.[0] ?? mainArtist(artist);
+
+/** Leaves out what a second app has sent of a play that is there already. */
+function onePerPlay(listens: readonly Listen[], idOf: (song: ListenedSong) => string): Listen[] {
+	/** The last plays of a song, each with the apps that have sent it. */
+	const plays = new Map<string, { at: number; length?: number; by: string; sentBy: Set<string> }[]>();
+	return listens.filter(({ at, song }) => {
+		const id = idOf(song);
+		const by = song.sentBy ?? "";
+		const length = song.durationMs;
+		const last = (plays.get(id) ?? []).filter(
+			(p) => at - p.at <= Math.max(p.length ?? 0, length ?? 0) + (p.length || length ? PAUSE_MS : 2 * PAUSE_MS),
+		);
+		// On repeat, the end of one play and the beginning of the next come at once: each belongs to the oldest
+		// play its app hasn't sent yet.
+		const same = last.find((p) => !p.sentBy.has(by)) ?? last.find((p) => at - p.at < SENT_TWICE_MS && p.by === by);
+		plays.set(id, last);
+		if (same) same.sentBy.add(by);
+		else last.push({ at, length, by, sentBy: new Set([by]) });
+		return !same;
+	});
 }
 
 export class ExportIndex {
@@ -106,26 +141,31 @@ export class ExportIndex {
 	/** The listens that are in no entry, in the order they came in (oldest first). */
 	missing(listens: readonly Listen[]): Listen[] {
 		const used = new Uint8Array(this.start.length);
-		const lastAt = new Map<string, number>();
 		const ids = new Map<ListenedSong, string>();
-		const open: Listen[] = [];
-		for (const l of listens) {
-			let id = ids.get(l.song);
+		const idOf = (song: ListenedSong) => {
+			let id = ids.get(song);
 			if (id === undefined) {
-				id = this.find(l.song)?.id ?? songId(l.song.name, artistsOf(l.song)[0] ?? "");
-				ids.set(l.song, id);
+				id = this.find(song)?.id ?? songId(song.name, firstArtist(song));
+				ids.set(song, id);
 			}
-			const before = lastAt.get(id);
-			if (before !== undefined && l.at - before < SENT_TWICE_MS) continue;
-			lastAt.set(id, l.at);
-			const row = this.nearest(this.rowsOf.get(id) ?? [], l.at, used);
-			if (row === undefined) open.push(l);
-			else used[row] = 1;
+			return id;
+		};
+		/** For the entries that found their listen: the apps that have sent it. */
+		const sentBy = new Map<number, Set<string>>();
+		const open: Listen[] = [];
+		for (const l of onePerPlay(listens, idOf)) {
+			const rows = this.rowsOf.get(idOf(l.song)) ?? [];
+			const row = this.nearest(rows, l.at, used);
+			const by = l.song.sentBy ?? "";
+			if (row !== undefined) {
+				used[row] = 1;
+				sentBy.set(row, new Set([by]));
+			} else if (!this.sentAgain(rows, l.at, by, sentBy)) open.push(l);
 		}
 		// Another name for a play the export has at that very moment. Skips don't count here: right after one,
 		// something else can really have been playing.
 		return open.filter((l) => {
-			const row = this.runningAt(l.at, used);
+			const row = this.runningAt(l, used);
 			if (row !== undefined) used[row] = 1;
 			return row === undefined;
 		});
@@ -148,12 +188,27 @@ export class ExportIndex {
 		return best;
 	}
 
-	/** A play of the export that nothing was matched with and that ran at this moment. */
-	private runningAt(at: number, used: Uint8Array): number | undefined {
+	/** After a long pause one app's beginning and another's end are far apart; the entry still tells they are one play. */
+	private sentAgain(rows: readonly number[], at: number, by: string, sentBy: Map<number, Set<string>>): boolean {
+		const after = firstFrom(rows.length, (i) => this.start[rows[i]] > at + EARLY_MS);
+		for (let i = after - 1; i >= 0 && at < this.end[rows[i]] + AFTER_END_MS; i--) {
+			const apps = sentBy.get(rows[i]);
+			if (!apps || apps.has(by)) continue;
+			apps.add(by);
+			return true;
+		}
+		return false;
+	}
+
+	/** A play of the export that nothing was matched with and that ran, or just ended, at this moment. */
+	private runningAt({ at, song }: Listen, used: Uint8Array): number | undefined {
+		const late = song.sentBy === SENDS_THE_END ? AFTER_END_MS : 0;
 		const after = firstFrom(this.start.length, (i) => this.start[i] > at + EARLY_MS);
+		let first: number | undefined;
+		// The earliest one: the next play begins as this one ends, and has a listen of its own.
 		for (let i = after - 1; i >= 0 && this.start[i] > at - SAME_SONG_MS; i--)
-			if (!used[i] && this.isPlay[i] && at < this.end[i]) return i;
-		return undefined;
+			if (!used[i] && this.isPlay[i] && at < this.end[i] + late) first = i;
+		return first;
 	}
 }
 

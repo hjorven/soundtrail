@@ -7,7 +7,9 @@ const PAGE = 1000;
 
 function songOf({ track_metadata: m }: LbListen): ListenedSong {
 	const { additional_info: info = {}, mbid_mapping: map = {} } = m;
-	const credits = map.artists?.map((a) => a.artist_credit_name).filter(Boolean);
+	// Only as a list is it sure where one name ends: "Tyler, The Creator, Kali Uchis" are two.
+	const sent = info.artist_names?.filter(Boolean) ?? [];
+	const credits = sent.length ? sent : map.artists?.map((a) => a.artist_credit_name).filter(Boolean);
 	return {
 		uri: spotifyUri("track", info.spotify_id),
 		name: m.track_name,
@@ -16,6 +18,7 @@ function songOf({ track_metadata: m }: LbListen): ListenedSong {
 		album: m.release_name || undefined,
 		art: caaImage(map.caa_release_mbid, map.caa_id),
 		durationMs: info.duration_ms && info.duration_ms > 0 ? info.duration_ms : undefined,
+		sentBy: info.submission_client || undefined,
 	};
 }
 

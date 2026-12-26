@@ -9,7 +9,8 @@ import { newestPlayAt } from "../src/shared/providers/local/newest-play";
 import { joined, oneHistory } from "../src/shared/providers/local/one-history";
 import { historySpan } from "../src/shared/providers/local/stored-span";
 import { type PeriodId, periodWindow } from "../src/shared/providers/periods";
-import { v3Delete } from "../src/shared/storage/v3-db";
+import { clearPlayEvents } from "../src/shared/storage/play-events";
+import { v3Delete, v3Get, v3Put } from "../src/shared/storage/v3-db";
 import { clearImported } from "../src/shared/storage/wipe";
 import { at, entry, file } from "./helpers";
 
@@ -27,10 +28,13 @@ interface Play {
 	at: number;
 	song: string;
 	artist: string;
+	names?: string[];
 }
 let account: Play[];
 let asked: URL[];
 let down: boolean;
+/** Runs while ListenBrainz is being asked. */
+let meanwhile: (() => unknown) | undefined;
 const realFetch = globalThis.fetch;
 beforeEach(async () => {
 	mock.timers.enable({ apis: ["Date"], now: NOW });
@@ -38,6 +42,7 @@ beforeEach(async () => {
 	writeListenBrainzConfig({ username: "tester" });
 	asked = [];
 	down = false;
+	meanwhile = undefined;
 	account = [
 		{ at: at(2026, 12, 12, 20, 10), song: "One", artist: "Ann" },
 		{ at: at(2026, 12, 15, 8), song: "One", artist: "Ann feat. Cy" },
@@ -46,6 +51,7 @@ beforeEach(async () => {
 	globalThis.fetch = (async (url: string) => {
 		const u = new URL(url);
 		asked.push(u);
+		await meanwhile?.();
 		if (down) return new Response("{}", { status: 503 });
 		const q = u.searchParams;
 		const below = Number(q.get("max_ts") ?? Number.POSITIVE_INFINITY);
@@ -53,7 +59,10 @@ beforeEach(async () => {
 		const listens = all
 			.filter((p) => p.at / 1000 < below)
 			.slice(0, Number(q.get("count")))
-			.map((p) => ({ listened_at: p.at / 1000, track_metadata: { track_name: p.song, artist_name: p.artist } }));
+			.map((p) => ({
+				listened_at: p.at / 1000,
+				track_metadata: { track_name: p.song, artist_name: p.artist, additional_info: { artist_names: p.names } },
+			}));
 		return Response.json({ payload: { listens, oldest_listen_ts: (all.at(-1)?.at ?? 0) / 1000 } });
 	}) as typeof fetch;
 	await importFile(file("Streaming_History_Audio_2026_0.json", EXPORT) as unknown as File);
@@ -163,6 +172,48 @@ test("without an answer everything stays as it was, and the first copy is whole 
 	await assert.rejects(refreshListens());
 	const s = await summary("this-month");
 	assert.deepEqual([s.plays, s.dataUntil], [5, NOW]);
+});
+
+test("a song by several artists counts for the first one, also when that name has a comma", async () => {
+	account = [
+		{ at: at(2026, 12, 15, 8), song: "X", artist: "Drake, 21 Savage", names: ["Drake", "21 Savage"] },
+		{ at: at(2026, 12, 15, 9), song: "Y", artist: "Tyler, The Creator, Dee", names: ["Tyler, The Creator", "Dee"] },
+	];
+	await join();
+	const top = await localProvider.topArtists?.(ask("all-time"));
+	assert.deepEqual(top?.map((a) => a.name).sort(), ["Ann", "Bob", "Drake", "Tyler, The Creator"]);
+});
+
+test("deleted or switched off while the plays are loading, it stays off", async () => {
+	meanwhile = clearImported;
+	assert.equal(await join(), false);
+	assert.deepEqual([isJoined(), await v3Get("meta", "listens")], [false, undefined]);
+	// In another tab: here nothing but the empty export tells.
+	meanwhile = clearPlayEvents;
+	await importFile(file("Streaming_History_Audio_2026_0.json", EXPORT) as unknown as File);
+	assert.equal(await join(), false);
+	assert.deepEqual([isJoined(), await v3Get("meta", "listens")], [false, undefined]);
+
+	meanwhile = undefined;
+	await importFile(file("Streaming_History_Audio_2026_0.json", EXPORT) as unknown as File);
+	assert.equal(await join(), true);
+	account.push({ at: NOW + MIN, song: "Two", artist: "Bob" });
+	mock.timers.tick(6 * MIN);
+	meanwhile = forgetListens;
+	assert.equal(await refreshListens(), false);
+	assert.deepEqual([isJoined(), await v3Get("meta", "listens")], [false, undefined]);
+});
+
+test("a copy from before the apps were kept is loaded anew as a whole", async () => {
+	await join();
+	const old = await v3Get<{ version: number }>("meta", "listens");
+	await v3Put("meta", { ...old, version: 1 }, "listens");
+	assert.equal((await summary("all-time")).plays, 5);
+	account.push({ at: at(2026, 12, 11, 8), song: "Old", artist: "Dee" });
+	mock.timers.tick(6 * MIN);
+	assert.equal(await refreshListens(), true);
+	assert.equal((await v3Get<{ version: number }>("meta", "listens"))?.version, 2);
+	assert.equal((await summary("all-time")).plays, 6);
 });
 
 test("a long account comes page by page, also with many plays in one second", async () => {

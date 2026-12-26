@@ -41,7 +41,7 @@ export function drawTotal(
  * The numbers card: the total on top (in the wide format it stands under the title instead),
  * then the facts in a grid. Facts and total scale together until they fit the box, and what is
  * left over goes above and below. A long value (an artist's name) takes a second line before it
- * is cut. Returns each row's strip.
+ * is cut, and so does a label. Returns each row's strip.
  */
 export function drawFacts(
 	ctx: CanvasRenderingContext2D,
@@ -61,17 +61,29 @@ export function drawFacts(
 	const room = cw - 24 * u;
 	const bigSize = (format === "story" ? 190 : 150) * u;
 	const lay = (s: number) => {
-		const labelSize = Math.max((format === "square" ? 31 : 28) * u, 28 * u * s);
+		const names = nb.facts.map(([label]) => label);
+		const labelSize = sizeFor(
+			ctx,
+			names,
+			700,
+			room,
+			1,
+			Math.max((format === "square" ? 31 : 28) * u, 28 * u * s),
+			28 * u,
+		);
 		const facts = nb.facts.map(([label, value]) => {
+			ctx.font = font(700, labelSize);
+			const labels = clamp(ctx, label, room, 2);
 			const size = sizeFor(ctx, [value], 800, room, 2, 50 * u * s, 36 * u * s);
 			ctx.font = font(800, size);
-			return { label, size, lines: clamp(ctx, value, room, 2) };
+			return { labels, size, lines: clamp(ctx, value, room, 2) };
 		});
-		const rows: { facts: typeof facts; h: number }[] = [];
+		const rows: { facts: typeof facts; top: number; h: number }[] = [];
 		for (let i = 0; i < facts.length; i += cols) {
 			const row = facts.slice(i, i + cols);
 			const values = Math.max(...row.map((f) => f.size * (0.95 + (f.lines.length - 1) * 1.05)));
-			rows.push({ facts: row, h: labelSize * 1.25 + values + 44 * u * s });
+			const top = labelSize * (0.05 + Math.max(...row.map((f) => f.labels.length)) * 1.2);
+			rows.push({ facts: row, top, h: top + values + 44 * u * s });
 		}
 		const head = wide ? 0 : drawTotal(ctx, nb, bx, by, bw, bigSize, u, s, p, false) - by + 60 * u * s;
 		return { labelSize, rows, head, height: head + rows.reduce((h, r) => h + r.h, 0) - 44 * u * s };
@@ -89,15 +101,18 @@ export function drawFacts(
 	ctx.textBaseline = "alphabetic";
 	ctx.textAlign = "left";
 	for (const row of rows) {
-		row.facts.forEach(({ label, size, lines }, i) => {
+		row.facts.forEach(({ labels, size, lines }, i) => {
 			const x = bx + i * cw;
 			ctx.fillStyle = p.sub;
 			ctx.font = font(700, labelSize);
-			ctx.fillText(fit(ctx, label, room), x, y + labelSize * 0.85);
+			// Right above the value, also beside a label of two lines.
+			labels.forEach((l, j) => {
+				ctx.fillText(l, x, y + row.top - labelSize * (0.4 + (labels.length - 1 - j) * 1.2));
+			});
 			ctx.fillStyle = p.fg;
 			ctx.font = font(800, size);
 			lines.forEach((l, j) => {
-				ctx.fillText(l, x, y + labelSize * 1.25 + size * (0.8 + j * 1.05));
+				ctx.fillText(l, x, y + row.top + size * (0.8 + j * 1.05));
 			});
 		});
 		bands.push([y - 22 * u * s, y + row.h - 22 * u * s]);

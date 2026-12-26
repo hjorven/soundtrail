@@ -35,12 +35,12 @@ export async function startJoining(): Promise<boolean> {
 	running = mine;
 	set({ loading: 0 });
 	try {
-		await joinListens((loading) => running === mine && set({ loading }), mine.signal);
-		sourcesJoined();
+		const done = await joinListens((loading) => running === mine && set({ loading }), mine.signal);
+		if (done) sourcesJoined();
 		set({ loading: null });
-		return true;
+		return done;
 	} catch (err) {
-		set({ loading: null, error: mine.signal.aborted ? undefined : errorText(err) });
+		set({ loading: null, error: errorText(err) });
 		return false;
 	} finally {
 		running = null;
